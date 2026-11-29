@@ -61,6 +61,22 @@ describe("cấu trúc bản ghi (BASE-ERR-005/006)", () => {
 });
 
 describe("che bí mật (BASE-ERR-007)", () => {
+  it("giữ nguyên UUID workspace nhưng vẫn che số điện thoại", () => {
+    const { log, last } = setup();
+    const workspaceId = "02331610-238a-426f-b189-de3682667c1a";
+    log.info("m", { workspace_id: workspaceId, phone: "0000000000" });
+    expect(last().workspace_id).toBe(workspaceId);
+    expect(last().phone).toBe("[PHONE]");
+    log.info("m", { workspace_id: "0000000000" });
+    expect(last().workspace_id).toBe("[PHONE]");
+    log.info(workspaceId, { note: workspaceId });
+    expect(last().message).toContain("[PHONE]");
+    expect(last().note).toContain("[PHONE]");
+    log.info("m", { text: `gọi 0000000000; workspace ${workspaceId}` });
+    expect(String(last().text)).toContain("[PHONE]");
+    expect(String(last().text)).not.toContain("0000000000");
+  });
+
   it("che khoá nhạy cảm ở mọi độ sâu, không phân biệt hoa thường", () => {
     const { log, last } = setup();
     log.info("m", {

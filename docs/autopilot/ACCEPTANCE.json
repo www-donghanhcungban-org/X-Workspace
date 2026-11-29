@@ -26,10 +26,150 @@
       "counts": {
         "tests/acceptance/F-001.acceptance.test.ts": 34
       },
+      "testcases": {
+        "tests/acceptance/F-001.acceptance.test.ts": [
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 bảng quyền can(role, action) > F-001/AC-06: admin có quyền của member và thêm quản lý kết nối, thành viên; không có quyền chỉ của owner"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 bảng quyền can(role, action) > F-001/AC-06: chỉ owner đổi vai trò, xoá workspace, đổi cấu hình; owner làm được mọi hành động"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 bảng quyền can(role, action) > F-001/AC-06: member chỉ đọc/trả lời hộp thư, đăng bài, đọc kho bằng chứng"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 bảng quyền can(role, action) > F-001/AC-06: người ngoài (null) không làm được gì"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 cách ly giữa các workspace > F-001/AC-05: ID không phải UUID cũng chỉ là NotFound"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 cách ly giữa các workspace > F-001/AC-05: dùng ID tài nguyên của A trong workspace B trả NotFound và dữ liệu A không đổi"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 cách ly giữa các workspace > F-001/AC-05: gọi thẳng vào workspace A bằng người của B trả Forbidden ở dịch vụ"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 giới hạn đăng nhập sai theo tài khoản > F-001/AC-04: bộ đếm không mất cập nhật khi sai song song; email khác hoa/thường dùng chung bộ đếm"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 giới hạn đăng nhập sai theo tài khoản > F-001/AC-04: bộ đếm sai cũ hơn 24 giờ bắt đầu lại từ 1"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 giới hạn đăng nhập sai theo tài khoản > F-001/AC-04: email không tồn tại cho cùng chuỗi phản hồi, kể cả khi bị khoá"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 giới hạn đăng nhập sai theo tài khoản > F-001/AC-04: lần sai thứ 5 mở khoá chờ; kể cả mật khẩu đúng cũng nhận 429 TOO_MANY_ATTEMPTS; hết chờ thì vào được và bộ đếm về 0"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 giới hạn đăng nhập sai theo tài khoản > F-001/AC-04: mỗi IP có hạn mức theo phút, vượt thì 429"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 giới hạn đăng nhập sai theo tài khoản > F-001/AC-04: thời gian chờ tăng gấp đôi (1, 2, 4...) và có trần 900 giây"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 phiên > F-001/AC-09: người bị gỡ khỏi workspace bị từ chối ngay ở lần gọi kế tiếp"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 phiên > F-001/AC-09: phiên hết hạn không dùng được"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 phiên > F-001/AC-09: đăng xuất thì cookie cũ không còn phiên"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 thành viên và owner cuối cùng > F-001/AC-07: có hai owner thì một người rời được, người còn lại thành owner cuối bị bảo vệ"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 thành viên và owner cuối cùng > F-001/AC-07: hai owner cùng hạ nhau song song chỉ một thành công, luôn còn đúng một owner"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 thành viên và owner cuối cùng > F-001/AC-07: hai owner cùng rời song song chỉ một thành công, luôn còn một owner"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 thành viên và owner cuối cùng > F-001/AC-07: owner duy nhất không tự hạ vai trò hay tự rời được (last_owner)"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 thành viên và owner cuối cùng > F-001/AC-08: admin không thêm admin/owner, không đổi vai trò, không xoá admin/owner khác; dữ liệu không đổi"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 thành viên và owner cuối cùng > F-001/AC-08: member và người ngoài không quản lý được thành viên"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 tạo workspace > F-001/AC-02: lỗi giữa chừng ở bước ghi owner thì không còn workspace mồ côi"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 tạo workspace > F-001/AC-02: mỗi người tối đa 20 workspace, cái thứ 21 bị từ chối"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 tạo workspace > F-001/AC-02: người tạo là owner; tên chuẩn hoá NFC và cắt khoảng trắng"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 tạo workspace > F-001/AC-02: tên rỗng, chỉ khoảng trắng, > 100 ký tự hoặc actorId rỗng bị từ chối, không tạo gì"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 đăng ký và mật khẩu > F-001/AC-01: email chuẩn hoá thường, đăng nhập bằng chữ thường vẫn được"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 đăng ký và mật khẩu > F-001/AC-01: mật khẩu dài hơn 72 byte vẫn phân biệt được phần đuôi"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 đăng ký và mật khẩu > F-001/AC-01: đăng ký tạo người dùng, mật khẩu lưu PHC argon2id (m>=19456, t>=2, p=1), không có bản rõ"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 đăng ký và mật khẩu > F-001/AC-03: email trùng (kể cả khác hoa/thường) không tạo thêm người dùng, không đổi mật khẩu"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 đăng ký và mật khẩu > F-001/AC-03: mật khẩu ngắn hơn 12 ký tự bị từ chối, không tạo người dùng"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 đăng ký và mật khẩu > F-001/AC-03: phản hồi cho email đã có giống email mới và không cấp phiên"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 đăng ký và mật khẩu > F-001/AC-03: sai mật khẩu và email không tồn tại cho cùng một phản hồi 401"
+          ],
+          [
+            "tests/acceptance/F-001.acceptance.test.ts",
+            "F-001 đăng ký và mật khẩu > F-001/AC-03: đúng 12 ký tự được chấp nhận (ca biên)"
+          ]
+        ]
+      },
       "author": "acceptance-author",
-      "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
-      "locked_at": "2026-11-24T06:30:57+00:00",
-      "head": "c6340cd877eedec1857d86b96ef0310834067225",
+      "session": "01a22665-9e49-71c0-b5f1-fd5d3f7ccc0c",
+      "locked_at": "2026-11-29T09:30:43+00:00",
+      "head": "d6d4ba220001479bbd2449187456d41985e7cac8",
       "existing": "D-037",
       "decisions_at_lock": [
         "D-001",
@@ -68,7 +208,9 @@
         "D-034",
         "D-035",
         "D-036",
-        "D-037"
+        "D-037",
+        "D-038",
+        "D-042"
       ]
     },
     {
@@ -97,10 +239,122 @@
       "counts": {
         "tests/acceptance/F-002.acceptance.test.ts": 27
       },
+      "testcases": {
+        "tests/acceptance/F-002.acceptance.test.ts": [
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 bản mã hỏng > F-002/AC-09: bản mã bị sửa thì giải mã ném lỗi, không trả chuỗi rác"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 bản mã hỏng > F-002/AC-09: khoá chủ sai thì ném lỗi"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 bản mã hỏng > F-002/AC-09: kết nối của workspace khác không giải mã được (NotFound)"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 client SocialAPI > F-002/AC-07: 429 có Retry-After hợp lệ thì chờ đúng số giây rồi thử lại"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 client SocialAPI > F-002/AC-07: Retry-After quá lớn bị cắt theo trần, không treo"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 client SocialAPI > F-002/AC-07: data null từ nhà cung cấp thành mảng rỗng"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 client SocialAPI > F-002/AC-07: dừng sau maxRetries khi 429 kéo dài"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 client SocialAPI > F-002/AC-07: không có Retry-After hoặc Retry-After dạng ngày/âm/không phải số thì không thử lại"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 client SocialAPI > F-002/AC-07: phản hồi 200 sai hình dạng là client.invalid_response"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 client SocialAPI > F-002/AC-08: mạng đứt báo client.network và không lộ khoá"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 client SocialAPI > F-002/AC-08: nhà cung cấp treo thì báo client.timeout và không lộ khoá"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 kết nối và khoá > F-002/AC-01: khoá lưu AES-256-GCM tiền tố v1:, IV ngẫu nhiên; giá trị trả về và cột DB không chứa bản rõ"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 kết nối và khoá > F-002/AC-02: danh sách chỉ có id, provider, label, webhookEnabled, createdAt, workspaceId; không thấy kết nối workspace khác"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 kết nối và khoá > F-002/AC-03: member và người ngoài không tạo/xoá kết nối, không thêm/xoá tài khoản; DB không đổi"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 kết nối và khoá > F-002/AC-04: hai yêu cầu tạo cùng nhãn cùng lúc chỉ có một bản ghi, yêu cầu kia nhận duplicate_label"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 kết nối và khoá > F-002/AC-04: nhà cung cấp chưa đăng ký, nhãn rỗng, khoá rỗng/khoảng trắng đều là ValidationError"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 kết nối và khoá > F-002/AC-04: nhãn trùng sau chuẩn hoá NFC là duplicate_label; workspace khác được trùng"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 secret webhook > F-002/AC-10: member, người ngoài và workspace khác không đặt được"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 secret webhook > F-002/AC-10: owner/admin đặt secret 16-256 ký tự: lưu bản mã, chỉ trả webhookEnabled; xoá bằng null"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 secret webhook > F-002/AC-10: secret ngắn, dài hoặc có khoảng trắng bị từ chối và không đổi gì"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 tài khoản mạng xã hội > F-002/AC-05: id ngoài hoặc tên rỗng / dài hơn 200 ký tự bị từ chối; đúng 200 thì được"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 tài khoản mạng xã hội > F-002/AC-05: kết nối của workspace khác hoặc id lạ là NotFound"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 tài khoản mạng xã hội > F-002/AC-05: thêm tài khoản gắn đúng kết nối, dạng xem không có khoá; chuẩn hoá NFC và cắt khoảng trắng"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 tài khoản mạng xã hội > F-002/AC-05: trùng (kết nối, nền tảng, id ngoài) là duplicate_account, không ghi đè"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 tài khoản mạng xã hội > F-002/AC-06: khai hỗ trợ mà thiếu cài đặt là not_implemented, không trả mảng rỗng giả"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 tài khoản mạng xã hội > F-002/AC-06: thêm tài khoản của nền tảng nhà cung cấp không khai hỗ trợ là ValidationError"
+          ],
+          [
+            "tests/acceptance/F-002.acceptance.test.ts",
+            "F-002 tài khoản mạng xã hội > F-002/AC-06: đăng bài lên Telegram qua SocialAPI là UnsupportedError có nền tảng và khả năng, trước khi gọi mạng"
+          ]
+        ]
+      },
       "author": "acceptance-author",
-      "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
-      "locked_at": "2026-11-24T06:32:39+00:00",
-      "head": "c6340cd877eedec1857d86b96ef0310834067225",
+      "session": "01a22665-9e49-71c0-b5f1-fd5d3f7ccc0c",
+      "locked_at": "2026-11-29T09:31:54+00:00",
+      "head": "d6d4ba220001479bbd2449187456d41985e7cac8",
       "existing": "D-037",
       "decisions_at_lock": [
         "D-001",
@@ -139,7 +393,9 @@
         "D-034",
         "D-035",
         "D-036",
-        "D-037"
+        "D-037",
+        "D-038",
+        "D-042"
       ]
     },
     {
@@ -168,10 +424,130 @@
       "counts": {
         "tests/acceptance/F-003.acceptance.test.ts": 29
       },
+      "testcases": {
+        "tests/acceptance/F-003.acceptance.test.ts": [
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 hàng đợi nền > F-003/AC-03: job đồng bộ tài khoản với payload đúng thật sự nhập tin vào workspace"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 hàng đợi nền > F-003/AC-03: mỗi tài khoản thành một job riêng có singletonKey, payload chỉ có workspaceId + accountId"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 hàng đợi nền > F-003/AC-03: payload sai (thừa trường, thiếu trường, rỗng, không phải đối tượng) bị từ chối, không đồng bộ"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 hàng đợi nền > F-003/AC-03: đồng bộ tất cả được lên lịch mỗi 5 phút"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 lọc, phân trang, đổi trạng thái > F-003/AC-04: cursor hỏng là ValidationError"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 lọc, phân trang, đổi trạng thái > F-003/AC-04: limit được kẹp vào 1..100"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 lọc, phân trang, đổi trạng thái > F-003/AC-04: lật trang bằng cursor không sót, không lặp, kể cả mục trùng giờ"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 lọc, phân trang, đổi trạng thái > F-003/AC-04: lọc theo loại và theo trạng thái, chỉ mục khớp thuộc workspace, mới nhất trước"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 lọc, phân trang, đổi trạng thái > F-003/AC-05: đánh dấu handled ghi người thao tác, mở lại open thì xoá"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 người ngoài và ID lạ > F-003/AC-09: ID tài khoản/mục của workspace khác hoặc không phải UUID là NotFound; không gọi nhà cung cấp"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 người ngoài và ID lạ > F-003/AC-09: người ngoài bị Forbidden khi đồng bộ, xem, đổi trạng thái; không gọi nhà cung cấp"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 người ngoài và ID lạ > F-003/AC-09: trạng thái lạ là ValidationError và không đổi gì"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 webhook > F-003/AC-06: mục đã xử lý không bị mở lại vì tin cũ; tin mới hơn mở lại"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 webhook > F-003/AC-06: sự kiện không thuộc hộp thư hoặc tài khoản lạ thì 200 bỏ qua, không ghi gì"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 webhook > F-003/AC-06: sự kiện ký đúng nhập tin vào đúng workspace/tài khoản đúng một lần, gửi lại không nhân đôi"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 webhook > F-003/AC-06: sự kiện đánh giá vào hộp thư với loại review"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 webhook > F-003/AC-07: chữ ký sai/thiếu, timestamp lệch quá 5 phút, đổi một byte thân đều là cùng một phản hồi 401, không ghi gì"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 webhook > F-003/AC-07: kết nối không tồn tại, chưa bật webhook, khác nhà cung cấp, ký bằng secret của kết nối khác đều 401 như nhau"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 webhook > F-003/AC-08: chữ ký đúng nhưng JSON hỏng/thiếu trường/thời gian sai thì 400, không ghi gì"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 webhook > F-003/AC-08: thân > 256 KiB bị 413 trước khi chạm CSDL (kể cả với kết nối không tồn tại)"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-01: job nền (không có người dùng) đồng bộ như nút Đồng bộ"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-01: nội dung rỗng nhập thành chuỗi rỗng, nội dung > 10.000 ký tự bị cắt, giờ có múi giờ lưu theo UTC"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-01: đồng bộ giải mã khoá, hỏi mọi loại hộp thư được hỗ trợ, nhập mục mới (open, UTC) vào đúng workspace; DM đi đường hội thoại + tin nhắn"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-02: cùng id ở loại khác là hai mục"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-02: hai lượt đồng bộ cùng tài khoản chạy cùng lúc vẫn không có bản trùng"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-02: webhook rồi đồng bộ cùng một tin (và ngược lại) chỉ cho một mục, một tin"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-02: đồng bộ lặp không tạo bản trùng và không ghi đè trạng thái đã xử lý"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-10: loại chưa cài đặt vào skipped; mã lỗi lạ thành upstream_error; mục sai bị bỏ qua và đếm rejected"
+          ],
+          [
+            "tests/acceptance/F-003.acceptance.test.ts",
+            "F-003 đồng bộ > F-003/AC-10: một loại hộp thư lỗi (mạng, 401, lỗi lạ) chỉ ghi mã an toàn, không lộ nội dung lỗi; loại khác vẫn nhập; lượt sau nhập tiếp"
+          ]
+        ]
+      },
       "author": "acceptance-author",
-      "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
-      "locked_at": "2026-11-24T06:34:21+00:00",
-      "head": "c6340cd877eedec1857d86b96ef0310834067225",
+      "session": "01a22665-9e49-71c0-b5f1-fd5d3f7ccc0c",
+      "locked_at": "2026-11-29T09:32:53+00:00",
+      "head": "d6d4ba220001479bbd2449187456d41985e7cac8",
       "existing": "D-037",
       "decisions_at_lock": [
         "D-001",
@@ -210,7 +586,9 @@
         "D-034",
         "D-035",
         "D-036",
-        "D-037"
+        "D-037",
+        "D-038",
+        "D-042"
       ]
     },
     {
@@ -238,10 +616,206 @@
       "counts": {
         "tests/acceptance/F-004.acceptance.test.ts": 48
       },
+      "testcases": {
+        "tests/acceptance/F-004.acceptance.test.ts": [
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-01: hẹn giờ có offset được lưu đúng thời điểm UTC"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-01: nội dung được chuẩn hoá NFC"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-01: đăng ngay tạo bài scheduled với scheduled_at = bây giờ"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-02: giờ hẹn chỉ có ngày bị từ chối, không ghi bài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-02: giờ hẹn không phải ISO bị từ chối, không ghi bài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-02: giờ hẹn ngày không có thật bị từ chối, không ghi bài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-02: giờ hẹn thiếu múi giờ bị từ chối, không ghi bài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-02: giờ hẹn đã qua bị từ chối, không ghi bài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-02: giờ hẹn đúng bằng hiện tại bị từ chối, không ghi bài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-03: CSDL cũng từ chối nội dung chỉ khoảng trắng"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-03: khoá idempotency rỗng hoặc dài hơn 128 ký tự bị từ chối, đúng 128 được nhận"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-03: nội dung chỉ khoảng trắng bị từ chối"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-03: nội dung rỗng bị từ chối"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-04: cùng khoá nhưng nội dung khác là idempotency_conflict, không ghi đè"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-04: cùng khoá nhưng tài khoản khác là idempotency_conflict"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-04: gửi lại cùng khoá tuần tự trả đúng bài cũ"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-04: hai yêu cầu song song cùng khoá chỉ tạo một bài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-05: bài chưa đến hạn không bị đăng"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-05: chạy lại runDue không đăng lần hai"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-05: hai worker chạy song song vẫn chỉ gọi nhà cung cấp một lần"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-05: đúng ranh giới giờ hẹn thì đăng, nhận bài chuyển publishing tăng attempts và gọi nhà cung cấp một lần"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-05: đăng theo thứ tự giờ hẹn và tôn trọng limit"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: 2xx đọc không được thì send_unknown và không tự đăng lại"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: 5xx thì send_unknown và không tự đăng lại"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: hết giờ thì send_unknown và không tự đăng lại"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: khoá nhà cung cấp hỏng thì failed credentials_unreadable"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: lỗi 4xx là failed, mã ngắn không chứa nội dung lỗi"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: lỗi không xác định là failed với mã an toàn"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: mã lỗi lạ từ nhà cung cấp không bị lưu nguyên văn"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: một bài hỏng không chặn bài khác"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: nhà cung cấp báo published thì bài published kèm published_at"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: nhà cung cấp báo scheduled thì bài submitted chờ xác nhận, chưa có published_at"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: nhà cung cấp báo submitted thì bài submitted chờ xác nhận, chưa có published_at"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: provider không còn đăng ký thì failed provider_unavailable, không gọi ra ngoài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-06 trạng thái phản ánh đúng kết quả > F-004/AC-06: đứt mạng thì send_unknown và không tự đăng lại"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-07: bài kẹt publishing quá 15 phút thành send_unknown/interrupted, không gọi lại nhà cung cấp"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-08 xác nhận bài đã gửi > F-004/AC-08: còn pending, lỗi mạng hoặc trạng thái lạ thì giữ submitted"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-08 xác nhận bài đã gửi > F-004/AC-08: dưới 24 giờ vẫn pending thì giữ submitted"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-08 xác nhận bài đã gửi > F-004/AC-08: nhà cung cấp báo cancelled thì bài failed"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-08 xác nhận bài đã gửi > F-004/AC-08: nhà cung cấp báo failed thì bài failed"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-08 xác nhận bài đã gửi > F-004/AC-08: nhà cung cấp báo partial thì bài chuyển trạng thái đó kèm published_at"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-08 xác nhận bài đã gửi > F-004/AC-08: nhà cung cấp báo published thì bài chuyển trạng thái đó kèm published_at"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-08 xác nhận bài đã gửi > F-004/AC-08: quá 24 giờ chưa có kết quả cuối thì send_unknown/confirm_timeout, không đăng lại"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-09 người ngoài và tài khoản lạ > F-004/AC-09: id tài khoản không phải UUID là NotFound"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-09 người ngoài và tài khoản lạ > F-004/AC-09: người ngoài workspace xếp lịch bị Forbidden, không ghi bài"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-09 người ngoài và tài khoản lạ > F-004/AC-09: người ngoài xem danh sách bài bị Forbidden"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-09 người ngoài và tài khoản lạ > F-004/AC-09: thành viên xem được danh sách bài của workspace mình"
+          ],
+          [
+            "tests/acceptance/F-004.acceptance.test.ts",
+            "F-004 Đăng bài ngay và hẹn giờ > F-004/AC-09 người ngoài và tài khoản lạ > F-004/AC-09: tài khoản của workspace khác là NotFound, không ghi bài"
+          ]
+        ]
+      },
       "author": "acceptance-author",
-      "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
-      "locked_at": "2026-11-24T06:35:51+00:00",
-      "head": "c6340cd877eedec1857d86b96ef0310834067225",
+      "session": "01a22665-9e49-71c0-b5f1-fd5d3f7ccc0c",
+      "locked_at": "2026-11-29T09:33:49+00:00",
+      "head": "d6d4ba220001479bbd2449187456d41985e7cac8",
       "existing": "D-037",
       "decisions_at_lock": [
         "D-001",
@@ -280,7 +854,9 @@
         "D-034",
         "D-035",
         "D-036",
-        "D-037"
+        "D-037",
+        "D-038",
+        "D-042"
       ]
     },
     {
@@ -307,10 +883,158 @@
       "counts": {
         "tests/acceptance/F-005.acceptance.test.ts": 36
       },
+      "testcases": {
+        "tests/acceptance/F-005.acceptance.test.ts": [
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-01: app chỉ khởi động khi db qua healthcheck pg_isready"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-01: container chạy migrate xong rồi mới exec next start"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-02: chạy lại migrator không áp lại migration nào, sổ và bảng giữ nguyên"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-02: mỗi migration có tệp .down.sql"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-03: tầng cuối có USER node (không root) trước CMD, chown dữ liệu trước USER, không sudo"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: APP_SECRET_KEY = \"\" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: APP_SECRET_KEY = \"AQEBAQEBAQEBAQEBAQEBAQ==\" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: APP_SECRET_KEY = \"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB\" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: APP_SECRET_KEY = \"khong-phai-base64!\" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: APP_SECRET_KEY = undefined bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: BETTER_AUTH_SECRET = \"    \" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: BETTER_AUTH_SECRET = \"\" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: BETTER_AUTH_SECRET = \"ngan\" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: BETTER_AUTH_SECRET = undefined bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: BETTER_AUTH_URL = \"\" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: BETTER_AUTH_URL = \"http://app.example.com\" bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: BETTER_AUTH_URL = undefined bị từ chối, in tên biến, thoát mã 1, không in giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: compose dừng ngay khi thiếu APP_SECRET_KEY"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: compose dừng ngay khi thiếu BETTER_AUTH_SECRET"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: compose dừng ngay khi thiếu BETTER_AUTH_URL"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: compose dừng ngay khi thiếu POSTGRES_PASSWORD"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: cấu hình đủ và đúng thì khởi động được"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-04: nhiều biến sai cùng lúc thì in tên MỌI biến sai, không lộ giá trị"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-05: .dockerignore loại .env*, .git và *.pem"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-05: AI và gửi tin thật mặc định tắt"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-05: không mật khẩu mặc định và không cờ tắt xác minh TLS trong cấu hình"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-06: CSDL lỗi thì 503 degraded, không lộ chi tiết lỗi"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-06: CSDL treo quá hạn thì 503 degraded, không treo theo"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-06: CSDL trả lời thì 200 ok"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-06: image có HEALTHCHECK gọi /api/health"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-07: mọi cổng publish trong compose chỉ ra 127.0.0.1, không publish 5432"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-07: npm start ngoài container bind loopback"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-08 sao lưu và khôi phục > F-005/AC-08: backup.sh đọc lại dump để kiểm, có băm và xoay vòng"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-08 sao lưu và khôi phục > F-005/AC-08: restore-drill.sh không chạy khi thiếu đối số và có bản ghi diễn tập trong tài liệu"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-08 sao lưu và khôi phục > F-005/AC-08: sao lưu thất bại thoát khác 0 và để lại dấu vết FAILED"
+          ],
+          [
+            "tests/acceptance/F-005.acceptance.test.ts",
+            "F-005 Triển khai tự host > F-005/AC-08 sao lưu và khôi phục > F-005/AC-08: thiếu DATABASE_URL thì backup.sh thoát khác 0"
+          ]
+        ]
+      },
       "author": "acceptance-author",
-      "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
-      "locked_at": "2026-11-24T06:36:52+00:00",
-      "head": "c6340cd877eedec1857d86b96ef0310834067225",
+      "session": "01a22665-9e49-71c0-b5f1-fd5d3f7ccc0c",
+      "locked_at": "2026-11-29T09:34:43+00:00",
+      "head": "d6d4ba220001479bbd2449187456d41985e7cac8",
       "existing": "D-037",
       "decisions_at_lock": [
         "D-001",
@@ -349,7 +1073,9 @@
         "D-034",
         "D-035",
         "D-036",
-        "D-037"
+        "D-037",
+        "D-038",
+        "D-042"
       ]
     }
   ],
@@ -403,6 +1129,402 @@
       "reviewer": null,
       "why": null,
       "previous": null
+    },
+    {
+      "event": "amend",
+      "lock": "A-001",
+      "at": "2026-11-29T09:30:43+00:00",
+      "by": "review_pr41",
+      "decision": "D-042",
+      "reviewer": "review_pr41",
+      "why": "Bổ sung danh tính testcase theo JUnit và rà độc lập, giữ nội dung spec và test.",
+      "previous": {
+        "id": "A-001",
+        "spec": "docs/specs/F-001-workspace-auth.md",
+        "scenarios": [
+          "F-001/AC-01",
+          "F-001/AC-02",
+          "F-001/AC-03",
+          "F-001/AC-04",
+          "F-001/AC-05",
+          "F-001/AC-06",
+          "F-001/AC-07",
+          "F-001/AC-08",
+          "F-001/AC-09"
+        ],
+        "paths": [
+          "tests/acceptance"
+        ],
+        "files": {
+          "tests/acceptance/F-001.acceptance.test.ts": "d750e17f46fe37474d00f1ac67b45a0f973519e6dc3c6c87a462f8d810b130ab"
+        },
+        "cmd_sha256": "146c2d082844bf82927fcba777b350603c91ec7bb39999a072ef40ad98636320",
+        "cases": 34,
+        "counts": {
+          "tests/acceptance/F-001.acceptance.test.ts": 34
+        },
+        "author": "acceptance-author",
+        "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
+        "locked_at": "2026-11-24T06:30:57+00:00",
+        "head": "c6340cd877eedec1857d86b96ef0310834067225",
+        "existing": "D-037",
+        "decisions_at_lock": [
+          "D-001",
+          "D-002",
+          "D-003",
+          "D-004",
+          "D-005",
+          "D-006",
+          "D-007",
+          "D-008",
+          "D-009",
+          "D-010",
+          "D-011",
+          "D-012",
+          "D-013",
+          "D-014",
+          "D-015",
+          "D-016",
+          "D-017",
+          "D-018",
+          "D-019",
+          "D-020",
+          "D-021",
+          "D-022",
+          "D-023",
+          "D-024",
+          "D-025",
+          "D-026",
+          "D-027",
+          "D-028",
+          "D-029",
+          "D-030",
+          "D-031",
+          "D-032",
+          "D-033",
+          "D-034",
+          "D-035",
+          "D-036",
+          "D-037"
+        ]
+      }
+    },
+    {
+      "event": "amend",
+      "lock": "A-002",
+      "at": "2026-11-29T09:31:54+00:00",
+      "by": "review_pr41",
+      "decision": "D-042",
+      "reviewer": "review_pr41",
+      "why": "Bổ sung danh tính testcase theo JUnit và rà độc lập, giữ nội dung spec và test.",
+      "previous": {
+        "id": "A-002",
+        "spec": "docs/specs/F-002-provider-accounts.md",
+        "scenarios": [
+          "F-002/AC-01",
+          "F-002/AC-02",
+          "F-002/AC-03",
+          "F-002/AC-04",
+          "F-002/AC-05",
+          "F-002/AC-06",
+          "F-002/AC-07",
+          "F-002/AC-08",
+          "F-002/AC-09",
+          "F-002/AC-10"
+        ],
+        "paths": [
+          "tests/acceptance"
+        ],
+        "files": {
+          "tests/acceptance/F-002.acceptance.test.ts": "8ecfd8a206baf82af6101f5054f9439b803fe51ba546dd816ff2ff0f66283514"
+        },
+        "cmd_sha256": "146c2d082844bf82927fcba777b350603c91ec7bb39999a072ef40ad98636320",
+        "cases": 27,
+        "counts": {
+          "tests/acceptance/F-002.acceptance.test.ts": 27
+        },
+        "author": "acceptance-author",
+        "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
+        "locked_at": "2026-11-24T06:32:39+00:00",
+        "head": "c6340cd877eedec1857d86b96ef0310834067225",
+        "existing": "D-037",
+        "decisions_at_lock": [
+          "D-001",
+          "D-002",
+          "D-003",
+          "D-004",
+          "D-005",
+          "D-006",
+          "D-007",
+          "D-008",
+          "D-009",
+          "D-010",
+          "D-011",
+          "D-012",
+          "D-013",
+          "D-014",
+          "D-015",
+          "D-016",
+          "D-017",
+          "D-018",
+          "D-019",
+          "D-020",
+          "D-021",
+          "D-022",
+          "D-023",
+          "D-024",
+          "D-025",
+          "D-026",
+          "D-027",
+          "D-028",
+          "D-029",
+          "D-030",
+          "D-031",
+          "D-032",
+          "D-033",
+          "D-034",
+          "D-035",
+          "D-036",
+          "D-037"
+        ]
+      }
+    },
+    {
+      "event": "amend",
+      "lock": "A-003",
+      "at": "2026-11-29T09:32:53+00:00",
+      "by": "review_pr41",
+      "decision": "D-042",
+      "reviewer": "review_pr41",
+      "why": "Bổ sung danh tính testcase theo JUnit và rà độc lập, giữ nội dung spec và test.",
+      "previous": {
+        "id": "A-003",
+        "spec": "docs/specs/F-003-unified-inbox.md",
+        "scenarios": [
+          "F-003/AC-01",
+          "F-003/AC-02",
+          "F-003/AC-03",
+          "F-003/AC-04",
+          "F-003/AC-05",
+          "F-003/AC-06",
+          "F-003/AC-07",
+          "F-003/AC-08",
+          "F-003/AC-09",
+          "F-003/AC-10"
+        ],
+        "paths": [
+          "tests/acceptance"
+        ],
+        "files": {
+          "tests/acceptance/F-003.acceptance.test.ts": "3d2ea473dceeac9fa53af3ee53db078cfe32be532ae5cd481239ef2abff80233"
+        },
+        "cmd_sha256": "146c2d082844bf82927fcba777b350603c91ec7bb39999a072ef40ad98636320",
+        "cases": 29,
+        "counts": {
+          "tests/acceptance/F-003.acceptance.test.ts": 29
+        },
+        "author": "acceptance-author",
+        "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
+        "locked_at": "2026-11-24T06:34:21+00:00",
+        "head": "c6340cd877eedec1857d86b96ef0310834067225",
+        "existing": "D-037",
+        "decisions_at_lock": [
+          "D-001",
+          "D-002",
+          "D-003",
+          "D-004",
+          "D-005",
+          "D-006",
+          "D-007",
+          "D-008",
+          "D-009",
+          "D-010",
+          "D-011",
+          "D-012",
+          "D-013",
+          "D-014",
+          "D-015",
+          "D-016",
+          "D-017",
+          "D-018",
+          "D-019",
+          "D-020",
+          "D-021",
+          "D-022",
+          "D-023",
+          "D-024",
+          "D-025",
+          "D-026",
+          "D-027",
+          "D-028",
+          "D-029",
+          "D-030",
+          "D-031",
+          "D-032",
+          "D-033",
+          "D-034",
+          "D-035",
+          "D-036",
+          "D-037"
+        ]
+      }
+    },
+    {
+      "event": "amend",
+      "lock": "A-004",
+      "at": "2026-11-29T09:33:49+00:00",
+      "by": "review_pr41",
+      "decision": "D-042",
+      "reviewer": "review_pr41",
+      "why": "Bổ sung danh tính testcase theo JUnit và rà độc lập, giữ nội dung spec và test.",
+      "previous": {
+        "id": "A-004",
+        "spec": "docs/specs/F-004-publish-posts.md",
+        "scenarios": [
+          "F-004/AC-01",
+          "F-004/AC-02",
+          "F-004/AC-03",
+          "F-004/AC-04",
+          "F-004/AC-05",
+          "F-004/AC-06",
+          "F-004/AC-07",
+          "F-004/AC-08",
+          "F-004/AC-09"
+        ],
+        "paths": [
+          "tests/acceptance"
+        ],
+        "files": {
+          "tests/acceptance/F-004.acceptance.test.ts": "8d147bbabd83028a5d49acd300340554476b1eacbb5a0b1ced10400fe2b26e45"
+        },
+        "cmd_sha256": "146c2d082844bf82927fcba777b350603c91ec7bb39999a072ef40ad98636320",
+        "cases": 48,
+        "counts": {
+          "tests/acceptance/F-004.acceptance.test.ts": 48
+        },
+        "author": "acceptance-author",
+        "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
+        "locked_at": "2026-11-24T06:35:51+00:00",
+        "head": "c6340cd877eedec1857d86b96ef0310834067225",
+        "existing": "D-037",
+        "decisions_at_lock": [
+          "D-001",
+          "D-002",
+          "D-003",
+          "D-004",
+          "D-005",
+          "D-006",
+          "D-007",
+          "D-008",
+          "D-009",
+          "D-010",
+          "D-011",
+          "D-012",
+          "D-013",
+          "D-014",
+          "D-015",
+          "D-016",
+          "D-017",
+          "D-018",
+          "D-019",
+          "D-020",
+          "D-021",
+          "D-022",
+          "D-023",
+          "D-024",
+          "D-025",
+          "D-026",
+          "D-027",
+          "D-028",
+          "D-029",
+          "D-030",
+          "D-031",
+          "D-032",
+          "D-033",
+          "D-034",
+          "D-035",
+          "D-036",
+          "D-037"
+        ]
+      }
+    },
+    {
+      "event": "amend",
+      "lock": "A-005",
+      "at": "2026-11-29T09:34:43+00:00",
+      "by": "review_pr41",
+      "decision": "D-042",
+      "reviewer": "review_pr41",
+      "why": "Bổ sung danh tính testcase theo JUnit và rà độc lập, giữ nội dung spec và test.",
+      "previous": {
+        "id": "A-005",
+        "spec": "docs/specs/F-005-self-host-deploy.md",
+        "scenarios": [
+          "F-005/AC-01",
+          "F-005/AC-02",
+          "F-005/AC-03",
+          "F-005/AC-04",
+          "F-005/AC-05",
+          "F-005/AC-06",
+          "F-005/AC-07",
+          "F-005/AC-08"
+        ],
+        "paths": [
+          "tests/acceptance"
+        ],
+        "files": {
+          "tests/acceptance/F-005.acceptance.test.ts": "8bf418cc4515ebdcaf7a92a28bdb86bc405049061482af00e2e972075e8932dc"
+        },
+        "cmd_sha256": "146c2d082844bf82927fcba777b350603c91ec7bb39999a072ef40ad98636320",
+        "cases": 36,
+        "counts": {
+          "tests/acceptance/F-005.acceptance.test.ts": 36
+        },
+        "author": "acceptance-author",
+        "session": "5a9b8a59-2f1f-5599-b624-75354bea5afb",
+        "locked_at": "2026-11-24T06:36:52+00:00",
+        "head": "c6340cd877eedec1857d86b96ef0310834067225",
+        "existing": "D-037",
+        "decisions_at_lock": [
+          "D-001",
+          "D-002",
+          "D-003",
+          "D-004",
+          "D-005",
+          "D-006",
+          "D-007",
+          "D-008",
+          "D-009",
+          "D-010",
+          "D-011",
+          "D-012",
+          "D-013",
+          "D-014",
+          "D-015",
+          "D-016",
+          "D-017",
+          "D-018",
+          "D-019",
+          "D-020",
+          "D-021",
+          "D-022",
+          "D-023",
+          "D-024",
+          "D-025",
+          "D-026",
+          "D-027",
+          "D-028",
+          "D-029",
+          "D-030",
+          "D-031",
+          "D-032",
+          "D-033",
+          "D-034",
+          "D-035",
+          "D-036",
+          "D-037"
+        ]
+      }
     }
   ]
 }

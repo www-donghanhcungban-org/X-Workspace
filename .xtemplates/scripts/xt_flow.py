@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import datetime
 import math
 import re
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
@@ -16,12 +17,13 @@ if __name__ == "__main__":
     if script_dir not in sys.path:
         sys.path.insert(0, script_dir)
 
+import xt
+import xt_release_binding
+
 Doc = dict[str, Any]
 
 
 def elapsed(start: Any, end: Any) -> float | None:
-    import xt
-
     a, b = xt._deploy_utc(start), xt._deploy_utc(end)
     return (b - a).total_seconds() if a is not None and b is not None and b >= a else None
 
@@ -69,8 +71,6 @@ def stage_times(history: list[Doc], deployments: list[Doc]) -> list[Doc]:
 
 def pr_lanes(path: Path | None) -> Doc | None:
     """Đọc export REST pull requests, phân làn theo nhãn trên bản export. Không gọi GitHub."""
-    import xt
-
     if path is None:
         return None
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -98,8 +98,6 @@ def pr_lanes(path: Path | None) -> Doc | None:
 
 
 def optimization(base: Path, head: str | None) -> Doc:
-    import xt
-
     cfg: Doc = {}
     blob = None
     problem = None
@@ -129,8 +127,6 @@ def optimization(base: Path, head: str | None) -> Doc:
 
 
 def _completed_step(base: Path, env_states: Doc) -> tuple[str, str, str]:
-    import xt
-
     targets = [name for name in xt._deploy_env_names(base) if name in ("prod", "production")]
     if not targets:
         return (
@@ -214,40 +210,7 @@ def next_action(base: Path, stage: Doc | None, facts: Doc, opt: Doc, env_states:
 
 
 def release_rows(doc: Any) -> dict[str, Doc]:
-    """Kiểm schema, đủ các hàng nền và kết luận từ cùng một snapshot. Caller đối chiếu ứng viên riêng."""
-    if (
-        not isinstance(doc, dict)
-        or doc.get("schema") != xt.RELEASE_SCHEMA
-        or not isinstance(doc.get("rows"), list)
-        or xt._deploy_utc(doc.get("at")) is None
-    ):
-        raise ValueError("--release cần báo cáo đầy đủ từ release-check --json")
-    rows = doc["rows"]
-    if not all(
-        isinstance(r, dict)
-        and isinstance(r.get("id"), str)
-        and r.get("level") in ("BLOCKER", "SHOULD")
-        and (r.get("result") in ("PASS", "FAIL", "N/A") or (r.get("result"), r.get("level")) == ("WARN", "SHOULD"))
-        for r in rows
-    ):
-        raise ValueError("Hàng nghiệm thu không hợp lệ")
-    by_id = {r["id"]: r for r in rows}
-    if len(by_id) != len(rows) or not set(xt.RELEASE_ROWS).issubset(by_id):
-        raise ValueError("Thiếu hoặc trùng hàng trong báo cáo nghiệm thu")
-    fails = [r["id"] for r in rows if r.get("level") == "BLOCKER" and r["result"] == "FAIL"]
-    waived = doc.get("waived", {})
-    waivable = {
-        key for key, _ in xt.RELEASE_RUN_KEYS if by_id[key]["result"] == "N/A" and by_id[key]["level"] == "BLOCKER"
-    }
-    if not isinstance(waived, dict) or not set(waived) <= waivable:
-        raise ValueError("Danh sách miễn không hợp lệ")
-    human = [r["id"] for r in rows if r.get("level") == "BLOCKER" and r["result"] == "N/A" and r["id"] not in waived]
-    verdict = "NO-GO" if fails else "GO (chờ người)" if human else "GO"
-    if (doc.get("fails"), doc.get("human"), doc.get("verdict")) != (fails, human, verdict) or doc.get("go") is not (
-        not fails
-    ):
-        raise ValueError("Kết luận của báo cáo không khớp các hàng nghiệm thu")
-    return by_id
+    return xt_release_binding.release_rows(xt, doc)
 
 
 def bound_release(base: Path, path: str | None) -> Doc | None:
@@ -257,33 +220,148 @@ def bound_release(base: Path, path: str | None) -> Doc | None:
 
 
 def bind_release_document(base: Path, doc: Any) -> Doc:
-    """Đối chiếu đúng snapshot caller đã đọc với checkout và nguồn bằng chứng cục bộ."""
-    by_id = release_rows(doc)
-    artifact_row, artifacts = xt._release_artifacts(base)
-    tree, head, readable = xt._release_tree(base)
-    subject, why = xt._release_subject(
-        base, artifacts, head, tree_readable=readable, tree_clean=tree["result"] == "PASS"
+    return xt_release_binding.bind_release_document(xt, base, doc)
+
+
+ESCAPE_WINDOW_DAYS = 14  # cửa sổ quan sát lỗi lọt sau merge (SPEC-slice-ledger §2.4)
+
+
+def _slice_event(line: str) -> Doc | None:
+    try:
+        ev = json.loads(line)
+    except ValueError:
+        return None
+    ok = (
+        isinstance(ev, dict)
+        and ev.get("schema") == 1
+        and ev.get("kind") in xt.SLICE_KINDS
+        and all(isinstance(ev.get(k), str) for k in ("slice", "ref"))
+        and isinstance(ev.get("data"), dict)
+        and xt._deploy_utc(ev.get("at")) is not None
     )
-    if (
-        not readable
-        or why
-        or not head
-        or doc.get("head") != head
-        or doc.get("subject") != subject
-        or doc.get("artifacts") != artifacts
-    ):
-        raise ValueError("Snapshot release không khớp HEAD, cây mã hoặc artifact hiện tại; chạy lại release-check")
-    if doc.get("waived", {}) != xt._human_na_waivers(base, doc["rows"], subject):
-        raise ValueError("Miễn N/A không khớp chữ ký §5 của người trên ứng viên")
-    # Các nguồn này có thể thay đổi dù cùng commit (sổ vòng không theo git hoặc sổ giai đoạn được miễn vân tay).
-    local_rows = [tree, xt._release_stage(base), xt._release_verify(base), *xt._release_deploy(base, subject)]
-    if artifact_row is not None:
-        local_rows.append(artifact_row)
-    for now in local_rows:
-        prior = by_id.get(now["id"], {})
-        if (prior.get("result"), prior.get("level")) != (now["result"], now["level"]):
-            raise ValueError(f"Hàng {now['id']} đã đổi sau khi ghi báo cáo; chạy lại release-check")
-    return {key: doc[key] for key in ("head", "fails", "human", "verdict")}
+    return ev if ok else None
+
+
+def read_slices(base: Path) -> tuple[list[Doc], int]:
+    """(sự kiện hợp lệ của mọi sổ lát, số dòng hỏng). Dòng hỏng bị bỏ, không làm hỏng số khác."""
+    events: list[Doc] = []
+    invalid = 0
+    folder = xt.state_dir(base) / xt.SLICES_SUBDIR
+    for path in sorted(folder.glob("*.jsonl")) if folder.is_dir() else []:
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, ValueError):
+            invalid += 1
+            continue
+        for line in filter(str.strip, lines):
+            ev = _slice_event(line)
+            events += [ev] if ev else []
+            invalid += ev is None
+    return events, invalid
+
+
+def _amount(value: Any) -> TypeGuard[float]:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
+
+
+def _cost_usd(data: Doc) -> float | None:
+    """`usd` khai thẳng, hoặc token quy đổi bằng giá có nguồn và ngày; thiếu một phần → None (không đoán giá)."""
+    if _amount(data.get("usd")):
+        return float(data["usd"])
+    price, tokens = data.get("price"), data.get("tokens")
+    if not (isinstance(price, dict) and isinstance(tokens, dict) and price.get("source") and price.get("as_of")):
+        return None
+    total = 0.0
+    for k in ("in", "out"):
+        n, p = tokens.get(k), price.get(f"usd_per_mtok_{k}")
+        if not (_amount(n) and _amount(p)):
+            return None
+        total += float(n) * float(p)
+    return total / 1_000_000
+
+
+def cost_per_slice(events: list[Doc]) -> tuple[Doc | None, str]:
+    """{lát: USD}; mỗi `cost_id` (ref) tính một lần. Không có sự kiện → `no_source`; một khoản không quy đổi → `unpriced`."""
+    costs: dict[str, Doc] = {}
+    for ev in events:
+        if ev["kind"] == "cost":
+            costs.setdefault(ev["ref"], ev)
+    if not costs:
+        return None, "no_source"
+    total: dict[str, float] = {}
+    for ev in costs.values():
+        usd = _cost_usd(ev["data"])
+        if usd is None:
+            return None, "unpriced"
+        total[ev["slice"]] = total.get(ev["slice"], 0.0) + usd
+    return {k: round(v, 6) for k, v in sorted(total.items())}, ""
+
+
+def conflicted_rate(events: list[Doc]) -> tuple[float | None, str]:
+    """Tỷ lệ PR từng thấy `mergeable: CONFLICTING` trên số PR có sự kiện `pr`."""
+    prs: dict[str, bool] = {}
+    for ev in events:
+        if ev["kind"] == "pr":
+            prs[ev["ref"]] = prs.get(ev["ref"], False) or ev["data"].get("mergeable") == "CONFLICTING"
+    if not prs:
+        return None, "no_events"
+    return round(sum(prs.values()) / len(prs), 4), ""
+
+
+def escaped(events: list[Doc], now: Any) -> tuple[Doc | None, str]:
+    """Sự cố trỏ PR đã merge, trong cửa sổ 14 ngày, chỉ tính PR đã đóng cửa sổ; còn PR mở cửa sổ → kèm `window_open`."""
+    merged: dict[str, Any] = {}
+    for ev in events:
+        if ev["kind"] == "merged":
+            merged.setdefault(ev["ref"], xt._deploy_utc(ev["at"]))
+    if not merged:
+        return None, "no_events"
+    window = datetime.timedelta(days=ESCAPE_WINDOW_DAYS)
+    closed = {pr for pr, at in merged.items() if at + window <= now}
+    if not closed:
+        return None, "window_open"
+    severity: dict[str, int] = {}
+    for ev in events:
+        pr, at = ev["data"].get("introduced_by"), xt._deploy_utc(ev["at"])
+        if (
+            ev["kind"] == "incident"
+            and isinstance(pr, str)
+            and pr in closed
+            and merged[pr] <= at <= merged[pr] + window
+        ):
+            key = str(ev["data"].get("severity") or "unknown")
+            severity[key] = severity.get(key, 0) + 1
+    doc = {"closed_prs": len(closed), "open_prs": len(merged) - len(closed), "by_severity": severity}
+    return doc, "window_open" if len(closed) < len(merged) else ""
+
+
+def lead_time_hours(events: list[Doc]) -> tuple[Doc | None, str]:
+    """{lát: giờ} từ `requirement` đầu tiên tới `deployed` production đầu tiên — theo đồng hồ, không cộng việc song song."""
+    first: dict[tuple[str, str], Any] = {}
+    for ev in events:
+        kind = f"deployed:{ev['ref']}" if ev["kind"] == "deployed" and ev["ref"] != "production" else ev["kind"]
+        at, key = xt._deploy_utc(ev["at"]), (ev["slice"], kind)
+        first[key] = at if key not in first or at < first[key] else first[key]
+    hours = {
+        s: round((at - first[(s, "requirement")]).total_seconds() / 3600, 3)
+        for (s, kind), at in sorted(first.items())
+        if kind == "deployed" and (s, "requirement") in first
+    }
+    return (hours, "") if hours else (None, "no_events")
+
+
+def slice_metrics(base: Path, as_of: str) -> tuple[Doc, Doc]:
+    """(số đo đọc từ sổ lát, mã lý do cho số `null` và số dòng hỏng) — SPEC-slice-ledger."""
+    events, invalid = read_slices(base)
+    now = xt._deploy_utc(as_of)
+    found = {
+        "cost_usd_per_slice": cost_per_slice(events),
+        "ever_conflicted_pr_rate": conflicted_rate(events),
+        "escaped_after_merge": escaped(events, now),
+        "lead_time_hours": lead_time_hours(events),
+    }
+    reasons = {k: why for k, (_, why) in found.items() if why}
+    return {k: v for k, (v, _) in found.items()}, {"invalid_lines": invalid, "null_or_partial": reasons}
 
 
 def report(base: Path, args: argparse.Namespace) -> Doc:
@@ -310,6 +388,7 @@ def report(base: Path, args: argparse.Namespace) -> Doc:
     if isinstance(cost, bool) or not isinstance(cost, (float, int)) or not 0 <= cost <= sys.float_info.max:
         cost = None
     as_of = xt.now_iso()
+    ledger, ledger_cov = slice_metrics(base, as_of)
     waiting = {
         key: elapsed(item.get("at"), as_of) if isinstance(item, dict) else None
         for key, item in xt._deferred(state or {}).items()
@@ -338,19 +417,18 @@ def report(base: Path, args: argparse.Namespace) -> Doc:
             ],
             "pending_human_seconds_by_task": waiting if state is not None else None,
             "reported_ci_episode_cost_usd": cost,
-            "cost_usd_per_slice": None,
             "deploy_by_env": stats,
             "pr_open_to_merge": pr_lanes(args.merged_prs),
-            "ever_conflicted_pr_rate": None,
-            "escaped_after_merge": None,
+            **ledger,
             "optimization": opt,
         },
         "coverage": {
             "loop": f".autopilot/runs.jsonl: {samples} lượt Gate hợp lệ còn giữ trên checkout",
             "deploy": f"{xt.DEPLOY_LEDGER}: {len(log['events'])} receipt còn giữ",
             "approval": "Khoảng từ submit tới quyết định tính theo timestamp có UTC của từng lần trình.",
-            "cost": "episode.cost_usd chỉ phản ánh phần chi phí sửa CI được khai; chưa có sổ chi phí worker theo lát.",
-            "integration": "Lead time lấy từ các PR trong --merged-prs. Chưa có lịch sử xung đột và truy nguyên lỗi sau merge.",
+            "cost": "episode.cost_usd chỉ phản ánh phần chi phí sửa CI được khai; chi phí theo lát đọc từ sổ lát.",
+            "integration": "Lead time của PR lấy từ --merged-prs; xung đột, lỗi lọt và lead time lát đọc từ sổ lát.",
+            "slices": ledger_cov,
             "human": "Thời gian chờ theo từng việc defer → resolve. Việc cũ thiếu timestamp có giá trị null; các việc có thể chờ đồng thời.",
         },
     }

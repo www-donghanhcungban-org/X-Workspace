@@ -37,6 +37,53 @@ describe("công cụ quy trình thuộc dự án", () => {
     expect(label).toMatch(/^xw-/);
   });
 
+  it("công cụ nghiệm thu nhận AC của spec và mã tương ứng trong bài kiểm", () => {
+    const script = [
+      "import sys, pathlib",
+      "sys.path.insert(0, '.xtemplates/scripts')",
+      "import xt, xt_acceptance as a",
+      "base = pathlib.Path.cwd().resolve()",
+      "spec = next(base.glob('docs/specs/F-001*.md'))",
+      "ids = a._scenarios(xt, base, str(spec.relative_to(base)))",
+      "cases = set(a.SCENARIO.findall((base / 'tests/acceptance/F-001.acceptance.test.ts').read_text()))",
+      "assert 'F-001/AC-01' in ids and 'F-001/AC-01' in cases",
+    ].join("\n");
+    expect(() =>
+      execFileSync("python3", ["-c", script], { encoding: "utf-8" }),
+    ).not.toThrow();
+  });
+
+  it("báo cáo phát hành chỉ khớp khi snapshot còn đúng ứng viên", () => {
+    const script = `
+import json, pathlib, sys, tempfile
+from types import SimpleNamespace
+sys.path.insert(0, '.xtemplates/scripts')
+import xt_release_ops as ops
+subject = {'head': 'abc', 'content': 'content', 'digest': 'digest'}
+rows = [{'id': key, 'level': 'BLOCKER', 'result': 'PASS'} for key in ('tree', 'stage', 'verify', 'deploy')]
+core = SimpleNamespace(
+    RELEASE_SCHEMAS={'test'}, RELEASE_ROWS=[r['id'] for r in rows], RELEASE_RUN_KEYS=[],
+    _deploy_utc=lambda _: 1, _release_artifacts=lambda _: (None, {}),
+    _release_tree=lambda _: (rows[0], 'abc', True),
+    _release_subject=lambda *args, **kwargs: (subject, None),
+    _human_na_waivers=lambda *args: {}, _release_stage=lambda _: rows[1],
+    _release_verify=lambda _: rows[2], _release_deploy=lambda *args: [rows[3]],
+)
+doc = {'schema': 'test', 'at': 'now', 'rows': rows, 'fails': [], 'human': [], 'verdict': 'GO',
+       'go': True, 'head': 'abc', 'subject': subject, 'artifacts': {}, 'promotion': {'state': 'approved'}}
+with tempfile.TemporaryDirectory() as folder:
+    path = pathlib.Path(folder) / 'report.json'
+    path.write_text(json.dumps(doc))
+    assert ops.release_report(pathlib.Path.cwd(), str(path), subject, core)
+    doc['head'] = 'old'
+    path.write_text(json.dumps(doc))
+    assert not ops.release_report(pathlib.Path.cwd(), str(path), subject, core)
+`;
+    expect(() =>
+      execFileSync("python3", ["-c", script], { encoding: "utf-8" }),
+    ).not.toThrow();
+  });
+
   it("README của công cụ nói rõ thuộc dự án và vì sao giữ đường dẫn", () => {
     const readme = readFileSync(".xtemplates/README.md", "utf-8");
     expect(readme).toMatch(/thuộc dự án X-Workspace/);
@@ -88,6 +135,17 @@ describe("công cụ quy trình thuộc dự án", () => {
         hookCommands.some((c) => c.endsWith(`/.claude/hooks/${hook}"`)),
         hook,
       ).toBe(true);
+  });
+
+  it("hook lệnh nhúng trong skill yêu cầu phiên bản Claude Code hỗ trợ sự kiện", () => {
+    expect(
+      settings.hooks.PreSkillShellCommand?.flatMap((g) =>
+        g.hooks.map((h) => h.command),
+      ),
+    ).toContain('bash "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-bash-guard.sh"');
+    expect(readFileSync("xt.yaml", "utf-8")).toMatch(
+      /^claude_min_version:\s*["']2\.1\.332["']/m,
+    );
   });
 
   it("AGENTS.md mô tả X-Workspace và công cụ thuộc dự án, không còn chỗ để trống (XC-DOCAI-001)", () => {

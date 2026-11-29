@@ -268,6 +268,13 @@
 - Lý do (tiêu chí chất lượng cuối): URL do người vận hành đặt, không phải người dùng cuối; chặn mạng riêng làm hỏng triển khai tự host qua proxy nội bộ (mặc định tự host, AGENTS §5). Đã chặn 169.254/16 và IPv6 tương đương (đường lấy khoá đám mây); redirect:error chặn bật hơi sang nội bộ
 - Đường lùi: Đổi it.fails thành it và thêm kiểm loopback/riêng ở src/config/env.ts
 
+### D-042 · 2026-11-29T09:28:08+00:00 · Bổ sung danh tính testcase cho các khóa nghiệm thu A-001 A-002 A-003 A-004 A-005 sau nâng công cụ?
+
+- Phương án: (1) Amend từng khóa bằng báo cáo mới và reviewer độc lập · (2) Giữ khóa cũ và hoãn cổng phát hành
+- Chọn: Amend từng khóa bằng báo cáo mới và reviewer độc lập
+- Lý do (tiêu chí chất lượng cuối): Reviewer độc lập đối chiếu năm spec và tệp test với ledger, chạy 174 ca phủ 46 AC; amend chạy lại bộ nghiệm thu và lưu danh tính, không nới cổng.
+- Đường lùi: Khôi phục ledger qua revert PR; cổng phát hành trở lại chặn khóa cũ.
+
 ### D-039 · 2026-11-29T11:05:59+00:00 · Hợp nhất yêu cầu bộ công cụ marketing 20 module (FB/IG/Threads/LinkedIn) vào X-Workspace thế nào?
 
 - Phương án: (1) A: làm cả 20 module như bảng gốc, kể cả cào profile cá nhân, theo dõi một người, dựng lại profile, nhiều tài khoản bình luận theo kịch bản, tự like, ghép mặt · (2) B: chỉ làm phần trên tài khoản/Trang của chính mình qua API chính thức (bình luận + gợi ý AI + duyệt, đăng bài, gom thảo luận, tìm bài nổi bật), mở rộng F-003/F-004/xw-4; không làm phần theo dõi cá nhân, mạo danh, tương tác giả, deepfake · (3) C: tách thành sản phẩm riêng ngoài X-Workspace
@@ -281,3 +288,10 @@
 - Chọn: B: nhận FB-3/FB-4 qua bản tải dữ liệu của tài khoản đã ủy quyền, FB-6 là quy trình người thật; FB-2 và IG-5 làm ngoài X-Workspace; group Facebook, profile cá nhân, sửa hồ sơ IG/Threads bằng máy, vượt CAPTCHA vẫn không làm; thêm lát 8-10 vào kế hoạch mk
 - Lý do (tiêu chí chất lượng cuối): (1) đúng và an toàn: tài liệu chi tiết đã thêm ủy quyền, cấm danh tính giả, bỏ tự like, cần đồng ý cho ghép mặt; phần còn lại cần tự động hoá trình duyệt trái điều khoản Meta, rủi ro khoá tài khoản công ty. (3) đơn giản: FB-2 và IG-5 không dùng hạ tầng X-Workspace. Chi tiết: docs/research/2026-11-29-social-marketing-toolkit.md §5
 - Đường lùi: Lát 8-10 là mở rộng thêm, bỏ được từng lát; chưa có mã nào thay đổi
+
+### D-043 · 2026-11-29T15:37:44+00:00 · Gộp bản cập nhật khung 3.37.0 (.xtemplates-new): overwrite toàn bộ hay gộp có chọn lọc?
+
+- Phương án: (1) A: ghi đè AGENTS.md/CLAUDE.md/xt.yaml bằng bản .xtemplates-new (mất mọi nội dung riêng của dự án) · (2) B: thay nguyên văn agent/skill không có nội dung riêng (framework sở hữu), gộp tay các dòng luật chung vào AGENTS.md/CLAUDE.md/xt.yaml giữ nguyên §1/§9 và giá trị lệnh thật của dự án
+- Chọn: B: thay nguyên văn agent/skill không có nội dung riêng (framework sở hữu), gộp tay các dòng luật chung vào AGENTS.md/CLAUDE.md/xt.yaml giữ nguyên §1/§9 và giá trị lệnh thật của dự án
+- Lý do (tiêu chí chất lượng cuối): ADR-0003: công cụ quy trình thuộc dự án, sửa qua PR như mã; AGENTS.md/CLAUDE.md/xt.yaml có phần dự án tự điền ([ĐIỀN] của mẫu) không được framework ghi đè, còn agent/skill không có phần dự án riêng nên lấy nguyên bản mới an toàn
+- Đường lùi: git diff HEAD~1 -- AGENTS.md CLAUDE.md xt.yaml .claude/agents .claude/skills | git apply -R
