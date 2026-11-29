@@ -47,6 +47,8 @@ const QUERY_SECRET =
 const EMAIL =
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 const PHONE_VN = /(?<![\w.])(?:\+84|0)(?:[\s.-]?\d){9,10}(?!\d)/g;
+// Chỉ giữ UUID nguyên vẹn trong trường định danh; chuỗi tự do vẫn được lọc PII.
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_DEPTH = 8;
 const CORE = new Set([
   "timestamp",
@@ -59,26 +61,30 @@ const CORE = new Set([
 ]);
 
 /** Escape ký tự điều khiển thành dạng nhìn thấy được; giữ nguyên Unicode hợp lệ. */
-function escapeString(s: string): string {
-  return s
+function escapeString(s: string, preserveUuid = false): string {
+  const redacted = s
     .replace(CONNECTION_PASSWORD, `$1${REDACTED}$2`)
     .replace(QUERY_SECRET, `$1${REDACTED}`)
-    .replace(EMAIL, "[EMAIL]")
-    .replace(PHONE_VN, "[PHONE]")
-    .replace(/[\u0000-\u001f\u007f]/g, (c) => {
-      if (c === "\n") return "\\n";
-      if (c === "\r") return "\\r";
-      if (c === "\t") return "\\t";
-      return `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
-    });
+    .replace(EMAIL, "[EMAIL]");
+  return (
+    preserveUuid && UUID.test(redacted)
+      ? redacted
+      : redacted.replace(PHONE_VN, "[PHONE]")
+  ).replace(/[\u0000-\u001f\u007f]/g, (c) => {
+    if (c === "\n") return "\\n";
+    if (c === "\r") return "\\r";
+    if (c === "\t") return "\\t";
+    return `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
+  });
 }
 
 function sanitize(
   value: unknown,
   depth: number,
   seen: WeakSet<object>,
+  key = "",
 ): unknown {
-  if (typeof value === "string") return escapeString(value);
+  if (typeof value === "string") return escapeString(value, /_id$/i.test(key));
   if (value === null || typeof value !== "object") {
     return typeof value === "bigint" ? value.toString() : value;
   }
@@ -95,7 +101,7 @@ function sanitize(
       out[escapeString(k)] =
         SENSITIVE_KEY.test(k) && !COUNT_KEY.test(k)
           ? REDACTED
-          : sanitize(v, depth + 1, seen);
+          : sanitize(v, depth + 1, seen, k);
     }
     return out;
   } finally {
