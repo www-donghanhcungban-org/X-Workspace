@@ -18,6 +18,7 @@ if __name__ == "__main__":
         sys.path.insert(0, script_dir)
 
 import xt
+import xt_release_binding
 
 Doc = dict[str, Any]
 
@@ -209,40 +210,7 @@ def next_action(base: Path, stage: Doc | None, facts: Doc, opt: Doc, env_states:
 
 
 def release_rows(doc: Any) -> dict[str, Doc]:
-    """Kiểm schema, đủ các hàng nền và kết luận từ cùng một snapshot. Caller đối chiếu ứng viên riêng."""
-    if (
-        not isinstance(doc, dict)
-        or doc.get("schema") not in xt.RELEASE_SCHEMAS
-        or not isinstance(doc.get("rows"), list)
-        or xt._deploy_utc(doc.get("at")) is None
-    ):
-        raise ValueError("--release cần báo cáo đầy đủ từ release-check --json")
-    rows = doc["rows"]
-    if not all(
-        isinstance(r, dict)
-        and isinstance(r.get("id"), str)
-        and r.get("level") in ("BLOCKER", "SHOULD")
-        and (r.get("result") in ("PASS", "FAIL", "N/A") or (r.get("result"), r.get("level")) == ("WARN", "SHOULD"))
-        for r in rows
-    ):
-        raise ValueError("Hàng nghiệm thu không hợp lệ")
-    by_id = {r["id"]: r for r in rows}
-    if len(by_id) != len(rows) or not set(xt.RELEASE_ROWS).issubset(by_id):
-        raise ValueError("Thiếu hoặc trùng hàng trong báo cáo nghiệm thu")
-    fails = [r["id"] for r in rows if r.get("level") == "BLOCKER" and r["result"] == "FAIL"]
-    waived = doc.get("waived", {})
-    waivable = {
-        key for key, _ in xt.RELEASE_RUN_KEYS if by_id[key]["result"] == "N/A" and by_id[key]["level"] == "BLOCKER"
-    }
-    if not isinstance(waived, dict) or not set(waived) <= waivable:
-        raise ValueError("Danh sách miễn không hợp lệ")
-    human = [r["id"] for r in rows if r.get("level") == "BLOCKER" and r["result"] == "N/A" and r["id"] not in waived]
-    verdict = "NO-GO" if fails else "GO (chờ người)" if human else "GO"
-    if (doc.get("fails"), doc.get("human"), doc.get("verdict")) != (fails, human, verdict) or doc.get("go") is not (
-        not fails
-    ):
-        raise ValueError("Kết luận của báo cáo không khớp các hàng nghiệm thu")
-    return by_id
+    return xt_release_binding.release_rows(xt, doc)
 
 
 def bound_release(base: Path, path: str | None) -> Doc | None:
@@ -252,33 +220,7 @@ def bound_release(base: Path, path: str | None) -> Doc | None:
 
 
 def bind_release_document(base: Path, doc: Any) -> Doc:
-    """Đối chiếu đúng snapshot caller đã đọc với checkout và nguồn bằng chứng cục bộ."""
-    by_id = release_rows(doc)
-    artifact_row, artifacts = xt._release_artifacts(base)
-    tree, head, readable = xt._release_tree(base)
-    subject, why = xt._release_subject(
-        base, artifacts, head, tree_readable=readable, tree_clean=tree["result"] == "PASS"
-    )
-    if (
-        not readable
-        or why
-        or not head
-        or doc.get("head") != head
-        or doc.get("subject") != subject
-        or doc.get("artifacts") != artifacts
-    ):
-        raise ValueError("Snapshot release không khớp HEAD, cây mã hoặc artifact hiện tại; chạy lại release-check")
-    if doc.get("waived", {}) != xt._human_na_waivers(base, doc["rows"], subject):
-        raise ValueError("Miễn N/A không khớp chữ ký §5 của người trên ứng viên")
-    # Các nguồn này có thể thay đổi dù cùng commit (sổ vòng không theo git hoặc sổ giai đoạn được miễn vân tay).
-    local_rows = [tree, xt._release_stage(base), xt._release_verify(base), *xt._release_deploy(base, subject)]
-    if artifact_row is not None:
-        local_rows.append(artifact_row)
-    for now in local_rows:
-        prior = by_id.get(now["id"], {})
-        if (prior.get("result"), prior.get("level")) != (now["result"], now["level"]):
-            raise ValueError(f"Hàng {now['id']} đã đổi sau khi ghi báo cáo; chạy lại release-check")
-    return {key: doc[key] for key in ("head", "fails", "human", "verdict")}
+    return xt_release_binding.bind_release_document(xt, base, doc)
 
 
 ESCAPE_WINDOW_DAYS = 14  # cửa sổ quan sát lỗi lọt sau merge (SPEC-slice-ledger §2.4)

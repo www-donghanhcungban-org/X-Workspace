@@ -267,3 +267,10 @@
 - Chọn: A: giữ cho phép (chỉ chặn link-local/metadata), it.fails ghi hành vi mong muốn
 - Lý do (tiêu chí chất lượng cuối): URL do người vận hành đặt, không phải người dùng cuối; chặn mạng riêng làm hỏng triển khai tự host qua proxy nội bộ (mặc định tự host, AGENTS §5). Đã chặn 169.254/16 và IPv6 tương đương (đường lấy khoá đám mây); redirect:error chặn bật hơi sang nội bộ
 - Đường lùi: Đổi it.fails thành it và thêm kiểm loopback/riêng ở src/config/env.ts
+
+### D-042 · 2026-11-29T09:28:08+00:00 · Bổ sung danh tính testcase cho các khóa nghiệm thu A-001 A-002 A-003 A-004 A-005 sau nâng công cụ?
+
+- Phương án: (1) Amend từng khóa bằng báo cáo mới và reviewer độc lập · (2) Giữ khóa cũ và hoãn cổng phát hành
+- Chọn: Amend từng khóa bằng báo cáo mới và reviewer độc lập
+- Lý do (tiêu chí chất lượng cuối): Reviewer độc lập đối chiếu năm spec và tệp test với ledger, chạy 174 ca phủ 46 AC; amend chạy lại bộ nghiệm thu và lưu danh tính, không nới cổng.
+- Đường lùi: Khôi phục ledger qua revert PR; cổng phát hành trở lại chặn khóa cũ.

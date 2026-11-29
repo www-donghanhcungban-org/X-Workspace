@@ -15,6 +15,7 @@ from typing import Any, Callable, Iterator, Protocol, cast
 from urllib.parse import urlsplit
 
 import xt_ops_setup as ops_setup
+import xt_release_binding
 
 Doc = dict[str, Any]
 
@@ -189,14 +190,13 @@ def approved_for_tag(core: Core, base: Path, main: Path, target: str) -> bool:
     return True
 
 
-def release_report(base: Path, path: str | None, candidate: Doc) -> bool:
+def release_report(base: Path, path: str | None, candidate: Doc, core: Core) -> bool:
     if not path:
         return False
-    from xt_flow import bind_release_document
 
     try:
         doc = evidence_file(path)
-        bound = bind_release_document(base, doc)
+        bound = xt_release_binding.bind_release_document(core, base, doc)
     except (OSError, ValueError):
         return False
     promotion = doc.get("promotion")
@@ -290,7 +290,7 @@ def rehearsal(core: Core, base: Path, args: argparse.Namespace) -> Doc:
     ready["clean_checkout"] = tree["result"] == "PASS"
     relation = origin.get(f"compare/{head}...{origin.sha}") if origin.sha else None
     ready["ancestor"] = isinstance(relation, dict) and relation.get("status") in {"ahead", "identical"}
-    ready["release_report"] = release_report(base, args.release, candidate)
+    ready["release_report"] = release_report(base, args.release, candidate, core)
     ready["protected_signoff"] = protected_signoff(core, base, origin, candidate)
     all_ready = all(ready.values())
     return {
