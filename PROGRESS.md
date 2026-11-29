@@ -2,19 +2,18 @@
 
 ## Đang làm
 
-- Vòng harden: `docs/autopilot/PLAN-harden-2026-11-23.md` (D-017). PR #37 đã merge vào `main`; trạng thái vòng cục bộ chưa bật.
-- Đang xử lý bản cập nhật công cụ quy trình trên nhánh `fix/reconcile-framework-upgrade`: gộp hook, giữ quyền sở hữu theo ADR-0003, khôi phục nhận diện AC theo D-036. Bản nguồn v3.37.0 đã xác minh attestation, commit `297e7bf5d1fd8f84f8fb4bb9d297522294f85d98`.
-- Xong từ T-501 đến T-531, T-550 (floor xanh), T-560 (5 spec F-001..F-005 có AC truy vết test, lint spec), T-561 (API-CONTRACT + OpenAPI + test so khớp), T-580/T-581 (migration trên dữ liệu, diễn tập rollback DB)
-- PLAN hiện đánh dấu xong T-582, T-585, T-583 và T-570; T-584 còn mở.
-
-- Theo D-035, kiểm tra tấn công bổ sung được ghi ở T-585; xem sổ audit và test hiện hành để đối chiếu các phát hiện còn mở.
+- Vòng harden: `docs/autopilot/PLAN-harden-2026-11-23.md` (D-017). PR #37 đã merge vào `main`.
+- PR #41 (gộp công cụ khung 3.37.0, nhánh `fix/reconcile-framework-upgrade`) đã giải xung đột với `main` (PR #42 marketing research đã merge), đẩy `19e5c2a`, CI xanh toàn bộ (gate/e2e/CodeQL/gitleaks/npm-audit/pr-policy…), `mergeStateStatus: CLEAN`. PR chạm hook/agent/xt.yaml nên `merge_hard_exceptions: human` — **chờ chủ dự án merge PR #41**.
+- `loop verify --all` chạy xong (`.autopilot/verified.json`): T-517/T-518/T-526/T-522/T-584 đã ghi bằng chứng xanh trong phiên này (một số lần đỏ đầu là do máy chia sẻ tài nguyên với một phiên Claude Code khác cùng lúc chạy gate nặng trên repo khác — 10s hook timeout ở `beforeEach createTestDb` khắp nhiều file test không liên quan, không phải hồi quy thật; T-517 ghi lại Gate với `--maxWorkers=4` cho lần chạy này, lệnh npm script gốc không đổi).
+- T-521 và phần e2e của T-550 (`floor --run`) còn ĐỎ cục bộ: chromium headless shell thiếu thư viện hệ thống (`libnspr4.so`…); `npx playwright install --with-deps` cần `sudo apt` — bị bộ phân loại Auto chặn (Undermining Oversight, không phải lỗi mã). CI (GitHub Actions) đã cài đủ deps và xanh (xem check `e2e` của PR #41), nên đây là giới hạn riêng của sandbox phiên này, không chặn merge.
+- PLAN hiện đã tick hết T-501..T-531, T-550, T-560..T-562, T-570, T-580..T-585, T-584 — không còn task mở trong PLAN-harden.
 
 ## Tiếp theo
 
-1. T-584 (`blueprint-status --run` + `audit check --strict`) sau khi xử lý PR công cụ; T-583 và T-570 đã đánh dấu hoàn tất trong PLAN.
-2. Sau đó: `/audit delta`, trả nợ review, `release-check --json` → `loop next-step`, GO-NO-GO (§5 người ký)
-3. Theo dõi PR công cụ qua `xt.py pr next` và `merge-watch` theo cấu hình nhánh đích.
-4. Dọn: tắt/xoá Postgres tạm cổng 55433 (db xw_e2e) nếu còn
+1. **Cần chủ dự án merge PR #41** (`gh pr merge 41`) — ngoại lệ cứng người merge vì PR chạm hook/agent/xt.yaml.
+2. Sau khi merge: `/audit delta`, trả nợ review, `release-check --json` → `loop next-step`, GO-NO-GO (§5 người ký).
+3. T-521/T-550 (e2e cục bộ): cài lại trong môi trường có quyền `sudo apt` (hoặc ảnh container đã có sẵn Playwright system deps) rồi `xt.py loop record --task T-521 -- '<Gate>'`; không chặn merge vì CI đã xanh.
+4. Dọn: tắt/xoá Postgres tạm cổng 55433 (db xw_e2e) nếu còn.
 
 ## Quyết định
 
