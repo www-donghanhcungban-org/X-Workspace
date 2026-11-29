@@ -267,3 +267,17 @@
 - Chọn: A: giữ cho phép (chỉ chặn link-local/metadata), it.fails ghi hành vi mong muốn
 - Lý do (tiêu chí chất lượng cuối): URL do người vận hành đặt, không phải người dùng cuối; chặn mạng riêng làm hỏng triển khai tự host qua proxy nội bộ (mặc định tự host, AGENTS §5). Đã chặn 169.254/16 và IPv6 tương đương (đường lấy khoá đám mây); redirect:error chặn bật hơi sang nội bộ
 - Đường lùi: Đổi it.fails thành it và thêm kiểm loopback/riêng ở src/config/env.ts
+
+### D-039 · 2026-11-29T11:05:59+00:00 · Hợp nhất yêu cầu bộ công cụ marketing 20 module (FB/IG/Threads/LinkedIn) vào X-Workspace thế nào?
+
+- Phương án: (1) A: làm cả 20 module như bảng gốc, kể cả cào profile cá nhân, theo dõi một người, dựng lại profile, nhiều tài khoản bình luận theo kịch bản, tự like, ghép mặt · (2) B: chỉ làm phần trên tài khoản/Trang của chính mình qua API chính thức (bình luận + gợi ý AI + duyệt, đăng bài, gom thảo luận, tìm bài nổi bật), mở rộng F-003/F-004/xw-4; không làm phần theo dõi cá nhân, mạo danh, tương tác giả, deepfake · (3) C: tách thành sản phẩm riêng ngoài X-Workspace
+- Chọn: B: chỉ làm phần trên tài khoản/Trang của chính mình qua API chính thức (bình luận + gợi ý AI + duyệt, đăng bài, gom thảo luận, tìm bài nổi bật), mở rộng F-003/F-004/xw-4; không làm phần theo dõi cá nhân, mạo danh, tương tác giả, deepfake
+- Lý do (tiêu chí chất lượng cuối): (1) đúng và an toàn: phần A là theo dõi cá nhân, mạo danh, tương tác giả, deepfake — trái Luật 91/2025, Luật 134/2025, điều khoản nền tảng, gây khoá tài khoản doanh nghiệp; Groups API đã gỡ 2024. (3) bền, đơn giản: B dùng lại hộp thư, đăng bài, sổ hành động có duyệt, SocialAPI đã có comments/publish cho cả 4 nền tảng; C nhân đôi hạ tầng. Lát mk-1..mk-6 làm sau vòng harden. Nghiên cứu: docs/research/2026-11-29-social-marketing-toolkit.md
+- Đường lùi: Các lát mk-* là mở rộng thêm, bỏ được từng lát; chưa có mã nào thay đổi
+
+### D-040 · 2026-11-29T11:37:03+00:00 · Sau tài liệu 'Yêu cầu kỹ thuật từng MODULE': điều chỉnh phạm vi D-039 thế nào?
+
+- Phương án: (1) A: giữ nguyên D-039 (FB-2/3/4/6, IG-5 vẫn không làm) · (2) B: nhận FB-3/FB-4 qua bản tải dữ liệu của tài khoản đã ủy quyền, FB-6 là quy trình người thật; FB-2 và IG-5 làm ngoài X-Workspace; group Facebook, profile cá nhân, sửa hồ sơ IG/Threads bằng máy, vượt CAPTCHA vẫn không làm; thêm lát 8-10 vào kế hoạch mk · (3) C: nhận toàn bộ 20 module kể cả phần cần tự động hoá trình duyệt
+- Chọn: B: nhận FB-3/FB-4 qua bản tải dữ liệu của tài khoản đã ủy quyền, FB-6 là quy trình người thật; FB-2 và IG-5 làm ngoài X-Workspace; group Facebook, profile cá nhân, sửa hồ sơ IG/Threads bằng máy, vượt CAPTCHA vẫn không làm; thêm lát 8-10 vào kế hoạch mk
+- Lý do (tiêu chí chất lượng cuối): (1) đúng và an toàn: tài liệu chi tiết đã thêm ủy quyền, cấm danh tính giả, bỏ tự like, cần đồng ý cho ghép mặt; phần còn lại cần tự động hoá trình duyệt trái điều khoản Meta, rủi ro khoá tài khoản công ty. (3) đơn giản: FB-2 và IG-5 không dùng hạ tầng X-Workspace. Chi tiết: docs/research/2026-11-29-social-marketing-toolkit.md §5
+- Đường lùi: Lát 8-10 là mở rộng thêm, bỏ được từng lát; chưa có mã nào thay đổi
