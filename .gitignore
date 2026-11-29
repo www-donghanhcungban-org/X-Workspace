@@ -71,6 +71,9 @@ __pycache__/
 
 # Công cụ quy trình: trạng thái autopilot cục bộ, settings cá nhân
 .autopilot/
+# Sổ sinh bởi install.py/xt.py upgrade — không committed (ADR-0003, D-009)
+.xtemplates/manifest.json
+.xtemplates/harness.sha256.json
 
 # Playwright
 /test-results

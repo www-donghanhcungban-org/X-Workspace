@@ -274,3 +274,10 @@
 - Chọn: Amend từng khóa bằng báo cáo mới và reviewer độc lập
 - Lý do (tiêu chí chất lượng cuối): Reviewer độc lập đối chiếu năm spec và tệp test với ledger, chạy 174 ca phủ 46 AC; amend chạy lại bộ nghiệm thu và lưu danh tính, không nới cổng.
 - Đường lùi: Khôi phục ledger qua revert PR; cổng phát hành trở lại chặn khóa cũ.
+
+### D-043 · 2026-11-29T15:37:44+00:00 · Gộp bản cập nhật khung 3.37.0 (.xtemplates-new): overwrite toàn bộ hay gộp có chọn lọc?
+
+- Phương án: (1) A: ghi đè AGENTS.md/CLAUDE.md/xt.yaml bằng bản .xtemplates-new (mất mọi nội dung riêng của dự án) · (2) B: thay nguyên văn agent/skill không có nội dung riêng (framework sở hữu), gộp tay các dòng luật chung vào AGENTS.md/CLAUDE.md/xt.yaml giữ nguyên §1/§9 và giá trị lệnh thật của dự án
+- Chọn: B: thay nguyên văn agent/skill không có nội dung riêng (framework sở hữu), gộp tay các dòng luật chung vào AGENTS.md/CLAUDE.md/xt.yaml giữ nguyên §1/§9 và giá trị lệnh thật của dự án
+- Lý do (tiêu chí chất lượng cuối): ADR-0003: công cụ quy trình thuộc dự án, sửa qua PR như mã; AGENTS.md/CLAUDE.md/xt.yaml có phần dự án tự điền ([ĐIỀN] của mẫu) không được framework ghi đè, còn agent/skill không có phần dự án riêng nên lấy nguyên bản mới an toàn
+- Đường lùi: git diff HEAD~1 -- AGENTS.md CLAUDE.md xt.yaml .claude/agents .claude/skills | git apply -R
