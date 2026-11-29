@@ -4,25 +4,69 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import tempfile
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Callable, Protocol
 from urllib.parse import urlsplit
 
 import xt_ops_setup
+import xt_release_ops
 
 Doc = dict[str, Any]
 
 
-class Core(Protocol):
+class Core(xt_release_ops.Core, Protocol):
     DEPLOY_LEDGER: str
-    RELEASE_SIGN_BLUEPRINT: str
-    RELEASE_SIGN_STATUS: str
+    DEPLOY_ENV_DROP: frozenset[str]
+    DEPLOY_ENV_DROP_PREFIX: tuple[str, ...]
+    DEPLOY_ENV_SYSTEM: tuple[str, ...]
+    GO_GIT_KEEP_ENV: tuple[str, ...]
     _go_git: Callable[..., str]
     _validate_deploy_ledger: Callable[[Any], Doc]
-    _release_tree: Callable[[Path], tuple[Doc, str, bool]]
-    release_check: Callable[[Path, str, str], Doc]
+
+
+# Danh sách khai tường minh cho phép một số tuỳ chọn trình thông dịch đã bị lọc khỏi môi trường thừa kế.
+_ENV_NEVER = frozenset({"BASH_ENV", "ENV", "SHELLOPTS", "BASHOPTS", "PS4"})
+_ENV_NEVER_PREFIX = ("LD_", "DYLD_", "BASH_FUNC_", "XT_DEPLOY_")
+_ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_NULL_MARKERS = ("null", "Null", "NULL", "~")
+
+
+def _check_env_names(core: Core, names: Sequence[str]) -> None:
+    for name in names:
+        forbidden_git = name.startswith("GIT_") and name not in core.GO_GIT_KEEP_ENV
+        if (
+            not _ENV_NAME.fullmatch(name)
+            or name in _NULL_MARKERS
+            or name in _ENV_NEVER
+            or name.startswith(_ENV_NEVER_PREFIX)
+            or forbidden_git
+        ):
+            raise core.DeployError(f"xt.yaml: deploy_env_pass có tên không hợp lệ hoặc không được phép qua: {name}")
+
+
+def env_pass_names(core: Core, value: str) -> tuple[str, ...]:
+    names = tuple(dict.fromkeys(name for name in re.split(r"[\s,]+", value) if name))
+    _check_env_names(core, names)
+    return names
+
+
+def command_env(core: Core, environ: Mapping[str, str], names: Sequence[str] | None) -> dict[str, str]:
+    """Môi trường dùng chung cho deploy, smoke, digest và rollback. Chỉ nêu tên khi thiếu biến."""
+    if names is None:
+        return {
+            k: v
+            for k, v in environ.items()
+            if k not in core.DEPLOY_ENV_DROP and not k.startswith(core.DEPLOY_ENV_DROP_PREFIX)
+        }
+    _check_env_names(core, names)
+    missing = [name for name in names if name not in environ]
+    if missing:
+        raise core.DeployError(f"deploy_env_pass khai {', '.join(missing)} nhưng môi trường chạy không có biến đó")
+    return {k: environ[k] for k in (*core.DEPLOY_ENV_SYSTEM, *names) if k in environ}
 
 
 def receipt_url(value: str) -> str | None:
@@ -94,7 +138,9 @@ def retain_artifacts(base: Path, state: Path, digest: str, arts: list[Doc]) -> N
 
 def clean_adapter_checkout(core: Core, base: Path, destination: Path, head: str) -> Path:
     """Run promoted commands from the reviewed Git tree. Ignored files in the build checkout are not executable inputs."""
-    tree = destination / "source"
+    tree = (
+        destination.resolve() / "source"
+    )  # TMPDIR có thể là symlink (macOS /var → /private/var): kiểm đường dẫn cần bản đã resolve
     core._go_git(
         destination,
         "không tạo được checkout của adapter",
@@ -144,8 +190,6 @@ def remote_authority(core: Core, base: Path, env: str, head: str, envs: Doc, con
 
 
 def approve_candidate(core: Core, base: Path, env: str, subject: Doc, ledger: Doc) -> None:
-    import xt_release_ops
-
     dev = ledger["envs"].get("dev", {}).get("current")
     if not dev or dev["result"] != "deployed" or not xt_release_ops.matches(subject, dev["subject"]):
         raise ValueError("dev.current chưa xác nhận đúng content và digest của ứng viên")

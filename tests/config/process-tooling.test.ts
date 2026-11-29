@@ -37,6 +37,22 @@ describe("công cụ quy trình thuộc dự án", () => {
     expect(label).toMatch(/^xw-/);
   });
 
+  it("công cụ nghiệm thu nhận AC của spec và mã tương ứng trong bài kiểm", () => {
+    const script = [
+      "import sys, pathlib",
+      "sys.path.insert(0, '.xtemplates/scripts')",
+      "import xt, xt_acceptance as a",
+      "base = pathlib.Path.cwd().resolve()",
+      "spec = next(base.glob('docs/specs/F-001*.md'))",
+      "ids = a._scenarios(xt, base, str(spec.relative_to(base)))",
+      "cases = set(a.SCENARIO.findall((base / 'tests/acceptance/F-001.acceptance.test.ts').read_text()))",
+      "assert 'F-001/AC-01' in ids and 'F-001/AC-01' in cases",
+    ].join("\n");
+    expect(() =>
+      execFileSync("python3", ["-c", script], { encoding: "utf-8" }),
+    ).not.toThrow();
+  });
+
   it("README của công cụ nói rõ thuộc dự án và vì sao giữ đường dẫn", () => {
     const readme = readFileSync(".xtemplates/README.md", "utf-8");
     expect(readme).toMatch(/thuộc dự án X-Workspace/);

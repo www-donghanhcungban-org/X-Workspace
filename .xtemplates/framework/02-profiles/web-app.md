@@ -4,7 +4,7 @@ kind: profile
 slug: web-app
 prefix: PRF-WEB
 modules: [04-standards/*, 05-architecture/*, 06-design-ux/*, 07-frontend/*, 08-backend/*, 09-database/*, 10-workflow/*, 11-autonomous-loop/*, 12-security/*, 14-testing-quality/*, 15-operations/*, 16-compliance-privacy/*, 17-product-project/*, 18-cross-cutting/*]
-updated: 2026-10-30
+updated: 2026-11-26
 ---
 
 # Hồ sơ: Ứng dụng web
@@ -41,11 +41,11 @@ Phiên bản lấy từ registry/endoflife.date ngày **2026-10-13** — **xác 
 
 | Thành phần | Mặc định | Phiên bản (xác minh 2026-10-13) | Thay thế + điều kiện |
 |---|---|---|---|
-| Runtime | Node.js Active LTS | 24.21.0 (LTS từ 2025-10-28, Maintenance từ 2026-10-20, EOL 2028-04-30); Node 26.11.1 thành LTS **2026-10-28** — dự án bắt đầu sau ngày đó dùng 26 | Bun/Deno khi đội đã dùng và framework hỗ trợ chính thức (chưa xác minh phiên bản) |
+| Runtime | Node.js Active LTS | 24.22.3 (LTS từ 2025-10-28, Maintenance từ 2026-10-20, EOL 2028-04-30); Node 26.11.1 thành LTS **2026-10-28** — dự án bắt đầu sau ngày đó dùng 26 | Bun/Deno khi đội đã dùng và framework hỗ trợ chính thức (chưa xác minh phiên bản) |
 | Ngôn ngữ | TypeScript `strict` | 7.0.2 (TS 7 GA 2026-07-08, bản native) | Giữ 6.x nếu tooling chưa hỗ trợ 7 — kiểm `tsc` chạy được trong CI trước khi nâng |
-| Framework full-stack | Next.js App Router | 16.4.0 (dòng 15 EOL 2026-10-21) | Nuxt 4.6.1 (Vue 3.5.43) khi đội Vue; SvelteKit 3.0.1 (Svelte 5.57.2) khi cần bundle nhỏ; React Router 8.4.0 + Vite 8.3.4 khi không cần SSR tích hợp |
-| UI lib | React | 19.3.0 | Vue/Svelte theo framework đã chọn |
-| CSS | Tailwind CSS + design tokens | 4.3.3 | CSS Modules/vanilla khi đội không muốn utility-first; tokens xem [`../06-design-ux/design-system-and-tokens.md`](../06-design-ux/design-system-and-tokens.md) |
+| Framework full-stack | Next.js App Router | 16.4.6 (dòng 15 EOL 2026-10-21) | Nuxt 4.6.1 (Vue 3.5.43) khi đội Vue; SvelteKit 3.0.1 (Svelte 5.57.2) khi cần bundle nhỏ; React Router 8.4.0 + Vite 8.3.8 khi không cần SSR tích hợp |
+| UI lib | React | 19.3.1 | Vue/Svelte theo framework đã chọn |
+| CSS | Tailwind CSS + design tokens | 4.3.5 | CSS Modules/vanilla khi đội không muốn utility-first; tokens xem [`../06-design-ux/design-system-and-tokens.md`](../06-design-ux/design-system-and-tokens.md) |
 | Validate runtime | Zod | 4.6.7 | Valibot khi cần bundle nhỏ (chưa xác minh phiên bản) |
 | Data fetching/state | TanStack Query | 5.104.2 | Server Components + cache framework khi đủ |
 | CSDL | PostgreSQL (xem [`../09-database/README.md`](../09-database/README.md)) | — | SQLite (Turso/litestream) cho quy mô S |
@@ -71,7 +71,7 @@ Phiên bản lấy từ registry/endoflife.date ngày **2026-10-13** — **xác 
 - [ ] `PRF-WEB-009` **MUST@M** Mỗi PR có **preview deployment** và staging có cùng tập biến môi trường/dịch vụ với production (khác giá trị, không khác hình dạng). → Kiểm: PR có URL preview tự động; script so khoá env giữa `staging` và `production` không lệch. · Nguồn: [`../10-workflow/environments-and-config.md`](../10-workflow/environments-and-config.md)
 - [ ] `PRF-WEB-010` **MUST** Phiên bản runtime và package manager ghim trong repo (`.nvmrc`/`.node-version`, `engines`, `packageManager`) và CI dùng đúng phiên bản đó. → Kiểm: file tồn tại; workflow dùng `node-version-file`; `corepack`/`pnpm/action-setup` đọc `packageManager`.
 - [ ] `PRF-WEB-011` **SHOULD** Trang lỗi 404/500 tùy chỉnh, mọi màn hình có 4 trạng thái (tải/rỗng/lỗi/thành công), thao tác ghi có trạng thái đang gửi và chống bấm đúp. → Kiểm: E2E chụp 404 và 500 giả lập; Storybook/visual test cho 4 trạng thái. · Nguồn: [`../06-design-ux/ui-states-and-feedback.md`](../06-design-ux/ui-states-and-feedback.md)
-- [ ] `PRF-WEB-012` **SHOULD** SEO kỹ thuật cho trang công khai: `sitemap.xml`, `robots.txt`, canonical, Open Graph, metadata theo route, structured data khi có nội dung phù hợp. → Kiểm: Lighthouse SEO ≥ 0.9; `curl /sitemap.xml` và `/robots.txt` trả 200; trang riêng tư có `noindex`.
+- [ ] `PRF-WEB-012` **SHOULD** SEO kỹ thuật cho trang công khai: `sitemap.xml`, `robots.txt`, canonical, Open Graph, metadata theo route, structured data khi có nội dung phù hợp. → Kiểm: Lighthouse SEO ≥ 0.9; `curl /sitemap.xml` và `/robots.txt` trả 200; trang riêng tư có `noindex`. JSON-LD và lập chỉ mục: [`FE-RENDER-019…021`](../07-frontend/rendering-and-routing.md).
 - [ ] `PRF-WEB-013` **SHOULD** Ngân sách JS initial theo route ghi trong `PROJECT.md` và kiểm bằng `size-limit` (hoặc bundle analyzer) trong CI; vượt ngân sách → đỏ. → Kiểm: `size-limit` 14.2.0 cấu hình + job CI.
 - [ ] `PRF-WEB-014` **SHOULD** Luồng cốt lõi (đăng nhập, form chính) vẫn dùng được khi JS tải chậm/lỗi hoặc có fallback rõ ràng (progressive enhancement). → Kiểm: E2E chạy với `javaScriptEnabled: false` cho form chính, hoặc ghi lý do miễn.
 - [ ] `PRF-WEB-015` **SHOULD** Theme dark + light bằng design tokens, tôn trọng `prefers-color-scheme`, đạt tương phản AA ở **cả hai** chế độ. → Kiểm: axe chạy 2 lần với `colorScheme: 'dark'|'light'`; không hard-code mã màu ngoài file tokens (`grep -rE "#[0-9a-fA-F]{6}" src/ --exclude=tokens.css` rỗng). · Nguồn: [`../06-design-ux/design-system-and-tokens.md`](../06-design-ux/design-system-and-tokens.md)
@@ -79,6 +79,7 @@ Phiên bản lấy từ registry/endoflife.date ngày **2026-10-13** — **xác 
 - [ ] `PRF-WEB-017` **MAY** PWA (manifest, service worker, offline shell) chỉ khi có yêu cầu cài đặt/offline; service worker có chiến lược cache và cập nhật rõ. → Kiểm: Lighthouse PWA audit; test cập nhật SW không kẹt bản cũ.
 - [ ] `PRF-WEB-018` **MAY** Realtime (WebSocket/SSE) có reconnect với backoff, resume theo cursor, và fallback polling. → Kiểm: test ngắt mạng rồi nối lại không mất sự kiện. · Nguồn: [`../08-backend/realtime-and-streaming.md`](../08-backend/realtime-and-streaming.md)
 - [ ] `PRF-WEB-019` **SHOULD** Web app công khai gọi tới mạng nội bộ hoặc loopback (agent/app desktop trên localhost, thiết bị IoT/router trong LAN) thiết kế cho quyền **Local Network Access** (Chrome ≥ 142; từ Chrome 145 tách thành `loopback-network` cho localhost và `local-network` cho IP riêng; Firefox cũng áp dụng): chỉ gọi từ ngữ cảnh HTTPS; khai `fetch(…, {targetAddressSpace: 'loopback'})` cho localhost, `'local'` cho IP riêng, khớp địa chỉ thật (không dùng tên miền công khai trỏ về IP nội bộ); màn hình giải thích trước lời nhắc quyền; đường thay thế khi người dùng từ chối; WebSocket/WebRTC tới localhost tính tới việc sẽ bị gate (mốc Chrome chưa xác minh). → Kiểm: E2E trên Chrome ≥ 142 với quyền mạng nội bộ bị từ chối (tên quyền theo bản Chrome đang test) → UI hiện hướng dẫn/đường thay thế, không treo; cấp quyền → luồng chạy; grep mã gọi localhost/IP riêng đều nằm sau màn hình giải thích. · Nguồn: Chrome *Local Network Access*; MDN `Request.targetAddressSpace`
+- [ ] `PRF-WEB-020` **MUST@M** Tài khoản quản trị/đặc quyền (admin, biên tập viên, vận hành) dùng MFA ([`BE-AUTH-013`](../08-backend/authn-authz.md)) và phiên có hết hạn idle + tuyệt đối ở server ([`BE-AUTH-005`](../08-backend/authn-authz.md)) — ở M kể cả khi các mục đó còn là `MUST@L` trong module. → Kiểm: đăng nhập vai quản trị thiếu yếu tố thứ hai → từ chối; test vượt idle → 401. · Nguồn: OWASP ASVS 5.0.0 6.3.3, 7.3.1, 7.3.2 (L2); NIST SP 800-63B-4 AAL2 (đọc 2026-11-26)
 
 ## Cổng chất lượng tương đương
 

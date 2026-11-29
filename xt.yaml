@@ -88,3 +88,7 @@ harness_permissions: "" # own = install.py giữ quyền của dự án (không 
 # Nâng khung theo tag đã có attestation. Canary lấy ngay, after-canary chờ đủ số ngày.
 # upgrade_wave: after-canary
 # upgrade_soak_days: 3
+
+# Khoá mới của khung (bản 3.37.0) — bật bằng cách bỏ "# "; vắng khoá = hành vi cũ
+# merge_queue: fifo
+# merge_queue_stall_minutes: 120

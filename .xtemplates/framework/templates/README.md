@@ -1,7 +1,7 @@
 ---
 title: Mẫu tài liệu
 kind: index
-updated: 2026-11-21
+updated: 2026-11-26
 ---
 
 # Mẫu tài liệu
@@ -11,12 +11,17 @@ updated: 2026-11-21
 > Không có gì để điền thì ghi "không áp dụng — lý do", không xoá mục. Bốn file `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `xt.yaml` là
 > mẫu harness do `scripts/install.py` copy vào dự án đích (copy-if-absent), có chỗ `[ĐIỀN]` thay vì `<...>`; `PULL-REQUEST.md`,
 > `dependabot.yml`, `ci.yml`, `secret-scan.yml`, `pr-title.yml`, `ruleset-main.json`, `xt-upgrade.yml`, `xt-field.yml` là mẫu `.github/` do `install.py --with-github` copy.
-> `--with-github` cài 12 tệp, gồm 4 tệp không có hàng riêng ở bảng dưới ngoài mục này: `.github/rulesets/tags.json` (ruleset tag phát hành) và `.github/workflows/release-tag.yml` (lấy từ `.github/` của khung), `xt-field.yml`, `xt-upgrade.yml`.
-> Điều kiện chạy: `xt-upgrade.yml` cần secret `XT_STEWARD_TOKEN` (thiếu thì job đỏ để CI chạy cho PR nâng bản); `xt-field.yml` cần environment `xt-field-read`, secret `XT_FIELD_READ_TOKEN` và — khi mở PR báo cáo — secret `XT_STEWARD_TOKEN` ([`optimization-loop.md`](../11-autonomous-loop/optimization-loop.md)). Khoá `upgrade_wave`, `upgrade_soak_days` của `xt.yaml` chọn đợt và số ngày chờ khi nâng khung (mặc định ghi chú trong [`xt.yaml`](xt.yaml)); token steward: `RUNBOOK-PR-STEWARD.md` (`docs/ops/` của repo khung).
+> `--with-github` cài 13 tệp, gồm 5 tệp không có hàng riêng ở bảng dưới ngoài mục này: `.github/rulesets/tags.json` (chặn sửa/xoá tag, không bypass), `.github/rulesets/tags-create.json` (tạo tag, cần App ID phát hành riêng) và `.github/workflows/release-tag.yml` (lấy từ `.github/` của khung), `xt-field.yml`, `xt-upgrade.yml`.
+> PR do workflow mở theo quy ước riêng của workflow (chưa nháp), chưa theo `LOOP-STOP-031`. Điều kiện chạy: `xt-upgrade.yml` cần secret `XT_STEWARD_TOKEN` (thiếu thì job đỏ để CI chạy cho PR nâng bản); `xt-field.yml` cần environment `xt-field-read`, secret `XT_FIELD_READ_TOKEN` và — khi mở PR báo cáo — secret `XT_STEWARD_TOKEN` ([`optimization-loop.md`](../11-autonomous-loop/optimization-loop.md)). Khoá `upgrade_wave`, `upgrade_soak_days` của `xt.yaml` chọn đợt và số ngày chờ khi nâng khung (mặc định ghi chú trong [`xt.yaml`](xt.yaml)); token steward: `RUNBOOK-PR-STEWARD.md` (`docs/ops/` của repo khung).
 
 | File | Dùng cho | Giai đoạn · cổng |
 |---|---|---|
 | [`PROJECT.md`](PROJECT.md) | `PROJECT.md` — vấn đề, người dùng (JTBD), chỉ số thành công có baseline, MVP MoSCoW, "không làm", dữ liệu & pháp lý, giả định, các bên | G0–G2 · cổng G0/G1; `PM-REQ-*`, `PM-PRIO-*` |
+| [`PROPOSAL.md`](PROPOSAL.md) | Chào giá cho khách: đối chiếu yêu cầu, phạm vi, công nghệ ghép thử, tiến độ theo cổng, ước lượng, bàn giao | Trước G0 · `PM-PLAN-019` |
+| [`DESIGN-REVIEW.md`](DESIGN-REVIEW.md) | Bản thiết kế trình khách: link, phiên bản, màn hình × Desktop/Mobile | Cuối G4 · `UX-DS-023`, `stage design-submit` |
+| [`DESIGN-BRIEF.md`](DESIGN-BRIEF.md) | Người dùng, tác vụ, thiết bị, dữ liệu dài/rỗng và tiêu chí thành công | G4 · trước khi dựng phương án |
+| [`DESIGN-OPTIONS.md`](DESIGN-OPTIONS.md) | So sánh 2–3 phương án cho cùng tác vụ và ghi lý do chọn | G4 · trước khi dựng prototype |
+| [`TASK-TRIAL.md`](TASK-TRIAL.md) | Biên bản thử tác vụ với số người hoàn thành, thời gian, lỗi thao tác và trợ giúp | G4–G7 · khi thử với người dùng |
 | [`PLAN.md`](PLAN.md) | `docs/autopilot/PLAN.md` — task `T-NNN` ≤1 ngày có `Gate:` máy kiểm (đúng regex `xt.py`), điểm dừng bắt buộc, ngân sách 4 con số, hạn thật | G4–G6 · `xt.py loop init/status`; `PM-PLAN-*` |
 | [`PROGRESS.md`](PROGRESS.md) | `PROGRESS.md` — ≤ 8 KB, 4 mục (Đang làm / Tiếp theo / Quyết định / Bàn giao phiên + SHA tổ tiên HEAD) | Mọi phiên · hook SessionStart; `LOOP-HARNESS-004`/`005` |
 | [`SPEC.md`](SPEC.md) | `docs/specs/SPEC-<slug>.md` — user story, scenario `S-NNN` Given/When/Then, 8 nhóm ca biên, dữ liệu, lỗi, DoR/DoD, truy vết | G3 · cổng G3; `PM-SPEC-*` |

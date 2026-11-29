@@ -1,7 +1,7 @@
 ---
 title: Mẫu PROJECT
 kind: template
-updated: 2026-10-15
+updated: 2026-11-26
 ---
 
 # Mẫu PROJECT.md
@@ -21,6 +21,34 @@ updated: 2026-10-15
 - Gói ngành (0..n): <ecommerce, fintech, ... | không>
 - Quy mô: <S | M | L> — lý do: <người dùng thật? tiền thật? dữ liệu nhạy cảm?>
 - Blueprint: `python3 .xtemplates/scripts/xt.py compose --profile <p> [--industry <i>] --scale <S|M|L> --out BLUEPRINT.md`
+
+### Cấu hình ghép blueprint
+
+Mỗi khối là một đơn vị phát hành. Điền trước khi ghép và giữ ghi chú ở ngoài khối. `null` đánh dấu mục chưa xác minh. `pack` có thể là `null` khi chỉ dùng Core.
+
+~~~json
+{
+  "schema": 1,
+  "unit": null,
+  "owner": null,
+  "review_on": null,
+  "profile": null,
+  "industries": [],
+  "features": [],
+  "pack": null,
+  "use": null,
+  "data_class": null,
+  "money": null,
+  "multi_team": null,
+  "contract_sla": null,
+  "external_audit": null,
+  "scale": null,
+  "reason": null,
+  "admin": null
+}
+~~~
+
+Nếu có người vận hành, điền `admin` với `mode` (`existing`, `cms`, `business`, `combined`), `tool`, `operator`, `tasks`, `data_scope`, `high_impact_actions`, `risk_owner`, `recovery` và `review_on`. Với từng tác vụ, ghi vai trò, đối tượng và kết quả cần kiểm. Khi chưa khảo sát, giữ `admin: null`. Nếu không có tác vụ quản trị, lưu kết luận và lý do trong phần phạm vi.
 
 ## 1. Vấn đề & người dùng
 - Vấn đề (1–2 câu, không chứa giải pháp): <ai, trong tình huống nào, đau ở đâu>
@@ -75,6 +103,8 @@ Tổng nỗ lực Must / tổng: <x%> (≤ 60%).
 | <giả định nguy hiểm nhất> | <spike/phỏng vấn/dữ liệu> | <ngày> | RK-001 |
 - Ràng buộc cứng: <ngân sách, nền tảng bắt buộc, tích hợp bắt buộc>
 - Hạn thật (có hậu quả ngoài): <ngày — hậu quả> · Hạn mong muốn: <ngày>
+- Duyệt thiết kế: không
+  - Đổi thành `khách` khi hợp đồng đòi khách duyệt bản thiết kế trước khi code UI (`UX-DS-023`; máy chặn task `(ui: yes)` tới khi người ghi duyệt). Dòng trên chỉ ghi một chữ `không` hoặc `khách`; giá trị khác máy coi là `khách`; đã có `docs/autopilot/DESIGN.json` (đã trình) thì máy coi là `khách` bất kể dòng này.
 
 ## 9. Các bên
 | Vai trò | Tên | Quyết định gì | Kênh | Người thay thế |
