@@ -47,12 +47,15 @@ test("thêm kết nối demo → thêm tài khoản → khoá không hiện lạ
 
   await item.getByRole("button", { name: "Xoá tài khoản Trang Một" }).click();
   await expect(item.getByText("Chưa có tài khoản nào")).toBeVisible();
-  // ConfirmSubmitButton: bấm mở dialog xác nhận, bấm lại (cùng nhãn, trong dialog) mới gửi thật.
-  const removeConnection = item.getByRole("button", {
-    name: "Xoá kết nối Demo chính",
+  // ConfirmSubmitButton: bấm mở dialog xác nhận, bấm lại nút CÙNG NHÃN bên TRONG dialog mới gửi thật
+  // (nhắm đúng dialog đang mở — không dựa vào trình duyệt ẩn nút nền khỏi accessibility tree).
+  await item.getByRole("button", { name: "Xoá kết nối Demo chính" }).click();
+  const confirmDialog = page.getByRole("dialog", {
+    name: "Xác nhận: Xoá kết nối Demo chính",
   });
-  await removeConnection.click();
-  await removeConnection.click();
+  await confirmDialog
+    .getByRole("button", { name: "Xoá kết nối Demo chính" })
+    .click();
   await expect(page.getByText("Chưa có kết nối nào")).toBeVisible();
 });
 
