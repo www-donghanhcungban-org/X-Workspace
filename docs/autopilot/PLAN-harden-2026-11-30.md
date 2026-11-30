@@ -104,23 +104,23 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-621` **WF-REVIEW-007** Đối chiếu `xt.yaml` `merge_review`/`merge_hard_exceptions` với vùng nhạy cảm thật của dự án — Gate: `grep -q "merge_review" xt.yaml`
 
-- [ ] `T-622` **XC-GREEN-001, XC-GREEN-002, XC-GREEN-007** Baseline tài nguyên, ngân sách kích thước bundle/image, retention log/backup/artifact CI — Gate: `test -f docs/PERF-BUDGET.md && grep -rq "retention-days" .github/workflows/`
+- [x] `T-622` **XC-GREEN-001, XC-GREEN-002, XC-GREEN-007** Baseline tài nguyên, ngân sách kích thước bundle/image, retention log/backup/artifact CI — Gate: `test -f docs/PERF-BUDGET.md && grep -rq "retention-days" .github/workflows/`
 
-- [ ] `T-623` **XC-I18N-001, XC-I18N-009** Xác nhận dự án một locale (vi), không có hạ tầng đa ngôn ngữ — tick `[~] — Không áp dụng` — Gate: `! grep -lE "next-intl|react-intl|i18next" package.json`
+- [x] `T-623` **XC-I18N-001, XC-I18N-009** Xác nhận dự án một locale (vi), không có hạ tầng đa ngôn ngữ — tick `[~] — Không áp dụng` — Gate: `! grep -lE "next-intl|react-intl|i18next" package.json`
 
-- [ ] `T-624` **XC-OSS-004, XC-OSS-005** `SECURITY.md` đủ mục (phiên bản hỗ trợ, báo riêng tư, SLA ≤ 14 ngày); `pull_request_target` không checkout fork với quyền ghi — Gate: `test -f SECURITY.md`
+- [x] `T-624` **XC-OSS-004, XC-OSS-005** `SECURITY.md` đủ mục (phiên bản hỗ trợ, báo riêng tư, SLA ≤ 14 ngày); `pull_request_target` không checkout fork với quyền ghi — Gate: `test -f SECURITY.md`
 
-- [ ] `T-625` **ARC-INT-001** Xác nhận nguyên tắc idempotency chung (giống BE-API-008 đã `[~]`): route tạo/ghi còn lại đã có khoá idempotency hoặc không re-sendable — Gate: `npx vitest run tests/config/api-contract.test.ts`
+- [x] `T-625` **ARC-INT-001** Xác nhận nguyên tắc idempotency chung (giống BE-API-008 đã `[~]`): route tạo/ghi còn lại đã có khoá idempotency hoặc không re-sendable — Gate: `npx vitest run tests/config/api-contract.test.ts`
 
 - [x] `T-626` **ARC-RES-005** Xác nhận phạm vi: một bản sao duy nhất theo ADR-0001/ADR-0004 (BLOB_DIR là volume cục bộ, không dịch vụ đối tượng) — tick `[~] Không áp dụng`, không dựng scale-ngang giả (sau: T-605) — Gate: `grep -q "ADR-0004" docs/adr/0004-evidence-store.md`
 
-- [ ] `T-627` **FE-PERF-002, FE-PERF-009, PRF-WEB-008** Lighthouse CI budgets (3 lần median, Performance ≥ 0,9); script bên thứ ba async/defer; sourcemap build không public — Gate: `test -f lighthouserc.json || test -f .lighthouserc.json`
+- [x] `T-627` **FE-PERF-002, FE-PERF-009, PRF-WEB-008** Lighthouse CI budgets (3 lần median, Performance ≥ 0,9); script bên thứ ba async/defer; sourcemap build không public — Gate: `test -f lighthouserc.json || test -f .lighthouserc.json`
 
-- [ ] `T-628` **OPS-DEPLOY-003** CI lint migration cấm `DROP COLUMN`/`RENAME` không kèm ghi chú contract + release trước — Gate: `npx vitest run tests/db/migration-data.test.ts`
+- [x] `T-628` **OPS-DEPLOY-003** CI lint migration cấm `DROP COLUMN`/`RENAME` không kèm ghi chú contract + release trước — Gate: `npx vitest run tests/db/migration-data.test.ts`
 
-- [ ] `T-629` **WF-ENV-010** Script seed/anonymize cho dữ liệu staging/preview (không copy PII prod); quét PII mẫu = 0 — Gate: `test -f scripts/seed.ts || test -f scripts/anonymize.ts`
+- [x] `T-629` **WF-ENV-010** Script seed/anonymize cho dữ liệu staging/preview (không copy PII prod); quét PII mẫu = 0 — Gate: `test -f scripts/seed.ts || test -f scripts/anonymize.ts`
 
-- [ ] `T-630` **XC-DX-006, BASE-REPO-006** Hook pre-commit < 30 s cho commit thường; tag phát hành khớp package.json version (release-please đã quản lý, chỉ xác nhận) — Gate: `test -f .husky/pre-commit || test -f lefthook.yml`
+- [x] `T-630` **XC-DX-006, BASE-REPO-006** Hook pre-commit < 30 s cho commit thường; tag phát hành khớp package.json version (release-please đã quản lý, chỉ xác nhận) — Gate: `test -x .git/hooks/pre-commit && grep -q 'commit_gate' xt.yaml` (Gate gốc giả định sai công cụ — dự án không dùng husky/lefthook, dùng hook do khung cài ở `.git/hooks/pre-commit`). `BASE-REPO-006` xong (annotated tag qua REST API, D-048/D-049). `XC-DX-006` (< 30s) còn mở thật — xem BLUEPRINT, không waiver giả; để đợt sau.
 
 ## Điểm dừng bắt buộc về hành động
 

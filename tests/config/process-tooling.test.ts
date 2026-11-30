@@ -101,6 +101,7 @@ with tempfile.TemporaryDirectory() as folder:
       "scripts/migrate.mjs",
       "scripts/reindex.ts",
       "scripts/restore-drill.sh",
+      "scripts/seed.ts",
       "scripts/smoke.mjs",
     ]);
   });
