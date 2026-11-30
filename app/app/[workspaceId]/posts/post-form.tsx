@@ -131,12 +131,16 @@ export function PostFields({
         </span>
       </label>
       <FieldError id="scheduledAt" message={fe.scheduledAt} />
+      {/* Tóm tắt chung chỉ có role="alert" khi KHÔNG kèm lỗi theo trường — tránh 2 vùng alert
+          cùng báo một lúc (mỗi FieldError đã là một role="alert" riêng, FE-FORM-002). */}
       <p
-        role="alert"
+        role={state.fieldErrors ? undefined : "alert"}
         aria-live="polite"
-        className={state.error ? "min-h-6 text-danger" : "min-h-6"}
+        className={
+          state.error && !state.fieldErrors ? "min-h-6 text-danger" : "min-h-6"
+        }
       >
-        {state.error}
+        {state.fieldErrors ? null : state.error}
       </p>
       <button
         type="submit"

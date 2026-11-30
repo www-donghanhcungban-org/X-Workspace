@@ -26,9 +26,13 @@ describe("ConfirmSubmitButton (UX-STATE-008)", () => {
     );
   });
 
+  // Nhãn đầy đủ (confirmLabel + objectLabel) — phân biệt nhiều hàng cùng hành động trên một trang
+  // (a11y) và tránh hai nút trùng tên khi dialog mở.
+  const FULL_LABEL = "Xoá kết nối kết nối Trang A";
+
   it("bấm nút trình kích mở dialog nêu rõ đối tượng và hậu quả", () => {
     setup();
-    fireEvent.click(screen.getByRole("button", { name: "Xoá kết nối" }));
+    fireEvent.click(screen.getByRole("button", { name: FULL_LABEL }));
     expect(screen.getByRole("dialog")).toHaveAttribute("open");
     expect(
       screen.getByText(
@@ -42,15 +46,15 @@ describe("ConfirmSubmitButton (UX-STATE-008)", () => {
 
   it("bấm Huỷ đóng dialog, KHÔNG gửi form", () => {
     const { onSubmit } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Xoá kết nối" }));
+    fireEvent.click(screen.getByRole("button", { name: FULL_LABEL }));
     fireEvent.click(screen.getByRole("button", { name: "Huỷ" }));
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
   it("bấm nút xác nhận trong dialog gửi đúng form cha", () => {
     const { onSubmit } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Xoá kết nối" }));
-    const buttons = screen.getAllByRole("button", { name: "Xoá kết nối" });
+    fireEvent.click(screen.getByRole("button", { name: FULL_LABEL }));
+    const buttons = screen.getAllByRole("button", { name: FULL_LABEL });
     // Nút thứ hai là nút xác nhận bên trong dialog (nút trình kích đứng trước).
     fireEvent.click(buttons[1]!);
     expect(onSubmit).toHaveBeenCalledOnce();
@@ -67,7 +71,7 @@ describe("ConfirmSubmitButton (UX-STATE-008)", () => {
         />
       </form>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Xoá kết nối" }));
+    fireEvent.click(screen.getByRole("button", { name: FULL_LABEL }));
     expect(screen.getByRole("button", { name: "Đang xử lý…" })).toBeDisabled();
   });
 });

@@ -24,6 +24,9 @@ export function ConfirmSubmitButton({
   triggerClassName?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Nhãn đầy đủ gồm đối tượng (vd "Xoá kết nối Demo chính") để phân biệt nút khi có nhiều hàng cùng hành
+  // động trên một trang (a11y) và để tránh hai nút trùng tên (nút mở + nút xác nhận) khi dialog đang mở.
+  const fullLabel = `${confirmLabel} ${objectLabel}`;
   return (
     <>
       <button
@@ -31,11 +34,11 @@ export function ConfirmSubmitButton({
         className={triggerClassName}
         onClick={() => ref.current?.showModal()}
       >
-        {confirmLabel}
+        {fullLabel}
       </button>
       <dialog
         ref={ref}
-        aria-label={`Xác nhận: ${confirmLabel} ${objectLabel}`}
+        aria-label={`Xác nhận: ${fullLabel}`}
         className="rounded border border-border bg-background p-4 text-foreground"
       >
         <p>
@@ -55,7 +58,7 @@ export function ConfirmSubmitButton({
             className="rounded bg-danger px-3 py-1.5 font-medium text-danger-foreground disabled:opacity-60"
             onClick={() => ref.current?.close()}
           >
-            {pending ? "Đang xử lý…" : confirmLabel}
+            {pending ? "Đang xử lý…" : fullLabel}
           </button>
         </div>
       </dialog>

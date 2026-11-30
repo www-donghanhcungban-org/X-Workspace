@@ -21,9 +21,11 @@ describe("RemoveConnectionButton (UX-STATE-006, UX-STATE-008)", () => {
         label="Trang A"
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Xoá kết nối" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Xoá kết nối Trang A" }),
+    );
     const confirmButtons = screen.getAllByRole("button", {
-      name: "Xoá kết nối",
+      name: "Xoá kết nối Trang A",
     });
     fireEvent.click(confirmButtons[1]!);
     await waitFor(() =>
@@ -41,9 +43,11 @@ describe("RemoveConnectionButton (UX-STATE-006, UX-STATE-008)", () => {
         label="Trang A"
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Xoá kết nối" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Xoá kết nối Trang A" }),
+    );
     const confirmButtons = screen.getAllByRole("button", {
-      name: "Xoá kết nối",
+      name: "Xoá kết nối Trang A",
     });
     fireEvent.click(confirmButtons[1]!);
     expect(await screen.findByRole("alert")).toHaveTextContent(

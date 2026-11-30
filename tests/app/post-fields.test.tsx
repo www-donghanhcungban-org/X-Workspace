@@ -50,5 +50,9 @@ describe("PostFields (FE-FORM-002)", () => {
     const textarea = screen.getByRole("textbox", { name: /Nội dung/ });
     expect(textarea).toHaveAttribute("aria-invalid", "true");
     expect(textarea.getAttribute("aria-describedby")).toBe("text-error");
+
+    // Hồi quy: tóm tắt chung không được tự là role="alert" thứ hai khi đã có alert theo trường
+    // (từng làm e2e posts.spec.ts strict-mode-violation vì 2 phần tử role="alert" khớp cùng locator).
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
   });
 });

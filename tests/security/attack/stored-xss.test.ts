@@ -52,6 +52,8 @@ const DANGEROUS_TAGS = new Set([
   "object",
   "embed",
 ]);
+// js/incomplete-url-scheme-check (CodeQL): liệt kê đủ lược đồ chạy-được-mã, không chỉ javascript:.
+const DANGEROUS_SCHEMES = ["javascript:", "vbscript:", "data:"];
 
 const escapeText = (s: string) =>
   s
@@ -128,10 +130,14 @@ function expectInert(rendered: string, payloads: string[]) {
     if (DANGEROUS_TAGS.has(name)) bad.push(`thẻ ${name}`);
     for (const [attr, value] of tag.attrs) {
       if (attr.startsWith("on")) bad.push(`thuộc tính ${attr}`);
-      const v = value.trim().toLowerCase();
+      // Bỏ khoảng trắng/control char rải trong lược đồ (obfuscation `java\tscript:`) trước khi so khớp.
+      const v = value
+        .trim()
+        .toLowerCase()
+        .replace(/[\u0000- ]+/g, "");
       if (
         ["href", "src", "action", "formaction"].includes(attr) &&
-        v.startsWith("javascript:") &&
+        DANGEROUS_SCHEMES.some((scheme) => v.startsWith(scheme)) &&
         value !== REACT_FORM_ACTION
       )
         bad.push(`URL ${attr}=${value}`);
