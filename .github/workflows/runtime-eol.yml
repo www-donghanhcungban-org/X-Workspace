@@ -1,12 +1,19 @@
-# Đối chiếu runtime với endoflife.date (BASE-DEP-003): hằng tuần và khi đổi `.nvmrc`. Đỏ khi bản Node ghim trong `.nvmrc`
-# hết hỗ trợ bảo mật trong vòng 90 ngày tới (hoặc không còn trong danh sách). Lý do thêm file: dự án chưa có bước nào
-# theo dõi hạn hỗ trợ của runtime; quyền chỉ đọc, không dùng bí mật.
+# Đối chiếu runtime với endoflife.date (BASE-DEP-003, OPS-MAINT-003/004): hằng tuần và khi đổi file ghim phiên
+# bản. Đỏ khi Node/Next.js/Postgres/base image Debian hết hỗ trợ bảo mật trong vòng 90 ngày tới (hoặc không còn
+# trong danh sách). Quyền chỉ đọc, không dùng bí mật.
 name: Runtime EOL
 
 on:
   pull_request:
     branches: [main]
-    paths: [".nvmrc", ".github/workflows/runtime-eol.yml"]
+    paths:
+      [
+        ".nvmrc",
+        "package.json",
+        "docker-compose.yml",
+        "Dockerfile",
+        ".github/workflows/runtime-eol.yml",
+      ]
   schedule:
     - cron: "41 3 * * 1"
   workflow_dispatch: {}
@@ -37,5 +44,80 @@ jobs:
           echo "Node $cycle: EOL $eol; hạn tối thiểu $limit"
           if [[ ! "$eol" > "$limit" ]]; then
             echo "Node $cycle hết hỗ trợ bảo mật trước $limit — nâng .nvmrc và engines." >&2
+            exit 1
+          fi
+
+  nextjs-eol:
+    name: nextjs-eol
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Next.js trong package.json còn hỗ trợ bảo mật ít nhất 90 ngày nữa
+        run: |
+          set -euo pipefail
+          cycle="$(jq -r '.dependencies.next' package.json | grep -oE '^[0-9]+')"
+          curl -fsSL --retry 3 --proto '=https' -o "$RUNNER_TEMP/next-eol.json" https://endoflife.date/api/nextjs.json
+          eol="$(jq -r --arg c "$cycle" '.[] | select(.cycle == $c) | .eol' "$RUNNER_TEMP/next-eol.json")"
+          if [ -z "$eol" ] || [ "$eol" = "false" ] || [ "$eol" = "null" ]; then
+            echo "Next.js $cycle: không có ngày EOL hợp lệ trong endoflife.date ('$eol')" >&2
+            exit 1
+          fi
+          limit="$(date -u -d '+90 days' +%F)"
+          echo "Next.js $cycle: EOL $eol; hạn tối thiểu $limit"
+          if [[ ! "$eol" > "$limit" ]]; then
+            echo "Next.js $cycle hết hỗ trợ bảo mật trước $limit — nâng package.json." >&2
+            exit 1
+          fi
+
+  postgres-eol:
+    name: postgres-eol
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Postgres trong docker-compose.yml còn hỗ trợ bảo mật ít nhất 90 ngày nữa
+        run: |
+          set -euo pipefail
+          cycle="$(grep -oE 'image: postgres:[0-9]+' docker-compose.yml | head -1 | grep -oE '[0-9]+$')"
+          curl -fsSL --retry 3 --proto '=https' -o "$RUNNER_TEMP/pg-eol.json" https://endoflife.date/api/postgresql.json
+          eol="$(jq -r --arg c "$cycle" '.[] | select(.cycle == $c) | .eol' "$RUNNER_TEMP/pg-eol.json")"
+          if [ -z "$eol" ] || [ "$eol" = "false" ] || [ "$eol" = "null" ]; then
+            echo "Postgres $cycle: không có ngày EOL hợp lệ trong endoflife.date ('$eol')" >&2
+            exit 1
+          fi
+          limit="$(date -u -d '+90 days' +%F)"
+          echo "Postgres $cycle: EOL $eol; hạn tối thiểu $limit"
+          if [[ ! "$eol" > "$limit" ]]; then
+            echo "Postgres $cycle hết hỗ trợ bảo mật trước $limit — nâng docker-compose.yml." >&2
+            exit 1
+          fi
+
+  base-image-eol:
+    name: base-image-eol
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Debian (base image Dockerfile) còn hỗ trợ bảo mật ít nhất 90 ngày nữa
+        run: |
+          set -euo pipefail
+          codename="$(grep -oE 'node:[0-9]+-[a-z]+-slim' Dockerfile | head -1 | grep -oE '[a-z]+-slim$' | sed 's/-slim$//')"
+          curl -fsSL --retry 3 --proto '=https' -o "$RUNNER_TEMP/debian-eol.json" https://endoflife.date/api/debian.json
+          eol="$(jq -r --arg c "$codename" '.[] | select(.codename | ascii_downcase == $c) | .eol' "$RUNNER_TEMP/debian-eol.json")"
+          if [ -z "$eol" ] || [ "$eol" = "false" ] || [ "$eol" = "null" ]; then
+            echo "Debian $codename: không có ngày EOL hợp lệ trong endoflife.date ('$eol')" >&2
+            exit 1
+          fi
+          limit="$(date -u -d '+90 days' +%F)"
+          echo "Debian $codename: EOL $eol; hạn tối thiểu $limit"
+          if [[ ! "$eol" > "$limit" ]]; then
+            echo "Debian $codename hết hỗ trợ bảo mật trước $limit — nâng base image trong Dockerfile." >&2
             exit 1
           fi

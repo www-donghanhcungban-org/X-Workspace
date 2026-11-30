@@ -94,15 +94,15 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-616` **PM-PLAN-005, PM-PRIO-003, PM-RISK-003** Đối chiếu PLAN hiện tại có mục điểm dừng, lát dọc đầu, rủi ro đầu — Gate: `grep -q "Điểm dừng bắt buộc" docs/autopilot/PLAN-harden-2026-11-30.md`
 
-- [ ] `T-617` **QA-PERF-002, QA-PERF-006, QA-PERF-007** Script k6 có `thresholds`, `BASE_URL` từ env (cấm target production); nightly là nhóm (b), defer lịch chạy thật — Gate: `test -f tests/perf/load.k6.js`
+- [x] `T-617` **QA-PERF-002, QA-PERF-006, QA-PERF-007** Script k6 có `thresholds`, `BASE_URL` từ env (cấm target production); nightly là nhóm (b), defer lịch chạy thật — Gate: `test -f tests/perf/load.k6.js`
 
-- [ ] `T-618` **OPS-MAINT-003, OPS-MAINT-004** Mở rộng `runtime-eol.yml` (hiện chỉ Node) sang framework/OS base image/CSDL; `docs/ops/VULN-SLA.md` + báo cáo SLA — Gate: `grep -qE "next|postgres" .github/workflows/runtime-eol.yml && test -f docs/ops/VULN-SLA.md`
+- [x] `T-618` **OPS-MAINT-003, OPS-MAINT-004** Mở rộng `runtime-eol.yml` (hiện chỉ Node) sang framework/OS base image/CSDL; `docs/ops/VULN-SLA.md` + báo cáo SLA — Gate: `grep -qE "next|postgres" .github/workflows/runtime-eol.yml && test -f docs/ops/VULN-SLA.md`
 
 - [x] `T-619` **WF-GIT-003** Job `protection-guard` đỏ khi required check không khớp tên job thật — Gate: `grep -q "protection-guard" .github/workflows/ci.yml`
 
-- [ ] `T-620` **WF-REL-003, WF-REL-004, WF-REL-007** Tag annotated + checksum/SBOM ở release; runbook rollback có lệnh cụ thể; smoke sau deploy — Gate: `grep -qi "sbom\|SHA256SUMS" .github/workflows/release.yml`
+- [x] `T-620` **WF-REL-003, WF-REL-004, WF-REL-007** Tag annotated + checksum/SBOM ở release; runbook rollback có lệnh cụ thể; smoke sau deploy — Gate: `grep -qi "sbom\|SHA256SUMS" .github/workflows/release.yml`
 
-- [ ] `T-621` **WF-REVIEW-007** Đối chiếu `xt.yaml` `merge_review`/`merge_hard_exceptions` với vùng nhạy cảm thật của dự án — Gate: `grep -q "merge_review" xt.yaml`
+- [x] `T-621` **WF-REVIEW-007** Đối chiếu `xt.yaml` `merge_review`/`merge_hard_exceptions` với vùng nhạy cảm thật của dự án — Gate: `grep -q "merge_review" xt.yaml`
 
 - [ ] `T-622` **XC-GREEN-001, XC-GREEN-002, XC-GREEN-007** Baseline tài nguyên, ngân sách kích thước bundle/image, retention log/backup/artifact CI — Gate: `test -f docs/PERF-BUDGET.md && grep -rq "retention-days" .github/workflows/`
 

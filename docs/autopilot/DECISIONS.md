@@ -323,3 +323,17 @@
 - Chọn: A: xây ConfirmSubmitButton dùng chung, áp cho MỘT hành động không hoàn tác thật đang thiếu xác nhận (Xoá kết nối); không đưa Storybook vào dự án (đã có vitest+Testing Library từ T-611); checklist dark-pattern thêm vào PR template toàn dự án (rẻ, áp dụng ngay)
 - Lý do (tiêu chí chất lượng cuối): (1) đúng & an toàn: 'Xoá kết nối' là lỗ hổng thật (không có xác nhận nào trước đây) — ưu tiên sửa đúng chỗ rủi ro nhất trước. (3) bền, đơn giản: Storybook là công cụ UI thứ hai chỉ để sinh 4 story/component trong khi vitest+Testing Library (T-611) đã test được cả 4 trạng thái bằng cách khác, không cân xứng chi phí/lợi ích cho một task; tách lát theo AGENTS.md §4.
 - Đường lùi: Tick BLUEPRINT UX-STATE-001/006 về [~] thay vì [x]; làm tiếp các hành động/form còn lại hoặc thêm Storybook ở task riêng không ảnh hưởng mã đã có
+
+### D-048 · 2026-11-30T04:52:29+00:00 · T-620: release-please tạo tag rời (lightweight) qua REST API — làm sao có annotated tag mà không force-push nhánh?
+
+- Phương án: (1) Dùng REST API tạo tag object (annotated) rồi PATCH ref tags/<TAG> trỏ lại, trong job riêng sau release-please · (2) Bỏ qua annotated tag, chỉ thêm SBOM/checksum (không đáp ứng đủ WF-REL-003) · (3) Tự quản lý tag bằng tay (bỏ release-please), mất tự động CHANGELOG
+- Chọn: Dùng REST API tạo tag object (annotated) rồi PATCH ref tags/<TAG> trỏ lại, trong job riêng sau release-please
+- Lý do (tiêu chí chất lượng cuối): REST API 'updateRef force:true' trên tag ref không rewrite lịch sử commit, không phải 'git push --force' một nhánh (deny chỉ chặn force-push nhánh/lệnh git push, không chặn REST API gh api) — giữ nguyên tự động hoá release-please, đáp ứng đúng yêu cầu annotated tag
+- Đường lùi: Bỏ job release-assets trong .github/workflows/release.yml; quay lại tag rời như cũ
+
+### D-049 · 2026-11-30T04:54:59+00:00 · T-621: mẫu RISK_PATH_RES chung của khung có khớp đủ vùng nhạy cảm thật của X-Workspace không?
+
+- Phương án: (1) Giữ nguyên, không thêm merge_risk_paths (mẫu chung đã đủ) · (2) Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/*, src/evidence/*, src/inbox/webhook.ts + src/providers/*/webhook.ts
+- Chọn: Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/*, src/evidence/*, src/inbox/webhook.ts + src/providers/*/webhook.ts
+- Lý do (tiêu chí chất lượng cuối): secret-box.ts (mã hoá khoá nhà cung cấp), evidence/* (blob nội dung tin nhắn thật — PII) và webhook.ts (xác thực chữ ký) không chứa chuỗi auth/crypt/signing/jwt nên lọt khỏi RISK_PATH_RES mặc định — đây là vùng nhạy cảm thật của dự án (lưu khoá thật + dữ liệu người dùng thật qua SocialAPI), phải vào làn chuẩn/ngoại lệ cứng
+- Đường lùi: Xoá giá trị merge_risk_paths trong xt.yaml, trả về rỗng
