@@ -1,7 +1,7 @@
 // Tái dựng chỉ mục tìm kiếm từ nguồn sự thật (DB-SEARCH-001): xoá sạch search_documents rồi dựng lại từ
 // evidence_items + kho blob. Dùng khi chỉ mục lệch (migration lùi, sự cố, đổi thuật toán fold). Lũy đẳng.
 // Dùng: DATABASE_URL=... BLOB_DIR=... npx tsx scripts/reindex.ts
-import { appendFileSync, existsSync } from "node:fs";
+import { closeSync, fstatSync, openSync, writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -27,13 +27,23 @@ function appendLog(row: {
   missingBlobs: number;
   seconds: string;
 }) {
-  if (!existsSync(LOG_FILE)) return; // tài liệu phải có sẵn (tiêu đề bảng) trước khi script ghi thêm dòng
   const date = new Date().toISOString().slice(0, 10);
   const env = process.env.NODE_ENV ?? "production";
-  appendFileSync(
-    LOG_FILE,
-    `| ${date} | ${env} | ${row.indexed} | ${row.seconds}s | ${row.missingBlobs} | scripts/reindex.ts |\n`,
-  );
+  const line = `| ${date} | ${env} | ${row.indexed} | ${row.seconds}s | ${row.missingBlobs} | scripts/reindex.ts |\n`;
+  // Mở "r+" (ném lỗi nếu chưa tồn tại) thay vì existsSync rồi appendFileSync riêng — tránh khoảng hở
+  // TOCTOU giữa kiểm tra và ghi (js/file-system-race, CodeQL). Tài liệu phải có sẵn tiêu đề bảng trước.
+  let fd: number;
+  try {
+    fd = openSync(LOG_FILE, "r+");
+  } catch {
+    return;
+  }
+  try {
+    const { size } = fstatSync(fd);
+    writeSync(fd, line, size);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 async function main(url: string, blobDir: string) {
