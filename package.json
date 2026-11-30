@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@electric-sql/pglite": "0.5.17",
+    "@electric-sql/pglite": "0.6.0",
     "@lhci/cli": "^0.16.1",
     "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "^4",
@@ -41,7 +41,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.1",
     "drizzle-kit": "0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.4.6",
