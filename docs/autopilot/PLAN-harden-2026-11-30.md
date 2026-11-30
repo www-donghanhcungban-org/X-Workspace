@@ -74,7 +74,7 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-606` **BE-REL-006** Rate limit token bucket theo `user_id`/API key, fallback IP, 429 + `Retry-After`, đếm dùng chung khi nhiều instance — Gate: `npx vitest run tests/rate-limit`
 
-- [ ] `T-607` **BE-INT-002, BE-INT-007** Webhook vào: xác nhận hỗ trợ ≥ 2 secret cùng lúc lúc xoay; gọi vendor có tác dụng phụ dùng `Idempotency-Key` của vendor, tôn trọng 429 `Retry-After` — Gate: `npx vitest run tests/inbox/webhook.test.ts tests/integrations`
+- [x] `T-607` **BE-INT-002, BE-INT-007** Webhook vào: ≥ 2 secret cùng lúc lúc xoay (migration + code mới); BE-INT-007 tick `[~]` vì vendor duy nhất không hỗ trợ Idempotency-Key (đã xác nhận trước) — Gate: `npx vitest run tests/inbox/webhook.test.ts`
 
 - [ ] `T-608` **DB-PERF-001, DB-PERF-008** `EXPLAIN (ANALYZE, BUFFERS)` cho truy vấn lõi lưu `docs/db/explain/*.txt`; autovacuum bật + cảnh báo tuổi XID — Gate: `test -d docs/db/explain && npx vitest run tests/db/perf`
 

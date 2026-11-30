@@ -284,6 +284,56 @@ describe("đặt secret webhook (setWebhookSecret) [F-002/AC-10]", () => {
       ).rejects.toThrow(/Secret webhook/);
   });
 
+  it("xoay secret: cả secret cũ và mới cùng qua được trong thời gian xoay, xoay lần nữa thì secret cũ hết hiệu lực [BE-INT-002]", async () => {
+    const NEW_SECRET = "n".repeat(64);
+    await svc().setWebhookSecret({
+      actorId: "ownerA",
+      workspaceId: wsA,
+      connectionId: connA,
+      secret: NEW_SECRET,
+    });
+    // Cả hai secret cùng qua được (vendor chưa kịp cập nhật secret mới).
+    expect((await call(dm(), { signature: sign(dm()) })).status).toBe(200);
+    expect(
+      (await call(dm(), { signature: sign(dm(), TS, NEW_SECRET) })).status,
+    ).toBe(200);
+
+    const ROTATE_AGAIN = "m".repeat(64);
+    await svc().setWebhookSecret({
+      actorId: "ownerA",
+      workspaceId: wsA,
+      connectionId: connA,
+      secret: ROTATE_AGAIN,
+    });
+    // SECRET (hai thế hệ trước) không còn hiệu lực; NEW_SECRET (thế hệ ngay trước) vẫn qua được.
+    expect((await call(dm(), { signature: sign(dm()) })).status).toBe(401);
+    expect(
+      (await call(dm(), { signature: sign(dm(), TS, NEW_SECRET) })).status,
+    ).toBe(200);
+  });
+
+  it("bật webhook lần đầu hoặc tắt (null) không giữ thế hệ cũ nào", async () => {
+    await svc().setWebhookSecret({
+      actorId: "ownerA",
+      workspaceId: wsA,
+      connectionId: connA,
+      secret: null,
+    });
+    const AFTER_OFF = "o".repeat(64);
+    await svc().setWebhookSecret({
+      actorId: "ownerA",
+      workspaceId: wsA,
+      connectionId: connA,
+      secret: AFTER_OFF,
+    });
+    expect((await call(dm(), { signature: sign(dm()) })).status).toBe(401);
+    const [row] = await t.db
+      .select()
+      .from(providerConnections)
+      .where(eq(providerConnections.id, connA));
+    expect(row!.webhookSecretPrevEnc).toBeNull();
+  });
+
   it("chỉ người quản lý kết nối của đúng workspace được đặt (member, người ngoài, workspace khác)", async () => {
     await t.db
       .insert(members)

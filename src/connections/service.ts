@@ -185,11 +185,26 @@ export function createConnectionService({
             `Secret webhook phải dài ${MIN_WEBHOOK_SECRET}-${MAX_WEBHOOK_SECRET} ký tự, không có khoảng trắng`,
           );
       }
+      const [current] = await db
+        .select({ secretEnc: providerConnections.webhookSecretEnc })
+        .from(providerConnections)
+        .where(
+          and(
+            eq(providerConnections.id, input.connectionId),
+            eq(providerConnections.workspaceId, input.workspaceId),
+          ),
+        );
       const [row] = await db
         .update(providerConnections)
         .set({
           webhookSecretEnc:
             input.secret === null ? null : box.encrypt(input.secret),
+          // Xoay (đổi secret ≠ null → secret mới ≠ null): giữ đúng một thế hệ cũ cho cửa sổ xoay
+          // (BE-INT-002). Bật lần đầu (từ null) hoặc tắt (về null) thì không có gì để giữ.
+          webhookSecretPrevEnc:
+            input.secret !== null && current?.secretEnc
+              ? current.secretEnc
+              : null,
         })
         .where(
           and(

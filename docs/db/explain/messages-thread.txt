@@ -1,0 +1,15 @@
+Limit  (cost=0.37..13.33 rows=101 width=24) (actual time=0.226..1.484 rows=101.00 loops=1)
+  Buffers: shared hit=5
+  ->  Incremental Sort  (cost=0.37..64.52 rows=500 width=24) (actual time=0.223..0.937 rows=101.00 loops=1)
+        Sort Key: sent_at DESC, id DESC
+        Presorted Key: sent_at
+        Full-sort Groups: 4  Sort Method: quicksort  Average Memory: 19kB  Peak Memory: 19kB
+        Buffers: shared hit=5
+        ->  Index Scan Backward using messages_sent_idx on messages  (cost=0.27..42.02 rows=500 width=24) (actual time=0.015..0.432 rows=102.00 loops=1)
+              Filter: (conversation_id = 'a379023e-ab99-4752-a8b6-a4d5acfabc29'::uuid)
+              Index Searches: 1
+              Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=48
+Planning Time: 0.442 ms
+Execution Time: 1.559 ms

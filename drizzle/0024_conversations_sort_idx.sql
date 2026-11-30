@@ -1,0 +1,1 @@
+CREATE INDEX "conversations_workspace_sort_idx" ON "conversations" USING btree ("workspace_id",coalesce("last_message_at", '1970-01-01'::timestamptz) desc,"id" desc);

@@ -11,6 +11,7 @@ Postgres,audit_events.actor_id,định danh,audit trail: ai làm gì,nghĩa vụ
 Postgres,consents.subject_id,định danh,chứng minh đồng ý theo từng mục đích (CMP-RIGHTS-001),nghĩa vụ pháp lý (chứng minh đồng ý),đến khi xoá workspace hoặc tài khoản người cấp,không,không
 Postgres,provider_connections.credentials_enc,bí mật,gọi nhà cung cấp thay mặt người dùng,hợp đồng (cung cấp dịch vụ),đến khi xoá kết nối,không (mã hoá AES-256-GCM),nhà cung cấp mạng xã hội
 Postgres,provider_connections.webhook_secret_enc,bí mật,xác minh chữ ký webhook,hợp đồng (cung cấp dịch vụ),đến khi xoá kết nối hoặc gỡ secret,không (mã hoá AES-256-GCM),không
+Postgres,provider_connections.webhook_secret_prev_enc,bí mật,thế hệ secret trước khi xoay,hợp đồng (cung cấp dịch vụ),bị ghi đè ở lần xoay kế tiếp hoặc đến khi xoá kết nối,không (mã hoá AES-256-GCM),không
 Postgres,social_accounts.display_name,PII,hiển thị trang đã kết nối,hợp đồng (cung cấp dịch vụ),đến khi xoá tài khoản mạng xã hội,không,không
 Postgres,social_accounts.external_id,định danh,ánh xạ sang nhà cung cấp,hợp đồng (cung cấp dịch vụ),đến khi xoá tài khoản mạng xã hội,không,nhà cung cấp mạng xã hội
 Postgres,inbox_items.author,PII (bên thứ ba),hiển thị người gửi tin,lợi ích chính đáng của chủ workspace (bên kiểm soát); dự án là bên xử lý,365 ngày (tính từ received_at),messages.author; evidence_items,không
