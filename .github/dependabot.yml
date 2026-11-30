@@ -31,6 +31,12 @@ updates:
     groups:
       docker-base:
         patterns: ["*"]
+    # AUD-DEP-003 (2026-11-30): PR #39 tự nâng node:24→node:25, một bản không-LTS hết hỗ trợ sau 6 tháng
+    # (eol 2026-06-01), không ai soát lại version EOL trước khi duyệt. Chỉ nâng digest/minor/patch của cùng
+    # major; nâng major Node thì làm tay sau khi tra endoflife.date chọn đúng bản LTS.
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   # Gói npm của ứng dụng (lý do thêm: BASE-DEP-007, dự án có package.json thật). Gom bản vá/minor để không
   # phình WIP; major mở PR riêng (cần đọc hướng dẫn nâng cấp). Cooldown 7 ngày: tránh bản mới bị rút.
