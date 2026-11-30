@@ -295,3 +295,10 @@
 - Chọn: B: thay nguyên văn agent/skill không có nội dung riêng (framework sở hữu), gộp tay các dòng luật chung vào AGENTS.md/CLAUDE.md/xt.yaml giữ nguyên §1/§9 và giá trị lệnh thật của dự án
 - Lý do (tiêu chí chất lượng cuối): ADR-0003: công cụ quy trình thuộc dự án, sửa qua PR như mã; AGENTS.md/CLAUDE.md/xt.yaml có phần dự án tự điền ([ĐIỀN] của mẫu) không được framework ghi đè, còn agent/skill không có phần dự án riêng nên lấy nguyên bản mới an toàn
 - Đường lùi: git diff HEAD~1 -- AGENTS.md CLAUDE.md xt.yaml .claude/agents .claude/skills | git apply -R
+
+### D-044 · 2026-11-29T23:31:01+00:00 · T-521/T-524/T-550 cần Playwright chromium chạy cục bộ (thiếu libnspr4.so); cài qua npx playwright install --with-deps cần sudo apt, bị bộ phân loại Auto chặn hai lần. Xử lý thế nào để có bằng chứng?
+
+- Phương án: (1) A: tự cho phép cài sudo apt trong sandbox này · (2) B: chấp nhận CI (PR 41, run 46295552121, job e2e 1/1 SUCCESS) làm bằng chứng thay cho chạy Playwright cục bộ, ghi rõ lý do · (3) C: để sau, tự cài khi có máy phù hợp
+- Chọn: B: chấp nhận CI (PR 41, run 46295552121, job e2e 1/1 SUCCESS) làm bằng chứng thay cho chạy Playwright cục bộ, ghi rõ lý do
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án chọn trực tiếp qua AskUserQuestion: chấp nhận CI làm bằng chứng. AGENTS.md mục 7 quy định cổng đầy đủ là CI; CI chạy playwright với đủ system deps (sudo trong runner) và xanh cho cả 3 task. Sandbox phiên này không có quyền cài gói hệ thống, bị classifier Auto chặn hai lần, AGENTS.md mục 4 bị chặn là kết luận.
+- Đường lùi: Khi có máy hoặc ảnh container có sẵn Playwright system deps: chạy lại đúng Gate gốc không qua gh run view để có bằng chứng cục bộ đầy đủ, ghi đè evidence cũ
