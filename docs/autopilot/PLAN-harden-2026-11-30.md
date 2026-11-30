@@ -72,7 +72,7 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-605` **BE-REL-004, ARC-RES-009** Tắt êm (SIGTERM → ngừng nhận mới → chờ request/job xong trong grace → thoát 0) — Gate: `npx vitest run tests/server/shutdown.test.ts`
 
-- [ ] `T-606` **BE-REL-006** Rate limit token bucket theo `user_id`/API key, fallback IP, 429 + `Retry-After`, đếm dùng chung khi nhiều instance — Gate: `npx vitest run tests/rate-limit`
+- [x] `T-606` **BE-REL-006** Rate limit token bucket theo `user_id`/API key, fallback IP, 429 + `Retry-After`, đếm dùng chung khi nhiều instance — Gate: `npx vitest run tests/rate-limit`
 
 - [ ] `T-607` **BE-INT-002, BE-INT-007** Webhook vào: xác nhận hỗ trợ ≥ 2 secret cùng lúc lúc xoay; gọi vendor có tác dụng phụ dùng `Idempotency-Key` của vendor, tôn trọng 429 `Retry-After` — Gate: `npx vitest run tests/inbox/webhook.test.ts tests/integrations`
 
