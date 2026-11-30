@@ -34,7 +34,7 @@ merge_review: optional
 # T-621/WF-REVIEW-007: mẫu chung (auth|crypt|signing|jwt…) không bắt được tên riêng của dự án — thêm ba vùng nhạy
 # cảm thật không khớp mẫu chung: mã hoá khoá nhà cung cấp lưu DB (secret-box.ts không chứa "crypt"), blob bằng chứng
 # thô (nội dung tin nhắn người dùng thật — PII, CMP-VN) và xác thực chữ ký webhook (tên file không chứa "auth").
-merge_risk_paths: "src/security/*,src/evidence/*,src/inbox/webhook.ts,src/providers/*/webhook.ts" # glob thêm vào đường dẫn nhạy cảm (ngoại lệ cứng), cách nhau dấu phẩy
+merge_risk_paths: "src/security/*,src/evidence/*,src/inbox/webhook.ts,src/providers/*/webhook.ts,src/retention/*,app/app/account/*,src/workspaces/consent.ts,src/audit/*,src/ai/redact.ts" # glob thêm vào đường dẫn nhạy cảm (ngoại lệ cứng), cách nhau dấu phẩy — 5 mục cuối thêm 2026-11-30 (AUD-CI-005): xoá/xuất dữ liệu người dùng, đồng ý, audit trail, che PII không khớp mẫu chung RISK_PATH_RES
 # merge_hard_exceptions: auto = máy merge PR chạm auth/tiền/PII khi CI xanh (mặc định từ 3.24.0 — ADR-0047, D-176 của repo khung) ·
 # human = người merge ngoại lệ cứng (ADR-0016). Dự án có tiền thật/dữ liệu người dùng thật: đặt human, hoặc ghi D-NNN/ADR
 # của dự án chấp nhận rủi ro khi giữ auto (LOOP-STOP-005). Thiếu khoá = human; PR đổi khoá luôn người merge
