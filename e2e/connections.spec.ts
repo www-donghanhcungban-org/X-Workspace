@@ -42,13 +42,21 @@ test("thêm kết nối demo → thêm tài khoản → khoá không hiện lạ
   await item.getByLabel("Mã tài khoản (id bên nhà cung cấp)").fill("page-1");
   await item.getByLabel("Tên hiển thị").fill("Trang Một");
   await item.getByRole("button", { name: "Thêm tài khoản" }).click();
-  await expect(item.getByText("Trang Một")).toBeVisible();
+  await expect(item.getByText("Trang Một", { exact: true })).toBeVisible();
   await expect(item.getByText(/facebook · page-1/)).toBeVisible();
 
+  // ConfirmSubmitButton (AUD-XFEAT-005): bấm mở dialog xác nhận, bấm lại nút CÙNG NHÃN bên TRONG dialog mới
+  // gửi thật (nhắm đúng dialog đang mở — không dựa vào trình duyệt ẩn nút nền khỏi accessibility tree).
   await item.getByRole("button", { name: "Xoá tài khoản Trang Một" }).click();
+  const removeAccountDialog = page.getByRole("dialog", {
+    name: "Xác nhận: Xoá tài khoản Trang Một",
+  });
+  await expect(removeAccountDialog).toBeVisible();
+  await removeAccountDialog
+    .getByRole("button", { name: "Xoá tài khoản Trang Một" })
+    .click();
   await expect(item.getByText("Chưa có tài khoản nào")).toBeVisible();
-  // ConfirmSubmitButton: bấm mở dialog xác nhận, bấm lại nút CÙNG NHÃN bên TRONG dialog mới gửi thật
-  // (nhắm đúng dialog đang mở — không dựa vào trình duyệt ẩn nút nền khỏi accessibility tree).
+
   await item.getByRole("button", { name: "Xoá kết nối Demo chính" }).click();
   const confirmDialog = page.getByRole("dialog", {
     name: "Xác nhận: Xoá kết nối Demo chính",

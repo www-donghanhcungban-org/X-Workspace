@@ -43,7 +43,7 @@ test("bật webhook ở màn hình Kết nối → tin gửi tới địa chỉ 
   await item.getByLabel("Mã tài khoản (id bên nhà cung cấp)").fill(account);
   await item.getByLabel("Tên hiển thị").fill("Trang IG");
   await item.getByRole("button", { name: "Thêm tài khoản" }).click();
-  await expect(item.getByText("Trang IG")).toBeVisible();
+  await expect(item.getByText("Trang IG", { exact: true })).toBeVisible();
 
   await item.getByText(/Nhận tin theo thời gian thực/).click();
   // secret quá ngắn bị từ chối rõ ràng
@@ -90,10 +90,18 @@ test("bật webhook ở màn hình Kết nối → tin gửi tới địa chỉ 
   await expect(page.getByText("Xin giá áo sơ mi")).toBeVisible();
   await expect(page.getByText("Khách Hàng")).toBeVisible();
 
-  // Tắt webhook → ngừng nhận
+  // Tắt webhook → ngừng nhận (ConfirmSubmitButton, AUD-XFEAT-005: bấm mở dialog, bấm lại trong dialog mới gửi thật)
   await page.getByRole("link", { name: "Kết nối" }).click();
   await item.getByText(/Nhận tin theo thời gian thực/).click();
-  await item.getByRole("button", { name: "Tắt webhook (xoá secret)" }).click();
+  await item
+    .getByRole("button", { name: "Tắt webhook của SocialAPI chính" })
+    .click();
+  const clearWebhookDialog = page.getByRole("dialog", {
+    name: "Xác nhận: Tắt webhook của SocialAPI chính",
+  });
+  await clearWebhookDialog
+    .getByRole("button", { name: "Tắt webhook của SocialAPI chính" })
+    .click();
   await expect(item.getByText(/— đã bật/)).toHaveCount(0);
   const after = await request.post(new URL(url).pathname, {
     headers: {
