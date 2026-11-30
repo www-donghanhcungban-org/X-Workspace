@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.0.2](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.1...v1.0.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **tooling:** reconcile framework update and preserve acceptance ([#41](https://github.com/www-donghanhcungban-org/X-Workspace/issues/41)) ([c6455a5](https://github.com/www-donghanhcungban-org/X-Workspace/commit/c6455a58f3784a92c816f48b4b24d5c8c0b29eba))
+
 ## [1.0.1](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.0...v1.0.1) (2026-11-24)
 
 
