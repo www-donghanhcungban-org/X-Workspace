@@ -76,7 +76,7 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-607` **BE-INT-002, BE-INT-007** Webhook vào: ≥ 2 secret cùng lúc lúc xoay (migration + code mới); BE-INT-007 tick `[~]` vì vendor duy nhất không hỗ trợ Idempotency-Key (đã xác nhận trước) — Gate: `npx vitest run tests/inbox/webhook.test.ts`
 
-- [ ] `T-608` **DB-PERF-001, DB-PERF-008** `EXPLAIN (ANALYZE, BUFFERS)` cho truy vấn lõi lưu `docs/db/explain/*.txt`; autovacuum bật + cảnh báo tuổi XID — Gate: `test -d docs/db/explain && npx vitest run tests/db/perf`
+- [x] `T-608` **DB-PERF-001, DB-PERF-008** `EXPLAIN (ANALYZE, BUFFERS)` cho truy vấn lõi lưu `docs/db/explain/*.txt`; autovacuum bật + cảnh báo tuổi XID — Gate: `test -d docs/db/explain && npx vitest run tests/db/perf`
 
 - [ ] `T-609` **DB-SEC-002, DB-SEC-004** Vai trò ứng dụng tách khỏi vai trò migration trong script/docs kết nối (phần production thật thuộc nhóm b, defer); bí mật kết nối không log tham số nhạy cảm — Gate: `npx vitest run tests/config/secrets.test.ts`
 
