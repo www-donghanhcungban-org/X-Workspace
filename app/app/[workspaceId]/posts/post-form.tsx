@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState } from "react";
 
 import { createPostAction, type PostFormState } from "./actions";
 
@@ -40,7 +40,30 @@ export function PostForm({
   );
 }
 
-function PostFields({
+/** Lỗi của một trường gắn vào ô nhập tương ứng — FE-FORM-002 (`aria-invalid` + `aria-describedby`). */
+function fieldErrorProps(id: string, message: string | undefined) {
+  return {
+    "aria-invalid": message !== undefined ? true : undefined,
+    "aria-describedby": message !== undefined ? `${id}-error` : undefined,
+  } as const;
+}
+
+function FieldError({
+  id,
+  message,
+}: {
+  id: string;
+  message: string | undefined;
+}) {
+  if (message === undefined) return null;
+  return (
+    <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-danger">
+      {message}
+    </p>
+  );
+}
+
+export function PostFields({
   state,
   action,
   pending,
@@ -53,6 +76,15 @@ function PostFields({
 }) {
   // Khoá được tạo lúc gửi lần đầu rồi giữ nguyên: bấm gửi lại do mạng chậm không đăng đôi bài.
   const keyRef = useRef<string | null>(null);
+  const fe = state.fieldErrors ?? {};
+  // AUD-CODE-009: input uncontrolled bị React tự xoá trắng sau MỌI lần chạy action (kể cả khi action trả
+  // lỗi validate) — người dùng mất nội dung đã gõ. Chuyển sang controlled: React chỉ xoá giá trị của input
+  // uncontrolled (defaultValue), không đụng input có `value`+`onChange` do component tự quản lý, nên state
+  // vẫn giữ nguyên qua lần submit lỗi; chỉ xoá khi đăng thành công (key={state.created} ở PostForm dựng lại
+  // component từ đầu).
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [text, setText] = useState("");
+  const [scheduledAtLocal, setScheduledAtLocal] = useState("");
   return (
     <form
       action={(fd) => {
@@ -64,9 +96,17 @@ function PostFields({
       }}
       className="flex max-w-xl flex-col gap-3"
     >
-      <label className="block">
+      <label className="block" htmlFor="accountId">
         Tài khoản
-        <select name="accountId" required className={field}>
+        <select
+          id="accountId"
+          name="accountId"
+          required
+          className={field}
+          value={accountId}
+          onChange={(e) => setAccountId(e.target.value)}
+          {...fieldErrorProps("accountId", fe.accountId)}
+        >
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name} ({a.platform})
@@ -74,27 +114,47 @@ function PostFields({
           ))}
         </select>
       </label>
-      <label className="block">
+      <FieldError id="accountId" message={fe.accountId} />
+      <label className="block" htmlFor="text">
         Nội dung
-        <textarea name="text" required rows={5} className={field} />
+        <textarea
+          id="text"
+          name="text"
+          required
+          rows={5}
+          className={field}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          {...fieldErrorProps("text", fe.text)}
+        />
       </label>
-      <label className="block">
+      <FieldError id="text" message={fe.text} />
+      <label className="block" htmlFor="scheduledAtLocal">
         Hẹn giờ (bỏ trống để đăng ngay)
         <input
+          id="scheduledAtLocal"
           name="scheduledAtLocal"
           type="datetime-local"
           className={field}
+          value={scheduledAtLocal}
+          onChange={(e) => setScheduledAtLocal(e.target.value)}
+          {...fieldErrorProps("scheduledAt", fe.scheduledAt)}
         />
         <span className="mt-1 block text-sm text-muted-foreground">
           Theo múi giờ của trình duyệt bạn.
         </span>
       </label>
+      <FieldError id="scheduledAt" message={fe.scheduledAt} />
+      {/* Tóm tắt chung chỉ có role="alert" khi KHÔNG kèm lỗi theo trường — tránh 2 vùng alert
+          cùng báo một lúc (mỗi FieldError đã là một role="alert" riêng, FE-FORM-002). */}
       <p
-        role="alert"
+        role={state.fieldErrors ? undefined : "alert"}
         aria-live="polite"
-        className={state.error ? "min-h-6 text-danger" : "min-h-6"}
+        className={
+          state.error && !state.fieldErrors ? "min-h-6 text-danger" : "min-h-6"
+        }
       >
-        {state.error}
+        {state.fieldErrors ? null : state.error}
       </p>
       <button
         type="submit"

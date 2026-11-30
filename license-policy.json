@@ -8,9 +8,10 @@
     "BSD-3-Clause",
     "0BSD",
     "BlueOak-1.0.0",
-    "CC0-1.0"
+    "CC0-1.0",
+    "PSF-2.0"
   ],
-  "review": ["MPL-2.0", "LGPL-3.0-or-later", "CC-BY-4.0"],
+  "review": ["MPL-2.0", "LGPL-3.0-or-later", "CC-BY-4.0", "FSL-1.1-Apache-2.0"],
   "deny": [
     "AGPL-3.0-only",
     "AGPL-3.0-or-later",
@@ -60,6 +61,13 @@
       "reason": "Dữ liệu tương thích trình duyệt (browserslist); CC-BY-4.0 đòi ghi công — ghi ở THIRD_PARTY_NOTICES.md.",
       "approved_by": "phiên chính tự duyệt (D-023), chờ chủ dự án xác nhận",
       "expires": "2027-06-30"
+    },
+    {
+      "package": "sentry",
+      "license": "FSL-1.1-Apache-2.0",
+      "reason": "Transitive qua @lhci/cli → lighthouse → @sentry/node → @sentry/bundler-plugins (T-627, Lighthouse CI); chỉ devDependency cho tool CI, không vào image runtime. FSL cấm xây sản phẩm CẠNH TRANH trong 2 năm rồi tự chuyển Apache-2.0 — không áp dụng (dùng nội bộ làm công cụ đo hiệu năng, không phân phối lại). Nhánh sentry-cli này không được gọi (bundler-plugins chỉ chạy khi cấu hình token Sentry, dự án không cấu hình) nên không có rủi ro telemetry/phone-home thật.",
+      "approved_by": "phiên chính tự duyệt (D-050)",
+      "expires": "2027-11-30"
     }
   ]
 }

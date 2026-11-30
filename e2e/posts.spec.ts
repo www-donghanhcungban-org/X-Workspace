@@ -34,7 +34,7 @@ async function addAccount(page: Page) {
   await item.getByLabel("Mã tài khoản (id bên nhà cung cấp)").fill("page-1");
   await item.getByLabel("Tên hiển thị").fill("Trang Một");
   await item.getByRole("button", { name: "Thêm tài khoản" }).click();
-  await expect(item.getByText("Trang Một")).toBeVisible();
+  await expect(item.getByText("Trang Một", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Đăng bài" }).click();
   await expect(page).toHaveURL(/\/posts$/);
 }

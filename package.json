@@ -31,8 +31,12 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@electric-sql/pglite": "0.5.17",
+    "@lhci/cli": "^0.16.1",
     "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "^4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.6",
     "@types/pg": "8.23.1",
     "@types/react": "^19",
@@ -41,6 +45,8 @@
     "drizzle-kit": "0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.4.6",
+    "eslint-plugin-testing-library": "^7.16.3",
+    "jsdom": "^31.0.1",
     "prettier": "3.10.1",
     "tailwindcss": "^4",
     "typescript": "^5",
@@ -55,7 +61,8 @@
     },
     "eslint-plugin-react": {
       "eslint": "$eslint"
-    }
+    },
+    "esbuild": "^0.28.2"
   },
   "engines": {
     "node": ">=22 <25"

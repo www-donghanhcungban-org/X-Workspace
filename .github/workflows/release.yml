@@ -44,7 +44,66 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           release-type: node
+
+  # WF-REL-003: release-please tạo tag qua REST API ("createRef") — luôn là tag rời (lightweight), không annotated.
+  # Thay bằng tag object có chú thích rồi trỏ lại ref cùng tag (REST API "updateRef" với force: true trên *tag ref*,
+  # không phải `git push --force` một nhánh — không đụng lịch sử commit, chỉ đổi loại object tag trỏ tới cùng SHA).
+  # Đính kèm SBOM CycloneDX + SHA256SUMS vào GitHub Release làm bằng chứng supply-chain (WF-REL-003).
+  release-assets:
+    needs: release-please
+    if: needs.release-please.outputs.releases_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # actions/untrusted-checkout (CodeQL): không đưa thẳng needs.*.outputs.sha (job khác, chưa kiểm
+      # chứng) vào `ref:` của actions/checkout — checkout nhánh mặc định (đáng tin, trigger push:main)
+      # trước, rồi xác minh SHA thuộc lịch sử main mới git checkout sang đó.
+      - name: Xác minh SHA phát hành thuộc lịch sử main rồi checkout
+        env:
+          SHA: ${{ needs.release-please.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$SHA" origin/main || {
+            echo "::error::SHA $SHA không thuộc lịch sử origin/main — dừng, không checkout."
+            exit 1
+          }
+          git checkout "$SHA"
+      - name: Chuyển tag release sang annotated (tag object) qua REST API
+        run: |
+          set -euo pipefail
+          sha="${{ needs.release-please.outputs.sha }}"
+          tag_sha="$(gh api "repos/${{ github.repository }}/git/tags" \
+            -f tag="$TAG" -f message="Release $TAG" -f object="$sha" -f type=commit \
+            -f "tagger[name]=github-actions[bot]" \
+            -f "tagger[email]=41898282+github-actions[bot]@users.noreply.github.com" \
+            --jq .sha)"
+          gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/$TAG" -f sha="$tag_sha" -F force=true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: SBOM CycloneDX + checksum (WF-REL-003)
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          npm sbom --sbom-format cyclonedx --package-lock-only --omit dev > sbom.cdx.json
+          sha256sum sbom.cdx.json package-lock.json Dockerfile > SHA256SUMS
+      - name: Đính kèm SBOM + checksum vào GitHub Release
+        run: gh release upload "$TAG" sbom.cdx.json SHA256SUMS --clobber

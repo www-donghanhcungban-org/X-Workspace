@@ -1,0 +1,50 @@
+# Lệnh "cài → test" ở README chạy thật từ clone sạch, không lệch tài liệu (BASE-DOC-005). `npm run dev` không chạy
+# ở đây — là server chặn (không thoát), không hợp để smoke tự động; "chạy được" đã phủ bởi `gate` (build) trong ci.yml.
+name: Readme smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      [
+        "README.md",
+        "package.json",
+        "package-lock.json",
+        ".github/workflows/readme-smoke.yml",
+      ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  readme-smoke:
+    name: readme-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Postgres thật cho test tích hợp (AUD-HAR-005): thiếu biến này thì chúng tự `describe.skip` mà job vẫn xanh —
+    # cùng ảnh ghim digest với job `gate` của ci.yml.
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test-ci-only
+          POSTGRES_DB: xw_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U test -d xw_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://test:test-ci-only@localhost:5432/xw_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+      - name: README §"Cài và chạy" — npm ci
+        run: npm ci
+      - name: README §"Chạy test" — npm test
+        run: npm test

@@ -74,6 +74,8 @@ INSERT INTO "account" ("id","account_id","provider_id","user_id","password","cre
 VALUES ('acc-1','user-1','credential','user-1','scrypt:hash','${T0}','${T0}');
 INSERT INTO "verification" ("id","identifier","value","expires_at","created_at","updated_at")
 VALUES ('ver-1','lan@example.test','code-1','${T2}','${T0}','${T0}');
+INSERT INTO "rate_limit" ("id","key","count","last_request")
+VALUES ('rl-1','sign-in/email_203.0.113.5',3,1700000000000);
 INSERT INTO "provider_connections" ("id","workspace_id","provider","label","credentials_enc","created_at","webhook_secret_enc")
 VALUES ('${ID.pc1}','${ID.ws1}','socialapi','chính','v1:cred','${T0}','v1:wh');
 INSERT INTO "social_accounts" ("id","connection_id","platform","external_id","display_name","created_at")

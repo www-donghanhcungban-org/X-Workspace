@@ -3,6 +3,16 @@
 Tài liệu này nói **cách báo cáo lỗ hổng** và **các hàng rào bảo mật đang chạy thật** trong X-Workspace.
 Mô hình mối đe doạ: `docs/THREAT-MODEL.md`.
 
+## Phiên bản được hỗ trợ
+
+Dự án **chưa phát hành bản ổn định đầu tiên** (chưa qua G7/GO-NO-GO) — chỉ `main` (nhánh phát triển) nhận bản vá bảo
+mật. Sau phát hành đầu tiên: chỉ phiên bản mới nhất (`latest` trên GitHub Releases) nhận bản vá; dự án tự host, không
+cam kết hỗ trợ ngược nhiều phiên bản song song (khác thư viện phát hành rộng).
+
+| Phiên bản                      | Được hỗ trợ bảo mật |
+| ------------------------------ | ------------------- |
+| `main` (chưa có tag phát hành) | ✅                  |
+
 ## Báo cáo lỗ hổng
 
 **Đừng** mở issue công khai cho lỗ hổng bảo mật. Thay vào đó:

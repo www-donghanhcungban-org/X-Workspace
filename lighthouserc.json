@@ -1,0 +1,29 @@
+{
+  "$comment": "FE-PERF-002/009, PRF-WEB-008: ngân sách Lighthouse CI — 3 lần chạy, lấy median, Performance >= 0.9. docs/PERF-BUDGET.md giải thích lý do/cách đổi ngưỡng. Trang đích /login: công khai, không cần đăng nhập, không phụ thuộc CSDL thật khi chưa có session (giống e2e/*.spec.ts).",
+  "ci": {
+    "collect": {
+      "url": ["http://localhost:3100/login"],
+      "numberOfRuns": 3,
+      "startServerCommand": "npx next start -p 3100",
+      "startServerReadyPattern": "Ready in",
+      "startServerReadyTimeout": 30000,
+      "settings": {
+        "preset": "desktop",
+        "onlyCategories": ["performance"],
+        "chromeFlags": "--no-sandbox --disable-dev-shm-usage --headless=new"
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": [
+          "error",
+          { "minScore": 0.9, "aggregationMethod": "median-run" }
+        ]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "./.lighthouseci"
+    }
+  }
+}

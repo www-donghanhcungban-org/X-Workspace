@@ -25,6 +25,18 @@ describe("runtime và package manager ghim trong repo (PRF-WEB-010, BASE-DEP-003
     expect(pkg.packageManager).toMatch(/^npm@\d+\.\d+\.\d+$/);
   });
 
+  it("Dockerfile ghim cùng major Node với .nvmrc (AUD-DEP-003/AUD-CI-004: Node 25 lọt qua runtime-eol.yml vì job chỉ đọc .nvmrc, không đọc Dockerfile)", () => {
+    const dockerfile = read("Dockerfile");
+    const fromLines = [...dockerfile.matchAll(/^FROM node:(\d+)-/gm)].map((m) =>
+      Number(m[1]),
+    );
+    expect(fromLines.length).toBeGreaterThan(0);
+    const nvmrcMajor = Number(read(".nvmrc").trim().split(".")[0]);
+    for (const major of fromLines) {
+      expect(major).toBe(nvmrcMajor);
+    }
+  });
+
   it("CI cài Node từ .nvmrc bằng action ghim SHA, bật cache npm", () => {
     const action = read(".github/actions/xt-ci-tools/action.yml");
     expect(action).toMatch(/uses: actions\/setup-node@[0-9a-f]{40}/);

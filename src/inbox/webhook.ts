@@ -70,19 +70,28 @@ export function createWebhookIngest({
           workspaceId: providerConnections.workspaceId,
           provider: providerConnections.provider,
           secretEnc: providerConnections.webhookSecretEnc,
+          secretPrevEnc: providerConnections.webhookSecretPrevEnc,
         })
         .from(providerConnections)
         .where(eq(providerConnections.id, input.connectionId));
       if (!conn || conn.provider !== "socialapi" || conn.secretEnc === null)
         return UNAUTHORIZED;
 
-      const valid = verifyWebhookSignature({
-        secret: box.decrypt(conn.secretEnc),
-        rawBody: input.rawBody,
-        timestamp: input.timestamp,
-        signature: input.signature,
-        nowMs: now(),
-      });
+      // Chấp nhận secret hiện hành hoặc secret trước khi xoay (BE-INT-002): nhà cung cấp chưa kịp cập
+      // nhật secret mới trong lúc xoay vẫn ký qua được — không downtime. Thử secret hiện hành trước
+      // (đường phổ biến nhất sau khi ổn định).
+      const candidates = [conn.secretEnc, conn.secretPrevEnc].filter(
+        (s): s is string => s !== null,
+      );
+      const valid = candidates.some((secretEnc) =>
+        verifyWebhookSignature({
+          secret: box.decrypt(secretEnc),
+          rawBody: input.rawBody,
+          timestamp: input.timestamp,
+          signature: input.signature,
+          nowMs: now(),
+        }),
+      );
       if (!valid) return UNAUTHORIZED;
 
       let event;

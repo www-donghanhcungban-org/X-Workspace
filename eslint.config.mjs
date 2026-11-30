@@ -1,10 +1,17 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import testingLibrary from "eslint-plugin-testing-library";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // FE-TEST-001: test component dùng screen.getByRole/... thay vì destructure từ render() — tránh truy vấn
+  // lạc query không còn gắn với DOM hiện tại sau khi component re-render.
+  {
+    files: ["tests/**/*.test.tsx"],
+    extends: [testingLibrary.configs["flat/react"]],
+  },
   // BASE-DATA-003: thiếu (null/undefined) ≠ 0/""/false — không dùng `||` để lấy mặc định cho giá trị hợp lệ là 0/rỗng.
   // Cần thông tin kiểu nên chỉ áp cho mã ứng dụng (T-514).
   {

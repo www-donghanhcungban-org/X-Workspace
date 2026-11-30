@@ -1,0 +1,46 @@
+# FE-PERF-002/009, PRF-WEB-008: ngân sách Lighthouse CI trên trang công khai /login (không cần CSDL thật khi
+# chưa có session — cùng env giả như playwright.config.ts). 3 lần chạy, lấy median, Performance >= 0,9
+# (lighthouserc.json). Lý do thêm file: dự án chưa có bước đo Core Web Vitals/Lighthouse nào trên PR.
+name: Lighthouse
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      [
+        "app/**",
+        "src/**",
+        "public/**",
+        "next.config.*",
+        "lighthouserc.json",
+        "package-lock.json",
+        ".github/workflows/lighthouse.yml",
+      ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    name: lighthouse
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUN_WORKERS: "false"
+      AUTH_RATE_LIMIT_PER_MIN: "1000"
+      DATABASE_URL: "postgres://e2e:e2e@localhost:5432/e2e"
+      BETTER_AUTH_SECRET: "e2e-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      BETTER_AUTH_URL: "http://localhost:3100"
+      APP_SECRET_KEY: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+      - run: npm ci
+      - run: npm run build
+      - name: Lighthouse CI (3 lần, median Performance >= 0,9)
+        run: npx lhci autorun

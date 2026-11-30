@@ -99,6 +99,9 @@ export const providerConnections = pgTable(
     credentialsEnc: text("credentials_enc").notNull(),
     /** Secret ký webhook của nhà cung cấp (mã hoá như khoá API); null = chưa bật nhận webhook. */
     webhookSecretEnc: text("webhook_secret_enc"),
+    /** Secret trước khi xoay (BE-INT-002): giữ đúng một thế hệ cũ để webhook ký bằng secret cũ vẫn qua
+     * được trong lúc nhà cung cấp chưa cập nhật secret mới — không downtime. Xoay lần nữa thì mất hẳn. */
+    webhookSecretPrevEnc: text("webhook_secret_prev_enc"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -221,6 +224,13 @@ export const conversations = pgTable(
       t.externalId,
     ),
     index("conversations_workspace_idx").on(t.workspaceId),
+    // Khớp ORDER BY của threads.list() (DB-PERF-001): coalesce(last_message_at, epoch) desc, id desc,
+    // lọc theo workspace_id — không có cột này thì Postgres phải sort cả tập con workspace trong bộ nhớ.
+    index("conversations_workspace_sort_idx").on(
+      t.workspaceId,
+      sql`coalesce(${t.lastMessageAt}, '1970-01-01'::timestamptz) desc`,
+      sql`${t.id} desc`,
+    ),
   ],
 );
 

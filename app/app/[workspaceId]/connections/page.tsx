@@ -4,12 +4,10 @@ import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
 import { loadEnv, processEnv } from "@/src/config/env";
 
-import {
-  clearWebhookSecretAction,
-  removeAccountAction,
-  removeConnectionAction,
-} from "./actions";
+import { ClearWebhookSecretButton } from "./clear-webhook-secret-button";
 import { AddAccountForm, AddConnectionForm, WebhookSecretForm } from "./forms";
+import { RemoveAccountButton } from "./remove-account-button";
+import { RemoveConnectionButton } from "./remove-connection-button";
 
 export const metadata = { title: "Kết nối — X-Workspace" };
 
@@ -68,21 +66,11 @@ export default async function ConnectionsPage({
                       </span>
                     </h2>
                     {canManage && (
-                      <form
-                        action={removeConnectionAction.bind(
-                          null,
-                          workspaceId,
-                          c.id,
-                        )}
-                      >
-                        <button
-                          type="submit"
-                          className="text-sm text-danger underline"
-                          aria-label={`Xoá kết nối ${c.label}`}
-                        >
-                          Xoá kết nối
-                        </button>
-                      </form>
+                      <RemoveConnectionButton
+                        workspaceId={workspaceId}
+                        connectionId={c.id}
+                        label={c.label}
+                      />
                     )}
                   </div>
                   {mine.length === 0 ? (
@@ -103,21 +91,11 @@ export default async function ConnectionsPage({
                             </span>
                           </span>
                           {canManage && (
-                            <form
-                              action={removeAccountAction.bind(
-                                null,
-                                workspaceId,
-                                a.id,
-                              )}
-                            >
-                              <button
-                                type="submit"
-                                className="text-sm text-danger underline"
-                                aria-label={`Xoá tài khoản ${a.displayName}`}
-                              >
-                                Xoá
-                              </button>
-                            </form>
+                            <RemoveAccountButton
+                              workspaceId={workspaceId}
+                              accountId={a.id}
+                              displayName={a.displayName}
+                            />
                           )}
                         </li>
                       ))}
@@ -145,20 +123,11 @@ export default async function ConnectionsPage({
                           connectionId={c.id}
                         />
                         {c.webhookEnabled && (
-                          <form
-                            action={clearWebhookSecretAction.bind(
-                              null,
-                              workspaceId,
-                              c.id,
-                            )}
-                          >
-                            <button
-                              type="submit"
-                              className="text-sm text-danger underline"
-                            >
-                              Tắt webhook (xoá secret)
-                            </button>
-                          </form>
+                          <ClearWebhookSecretButton
+                            workspaceId={workspaceId}
+                            connectionId={c.id}
+                            label={c.label}
+                          />
                         )}
                       </div>
                     </details>

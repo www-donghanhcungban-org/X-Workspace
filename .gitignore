@@ -19,6 +19,9 @@
 /.next/
 /out/
 
+# Lighthouse CI (FE-PERF-002) — báo cáo cục bộ, không phải mã nguồn
+/.lighthouseci/
+
 # production
 /build
 

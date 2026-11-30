@@ -128,13 +128,13 @@ export function createAuth({
         }
       }),
     },
-    // DEBT: bộ đếm lưu trong bộ nhớ tiến trình | trần: nhiều bản sao server thì hạn mức nhân lên theo số bản |
-    // xem lại khi: chạy nhiều instance (chuyển storage sang "database")
+    // BE-REL-006: bộ đếm ở Postgres (bảng `rate_limit`) — nhiều bản sao chia sẻ cùng bộ đếm thay vì mỗi
+    // tiến trình đếm riêng.
     rateLimit: {
       enabled: true,
       window: 60,
       max: 100,
-      storage: "memory",
+      storage: "database",
       customRules: {
         "/sign-in/email": { window: 60, max: rateLimitPerMinute },
         "/sign-up/email": { window: 60, max: rateLimitPerMinute },

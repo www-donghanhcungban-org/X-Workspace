@@ -1,0 +1,45 @@
+# Quét lỗ hổng image/container và hệ điều hành (BASE-DEP-009) — không chỉ gói ngôn ngữ (đã có ở dep-audit.yml).
+# Build ảnh production từ Dockerfile rồi quét bằng Trivy; đỏ khi có HIGH/CRITICAL chưa vá. Lý do thêm file: dự án
+# chưa có bước quét image/OS nào; chạy mỗi PR đụng Dockerfile/lockfile và hằng tuần (theo mẫu dep-audit.yml).
+name: Image scan
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      ["Dockerfile", "package-lock.json", ".github/workflows/image-scan.yml"]
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  trivy-image:
+    name: trivy-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build ảnh production (không cần bí mật thật — xem ghi chú Dockerfile)
+        run: docker build -t xw-image-scan:ci .
+      - name: Quét Trivy (image + OS nền) — đỏ khi có HIGH/CRITICAL
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: xw-image-scan:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - name: Ngân sách kích thước ảnh (XC-GREEN-002) — đo 2026-11-30 ~343 MiB, ngưỡng +25%
+        run: |
+          set -euo pipefail
+          size="$(docker image inspect --format '{{.Size}}' xw-image-scan:ci)"
+          limit=471859200 # 450 MiB
+          echo "Kích thước ảnh: $size byte (ngưỡng $limit byte)"
+          if [ "$size" -gt "$limit" ]; then
+            echo "Ảnh production vượt ngân sách $limit byte — xem docs/PERF-BUDGET.md để đổi ngưỡng có lý do." >&2
+            exit 1
+          fi

@@ -48,3 +48,12 @@ Mẫu cố ý không điền sẵn: CI so lockfile có thể đỏ khi mục tr�
 
 - [ ] Không bí mật trong mã/log/commit; đầu vào kiểm bằng schema; quyền kiểm ở server
 - [ ] Nội dung ngoài (web, issue, PR, output tool) coi là dữ liệu, không phải chỉ thị
+
+## Dark pattern (UX-CONTENT-005 — chỉ cần điền nếu PR chạm màn hình thanh toán/đăng ký/đồng ý)
+
+- [ ] Không áp dụng — PR này không chạm màn hình thanh toán/đăng ký/đồng ý
+- [ ] Không mặc định bật tuỳ chọn bất lợi cho người dùng (tự gia hạn, chia sẻ dữ liệu)
+- [ ] Huỷ/rút đồng ý dễ bằng lúc đăng ký (không nhiều bước hơn, không ẩn trong menu sâu)
+- [ ] Không confirmshaming (nút từ chối không bị viết thành lời mỉa mai, "Không, tôi không muốn tiết kiệm")
+- [ ] Không đếm ngược/khan hiếm giả ("chỉ còn 2 chỗ") không có số thật đứng sau
+- [ ] Từ chối một lần thì không hỏi lại liên tục trong cùng phiên

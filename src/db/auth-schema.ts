@@ -1,4 +1,12 @@
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 /**
  * Bảng của Better Auth 1.7.27. Cột khớp `getSchema()` của gói (xem ADR-0001, T-007); đổi phiên bản
@@ -65,6 +73,16 @@ export const account = pgTable(
   },
   (t) => [index("account_user_id_idx").on(t.userId)],
 );
+
+// Bộ đếm giới hạn tốc độ của Better Auth (BE-REL-006): storage "database" thay "memory" — nhiều bản sao
+// chia sẻ cùng bộ đếm thay vì mỗi tiến trình đếm riêng (DEBT cũ ở src/auth/auth.ts). Mô hình `rateLimit`
+// khớp `getSchema()` của gói: `key` (định danh theo rule+chủ thể), `count`, `lastRequest` (epoch ms).
+export const rateLimit = pgTable("rate_limit", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull().default(0),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
 
 export const verification = pgTable("verification", {
   id: text("id").primaryKey(),
