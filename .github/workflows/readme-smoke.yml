@@ -1,0 +1,35 @@
+# Lệnh "cài → test" ở README chạy thật từ clone sạch, không lệch tài liệu (BASE-DOC-005). `npm run dev` không chạy
+# ở đây — là server chặn (không thoát), không hợp để smoke tự động; "chạy được" đã phủ bởi `gate` (build) trong ci.yml.
+name: Readme smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      [
+        "README.md",
+        "package.json",
+        "package-lock.json",
+        ".github/workflows/readme-smoke.yml",
+      ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  readme-smoke:
+    name: readme-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+      - name: README §"Cài và chạy" — npm ci
+        run: npm ci
+      - name: README §"Chạy test" — npm test
+        run: npm test

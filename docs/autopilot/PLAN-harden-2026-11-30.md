@@ -64,7 +64,7 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-601` **BASE-DEP-009** Thêm job `trivy image` quét Dockerfile trong CI (build image rồi quét, 0 HIGH/CRITICAL chưa duyệt) (topo: self) — Gate: `docker build -t xw-image-scan:ci . && trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-version-check xw-image-scan:ci`
 
-- [ ] `T-602` **BASE-DOC-005, XC-DX-001** Job CI `readme-smoke`: chạy đúng lệnh "cài → chạy → test" trích từ README trên runner sạch (sau: T-601) — Gate: `grep -q "readme-smoke" .github/workflows/*.yml`
+- [x] `T-602` **BASE-DOC-005, XC-DX-001** Job CI `readme-smoke`: chạy đúng lệnh "cài → chạy → test" trích từ README trên runner sạch (sau: T-601) — Gate: `grep -q "readme-smoke" .github/workflows/*.yml`
 
 - [ ] `T-603` **BASE-DOC-006, WF-DOC-002** `lychee` kiểm liên kết nội bộ (chặn merge, `--offline`) + liên kết ngoài (cron, cảnh báo), kể cả anchor — Gate: `npx lychee --offline --include-fragments 'docs/**/*.md' '*.md'`
 
