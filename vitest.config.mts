@@ -8,7 +8,8 @@ process.env.TZ = "UTC";
 export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./", import.meta.url)) } },
   test: {
-    include: ["tests/**/*.test.ts"],
+    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+    setupFiles: ["tests/setup/jest-dom.ts"],
     // Máy dev dùng chung ngân sách CPU với phiên khác (xt_cpu_share, xt.yaml §XT_CPU_SHARE): nâng trần
     // thời gian cho beforeEach/beforeAll dựng PGlite khi máy bận, không đổi gì về assertion/ngưỡng.
     hookTimeout: 30000,

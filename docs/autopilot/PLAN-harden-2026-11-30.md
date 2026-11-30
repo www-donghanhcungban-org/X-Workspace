@@ -80,19 +80,19 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-609` **DB-SEC-002, DB-SEC-004** Vai trò ứng dụng tách khỏi vai trò migration trong script/docs kết nối (phần production thật thuộc nhóm b, defer); bí mật kết nối không log tham số nhạy cảm — Gate: `npx vitest run tests/config/secrets.test.ts`
 
-- [ ] `T-610` **DB-SEARCH-001** Script `scripts/reindex.*` tái dựng index tìm kiếm từ nguồn sự thật bằng một lệnh; đo thời gian ghi `docs/ops/RPO-RTO.md` — Gate: `test -x scripts/reindex.sh || test -f scripts/reindex.ts`
+- [x] `T-610` **DB-SEARCH-001** Script `scripts/reindex.*` tái dựng index tìm kiếm từ nguồn sự thật bằng một lệnh; đo thời gian ghi `docs/ops/RPO-RTO.md` — Gate: `test -x scripts/reindex.sh || test -f scripts/reindex.ts`
 
-- [ ] `T-611` **FE-BUILD-004, FE-TEST-001** Lint+format 0 cảnh báo cùng phiên bản ở pre-commit và CI; test component theo `testing-library/prefer-screen-queries` — Gate: `npm run lint -- --max-warnings 0 && npm run format:check`
+- [x] `T-611` **FE-BUILD-004, FE-TEST-001** Lint+format 0 cảnh báo cùng phiên bản ở pre-commit và CI; test component theo `testing-library/prefer-screen-queries` — Gate: `npm run lint -- --max-warnings 0 && npm run format:check`
 
-- [ ] `T-612` **FE-FORM-001, FE-FORM-002, FE-FORM-007** Schema chung client/server; `<label>`/`aria-describedby`/`aria-invalid`; chống double-submit có idempotency key — Gate: `npx vitest run tests/forms`
+- [x] `T-612` **FE-FORM-001, FE-FORM-002, FE-FORM-007** Schema chung client/server; `<label>`/`aria-describedby`/`aria-invalid`; chống double-submit có idempotency key — Gate: `npx vitest run tests/forms`
 
-- [ ] `T-613` **UX-STATE-001, UX-STATE-006, UX-STATE-008, UX-CONTENT-005** Đủ 4 trạng thái (loading/empty/error/success); nút gửi vô hiệu khi đang gửi; dialog xác nhận hành động không thể hoàn tác; checklist dark-pattern trong PR template — Gate: `npx vitest run tests/components`
+- [x] `T-613` **UX-STATE-001, UX-STATE-006, UX-STATE-008, UX-CONTENT-005** Đủ 4 trạng thái (loading/empty/error/success); nút gửi vô hiệu khi đang gửi; dialog xác nhận hành động không thể hoàn tác; checklist dark-pattern trong PR template — Gate: `npx vitest run tests/components`
 
 - [ ] `T-614` **LOOP-ORCH-001, LOOP-ORCH-003, LOOP-STOP-001, LOOP-STOP-002, LOOP-STOP-005** Xác nhận harness tự host (guard/agent) đạt luật đã liệt kê — Gate: `python3 .xtemplates/scripts/xt.py harness-check`
 
-- [ ] `T-615` **PM-HANDOVER-004, PM-HANDOVER-005, PM-HANDOVER-009** Mẫu `docs/handover/accounts.md`, `docs/handover/offboarding-mau.md`, `docs/handover/renewals.md` — Gate: `test -f docs/handover/accounts.md && test -f docs/handover/renewals.md`
+- [x] `T-615` **PM-HANDOVER-004, PM-HANDOVER-005, PM-HANDOVER-009** Mẫu `docs/handover/accounts.md`, `docs/handover/offboarding-mau.md`, `docs/handover/renewals.md` — Gate: `test -f docs/handover/accounts.md && test -f docs/handover/renewals.md`
 
-- [ ] `T-616` **PM-PLAN-005, PM-PRIO-003, PM-RISK-003** Đối chiếu PLAN hiện tại có mục điểm dừng, lát dọc đầu, rủi ro đầu — Gate: `grep -q "Điểm dừng bắt buộc" docs/autopilot/PLAN-harden-2026-11-30.md`
+- [x] `T-616` **PM-PLAN-005, PM-PRIO-003, PM-RISK-003** Đối chiếu PLAN hiện tại có mục điểm dừng, lát dọc đầu, rủi ro đầu — Gate: `grep -q "Điểm dừng bắt buộc" docs/autopilot/PLAN-harden-2026-11-30.md`
 
 - [ ] `T-617` **QA-PERF-002, QA-PERF-006, QA-PERF-007** Script k6 có `thresholds`, `BASE_URL` từ env (cấm target production); nightly là nhóm (b), defer lịch chạy thật — Gate: `test -f tests/perf/load.k6.js`
 

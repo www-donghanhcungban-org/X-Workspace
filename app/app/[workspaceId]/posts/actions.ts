@@ -10,8 +10,15 @@ import {
 import { ValidationError } from "@/src/providers/types";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
+import {
+  fieldErrorsOf,
+  postFormSchema,
+  type PostFormFieldErrors,
+} from "./schema";
+
 export interface PostFormState {
   error: string | null;
+  fieldErrors?: PostFormFieldErrors;
   /** Tăng sau mỗi lần đăng thành công: form dùng để đổi khoá idempotency và xoá nội dung. */
   created: number;
 }
@@ -24,19 +31,32 @@ export async function createPostAction(
   form: FormData,
 ): Promise<PostFormState> {
   const { user } = await requireWorkspace(workspaceId);
-  const scheduledAt = str(form, "scheduledAt").trim();
+  // FE-FORM-001: cùng schema với client (import ở `post-form.tsx`) — chặn dữ liệu sai TRƯỚC khi chạm dịch vụ,
+  // trả lỗi theo từng trường cho `aria-describedby`. Dịch vụ vẫn tự kiểm lại (phòng khi gọi tắt FormData).
+  const scheduledAtRaw = str(form, "scheduledAt").trim();
+  const parsed = postFormSchema.safeParse({
+    accountId: str(form, "accountId"),
+    text: str(form, "text"),
+    scheduledAt: scheduledAtRaw === "" ? undefined : scheduledAtRaw,
+  });
+  if (!parsed.success)
+    return {
+      ...prev,
+      error: "Vui lòng sửa các trường bị đánh dấu.",
+      fieldErrors: fieldErrorsOf(parsed.error),
+    };
   try {
     await getContainer().services.posts.schedule({
       actorId: user.id,
       workspaceId,
-      accountId: str(form, "accountId"),
-      text: str(form, "text"),
-      scheduledAt: scheduledAt === "" ? undefined : scheduledAt,
+      accountId: parsed.data.accountId,
+      text: parsed.data.text,
+      scheduledAt: parsed.data.scheduledAt,
       idempotencyKey: str(form, "idempotencyKey"),
     });
   } catch (e) {
     if (e instanceof ValidationError || e instanceof ConflictError)
-      return { ...prev, error: e.message };
+      return { ...prev, error: e.message, fieldErrors: undefined };
     if (e instanceof ForbiddenError)
       return { ...prev, error: "Bạn không có quyền đăng bài." };
     if (e instanceof NotFoundError)
@@ -44,5 +64,5 @@ export async function createPostAction(
     throw e;
   }
   revalidatePath(`/app/${workspaceId}/posts`);
-  return { error: null, created: prev.created + 1 };
+  return { error: null, fieldErrors: undefined, created: prev.created + 1 };
 }

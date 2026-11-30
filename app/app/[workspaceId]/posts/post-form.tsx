@@ -40,7 +40,30 @@ export function PostForm({
   );
 }
 
-function PostFields({
+/** Lỗi của một trường gắn vào ô nhập tương ứng — FE-FORM-002 (`aria-invalid` + `aria-describedby`). */
+function fieldErrorProps(id: string, message: string | undefined) {
+  return {
+    "aria-invalid": message !== undefined ? true : undefined,
+    "aria-describedby": message !== undefined ? `${id}-error` : undefined,
+  } as const;
+}
+
+function FieldError({
+  id,
+  message,
+}: {
+  id: string;
+  message: string | undefined;
+}) {
+  if (message === undefined) return null;
+  return (
+    <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-danger">
+      {message}
+    </p>
+  );
+}
+
+export function PostFields({
   state,
   action,
   pending,
@@ -53,6 +76,7 @@ function PostFields({
 }) {
   // Khoá được tạo lúc gửi lần đầu rồi giữ nguyên: bấm gửi lại do mạng chậm không đăng đôi bài.
   const keyRef = useRef<string | null>(null);
+  const fe = state.fieldErrors ?? {};
   return (
     <form
       action={(fd) => {
@@ -64,9 +88,15 @@ function PostFields({
       }}
       className="flex max-w-xl flex-col gap-3"
     >
-      <label className="block">
+      <label className="block" htmlFor="accountId">
         Tài khoản
-        <select name="accountId" required className={field}>
+        <select
+          id="accountId"
+          name="accountId"
+          required
+          className={field}
+          {...fieldErrorProps("accountId", fe.accountId)}
+        >
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name} ({a.platform})
@@ -74,21 +104,33 @@ function PostFields({
           ))}
         </select>
       </label>
-      <label className="block">
+      <FieldError id="accountId" message={fe.accountId} />
+      <label className="block" htmlFor="text">
         Nội dung
-        <textarea name="text" required rows={5} className={field} />
+        <textarea
+          id="text"
+          name="text"
+          required
+          rows={5}
+          className={field}
+          {...fieldErrorProps("text", fe.text)}
+        />
       </label>
-      <label className="block">
+      <FieldError id="text" message={fe.text} />
+      <label className="block" htmlFor="scheduledAtLocal">
         Hẹn giờ (bỏ trống để đăng ngay)
         <input
+          id="scheduledAtLocal"
           name="scheduledAtLocal"
           type="datetime-local"
           className={field}
+          {...fieldErrorProps("scheduledAt", fe.scheduledAt)}
         />
         <span className="mt-1 block text-sm text-muted-foreground">
           Theo múi giờ của trình duyệt bạn.
         </span>
       </label>
+      <FieldError id="scheduledAt" message={fe.scheduledAt} />
       <p
         role="alert"
         aria-live="polite"

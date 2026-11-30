@@ -1,0 +1,117 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { members, searchDocuments, workspaces } from "@/src/db/schema";
+import { createMemoryBlobStore } from "@/src/evidence/blob-store";
+import { createEvidenceService } from "@/src/evidence/service";
+import { rebuildSearchIndex } from "@/src/search/reindex-core";
+
+import { createTestDb } from "../db/helpers";
+
+let t: Awaited<ReturnType<typeof createTestDb>>;
+let store: ReturnType<typeof createMemoryBlobStore>;
+let wsA: string;
+
+beforeEach(async () => {
+  t = await createTestDb();
+  store = createMemoryBlobStore();
+  const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
+  wsA = a!.id;
+  await t.db
+    .insert(members)
+    .values([{ workspaceId: wsA, userId: "admin", role: "admin" }]);
+});
+afterEach(async () => {
+  await t.client.close();
+});
+
+describe("rebuildSearchIndex (DB-SEARCH-001)", () => {
+  it("dựng lại đúng số dòng search_documents đã xoá, từ evidence_items + blob", async () => {
+    const evidence = createEvidenceService({ db: t.db, store });
+    await evidence.ingest({
+      actorId: "admin",
+      workspaceId: wsA,
+      source: "document",
+      externalId: "doc-1",
+      content: "Còn hàng không?",
+      contentType: "text/plain",
+      observedAt: new Date("2026-11-22T08:00:00Z"),
+    });
+    await evidence.ingest({
+      actorId: "admin",
+      workspaceId: wsA,
+      source: "document",
+      externalId: "doc-2",
+      content: "Đã giao hàng rồi",
+      contentType: "text/plain",
+      observedAt: new Date("2026-11-22T09:00:00Z"),
+    });
+    const before = await t.db.select().from(searchDocuments);
+    expect(before).toHaveLength(2);
+
+    // Mô phỏng chỉ mục lệch: xoá sạch search_documents (migration lùi, sự cố).
+    await t.db.delete(searchDocuments);
+    expect(await t.db.select().from(searchDocuments)).toHaveLength(0);
+
+    const result = await rebuildSearchIndex(t.db, store);
+    expect(result).toEqual({ indexed: 2, missingBlobs: 0 });
+
+    const after = await t.db
+      .select({ textFolded: searchDocuments.textFolded })
+      .from(searchDocuments)
+      .where(eq(searchDocuments.workspaceId, wsA));
+    expect(after.map((r) => r.textFolded).sort()).toEqual(
+      ["con hang khong?", "da giao hang roi"].sort(),
+    );
+  });
+
+  it("đếm riêng bằng chứng thiếu blob, không chặn phần còn lại", async () => {
+    const evidence = createEvidenceService({ db: t.db, store });
+    await evidence.ingest({
+      actorId: "admin",
+      workspaceId: wsA,
+      source: "document",
+      externalId: "doc-1",
+      content: "Nội dung còn blob",
+      contentType: "text/plain",
+      observedAt: new Date("2026-11-22T08:00:00Z"),
+    });
+    const { itemId } = await evidence.ingest({
+      actorId: "admin",
+      workspaceId: wsA,
+      source: "document",
+      externalId: "doc-2",
+      content: "Nội dung sẽ mất blob",
+      contentType: "text/plain",
+      observedAt: new Date("2026-11-22T09:00:00Z"),
+    });
+    const lost = await evidence.getContent({
+      actorId: "admin",
+      workspaceId: wsA,
+      itemId,
+    });
+    await store.delete(lost.item.sha256);
+
+    await t.db.delete(searchDocuments);
+    const result = await rebuildSearchIndex(t.db, store);
+    expect(result).toEqual({ indexed: 1, missingBlobs: 1 });
+  });
+
+  it("lũy đẳng: chạy lại trên chỉ mục đã đúng không đổi số dòng", async () => {
+    const evidence = createEvidenceService({ db: t.db, store });
+    await evidence.ingest({
+      actorId: "admin",
+      workspaceId: wsA,
+      source: "document",
+      externalId: "doc-1",
+      content: "Một mục duy nhất",
+      contentType: "text/plain",
+      observedAt: new Date("2026-11-22T08:00:00Z"),
+    });
+    const r1 = await rebuildSearchIndex(t.db, store);
+    const r2 = await rebuildSearchIndex(t.db, store);
+    expect(r1).toEqual({ indexed: 1, missingBlobs: 0 });
+    expect(r2).toEqual({ indexed: 1, missingBlobs: 0 });
+    expect(await t.db.select().from(searchDocuments)).toHaveLength(1);
+  });
+});

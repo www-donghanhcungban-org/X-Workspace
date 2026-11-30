@@ -99,6 +99,7 @@ with tempfile.TemporaryDirectory() as folder:
       "scripts/check-migrations.mjs",
       "scripts/db-roles.sql",
       "scripts/migrate.mjs",
+      "scripts/reindex.ts",
       "scripts/restore-drill.sh",
       "scripts/smoke.mjs",
     ]);

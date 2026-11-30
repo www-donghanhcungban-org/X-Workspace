@@ -4,12 +4,9 @@ import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
 import { loadEnv, processEnv } from "@/src/config/env";
 
-import {
-  clearWebhookSecretAction,
-  removeAccountAction,
-  removeConnectionAction,
-} from "./actions";
+import { clearWebhookSecretAction, removeAccountAction } from "./actions";
 import { AddAccountForm, AddConnectionForm, WebhookSecretForm } from "./forms";
+import { RemoveConnectionButton } from "./remove-connection-button";
 
 export const metadata = { title: "Kết nối — X-Workspace" };
 
@@ -68,21 +65,11 @@ export default async function ConnectionsPage({
                       </span>
                     </h2>
                     {canManage && (
-                      <form
-                        action={removeConnectionAction.bind(
-                          null,
-                          workspaceId,
-                          c.id,
-                        )}
-                      >
-                        <button
-                          type="submit"
-                          className="text-sm text-danger underline"
-                          aria-label={`Xoá kết nối ${c.label}`}
-                        >
-                          Xoá kết nối
-                        </button>
-                      </form>
+                      <RemoveConnectionButton
+                        workspaceId={workspaceId}
+                        connectionId={c.id}
+                        label={c.label}
+                      />
                     )}
                   </div>
                   {mine.length === 0 ? (

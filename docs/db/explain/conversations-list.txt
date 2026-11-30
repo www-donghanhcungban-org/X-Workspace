@@ -1,18 +1,18 @@
-Limit  (cost=0.28..3.45 rows=31 width=24) (actual time=0.236..0.500 rows=31.00 loops=1)
+Limit  (cost=0.28..3.45 rows=31 width=24) (actual time=0.119..0.234 rows=31.00 loops=1)
   Buffers: shared hit=4
-  ->  Nested Loop  (cost=0.28..409.60 rows=4000 width=24) (actual time=0.227..0.425 rows=31.00 loops=1)
+  ->  Nested Loop  (cost=0.28..409.60 rows=4000 width=24) (actual time=0.115..0.199 rows=31.00 loops=1)
         Join Filter: (conversations.social_account_id = social_accounts.id)
         Buffers: shared hit=4
-        ->  Index Scan using conversations_workspace_sort_idx on conversations  (cost=0.28..348.59 rows=4000 width=40) (actual time=0.126..0.174 rows=31.00 loops=1)
-              Index Cond: (workspace_id = '94d529a7-47eb-4b62-9074-35ea53034013'::uuid)
+        ->  Index Scan using conversations_workspace_sort_idx on conversations  (cost=0.28..348.59 rows=4000 width=40) (actual time=0.052..0.071 rows=31.00 loops=1)
+              Index Cond: (workspace_id = '35638ef8-e75a-4ba0-bd17-92166558e451'::uuid)
               Index Searches: 1
               Buffers: shared hit=3
-        ->  Materialize  (cost=0.00..1.01 rows=1 width=16) (actual time=0.003..0.003 rows=1.00 loops=31)
+        ->  Materialize  (cost=0.00..1.01 rows=1 width=16) (actual time=0.002..0.002 rows=1.00 loops=31)
               Storage: Memory  Maximum Storage: 17kB
               Buffers: shared hit=1
-              ->  Seq Scan on social_accounts  (cost=0.00..1.01 rows=1 width=16) (actual time=0.033..0.033 rows=1.00 loops=1)
+              ->  Seq Scan on social_accounts  (cost=0.00..1.01 rows=1 width=16) (actual time=0.025..0.026 rows=1.00 loops=1)
                     Buffers: shared hit=1
 Planning:
   Buffers: shared hit=97 read=1
-Planning Time: 1.277 ms
-Execution Time: 0.717 ms
+Planning Time: 1.201 ms
+Execution Time: 0.352 ms

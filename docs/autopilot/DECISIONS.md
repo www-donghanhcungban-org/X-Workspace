@@ -309,3 +309,17 @@
 - Chọn: Duyệt: 24 task nhóm (a) làm trong phiên; nhóm (b)/(c)/(d) loop defer ngay, không mở task
 - Lý do (tiêu chí chất lượng cuối): Nhóm (a) có Gate máy kiểm ngay trong sandbox; nhóm (b)/(c)/(d) cần hạ tầng/quyền/chữ ký thật không có trong phiên — defer đúng AGENTS.md §6 thay vì giữ mở lẫn vào vòng lặp
 - Đường lùi: Xoá PLAN-harden-2026-11-30.md, không ảnh hưởng mã; các defer có thể undefer lại bằng loop attach
+
+### D-046 · 2026-11-30T04:18:04+00:00 · T-612 (FE-FORM-001/002/007): áp schema chung + aria lỗi theo trường cho MỘT form hay cả 9 form?
+
+- Phương án: (1) A: chỉ PostForm (form đăng bài, nhiều trường nhất, đã có idempotency) làm mẫu tham chiếu đầy đủ (schema dùng chung client/server, aria-invalid/aria-describedby, test 3 tầng); 8 form còn lại giữ nguyên, theo cùng khuôn ở PR sau · (2) B: làm cả 9 form trong cùng một task/PR
+- Chọn: A: chỉ PostForm (form đăng bài, nhiều trường nhất, đã có idempotency) làm mẫu tham chiếu đầy đủ (schema dùng chung client/server, aria-invalid/aria-describedby, test 3 tầng); 8 form còn lại giữ nguyên, theo cùng khuôn ở PR sau
+- Lý do (tiêu chí chất lượng cuối): (1) đúng & an toàn: PostForm đã đủ phức tạp để chứng minh khuôn (nhiều trường, có hẹn giờ cần validate runtime); làm vội 9 form rủi ro sai sót cao hơn làm kỹ 1 form. (3) bền, đơn giản: PLAN quy ước task ≤ 1 ngày; 9 form x schema+aria+test là nhiều ngày, nên tách lát theo AGENTS.md §4 (nhỏ, đảo ngược được, mỗi lát một PR).
+- Đường lùi: Tick BLUEPRINT FE-FORM-00x về [~] (đã làm, chưa phủ hết) thay vì [x]; làm tiếp form còn lại ở task/PR riêng không ảnh hưởng mã đã có
+
+### D-047 · 2026-11-30T04:25:52+00:00 · T-613 (UX-STATE-001/006/008, UX-CONTENT-005): phạm vi dialog xác nhận + Storybook đến đâu?
+
+- Phương án: (1) A: xây ConfirmSubmitButton dùng chung, áp cho MỘT hành động không hoàn tác thật đang thiếu xác nhận (Xoá kết nối); không đưa Storybook vào dự án (đã có vitest+Testing Library từ T-611); checklist dark-pattern thêm vào PR template toàn dự án (rẻ, áp dụng ngay) · (2) B: áp dialog xác nhận cho mọi hành động không hoàn tác (xoá tài khoản, tắt webhook, xoá post) + cài Storybook cho 4-story mỗi component trong cùng task
+- Chọn: A: xây ConfirmSubmitButton dùng chung, áp cho MỘT hành động không hoàn tác thật đang thiếu xác nhận (Xoá kết nối); không đưa Storybook vào dự án (đã có vitest+Testing Library từ T-611); checklist dark-pattern thêm vào PR template toàn dự án (rẻ, áp dụng ngay)
+- Lý do (tiêu chí chất lượng cuối): (1) đúng & an toàn: 'Xoá kết nối' là lỗ hổng thật (không có xác nhận nào trước đây) — ưu tiên sửa đúng chỗ rủi ro nhất trước. (3) bền, đơn giản: Storybook là công cụ UI thứ hai chỉ để sinh 4 story/component trong khi vitest+Testing Library (T-611) đã test được cả 4 trạng thái bằng cách khác, không cân xứng chi phí/lợi ích cho một task; tách lát theo AGENTS.md §4.
+- Đường lùi: Tick BLUEPRINT UX-STATE-001/006 về [~] thay vì [x]; làm tiếp các hành động/form còn lại hoặc thêm Storybook ở task riêng không ảnh hưởng mã đã có
