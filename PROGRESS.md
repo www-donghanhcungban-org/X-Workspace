@@ -8,14 +8,16 @@
 - `loop verify --all` chạy 2 lần trong phiên: mọi task PLAN-harden (T-517..T-531, T-550, T-560..T-562, T-570, T-580..T-585, T-584) đã có bằng chứng xanh fresh. Một số lần đỏ ban đầu là do máy chia sẻ tài nguyên với các phiên Claude Code khác cùng lúc (10s hook timeout ở `beforeEach createTestDb`, không phải hồi quy thật) — đã hạ nhẹ bằng cách nâng `hookTimeout`/`testTimeout` trong `vitest.config.mts`.
 - D-044 (chủ dự án chọn qua AskUserQuestion): T-521/T-524/T-550 không cài được Playwright system deps trong sandbox phiên này (`libnspr4.so`…, `--with-deps` cần sudo bị bộ phân loại Auto chặn hai lần) — phần e2e của ba Gate này đối chiếu CI run đã xanh thay cho chạy Playwright cục bộ.
 - `loop status` không còn task PLAN-harden thiếu bằng chứng; các việc còn lại (T-009, T-108, T-540, T-541, T-542) đều `loop defer` (cần người — xem Bàn giao phiên).
-- PR #44 bị `CONFLICTING` với `main` sau khi PR #43 (release 1.0.2) merge — đã giải xung đột (chỉ `PROGRESS.md`, `docs/autopilot/DECISIONS.md`; giữ bản HEAD mới hơn, nối thêm D-039/D-040/D-043/D-044 theo đúng thứ tự thời gian).
+- PR #44 bị `CONFLICTING` với `main` (origin/main đã tiến tới `c6455a5`, chính là merge PR #41) — đã giải xung đột (chỉ `PROGRESS.md`, `docs/autopilot/DECISIONS.md`; giữ bản HEAD mới hơn, D-044 không bị mất) và push (`aaaa338`); gate-fast xanh (125 test file, 1691 test). `gh pr view 44` xác nhận `mergeable: MERGEABLE`.
+- PR #43 (release 1.0.2, bot) **vẫn còn `OPEN`**, chưa merge — PR #44 vẫn phải ở nháp chờ #43 theo `LOOP-STOP-031` (`pr next --pr 44` trả `WAIT … chờ: PR nháp`); không phải việc agent tự làm được (bot/PR người quản lý release).
 
 ## Tiếp theo
 
-1. Đẩy nhánh sau khi giải xung đột, xác nhận PR #44 `mergeStateStatus: CLEAN` và CI xanh lại, rồi `gh pr ready 44` (PR #43 giờ đã merge) — merge vẫn cần người vì `merge_hard_exceptions: human`.
-2. Sau khi #44 merge: `/audit delta`, trả nợ review, `release-check --json` → `loop next-step`, GO-NO-GO (§5 người ký).
-3. T-521/T-524/T-550 (e2e cục bộ): cài lại trong môi trường có quyền `sudo apt` (hoặc ảnh container đã có sẵn Playwright system deps) rồi `xt.py loop record --task T-521 -- '<Gate gốc>'` để có bằng chứng cục bộ đầy đủ thay D-044; không chặn merge vì CI đã xanh.
-4. Dọn: tắt/xoá Postgres tạm cổng 55433 (db xw_e2e) nếu còn.
+1. **Cần chủ dự án merge hoặc đóng PR #43** (release 1.0.2, bot) — PR #44 bị khoá nháp chờ đúng nó (số PR nhỏ hơn, cùng đích `main`, `LOOP-STOP-031`).
+2. Sau khi #43 xong: `gh pr ready 44`, rồi merge **PR #44** (`merge_hard_exceptions: human` vì chạm xt.yaml/vitest.config/hook) — `merge-watch --pr 44` nên chạy nền.
+3. Sau khi #44 merge: `/audit delta`, trả nợ review, `release-check --json` → `loop next-step`, GO-NO-GO (§5 người ký).
+4. T-521/T-524/T-550 (e2e cục bộ): cài lại trong môi trường có quyền `sudo apt` (hoặc ảnh container đã có sẵn Playwright system deps) rồi `xt.py loop record --task T-521 -- '<Gate gốc>'` để có bằng chứng cục bộ đầy đủ thay D-044; không chặn merge vì CI đã xanh.
+5. Dọn: tắt/xoá Postgres tạm cổng 55433 (db xw_e2e) nếu còn.
 
 ## Quyết định
 
