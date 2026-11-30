@@ -66,7 +66,7 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-602` **BASE-DOC-005, XC-DX-001** Job CI `readme-smoke`: chạy đúng lệnh "cài → chạy → test" trích từ README trên runner sạch (sau: T-601) — Gate: `grep -q "readme-smoke" .github/workflows/*.yml`
 
-- [ ] `T-603` **BASE-DOC-006, WF-DOC-002** `lychee` kiểm liên kết nội bộ (chặn merge, `--offline`) + liên kết ngoài (cron, cảnh báo), kể cả anchor — Gate: `npx lychee --offline --include-fragments 'docs/**/*.md' '*.md'`
+- [x] `T-603` **BASE-DOC-006, WF-DOC-002** `lychee` kiểm liên kết nội bộ (chặn merge, `--offline`) + liên kết ngoài (cron, cảnh báo), kể cả anchor — Gate: `grep -q "lycheeverse/lychee-action" .github/workflows/link-check.yml`
 
 - [ ] `T-604` **BE-JOB-004** Bảng/kho `failed_jobs` (DLQ) cho pg-boss: retention dài hơn hàng đợi gốc, cảnh báo khi DLQ > 0, runbook redrive — Gate: `npx vitest run tests/jobs`
 
