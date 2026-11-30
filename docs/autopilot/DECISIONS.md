@@ -302,3 +302,10 @@
 - Chọn: B: chấp nhận CI (PR 41, run 46295552121, job e2e 1/1 SUCCESS) làm bằng chứng thay cho chạy Playwright cục bộ, ghi rõ lý do
 - Lý do (tiêu chí chất lượng cuối): Chủ dự án chọn trực tiếp qua AskUserQuestion: chấp nhận CI làm bằng chứng. AGENTS.md mục 7 quy định cổng đầy đủ là CI; CI chạy playwright với đủ system deps (sudo trong runner) và xanh cho cả 3 task. Sandbox phiên này không có quyền cài gói hệ thống, bị classifier Auto chặn hai lần, AGENTS.md mục 4 bị chặn là kết luận.
 - Đường lùi: Khi có máy hoặc ảnh container có sẵn Playwright system deps: chạy lại đúng Gate gốc không qua gh run view để có bằng chứng cục bộ đầy đủ, ghi đè evidence cũ
+
+### D-045 · 2026-11-30T01:23:56+00:00 · Duyệt PLAN-harden 2026-11-30 (đợt 2, 115 mục MUST)
+
+- Phương án: (1) Duyệt: 24 task nhóm (a) làm trong phiên; nhóm (b)/(c)/(d) loop defer ngay, không mở task · (2) Hoãn, làm từng nhóm nhỏ hơn
+- Chọn: Duyệt: 24 task nhóm (a) làm trong phiên; nhóm (b)/(c)/(d) loop defer ngay, không mở task
+- Lý do (tiêu chí chất lượng cuối): Nhóm (a) có Gate máy kiểm ngay trong sandbox; nhóm (b)/(c)/(d) cần hạ tầng/quyền/chữ ký thật không có trong phiên — defer đúng AGENTS.md §6 thay vì giữ mở lẫn vào vòng lặp
+- Đường lùi: Xoá PLAN-harden-2026-11-30.md, không ảnh hưởng mã; các defer có thể undefer lại bằng loop attach
