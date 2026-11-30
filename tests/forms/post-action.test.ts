@@ -67,4 +67,36 @@ describe("createPostAction (FE-FORM-001, FE-FORM-002)", () => {
     expect(r.error).toBe("Khoá idempotency đã dùng");
     expect(r.fieldErrors).toBeUndefined();
   });
+
+  // AUD-CODE-008: submit trước đó để lại fieldErrors (vd giờ hẹn quá khứ); submit sau dữ liệu hợp lệ nhưng
+  // dịch vụ ném Forbidden/NotFound — fieldErrors cũ phải bị xoá, không thì post-form.tsx ẩn mất lỗi thật.
+  const prevWithStaleFieldErrors = {
+    error: "Vui lòng sửa các trường bị đánh dấu.",
+    fieldErrors: { scheduledAt: "Giờ hẹn phải ở tương lai" },
+    created: 0,
+  };
+
+  it("dịch vụ ném ForbiddenError sau khi đã có fieldErrors cũ → xoá fieldErrors cũ, hiện đúng lỗi quyền", async () => {
+    const { ForbiddenError } = await import("@/src/auth/errors");
+    schedule.mockRejectedValue(new ForbiddenError("không có quyền"));
+    const r = await createPostAction(
+      "ws-1",
+      prevWithStaleFieldErrors,
+      fd({ accountId: "acc-1", text: "Xin chào", idempotencyKey: "k1" }),
+    );
+    expect(r.error).toBe("Bạn không có quyền đăng bài.");
+    expect(r.fieldErrors).toBeUndefined();
+  });
+
+  it("dịch vụ ném NotFoundError sau khi đã có fieldErrors cũ → xoá fieldErrors cũ, hiện đúng lỗi không tìm thấy", async () => {
+    const { NotFoundError } = await import("@/src/auth/errors");
+    schedule.mockRejectedValue(new NotFoundError("acc-1"));
+    const r = await createPostAction(
+      "ws-1",
+      prevWithStaleFieldErrors,
+      fd({ accountId: "acc-1", text: "Xin chào", idempotencyKey: "k1" }),
+    );
+    expect(r.error).toBe("Không tìm thấy tài khoản đã chọn.");
+    expect(r.fieldErrors).toBeUndefined();
+  });
 });

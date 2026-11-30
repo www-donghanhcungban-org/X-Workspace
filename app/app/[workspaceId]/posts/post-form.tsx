@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useRef, useState } from "react";
 
 import { createPostAction, type PostFormState } from "./actions";
 
@@ -77,6 +77,14 @@ export function PostFields({
   // Khoá được tạo lúc gửi lần đầu rồi giữ nguyên: bấm gửi lại do mạng chậm không đăng đôi bài.
   const keyRef = useRef<string | null>(null);
   const fe = state.fieldErrors ?? {};
+  // AUD-CODE-009: input uncontrolled bị React tự xoá trắng sau MỌI lần chạy action (kể cả khi action trả
+  // lỗi validate) — người dùng mất nội dung đã gõ. Chuyển sang controlled: React chỉ xoá giá trị của input
+  // uncontrolled (defaultValue), không đụng input có `value`+`onChange` do component tự quản lý, nên state
+  // vẫn giữ nguyên qua lần submit lỗi; chỉ xoá khi đăng thành công (key={state.created} ở PostForm dựng lại
+  // component từ đầu).
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [text, setText] = useState("");
+  const [scheduledAtLocal, setScheduledAtLocal] = useState("");
   return (
     <form
       action={(fd) => {
@@ -95,6 +103,8 @@ export function PostFields({
           name="accountId"
           required
           className={field}
+          value={accountId}
+          onChange={(e) => setAccountId(e.target.value)}
           {...fieldErrorProps("accountId", fe.accountId)}
         >
           {accounts.map((a) => (
@@ -113,6 +123,8 @@ export function PostFields({
           required
           rows={5}
           className={field}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
           {...fieldErrorProps("text", fe.text)}
         />
       </label>
@@ -124,6 +136,8 @@ export function PostFields({
           name="scheduledAtLocal"
           type="datetime-local"
           className={field}
+          value={scheduledAtLocal}
+          onChange={(e) => setScheduledAtLocal(e.target.value)}
           {...fieldErrorProps("scheduledAt", fe.scheduledAt)}
         />
         <span className="mt-1 block text-sm text-muted-foreground">

@@ -57,10 +57,20 @@ export async function createPostAction(
   } catch (e) {
     if (e instanceof ValidationError || e instanceof ConflictError)
       return { ...prev, error: e.message, fieldErrors: undefined };
+    // AUD-CODE-008: giữ fieldErrors cũ (của lần submit trước) ở đây che mất lỗi thật này trên UI
+    // (post-form.tsx ẩn `error` khi có `fieldErrors`) — phải xoá để lỗi mới luôn hiện đúng.
     if (e instanceof ForbiddenError)
-      return { ...prev, error: "Bạn không có quyền đăng bài." };
+      return {
+        ...prev,
+        error: "Bạn không có quyền đăng bài.",
+        fieldErrors: undefined,
+      };
     if (e instanceof NotFoundError)
-      return { ...prev, error: "Không tìm thấy tài khoản đã chọn." };
+      return {
+        ...prev,
+        error: "Không tìm thấy tài khoản đã chọn.",
+        fieldErrors: undefined,
+      };
     throw e;
   }
   revalidatePath(`/app/${workspaceId}/posts`);
