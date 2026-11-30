@@ -78,7 +78,7 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-608` **DB-PERF-001, DB-PERF-008** `EXPLAIN (ANALYZE, BUFFERS)` cho truy vấn lõi lưu `docs/db/explain/*.txt`; autovacuum bật + cảnh báo tuổi XID — Gate: `test -d docs/db/explain && npx vitest run tests/db/perf`
 
-- [ ] `T-609` **DB-SEC-002, DB-SEC-004** Vai trò ứng dụng tách khỏi vai trò migration trong script/docs kết nối (phần production thật thuộc nhóm b, defer); bí mật kết nối không log tham số nhạy cảm — Gate: `npx vitest run tests/config/secrets.test.ts`
+- [x] `T-609` **DB-SEC-002, DB-SEC-004** Vai trò ứng dụng tách khỏi vai trò migration trong script/docs kết nối (phần production thật thuộc nhóm b, defer); bí mật kết nối không log tham số nhạy cảm — Gate: `npx vitest run tests/config/secrets.test.ts`
 
 - [ ] `T-610` **DB-SEARCH-001** Script `scripts/reindex.*` tái dựng index tìm kiếm từ nguồn sự thật bằng một lệnh; đo thời gian ghi `docs/ops/RPO-RTO.md` — Gate: `test -x scripts/reindex.sh || test -f scripts/reindex.ts`
 

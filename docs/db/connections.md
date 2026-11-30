@@ -27,3 +27,7 @@ Còn dư cho tới 4 bản sao (4 × 15 + 5 dự phòng = 65 ≤ 100). Thêm b�
 ## Theo dõi
 
 Chưa có hệ thống cảnh báo tự động. Kiểm tay: `select count(*) from pg_stat_activity` so với `show max_connections`; cần chú ý khi vượt 80%.
+
+## Vai trò CSDL (DB-SEC-002)
+
+Script tách vai trò ứng dụng (ít quyền nhất) khỏi vai trò migration (DDL): `scripts/db-roles.sql`, hướng dẫn áp dụng ở [`../ops/runbooks/db-roles.md`](../ops/runbooks/db-roles.md). Áp dụng cho triển khai thật thuộc nhóm (b), đã `loop defer` — cần phối hợp lần triển khai thật, không làm được chỉ bằng sửa file.
