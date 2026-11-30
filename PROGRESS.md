@@ -3,16 +3,17 @@
 ## Đang làm
 
 - Vòng harden: `docs/autopilot/PLAN-harden-2026-11-23.md` (D-017). PR #37 đã merge vào `main`.
-- PR #41 (gộp công cụ khung 3.37.0, nhánh `fix/reconcile-framework-upgrade`) đã giải xung đột với `main` (PR #42 marketing research đã merge), đẩy `19e5c2a`, CI xanh toàn bộ (gate/e2e/CodeQL/gitleaks/npm-audit/pr-policy…), `mergeStateStatus: CLEAN`. PR chạm hook/agent/xt.yaml nên `merge_hard_exceptions: human` — **chờ chủ dự án merge PR #41**.
-- `loop verify --all` chạy xong (`.autopilot/verified.json`): T-517/T-518/T-526/T-522/T-584 đã ghi bằng chứng xanh trong phiên này (một số lần đỏ đầu là do máy chia sẻ tài nguyên với một phiên Claude Code khác cùng lúc chạy gate nặng trên repo khác — 10s hook timeout ở `beforeEach createTestDb` khắp nhiều file test không liên quan, không phải hồi quy thật; T-517 ghi lại Gate với `--maxWorkers=4` cho lần chạy này, lệnh npm script gốc không đổi).
-- T-521 và phần e2e của T-550 (`floor --run`) còn ĐỎ cục bộ: chromium headless shell thiếu thư viện hệ thống (`libnspr4.so`…); `npx playwright install --with-deps` cần `sudo apt` — bị bộ phân loại Auto chặn (Undermining Oversight, không phải lỗi mã). CI (GitHub Actions) đã cài đủ deps và xanh (xem check `e2e` của PR #41), nên đây là giới hạn riêng của sandbox phiên này, không chặn merge.
-- PLAN hiện đã tick hết T-501..T-531, T-550, T-560..T-562, T-570, T-580..T-585, T-584 — không còn task mở trong PLAN-harden.
+- PR #41 (gộp công cụ khung 3.37.0) đã merge vào `main` (`c6455a5`). Nhánh `fix/reconcile-framework-upgrade` có thêm 4 commit sau thời điểm merge (ghi nốt bằng chứng PLAN-harden + D-044 + nâng `hookTimeout`/`testTimeout`) — các commit này **chưa vào main**, đã mở PR mới **#44** (nháp) cho chúng.
+- PR #44 là nháp theo luật PR nháp mới (`LOOP-STOP-031`): PR #43 (`chore(main): release 1.0.2`, bot release-please, số nhỏ hơn, cùng nhánh đích `main`) còn mở nên **chưa `gh pr ready` PR #44** — chờ #43 merge/đóng trước.
+- `loop verify --all` chạy 2 lần trong phiên: mọi task PLAN-harden (T-517..T-531, T-550, T-560..T-562, T-570, T-580..T-585, T-584) đã có bằng chứng xanh fresh. Một số lần đỏ ban đầu là do máy chia sẻ tài nguyên với các phiên Claude Code khác cùng lúc (10s hook timeout ở `beforeEach createTestDb`, không phải hồi quy thật) — đã hạ nhẹ bằng cách nâng `hookTimeout`/`testTimeout` trong `vitest.config.mts`.
+- D-044 (chủ dự án chọn qua AskUserQuestion): T-521/T-524/T-550 không cài được Playwright system deps trong sandbox phiên này (`libnspr4.so`…, `--with-deps` cần sudo bị bộ phân loại Auto chặn hai lần) — phần e2e của ba Gate này đối chiếu CI run đã xanh thay cho chạy Playwright cục bộ.
+- `loop status` không còn task PLAN-harden thiếu bằng chứng; các việc còn lại (T-009, T-108, T-540, T-541, T-542) đều `loop defer` (cần người — xem Bàn giao phiên).
 
 ## Tiếp theo
 
-1. **Cần chủ dự án merge PR #41** (`gh pr merge 41`) — ngoại lệ cứng người merge vì PR chạm hook/agent/xt.yaml.
-2. Sau khi merge: `/audit delta`, trả nợ review, `release-check --json` → `loop next-step`, GO-NO-GO (§5 người ký).
-3. T-521/T-550 (e2e cục bộ): cài lại trong môi trường có quyền `sudo apt` (hoặc ảnh container đã có sẵn Playwright system deps) rồi `xt.py loop record --task T-521 -- '<Gate>'`; không chặn merge vì CI đã xanh.
+1. **Cần chủ dự án merge PR #43** (release 1.0.2, bot) trước, rồi `gh pr ready 44` + merge **PR #44** (`merge_hard_exceptions: human` vì chạm xt.yaml/vitest.config/hook) — `merge-watch --pr 44` đang chạy nền.
+2. Sau khi #44 merge: `/audit delta`, trả nợ review, `release-check --json` → `loop next-step`, GO-NO-GO (§5 người ký).
+3. T-521/T-524/T-550 (e2e cục bộ): cài lại trong môi trường có quyền `sudo apt` (hoặc ảnh container đã có sẵn Playwright system deps) rồi `xt.py loop record --task T-521 -- '<Gate gốc>'` để có bằng chứng cục bộ đầy đủ thay D-044; không chặn merge vì CI đã xanh.
 4. Dọn: tắt/xoá Postgres tạm cổng 55433 (db xw_e2e) nếu còn.
 
 ## Quyết định
