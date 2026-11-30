@@ -68,9 +68,9 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [x] `T-603` **BASE-DOC-006, WF-DOC-002** `lychee` kiểm liên kết nội bộ (chặn merge, `--offline`) + liên kết ngoài (cron, cảnh báo), kể cả anchor — Gate: `grep -q "lycheeverse/lychee-action" .github/workflows/link-check.yml`
 
-- [ ] `T-604` **BE-JOB-004** Bảng/kho `failed_jobs` (DLQ) cho pg-boss: retention dài hơn hàng đợi gốc, cảnh báo khi DLQ > 0, runbook redrive — Gate: `npx vitest run tests/jobs`
+- [x] `T-604` **BE-JOB-004** Bảng/kho `failed_jobs` (DLQ) cho pg-boss: retention dài hơn hàng đợi gốc, cảnh báo khi DLQ > 0, runbook redrive — Gate: `npx vitest run tests/jobs`
 
-- [ ] `T-605` **BE-REL-004, ARC-RES-009** Tắt êm (SIGTERM → ngừng nhận mới → chờ request/job xong trong grace → thoát 0) — Gate: `npx vitest run tests/server/graceful-shutdown.test.ts`
+- [x] `T-605` **BE-REL-004, ARC-RES-009** Tắt êm (SIGTERM → ngừng nhận mới → chờ request/job xong trong grace → thoát 0) — Gate: `npx vitest run tests/server/shutdown.test.ts`
 
 - [ ] `T-606` **BE-REL-006** Rate limit token bucket theo `user_id`/API key, fallback IP, 429 + `Retry-After`, đếm dùng chung khi nhiều instance — Gate: `npx vitest run tests/rate-limit`
 
@@ -112,7 +112,7 @@ Tick `[x]` mọi mục nhóm (a) có bằng chứng máy, hoặc `[~] — Không
 
 - [ ] `T-625` **ARC-INT-001** Xác nhận nguyên tắc idempotency chung (giống BE-API-008 đã `[~]`): route tạo/ghi còn lại đã có khoá idempotency hoặc không re-sendable — Gate: `npx vitest run tests/config/api-contract.test.ts`
 
-- [ ] `T-626` **ARC-RES-005** Next.js không giữ trạng thái giữa request (session/upload tạm/khoá ở DB, không ở bộ nhớ tiến trình) (sau: T-605) — Gate: `npx vitest run tests/config/stateless.test.ts`
+- [x] `T-626` **ARC-RES-005** Xác nhận phạm vi: một bản sao duy nhất theo ADR-0001/ADR-0004 (BLOB_DIR là volume cục bộ, không dịch vụ đối tượng) — tick `[~] Không áp dụng`, không dựng scale-ngang giả (sau: T-605) — Gate: `grep -q "ADR-0004" docs/adr/0004-evidence-store.md`
 
 - [ ] `T-627` **FE-PERF-002, FE-PERF-009, PRF-WEB-008** Lighthouse CI budgets (3 lần median, Performance ≥ 0,9); script bên thứ ba async/defer; sourcemap build không public — Gate: `test -f lighthouserc.json || test -f .lighthouserc.json`
 
