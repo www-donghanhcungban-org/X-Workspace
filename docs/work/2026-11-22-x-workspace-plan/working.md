@@ -3,6 +3,7 @@
 - Ngày: 2026-11-22. Căn cứ sản phẩm: [`source-plan.md`](source-plan.md) (bản của chủ dự án). Nghiên cứu bổ sung có nguồn và ngày: [`docs/research/2026-11-22-x-workspace-research.md`](../../research/2026-11-22-x-workspace-research.md).
 - Quyết định kiến trúc: ADR-0002 (định hướng X-Workspace), ADR-0003 (tiếp quản công cụ quy trình). Kế hoạch thi hành: `docs/autopilot/PLAN-xw-1.md`.
 - Thay thế: [`../2026-11-22-social-manager-plan/working.md`](../2026-11-22-social-manager-plan/working.md) vẫn đúng cho phần Social Manager đã làm; phần lộ trình đợt 3–5 của nó được thay bằng tài liệu này.
+- Bổ sung 2026-12-01 (D-052): [kế hoạch tin nhắn Zalo, Facebook, TikTok và Shopee](../2026-12-01-multichannel-messaging-plan/working.md), kèm [nguồn nghiên cứu](../../research/2026-12-01-multichannel-messaging.md). Đây là roadmap adapter trực tiếp; giữ kiến trúc hiện có và xét PROJECT/SCOPE trước triển khai, không đánh dấu các kênh đã chạy thật.
 
 ## 1. Kế hoạch gốc giữ nguyên ở đâu
 

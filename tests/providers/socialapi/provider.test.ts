@@ -144,12 +144,17 @@ describe("publishPost qua SocialAPI", () => {
   it("hẹn giờ: gửi scheduled_at, không publish_now, trả scheduled", async () => {
     const fetchMock = vi.fn(async () => json(post({ status: "scheduled" })));
     const p = createSocialApiProvider({ apiKey: "k", fetch: fetchMock });
-    const r = await publishPost(p, {
-      platform: "threads",
-      accountId: "acc1",
-      text: "Hẹn",
-      scheduledAt: "2026-12-01T08:00:00.000Z",
-    });
+    const r = await publishPost(
+      p,
+      {
+        platform: "threads",
+        accountId: "acc1",
+        text: "Hẹn",
+        scheduledAt: "2026-12-01T08:00:00.000Z",
+      },
+      // Giữ giờ kiểm thử trước giờ hẹn, không phụ thuộc ngày máy chạy test.
+      { now: () => new Date("2026-11-30T08:00:00.000Z") },
+    );
     expect(r.status).toBe("scheduled");
     const [, init] = fetchMock.mock.calls[0] as unknown as [
       string,
