@@ -400,3 +400,10 @@
 - Chọn: GitHub App cấp installation token ngắn hạn cho repo
 - Lý do (tiêu chí chất lượng cuối): Thay D-056: PR mang danh tính bot phù hợp chính sách hiện hành; token giới hạn repo và thời hạn, không nới cổng.
 - Đường lùi: Revert workflow và gỡ variable cùng secret của App.
+
+### D-060 · 2026-12-02T23:15:37+00:00 · Cách xử lý ID nguồn tin nhắn quá dài khi tạo bằng chứng?
+
+- Phương án: (1) Giữ ID cũ khi hợp lệ, dùng UUID tin nhắn nội bộ trong namespace riêng khi vượt trần · (2) Bỏ qua hoặc thử lại mãi tin nhắn có ID quá dài
+- Chọn: Giữ ID cũ khi hợp lệ, dùng UUID tin nhắn nội bộ trong namespace riêng khi vượt trần
+- Lý do (tiêu chí chất lượng cuối): Giữ khả năng truy nguyên qua messageId, không kẹt hàng đợi và không thay đổi khoá đã dùng của tin hợp lệ.
+- Đường lùi: Revert thay đổi; bằng chứng đã tạo vẫn gắn với tin nhắn qua messageId.
