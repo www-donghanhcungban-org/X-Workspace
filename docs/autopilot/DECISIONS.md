@@ -407,3 +407,10 @@
 - Chọn: Giữ ID cũ khi hợp lệ, dùng UUID tin nhắn nội bộ trong namespace riêng khi vượt trần
 - Lý do (tiêu chí chất lượng cuối): Giữ khả năng truy nguyên qua messageId, không kẹt hàng đợi và không thay đổi khoá đã dùng của tin hợp lệ.
 - Đường lùi: Revert thay đổi; bằng chứng đã tạo vẫn gắn với tin nhắn qua messageId.
+
+### D-061 · 2026-12-02T23:45:33+00:00 · Giảm thời gian CI bằng cách nào mà vẫn giữ toàn bộ test và ngưỡng coverage?
+
+- Phương án: (1) Chia gate và coverage thành 8 runner mỗi nhóm, gộp và kiểm đủ tệp cùng coverage thực tế · (2) Giữ hai job đơn lẻ chạy toàn bộ suite
+- Chọn: Chia gate và coverage thành 8 runner mỗi nhóm, gộp và kiểm đủ tệp cùng coverage thực tế
+- Lý do (tiêu chí chất lượng cuối): Các runner GitHub chạy độc lập; phân phối cả hai đường dài, quality chỉ xanh sau mọi phần và ngưỡng coverage gộp đạt.
+- Đường lùi: Revert PR để khôi phục hai job đơn lẻ; ruleset và ngưỡng coverage giữ nguyên.

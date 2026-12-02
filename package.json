@@ -11,8 +11,8 @@
     "type-check": "next typegen && tsc --noEmit",
     "db:migrate": "drizzle-kit migrate",
     "audit:deps": "npm audit --audit-level=high",
-    "test": "node scripts/vitest-ci.mjs",
-    "test:coverage": "node scripts/vitest-ci.mjs --coverage",
+    "test": "bash scripts/vitest-ci.sh",
+    "test:coverage": "bash scripts/vitest-ci.sh --coverage",
     "format": "prettier --write app src tests e2e",
     "format:check": "prettier --check app src tests e2e",
     "e2e": "playwright test --trace off"
