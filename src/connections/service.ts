@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import { recordAudit } from "../audit/record";
 import { ConflictError, ForbiddenError, NotFoundError } from "../auth/errors";
@@ -34,6 +34,7 @@ const view = (r: typeof providerConnections.$inferSelect): ConnectionView => ({
 
 const MIN_WEBHOOK_SECRET = 16;
 const MAX_WEBHOOK_SECRET = 256;
+const WEBHOOK_SECRET_GRACE_MS = 86_400_000;
 
 /** Drizzle bọc lỗi của driver trong `cause`: kiểm cả hai tầng. */
 function isUniqueViolation(e: unknown): boolean {
@@ -48,12 +49,14 @@ export interface ConnectionServiceDeps {
   db: Db;
   box: SecretBox;
   registry: ProviderRegistry;
+  now?: () => number;
 }
 
 export function createConnectionService({
   db,
   box,
   registry,
+  now = () => Date.now(),
 }: ConnectionServiceDeps) {
   async function requireAction(
     actorId: string,
@@ -185,15 +188,6 @@ export function createConnectionService({
             `Secret webhook phải dài ${MIN_WEBHOOK_SECRET}-${MAX_WEBHOOK_SECRET} ký tự, không có khoảng trắng`,
           );
       }
-      const [current] = await db
-        .select({ secretEnc: providerConnections.webhookSecretEnc })
-        .from(providerConnections)
-        .where(
-          and(
-            eq(providerConnections.id, input.connectionId),
-            eq(providerConnections.workspaceId, input.workspaceId),
-          ),
-        );
       const [row] = await db
         .update(providerConnections)
         .set({
@@ -202,9 +196,13 @@ export function createConnectionService({
           // Xoay (đổi secret ≠ null → secret mới ≠ null): giữ đúng một thế hệ cũ cho cửa sổ xoay
           // (BE-INT-002). Bật lần đầu (từ null) hoặc tắt (về null) thì không có gì để giữ.
           webhookSecretPrevEnc:
-            input.secret !== null && current?.secretEnc
-              ? current.secretEnc
-              : null,
+            input.secret === null
+              ? null
+              : sql`${providerConnections.webhookSecretEnc}`,
+          webhookSecretPrevExpiresAt:
+            input.secret === null
+              ? null
+              : sql`case when ${providerConnections.webhookSecretEnc} is not null then ${new Date(now() + WEBHOOK_SECRET_GRACE_MS)}::timestamptz else null end`,
         })
         .where(
           and(

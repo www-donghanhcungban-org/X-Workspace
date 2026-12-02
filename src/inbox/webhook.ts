@@ -71,6 +71,7 @@ export function createWebhookIngest({
           provider: providerConnections.provider,
           secretEnc: providerConnections.webhookSecretEnc,
           secretPrevEnc: providerConnections.webhookSecretPrevEnc,
+          secretPrevExpiresAt: providerConnections.webhookSecretPrevExpiresAt,
         })
         .from(providerConnections)
         .where(eq(providerConnections.id, input.connectionId));
@@ -80,7 +81,12 @@ export function createWebhookIngest({
       // Chấp nhận secret hiện hành hoặc secret trước khi xoay (BE-INT-002): nhà cung cấp chưa kịp cập
       // nhật secret mới trong lúc xoay vẫn ký qua được — không downtime. Thử secret hiện hành trước
       // (đường phổ biến nhất sau khi ổn định).
-      const candidates = [conn.secretEnc, conn.secretPrevEnc].filter(
+      const previous =
+        conn.secretPrevExpiresAt !== null &&
+        conn.secretPrevExpiresAt.getTime() > now()
+          ? conn.secretPrevEnc
+          : null;
+      const candidates = [conn.secretEnc, previous].filter(
         (s): s is string => s !== null,
       );
       const valid = candidates.some((secretEnc) =>

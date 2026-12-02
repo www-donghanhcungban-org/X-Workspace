@@ -183,6 +183,13 @@
       "when": 1796008200000,
       "tag": "0025_autovacuum_tuning",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796219017440,
+      "tag": "0026_webhook_secret_expiry",
+      "breakpoints": true
     }
   ]
 }
