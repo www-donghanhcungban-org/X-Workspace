@@ -2,6 +2,15 @@
 
 ## Đang làm
 
+### Bổ sung kế hoạch tin nhắn — 2026-12-01
+
+- Theo yêu cầu đưa kế hoạch vào repo: thêm [roadmap Zalo/Facebook/TikTok/Shopee](docs/work/2026-12-01-multichannel-messaging-plan/working.md) và [nghiên cứu có nguồn](docs/research/2026-12-01-multichannel-messaging.md), quyết định D-052. Nhánh: `docs/multichannel-messaging-plan-2026-12-01`.
+- Nền đã đối chiếu: `main` tại `8366c30c65ec76e77e9314f13b2a533c0d43d4fe`; PR #18 và #44 đã merge. Các mục bàn giao harden bên dưới là lịch sử của phiên trước, không phải trạng thái PR hiện tại.
+- Cập nhật tài liệu và sửa clock của một test lịch đăng SocialAPI đã lỗi theo ngày; không đổi logic ứng dụng, chưa thêm native adapter, chưa thay scope MVP, chưa chạy tài khoản thật. Lát đầu triển khai là MC-01: xác nhận kênh/quyền pilot và cập nhật PROJECT/SCOPE/spec. Giữ ADR-0002/0007 và D-039/D-040.
+- Bằng chứng kiểm và trạng thái PR của lát tài liệu được ghi trong PR; không coi kiểm tài liệu là nghiệm thu live connector.
+
+### Bàn giao harden từ phiên trước
+
 - Vòng harden đợt 2: `docs/autopilot/PLAN-harden-2026-11-30.md` (D-045). Nhóm (a) 30 task: T-601..T-630 xong
   hoặc đã xử lý đúng cách (chi tiết ở Quyết định); chỉ còn **T-614** mở một phần (phần tự sửa được đã làm, phần
   `coordinator.md` cần người gỡ — `loop defer`, ADR-0003) và **XC-DX-006** (pre-commit < 30s) ghi nợ thật (D-051),
