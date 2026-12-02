@@ -136,7 +136,9 @@ describe("E2E (QA-E2E-001/005/006, FE-TEST-002, PRF-WEB-006)", () => {
       0,
     );
     expect(n).toBeGreaterThanOrEqual(3);
-    expect(read(".github/workflows/ci.yml")).toMatch(/needs: \[gate, e2e\]/);
+    expect(read(".github/workflows/ci.yml")).toMatch(
+      /needs: \[gate, e2e, coverage\]/,
+    );
   });
 
   it("QA-E2E-005: forbidOnly, retries ≤ 2, trace on-first-retry, workers cố định ở CI", () => {

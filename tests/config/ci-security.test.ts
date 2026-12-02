@@ -15,10 +15,10 @@ const workflows = readdirSync(wfDir)
 const lines = (text: string) => text.split("\n");
 
 describe("GitHub Actions an toàn (WF-CI, SEC-SUPPLY)", () => {
-  it("WF-CI-001: job `quality` gom mọi cổng (needs gate, e2e; luôn chạy); ruleset đòi đúng quality + gitleaks", () => {
+  it("WF-CI-001: job `quality` gom mọi cổng (needs gate, e2e, coverage; luôn chạy); ruleset đòi đúng quality + gitleaks", () => {
     const ci = read(`${wfDir}/ci.yml`);
     const quality = ci.slice(ci.indexOf("\n  quality:"));
-    expect(quality).toMatch(/needs: \[gate, e2e\]/);
+    expect(quality).toMatch(/needs: \[gate, e2e, coverage\]/);
     expect(quality).toMatch(/always\(\)/);
     const rs = JSON.parse(read(".github/rulesets/main.json")) as {
       rules: {
