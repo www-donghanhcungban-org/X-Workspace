@@ -365,3 +365,10 @@
 - Chọn: Đồng bộ thay đổi theo SHA vào fork đã tiếp quản, giữ cổng, L3 và nghiệm thu của dự án
 - Lý do (tiêu chí chất lượng cuối): ADR-0003 quy định công cụ thuộc dự án. Hợp nhất ba phía giữ được các vá riêng, có thể kiểm qua gate và đảo ngược bằng một PR.
 - Đường lùi: Revert PR đồng bộ khi cần, giữ nguyên xt.yaml và các bản ghi nghiệm thu.
+
+### D-056 · 2026-12-02T14:20:35+00:00 · Tự kích CI cho PR phát hành bằng xác thực nào?
+
+- Phương án: (1) Dùng secret XT_RELEASE_TOKEN riêng khi có, nếu thiếu giữ GITHUB_TOKEN và yêu cầu duyệt workflow · (2) Tiếp tục chỉ dùng GITHUB_TOKEN và duyệt từng workflow
+- Chọn: Dùng secret XT_RELEASE_TOKEN riêng khi có, nếu thiếu giữ GITHUB_TOKEN và yêu cầu duyệt workflow
+- Lý do (tiêu chí chất lượng cuối): Release Please hỗ trợ token riêng để sự kiện PR kích CI; giữ fallback khi chưa có tài khoản hoặc token thật, không ghi bí mật trong mã và không thay required checks.
+- Đường lùi: Revert thay đổi workflow và gỡ secret XT_RELEASE_TOKEN khỏi GitHub.

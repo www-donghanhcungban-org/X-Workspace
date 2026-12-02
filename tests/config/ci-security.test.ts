@@ -15,6 +15,13 @@ const workflows = readdirSync(wfDir)
 const lines = (text: string) => text.split("\n");
 
 describe("GitHub Actions an toàn (WF-CI, SEC-SUPPLY)", () => {
+  it("release-please dùng token phát hành riêng khi có để kích CI PR", () => {
+    const release = read(`${wfDir}/release.yml`);
+    expect(release).toContain(
+      "token: ${{ secrets.XT_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}",
+    );
+  });
+
   it("WF-CI-001: job `quality` gom mọi cổng (needs gate, e2e, coverage; luôn chạy); ruleset đòi đúng quality + gitleaks", () => {
     const ci = read(`${wfDir}/ci.yml`);
     const quality = ci.slice(ci.indexOf("\n  quality:"));

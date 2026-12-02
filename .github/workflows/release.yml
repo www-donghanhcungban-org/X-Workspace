@@ -52,6 +52,9 @@ jobs:
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
+          # Token chuyên dùng cho phát hành cho phép CI chạy trên PR được release-please tạo.
+          # Chưa cấu hình thì giữ GITHUB_TOKEN; PR tương ứng cần duyệt workflow theo GitHub.
+          token: ${{ secrets.XT_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           release-type: node
 
   # WF-REL-003: release-please tạo tag qua REST API ("createRef") — luôn là tag rời (lightweight), không annotated.

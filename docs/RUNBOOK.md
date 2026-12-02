@@ -142,6 +142,10 @@ Trường `last_drilled` của từng mục vận hành: `tests/config/runbook.t
 | Xoay bí mật                                      | mục Xoay bí mật                   | chưa         | —                                              |
 | Smoke sau deploy                                 | `scripts/smoke.mjs`               | 2026-11-24   | agent (phiên autopilot, trên bản build cục bộ) |
 
+### CI cho PR phát hành
+
+Workflow `release.yml` dùng secret GitHub Actions `XT_RELEASE_TOKEN` khi có để tạo PR phát hành bằng danh tính được cấp quyền, từ đó các workflow PR được GitHub kích hoạt. Tạo token riêng cho repo với quyền Contents, Pull requests và Issues ở mức ghi, sau đó thêm tại Settings → Secrets and variables → Actions. Khi thiếu secret, workflow dùng `GITHUB_TOKEN` và các workflow PR có thể chờ duyệt. Token cài đặt GitHub App có hạn ngắn cần bước cấp token tự động thay vì lưu trực tiếp làm secret. Thu hồi token cũ khi xoay.
+
 ### Xoay bí mật
 
 - `BETTER_AUTH_SECRET`: đổi giá trị rồi `docker compose up -d`; mọi phiên hiện có mất hiệu lực, người dùng đăng nhập lại.
