@@ -176,21 +176,33 @@ describe("kỷ luật cổng (LOOP-CI-001, LOOP-CI-004)", () => {
     });
     expect(JSON.parse(out).hookSpecificOutput.permissionDecision).toBe("deny");
     expect(read(".github/rulesets/main.json")).toMatch(/non_fast_forward/);
+    // Ký tự phân cách là NUL/SOH (\x00, \x01) — không thể xuất hiện trong hash hay subject (khác "@": subject bump
+    // dependency hay có "@scope/pkg", từng làm vỡ tách khối kiểu cũ dùng "@" làm mốc).
     const log = execFileSync(
       "git",
-      ["log", "--no-merges", "-n", "300", "--name-only", "--format=@%H"],
+      [
+        "log",
+        "--no-merges",
+        "-n",
+        "300",
+        "--name-only",
+        "--format=%x00%H%x01%s",
+      ],
       { encoding: "utf-8" },
     );
+    // Squash-merge của PR (hậu tố "(#NN)" GitHub thêm vào subject) đã qua CI + cổng bắt buộc trước khi merge — có thể
+    // trống (trùng nội dung một PR khác đã merge trước, vd hai nhánh tự sửa cùng một lỗi) mà không phải commit rỗng
+    // đẩy thẳng để né cổng (thứ luật này thật sự chặn). Chỉ phần đó mới miễn; mọi commit rỗng khác vẫn đỏ.
     const empty = log
-      .split("@")
+      .split("\x00")
       .filter(Boolean)
-      .filter((c) =>
-        c
-          .split("\n")
-          .slice(1)
-          .every((l) => l.trim() === ""),
-      )
-      .map((c) => c.split("\n")[0]);
+      .filter((c) => {
+        const [header, ...rest] = c.split("\n");
+        const subject = (header ?? "").split("\x01")[1] ?? "";
+        if (/\(#\d+\)\s*$/.test(subject)) return false;
+        return rest.every((l) => l.trim() === "");
+      })
+      .map((c) => (c.split("\n")[0] ?? "").split("\x01")[0]);
     expect(empty).toEqual([]);
   });
 });
