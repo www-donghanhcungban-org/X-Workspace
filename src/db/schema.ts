@@ -102,6 +102,9 @@ export const providerConnections = pgTable(
     /** Secret trước khi xoay (BE-INT-002): giữ đúng một thế hệ cũ để webhook ký bằng secret cũ vẫn qua
      * được trong lúc nhà cung cấp chưa cập nhật secret mới — không downtime. Xoay lần nữa thì mất hẳn. */
     webhookSecretPrevEnc: text("webhook_secret_prev_enc"),
+    webhookSecretPrevExpiresAt: timestamp("webhook_secret_prev_expires_at", {
+      withTimezone: true,
+    }),
     createdAt: createdAt(),
   },
   (t) => [

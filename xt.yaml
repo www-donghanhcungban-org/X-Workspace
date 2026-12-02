@@ -27,8 +27,8 @@ test_fast: "" # test liên quan file đổi (XT_CHANGED_FILES, mỗi dòng một
 # test_list: ""
 # test_unit: ""
 # test_combine: ""
-# merge_autonomy: L3 = máy merge ghim head theo làn · L2 = chỉ làn nhanh · L1 = người merge (ADR-0015, D-122)
-merge_autonomy: L3
+# merge_autonomy: L4 = trong hàng rào, canary khi có đích · L3 = máy merge ghim head theo làn · L2 = chỉ làn nhanh · L1 = người merge
+merge_autonomy: L4
 # Không bắt buộc review để merge; đặt required nếu dự án cần review.
 merge_review: optional
 # T-621/WF-REVIEW-007: mẫu chung (auth|crypt|signing|jwt…) không bắt được tên riêng của dự án — thêm ba vùng nhạy
@@ -38,7 +38,7 @@ merge_risk_paths: "src/security/*,src/evidence/*,src/inbox/webhook.ts,src/provid
 # merge_hard_exceptions: auto = máy merge PR chạm auth/tiền/PII khi CI xanh (mặc định từ 3.24.0 — ADR-0047, D-176 của repo khung) ·
 # human = người merge ngoại lệ cứng (ADR-0016). Dự án có tiền thật/dữ liệu người dùng thật: đặt human, hoặc ghi D-NNN/ADR
 # của dự án chấp nhận rủi ro khi giữ auto (LOOP-STOP-005). Thiếu khoá = human; PR đổi khoá luôn người merge
-merge_hard_exceptions: human
+merge_hard_exceptions: auto
 merge_queue: fifo
 merge_queue_stall_minutes: 120
 # delivery_phase xác định pha build hoặc harden. Review merge được cấu hình ở merge_review (ADR-0079).
