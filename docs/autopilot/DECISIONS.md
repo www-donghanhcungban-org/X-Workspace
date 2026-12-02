@@ -365,3 +365,17 @@
 - Chọn: Đồng bộ thay đổi theo SHA vào fork đã tiếp quản, giữ cổng, L3 và nghiệm thu của dự án
 - Lý do (tiêu chí chất lượng cuối): ADR-0003 quy định công cụ thuộc dự án. Hợp nhất ba phía giữ được các vá riêng, có thể kiểm qua gate và đảo ngược bằng một PR.
 - Đường lùi: Revert PR đồng bộ khi cần, giữ nguyên xt.yaml và các bản ghi nghiệm thu.
+
+### D-057 · 2026-12-02T14:35:10+00:00 · Đặt mức tự chủ merge theo yêu cầu chủ dự án?
+
+- Phương án: (1) Đặt merge_autonomy L4; giữ chính sách ngoại lệ cứng và các cổng hiện hành · (2) Giữ merge_autonomy L3
+- Chọn: Đặt merge_autonomy L4; giữ chính sách ngoại lệ cứng và các cổng hiện hành
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu bật L4. Mức này chỉ có hiệu lực khi được merge vào nhánh đích; các chính sách review, ngoại lệ cứng, ruleset và cổng phát hành vẫn áp dụng. Dự án chưa cấu hình đích canary.
+- Đường lùi: Revert PR cấu hình để trở về L3.
+
+### D-058 · 2026-12-02T14:39:55+00:00 · Ai merge PR ngoại lệ cứng khi dùng L4?
+
+- Phương án: (1) Agent merge sau khi merge-check và CI đạt, bằng merge_hard_exceptions auto · (2) Người merge PR ngoại lệ cứng, bằng merge_hard_exceptions human
+- Chọn: Agent merge sau khi merge-check và CI đạt, bằng merge_hard_exceptions auto
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án trực tiếp yêu cầu chuyển sang agent. Phạm vi gồm đường dẫn auth, bảo mật và dữ liệu cá nhân; quyết định chấp nhận rủi ro này nhưng giữ các cổng, ruleset và điều kiện của khung.
+- Đường lùi: Revert PR cấu hình để đặt merge_hard_exceptions về human.
