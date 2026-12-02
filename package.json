@@ -62,7 +62,8 @@
     "eslint-plugin-react": {
       "eslint": "$eslint"
     },
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "cross-spawn": "^7.1.0"
   },
   "engines": {
     "node": ">=22 <25"
