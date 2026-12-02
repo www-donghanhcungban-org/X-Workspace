@@ -7,3 +7,11 @@ Công cụ quy trình **thuộc dự án X-Workspace**, tiếp quản ngày 2026
 - `framework/` — thư viện yêu cầu (ID trong `BLUEPRINT.md`, mẫu tài liệu). `research/` — ghi chép nghiên cứu gốc.
 - Tên thư mục `.xtemplates/` được giữ có chủ đích: `xt.py` nhận diện gốc dự án và guard bảo vệ hàng rào theo đúng đường dẫn này (ADR-0003 §Quyết định).
 - Lấy bản sửa từ X-Templates: chép tay từng commit qua PR, ghi SHA nguồn trong mô tả commit.
+
+## Đồng bộ xw-3
+
+Nguồn: [X-Templates v3.39.0](https://github.com/www-donghanhcungban-org/X-Templates/releases/tag/v3.39.0),
+commit `943ba624ae67c02af171ca84cedc4b6144f806c9`, xác minh attestation bằng `xt.py release-verify`.
+Lấy phần thay đổi về cổng commit và mở PR nháp, trần reviewer, sổ lát, chờ việc nền, phân tích ký hiệu và
+khay CPU. Bộ cài, công cụ đóng gói bản phân phối khung, metadata quản lý bản cài và cấu hình upstream
+nằm ngoài phạm vi đồng bộ theo ADR-0003. Quyết định D-053 ghi phạm vi và đường lùi.

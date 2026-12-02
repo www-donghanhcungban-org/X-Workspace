@@ -40,6 +40,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Đồng bộ công cụ quy trình lên xw-3 từ X-Templates v3.39.0 (`943ba624`, D-053). Cổng commit chuẩn hóa đường dẫn worktree, guard cưỡng chế mở PR nháp khi dùng FIFO, và bộ điều phối bổ sung trần reviewer, sổ lát, chờ việc nền và khả năng tiếp tục theo lease CPU. Giữ chính sách merge L3 và ngoại lệ cứng của dự án.
+
 ### Added
 
 - Kế hoạch và nghiên cứu tích hợp tin nhắn Zalo, Facebook, TikTok, Shopee (2026-12-01, D-052): loại kênh, quyền thực tế, tái sử dụng nền X-Workspace, lộ trình và tiêu chí nghiệm thu; chưa thêm adapter trực tiếp.
