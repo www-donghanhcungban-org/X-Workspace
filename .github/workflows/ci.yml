@@ -3,10 +3,13 @@
 # `xt.yaml` qua `.xtemplates/scripts/dev-task.sh <task>` (WF-CI-002). CI ghim Python cho công cụ quy trình `.xtemplates/`.
 # Toolchain và phụ thuộc của ứng dụng do dự án khai ở khoá `setup:` của xt.yaml.
 # Tối thiểu số job, song song tối đa trong số đó (ADR-0039, D-128, WF-CI-025): `gate` (một lần cài phụ thuộc,
-# `dev-task.sh gate-par` = typecheck ∥ lint ∥ build → test kèm coverage chạy nền cùng lúc TRONG job, rồi kiểm quy trình) ·
-# `e2e` (job dài) — hai job không `needs`, bắt đầu cùng lúc · `quality` (TỔNG HỢP với `if: always()`, WF-CI-001, kèm bước
+# `dev-task.sh gate-par` = typecheck ∥ lint ∥ build → test, rồi kiểm quy trình) · `coverage` (sàn M/L `coverage` —
+# `npm run test:coverage`, chạy LẠI toàn bộ suite có instrumentation v8, đo 2026-12-02 cộng dồn với `gate-par` từng
+# sát/vượt trần 30 phút của job `gate` — tách job riêng, trần giờ riêng, đỡ chặn `typecheck/lint/build` của `gate`) ·
+# `e2e` (job dài) — ba job không `needs`, bắt đầu cùng lúc · `quality` (TỔNG HỢP với `if: always()`, WF-CI-001, kèm bước
 # protection-guard). Các repo cùng tài khoản dùng chung trần job đồng thời: job ngắn tách riêng làm job dài xếp hàng chờ
-# runner — không tách lại build/typecheck/lint/test thành job riêng.
+# runner — không tách lại build/typecheck/lint/test thành job riêng (chỉ `coverage` tách, vì đo thấy trùng lệnh `test`
+# của `gate-par` chạy suite 2 lần trong cùng 1 job).
 # Ruleset mẫu (D-116, D-117, D-122) chỉ đòi 2 check: `quality`, `gitleaks` (secret-scan.yml), không đòi "up to date" — PR
 # merge song song, lỗi kết hợp hai PR bị CI trên `main` bắt (merge của steward: `push` khi có `XT_STEWARD_TOKEN`,
 # không thì steward gọi `workflow_dispatch` — xem pr-steward.yml). Thêm kiểm ngắn (vd `dep-audit` theo ngôn ngữ): thêm BƯỚC vào `gate`; thêm job dài và độc lập
@@ -35,9 +38,10 @@ concurrency:
 jobs:
   # Một job cho mọi kiểm ngắn: `gate-par` chạy cùng các lệnh của cổng cục bộ `dev-task.sh gate` nhưng các nhóm độc lập
   # song song trong job (log từng nhóm in lại nguyên khối; nhóm nào đỏ thì bước đỏ). Nhóm ghi chung file (vd typecheck
-  # sinh mã mà build đọc) → đổi bước thành `dev-task.sh gate` (tuần tự). Coverage: ngưỡng nằm trong chính lệnh `test` của
-  # xt.yaml (vd `--fail-under`) — `gate-par` chạy `test` (và `test_floor` nếu khai), không chia shard;
-  # `test_list`/`test_unit`/`test_combine` chỉ dùng khi đo thấy `gate` là đường dài nhất và tách test ra job riêng.
+  # sinh mã mà build đọc) → đổi bước thành `dev-task.sh gate` (tuần tự). `test` ở đây là `npm test` (KHÔNG coverage) —
+  # sàn M/L `coverage` (`npm run test:coverage`, suite có instrumentation) chạy ở job `coverage` riêng (xem trên).
+  # `test_list`/`test_unit`/`test_combine` (chia shard) chỉ dùng thêm nếu sau khi tách job mà `coverage` một mình vẫn
+  # áp sát trần của nó.
   gate:
     name: gate
     runs-on: ubuntu-latest
@@ -82,14 +86,6 @@ jobs:
         uses: ./.github/actions/xt-ci-tools
       - name: setup — khoá `setup:` của xt.yaml (vắng = bỏ qua)
         run: bash .xtemplates/scripts/dev-task.sh setup
-      # QA-COV-001: báo cáo coverage (kèm nhánh) lưu artifact kể cả khi cổng đỏ để xem chỗ hụt.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: coverage
-          path: coverage/
-          if-no-files-found: warn
-          retention-days: 30
       # SEC-SUPPLY-003: cài khoá đúng lockfile (`npm ci`); lockfile đổi sau cài = đỏ.
       - name: Lockfile không đổi sau cài
         run: git diff --exit-code -- package-lock.json
@@ -131,9 +127,10 @@ jobs:
           node scripts/check-migrations.mjs "$RUNNER_TEMP/base.lock"
       # Sàn M/L (LOOP-HARNESS-023): khoá sàn khai riêng trong xt.yaml (`format_check`, `coverage`, kiểm kiểu theo stack) —
       # trước chỉ `loop verify` chạy nên CI xanh khi sàn đỏ (AUD-XFEAT-020). Lệnh trùng lệnh của gate-par bỏ qua; `e2e` có
-      # job riêng; quy mô S/không blueprint → không áp; khoá thiếu chỉ cảnh báo (như doctor).
+      # job riêng, `coverage` có job riêng (xem trên — đo 2026-12-02 trùng `test` chạy 2 lần sát trần); quy mô
+      # S/không blueprint → không áp; khoá thiếu chỉ cảnh báo (như doctor).
       - name: Sàn Gate M/L — `xt.py floor --run` (khoá sàn đã khai đỏ → bước đỏ)
-        run: '"$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt.py floor --run --skip e2e'
+        run: '"$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt.py floor --run --skip e2e --skip coverage'
       - name: Công cụ quy trình còn nguyên — `xt.py doctor` (đỏ khi có lỗi; cảnh báo không chặn)
         run: '"$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt.py doctor'
       - name: Workflow (ghim SHA, quyền, timeout, secret trên PR) + cấu hình xt.yaml — `xt.py ci-check`
@@ -160,6 +157,57 @@ jobs:
           if [[ -f docs/autopilot/STAGE.json && -f .xtemplates/scripts/xt_flow.py ]]; then
             "$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt_flow.py --github-summary >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # `coverage` (sàn M/L, xem ghi chú đầu file): tách khỏi `gate` vì `npm run test:coverage` chạy LẠI toàn bộ suite đã
+  # chạy ở `gate-par` (`npm test`, không coverage) — v8 instrumentation nặng hơn nhiều, cộng dồn trong job 30 phút của
+  # `gate` từng sát/vượt trần (đo 2026-12-02). Chạy CÙNG LÚC với `gate`/`e2e`, không `needs`; Postgres riêng như `gate`
+  # (test tích hợp tự tạo/xoá DB, không migrate trước).
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test-ci-only
+          POSTGRES_DB: xw_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U test -d xw_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://test:test-ci-only@localhost:5432/xw_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: framework-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+          update-environment: false
+      - name: Runtime công cụ quy trình
+        env:
+          FRAMEWORK_PYTHON: ${{ steps.framework-python.outputs.python-path }}
+        run: printf 'XT_FRAMEWORK_PYTHON=%s\n' "$FRAMEWORK_PYTHON" >> "$GITHUB_ENV"
+      - name: Toolchain của dự án
+        if: hashFiles('.github/actions/xt-ci-tools/action.yml') != ''
+        uses: ./.github/actions/xt-ci-tools
+      - name: setup — khoá `setup:` của xt.yaml (vắng = bỏ qua)
+        run: bash .xtemplates/scripts/dev-task.sh setup
+      - name: Sàn Gate M/L `coverage` — `xt.py floor --run` (chỉ khoá `coverage`, các khoá khác chạy ở job `gate`)
+        run: '"$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt.py floor --run --skip e2e --skip format_check'
+      # QA-COV-001: báo cáo coverage (kèm nhánh) lưu artifact kể cả khi cổng đỏ để xem chỗ hụt — SAU khi chạy, không
+      # phải trước (bản gốc ở job `gate` đặt bước này trước `gate-par` nên luôn upload thư mục rỗng/cũ; sửa ở đây).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: warn
+          retention-days: 30
 
   # E2E (QA-E2E-001, QA-E2E-029): chạy CÙNG LÚC với `gate`, không `needs` — lệnh `e2e` tự build và phục vụ (vd `webServer`
   # của Playwright). `e2e-mode`: `off` (chưa khai `e2e`) → bỏ qua; `shard` (lệnh dùng $XT_SHARD, vd
@@ -245,7 +293,7 @@ jobs:
   # `rules/branches` chỉ cần quyền đọc metadata mà GITHUB_TOKEN luôn có — `contents: read` của workflow là đủ.
   quality:
     name: quality
-    needs: [gate, e2e]
+    needs: [gate, e2e, coverage]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
