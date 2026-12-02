@@ -6,6 +6,7 @@ import { UUID } from "../auth/access";
 
 import { loadEnv, processEnv } from "../config/env";
 import { getAuth } from "../auth/server";
+import { trustedClientIp } from "../http/client-ip";
 import { createContainer, type Container } from "./container";
 
 let container: Container | undefined;
@@ -13,14 +14,14 @@ let container: Container | undefined;
 /** Một container dùng chung trong tiến trình; dựng lúc có request đầu tiên, không phải lúc import. */
 export function getContainer(): Container {
   if (!container) {
-    container = createContainer(loadEnv(processEnv()));
+    const config = loadEnv(processEnv());
+    container = createContainer(config);
     // Audit trail cần "ở đâu" (IP, user-agent) của request đang chạy; dịch vụ không biết framework nên đăng ký ở đây.
     setAuditContextProvider(async () => {
       try {
         const h = await headers();
-        const fwd = h.get("x-forwarded-for")?.split(",")[0]?.trim();
         return {
-          sourceIp: fwd === undefined || fwd === "" ? h.get("x-real-ip") : fwd,
+          sourceIp: trustedClientIp(h, config.CLIENT_IP_HEADER),
           userAgent: h.get("user-agent"),
           requestId: h.get("x-request-id"),
         };

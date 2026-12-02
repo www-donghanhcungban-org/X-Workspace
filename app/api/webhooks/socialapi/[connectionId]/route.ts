@@ -1,4 +1,6 @@
 import { handleError } from "@/src/http/errors";
+import { trustedClientIp } from "@/src/http/client-ip";
+import { loadEnv, processEnv } from "@/src/config/env";
 import { MAX_WEBHOOK_BYTES } from "@/src/inbox/webhook";
 import { defaultLogger } from "@/src/log/process";
 import { logSecurityEvent } from "@/src/log/security-events";
@@ -38,7 +40,10 @@ async function handle(
         event: "webhook.signature_invalid",
         outcome: "denied",
         targetType: "connection",
-        sourceIp: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim(),
+        sourceIp: trustedClientIp(
+          req.headers,
+          loadEnv(processEnv()).CLIENT_IP_HEADER,
+        ),
         userAgent: req.headers.get("user-agent"),
         requestId: crypto.randomUUID(),
       });
