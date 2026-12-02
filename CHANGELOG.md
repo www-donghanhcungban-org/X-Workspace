@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.0.4](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.3...v1.0.4) (2026-12-02)
+
+
+### Bug Fixes
+
+* **auth:** khóa workspace khi xóa tài khoản ([#54](https://github.com/www-donghanhcungban-org/X-Workspace/issues/54)) ([a1c224d](https://github.com/www-donghanhcungban-org/X-Workspace/commit/a1c224dcb54e5d7b3535c6dd6ca3af9474dbecb3))
+
 ## [1.0.3](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.2...v1.0.3) (2026-12-02)
 
 
