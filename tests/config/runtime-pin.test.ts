@@ -42,10 +42,10 @@ describe("runtime và package manager ghim trong repo (PRF-WEB-010, BASE-DEP-003
     expect(action).toMatch(/uses: actions\/setup-node@[0-9a-f]{40}/);
     expect(action).toContain("node-version-file: .nvmrc");
     expect(action).toContain("cache: npm");
-    // ci.yml gọi action này ở job gate, coverage và e2e
+    // ci.yml gọi action ở gate, coverage shards, gộp coverage và e2e
     const ci = read(".github/workflows/ci.yml");
     expect(ci.match(/uses: \.\/\.github\/actions\/xt-ci-tools/g)).toHaveLength(
-      3,
+      4,
     );
   });
 });
