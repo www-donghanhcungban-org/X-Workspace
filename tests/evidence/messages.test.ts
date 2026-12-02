@@ -108,6 +108,43 @@ describe("backfillMessages", () => {
     expect(await t.db.select().from(evidenceItems)).toHaveLength(1);
   });
 
+  it("ID nguồn dài không làm kẹt hàng đợi và chạy lại không nhân bản", async () => {
+    const long = await addMessage("x".repeat(464), "tin dài", ago(2));
+    const normal = await addMessage("normal", "tin sau", ago(1));
+    expect(await svc().backfillMessages({ workspaceId: ws, limit: 1 })).toEqual(
+      {
+        ingested: 1,
+        failed: 0,
+        more: true,
+      },
+    );
+    expect(await svc().backfillMessages({ workspaceId: ws, limit: 1 })).toEqual(
+      {
+        ingested: 1,
+        failed: 0,
+        more: false,
+      },
+    );
+    const items = await t.db.select().from(evidenceItems);
+    expect(items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          messageId: long.id,
+          externalId: `message-id:${long.id}`,
+        }),
+        expect.objectContaining({
+          messageId: normal.id,
+          externalId: `${acc}:normal`,
+        }),
+      ]),
+    );
+    expect(await svc().backfillMessages({ workspaceId: ws })).toEqual({
+      ingested: 0,
+      failed: 0,
+      more: false,
+    });
+  });
+
   it("bỏ qua tin không có chữ và tin quá trần; không đánh dấu lỗi", async () => {
     await addMessage("img", "");
     await addMessage("huge", "x".repeat(MAX_EVIDENCE_BYTES + 1));
