@@ -12,7 +12,7 @@ Cổng tải: áp lực = MAX(CPU bận thật từ /proc/stat qua 0,5 s, loadav
 PR đầu hàng bỏ qua cổng tải và có tối đa một suất bổ sung trong ngân sách CPU. Bị từ chối thì chờ lùi dần, không hạn thời gian,
 và dậy sớm khi có lease được trả (T-5238). Mẫu CPU lấy ngoài khoá; trong khoá chỉ dùng khi còn mới và khớp trạng thái khay.
 
-Fail-open về luồng: `XT_CPU_SHARE=off` (mặc định ở CI, `XT_CPU_SHARE=on` bật lại), nền tảng không có `fcntl` thì chạy lệnh như cũ. Khay hỏng dừng trước khi chạy lệnh;
+Fail-open về luồng: `XT_CPU_SHARE=off` (mặc định ở CI, `XT_CPU_SHARE=on` bật lại), nền tảng không có `fcntl` hoặc không phải Linux thì chạy lệnh như cũ. Khay hỏng dừng trước khi chạy lệnh;
 khi lệnh đã chạy, khay giữ mã thoát của lệnh.
 
 Giao thức sổ (T-5239, `xt_resource_registry.py`): lease mang nonce/boot/epoch/phiên/chuỗi/pha và target/applied; lease chỉ
@@ -1002,6 +1002,9 @@ def resource_info(env: Mapping[str, str]) -> dict[str, object]:
 
 
 def probe(env: Mapping[str, str]) -> bool:
+    # Giao thức lease v2 cần /proc để xác minh các hậu duệ trước khi trả tài nguyên.
+    if sys.platform != "linux":
+        return False
     if off(env):
         return False
     try:

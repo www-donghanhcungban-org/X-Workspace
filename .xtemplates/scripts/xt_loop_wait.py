@@ -41,6 +41,12 @@ def alive(pid: int) -> bool:
         return True
     except (OSError, OverflowError):
         return False
+    try:
+        state = (Path("/proc") / str(pid) / "stat").read_bytes().rpartition(b")")[2].split()
+        if state and state[0] == b"Z":
+            return False
+    except OSError:
+        pass
     return True
 
 

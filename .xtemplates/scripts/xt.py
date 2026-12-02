@@ -3478,10 +3478,15 @@ def current_slice(base: Path) -> Optional[str]:
     """Lát của task có bằng chứng mới nhất trong vòng đang chạy (mặc định cho `pr reviewed`); không có → None."""
     st = read_state(base) or {}
     plan, d = st.get("plan"), state_dir(base) / "evidence"
-    files = sorted(d.glob("*.json"), key=lambda p: p.stat().st_mtime) if d.is_dir() else []
+    files = []
+    for path in d.glob("*.json"):
+        try:
+            files.append((path.stat().st_mtime, path.name, path))
+        except OSError:
+            continue
     if not isinstance(plan, str) or not plan or not files:
         return None
-    return slice_of(base / plan, files[-1].stem)
+    return slice_of(base / plan, max(files)[2].stem)
 
 
 def _warn_executor_mismatch(
@@ -17959,6 +17964,7 @@ def review_family_config_error(keys: Dict[str, str]) -> Optional[str]:
     bad = [k for k in REVIEW_EFFORT_KEYS if keys.get(k) and keys[k] not in EFFORTS]
     if bad:
         return f"xt.yaml: {bad[0]} '{keys[bad[0]]}' không thuộc các mức effort {'/'.join(EFFORTS)}"
+    _sibling_imports()
     tier_err = review_tier_config_error(keys) or __import__("xt_review_ceiling").config_error(keys)  # trần ADR-0110
     if tier_err:
         return tier_err
@@ -19019,7 +19025,8 @@ def cmd_pr(args: argparse.Namespace) -> int:
         return 2
     d, _, rec = _pr_next_state(pr, base)
     _, out = _eval_pr_next(pr, d, rec, base)
-    _slices().on_pr(sys.modules[__name__], loop_root(base), pr, d)  # sổ của cây đang sửa như `loop` (AUD-HAR-628)
+    if not args.pr_json:
+        _slices().on_pr(sys.modules[__name__], loop_root(base), pr, d)  # chỉ ghi trạng thái PR thực
     if out["action"] == "merge" and d.get("lane") == "derived":  # chỉ steward merge làn derived (ADR-0087)
         out.pop("merge_intent", None)
         out = {**out, "action": "wait", "why": DERIVED_STEWARD, "do": DERIVED_WAIT}
