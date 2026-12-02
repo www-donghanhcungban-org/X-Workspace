@@ -8,7 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { changeRole, removeMember, type Db } from "@/src/auth/members";
 import * as schema from "@/src/db/schema";
-import { members, workspaces } from "@/src/db/schema";
+import { account, members, user, workspaces } from "@/src/db/schema";
+import { hashPassword } from "@/src/auth/password";
+import { createAccountRightsService } from "@/src/retention/account";
 
 import { MIGRATIONS } from "../db/helpers";
 
@@ -99,6 +101,59 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
         }),
       ]);
       expect(await ownerCount(ws), `lượt ${i}`).toBe(1);
+    }
+  });
+  it("hai owner xoá tài khoản đồng thời vẫn giữ owner khi còn thành viên", async () => {
+    const password = "mat-khau-du-dai-123";
+    const hash = await hashPassword(password);
+    for (let i = 0; i < 10; i++) {
+      const ids = [`delete-a-${i}`, `delete-b-${i}`, `member-${i}`];
+      await db.insert(user).values(
+        ids.map((id) => ({
+          id,
+          name: id,
+          email: `${id}@example.test`,
+          emailVerified: false,
+        })),
+      );
+      await db.insert(account).values(
+        ids.slice(0, 2).map((id) => ({
+          id: `account-${id}`,
+          accountId: id,
+          providerId: "credential",
+          userId: id,
+          password: hash,
+          updatedAt: new Date(),
+        })),
+      );
+      const [ws] = await db
+        .insert(workspaces)
+        .values({ name: "Concurrent deletion" })
+        .returning();
+      await db.insert(members).values(
+        ids.map((id, index) => ({
+          workspaceId: ws!.id,
+          userId: id,
+          role: index < 2 ? ("owner" as const) : ("member" as const),
+        })),
+      );
+      const rights = createAccountRightsService({
+        db,
+        evidence: {
+          releaseFiles: async () => ({ files: 0 }),
+          sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
+        },
+      });
+      const results = await Promise.allSettled(
+        ids
+          .slice(0, 2)
+          .map((userId) => rights.deleteAccount({ userId, password })),
+      );
+      expect(
+        results.filter((result) => result.status === "fulfilled"),
+        `lượt ${i}`,
+      ).toHaveLength(1);
+      expect(await ownerCount(ws!.id), `lượt ${i}`).toBe(1);
     }
   });
 });
