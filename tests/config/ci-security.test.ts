@@ -15,11 +15,28 @@ const workflows = readdirSync(wfDir)
 const lines = (text: string) => text.split("\n");
 
 describe("GitHub Actions an toàn (WF-CI, SEC-SUPPLY)", () => {
-  it("release-please dùng token phát hành riêng khi có để kích CI PR", () => {
+  it("release-please cấp token App giới hạn repo và giữ fallback khi chưa cấu hình", () => {
     const release = read(`${wfDir}/release.yml`);
+    expect(release).toContain("if: ${{ vars.XT_RELEASE_APP_ID != '' }}");
     expect(release).toContain(
-      "token: ${{ secrets.XT_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}",
+      "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc",
     );
+    expect(release).toContain(
+      "private-key: ${{ secrets.XT_RELEASE_APP_PRIVATE_KEY }}",
+    );
+    expect(release).toContain(
+      "token: ${{ steps.release_app_token.outputs.token || secrets.GITHUB_TOKEN }}",
+    );
+    const appStep = release
+      .split("      - id: release_app_token")[1]
+      ?.split("      - id: release")[0];
+    expect(appStep).toBeDefined();
+    expect(appStep).not.toMatch(
+      /^\s+(owner|repositories|enterprise|skip-token-revoke):/m,
+    );
+    for (const permission of ["contents", "pull-requests", "issues"]) {
+      expect(release).toContain(`permission-${permission}: write`);
+    }
   });
 
   it("WF-CI-001: job `quality` gom mọi cổng (needs gate, e2e, coverage; luôn chạy); ruleset đòi đúng quality + gitleaks", () => {

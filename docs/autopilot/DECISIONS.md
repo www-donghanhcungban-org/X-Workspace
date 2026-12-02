@@ -393,3 +393,10 @@
 - Chọn: Agent merge sau khi merge-check và CI đạt, bằng merge_hard_exceptions auto
 - Lý do (tiêu chí chất lượng cuối): Chủ dự án trực tiếp yêu cầu chuyển sang agent. Phạm vi gồm đường dẫn auth, bảo mật và dữ liệu cá nhân; quyết định chấp nhận rủi ro này nhưng giữ các cổng, ruleset và điều kiện của khung.
 - Đường lùi: Revert PR cấu hình để đặt merge_hard_exceptions về human.
+
+### D-059 · 2026-12-02T17:02:27+00:00 · Danh tính nào tạo PR phát hành và kích CI?
+
+- Phương án: (1) GitHub App cấp installation token ngắn hạn cho repo · (2) Personal access token của người dùng
+- Chọn: GitHub App cấp installation token ngắn hạn cho repo
+- Lý do (tiêu chí chất lượng cuối): Thay D-056: PR mang danh tính bot phù hợp chính sách hiện hành; token giới hạn repo và thời hạn, không nới cổng.
+- Đường lùi: Revert workflow và gỡ variable cùng secret của App.

@@ -144,7 +144,13 @@ Trường `last_drilled` của từng mục vận hành: `tests/config/runbook.t
 
 ### CI cho PR phát hành
 
-Workflow `release.yml` dùng secret GitHub Actions `XT_RELEASE_TOKEN` khi có để tạo PR phát hành bằng danh tính được cấp quyền, từ đó các workflow PR được GitHub kích hoạt. Tạo token riêng cho repo với quyền Contents, Pull requests và Issues ở mức ghi, sau đó thêm tại Settings → Secrets and variables → Actions. Khi thiếu secret, workflow dùng `GITHUB_TOKEN` và các workflow PR có thể chờ duyệt. Token cài đặt GitHub App có hạn ngắn cần bước cấp token tự động thay vì lưu trực tiếp làm secret. Thu hồi token cũ khi xoay.
+Workflow `release.yml` có thể dùng GitHub App để tạo PR phát hành dưới danh tính bot và kích hoạt workflow PR. Cấu hình tại GitHub:
+
+1. Tạo GitHub App dành riêng cho phát hành, cấp quyền repository **Contents**, **Pull requests** và **Issues** ở mức **Read and write**, rồi cài App chỉ vào repo này.
+2. Tạo private key của App. Tại Settings → Secrets and variables → Actions, thêm repository variable `XT_RELEASE_APP_ID` với App ID và repository secret `XT_RELEASE_APP_PRIVATE_KEY` với toàn bộ nội dung private key.
+3. Workflow tạo installation token ngắn hạn cho riêng repo khi chạy; kiểm tra PR phát hành kế tiếp có các kiểm tra CI. CI chạy không đồng nghĩa PR được tự merge: chính sách tin cậy tác giả của khung có thể yêu cầu xử lý thủ công. Nếu có App ID nhưng thiếu hoặc sai private key, job thất bại để báo cấu hình lỗi.
+
+Nếu chưa đặt App ID, workflow giữ `GITHUB_TOKEN`; workflow PR phát hành có thể cần duyệt theo chính sách GitHub. Khi xoay khoá, cập nhật secret rồi thu hồi private key cũ. Không gửi private key vào hội thoại hoặc commit.
 
 ### Xoay bí mật
 
