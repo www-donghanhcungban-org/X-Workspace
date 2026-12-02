@@ -194,9 +194,29 @@ export function createAccountRightsService({
           .select({ workspaceId: members.workspaceId, role: members.role })
           .from(members)
           .where(eq(members.userId, input.userId));
+        // Khóa theo thứ tự cố định để các thao tác xóa nhiều workspace không khóa chéo.
+        for (const workspaceId of mine.map((m) => m.workspaceId).sort()) {
+          await tx
+            .select({ id: workspaces.id })
+            .from(workspaces)
+            .where(eq(workspaces.id, workspaceId))
+            .for("no key update");
+        }
+        // Vai trò có thể đã đổi trong khi chờ khóa workspace.
+        const current = await tx
+          .select({ workspaceId: members.workspaceId, role: members.role })
+          .from(members)
+          .where(eq(members.userId, input.userId));
+        const locked = new Set(mine.map((m) => m.workspaceId));
+        if (current.some((m) => !locked.has(m.workspaceId))) {
+          throw new ConflictError(
+            "memberships_changed",
+            "Danh sách workspace đã thay đổi, hãy thử xóa tài khoản lại",
+          );
+        }
         const solo: string[] = [];
         const leave: string[] = [];
-        for (const m of mine) {
+        for (const m of current) {
           const [{ others } = { others: 0 }] = await tx
             .select({ others: count() })
             .from(members)

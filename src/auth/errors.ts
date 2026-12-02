@@ -31,6 +31,7 @@ export class ConflictError extends Error {
     readonly reason:
       | "last_owner"
       | "owner_has_members"
+      | "memberships_changed"
       | "already_member"
       | "duplicate_label"
       | "idempotency_conflict"
