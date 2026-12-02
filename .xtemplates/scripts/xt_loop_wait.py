@@ -46,6 +46,8 @@ def alive(pid: int) -> bool:
         if state and state[0] == b"Z":
             return False
     except OSError:
+        # Best-effort zombie check: if `/proc/<pid>/stat` is unreadable (race/permissions),
+        # keep prior liveness result from `os.kill(pid, 0)` and treat process as alive.
         pass
     return True
 
