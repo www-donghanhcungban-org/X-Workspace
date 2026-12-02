@@ -27,6 +27,12 @@ npm test
 
 Cổng đầy đủ: `npm run format:check && npm run lint && npm run type-check && npm test && npm run build`.
 
+## Kế hoạch phát triển
+
+- [Kế hoạch nền X-Workspace](docs/work/2026-11-22-x-workspace-plan/working.md).
+- [Kế hoạch tích hợp tin nhắn Zalo, Facebook, TikTok và Shopee](docs/work/2026-12-01-multichannel-messaging-plan/working.md) — lộ trình adapter, quyền từng loại hộp thư, lịch sử, bản nháp AI và tiêu chí nghiệm thu; chưa triển khai các kết nối trực tiếp trong lát tài liệu này.
+- [Nguồn và giới hạn đã kiểm chứng ngày 2026-12-01](docs/research/2026-12-01-multichannel-messaging.md).
+
 ## Cấu hình
 
 Cấu hình bằng biến môi trường, kiểm lúc khởi động (thiếu/sai thì dừng, mã thoát 1, chỉ nêu tên biến, không in giá trị):
