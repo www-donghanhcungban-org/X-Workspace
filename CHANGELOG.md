@@ -2,6 +2,15 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.0.3](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.2...v1.0.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** override cross-spawn &gt;=7.1.0, vá lỗ hổng command injection critical ([#48](https://github.com/www-donghanhcungban-org/X-Workspace/issues/48)) ([99f834a](https://github.com/www-donghanhcungban-org/X-Workspace/commit/99f834a76461dac47534fd69e72ebb1f7f88bddb))
+* **test:** LOOP-CI-004 không còn báo nhầm squash-merge trùng nội dung là commit rỗng ([#51](https://github.com/www-donghanhcungban-org/X-Workspace/issues/51)) ([96dbae7](https://github.com/www-donghanhcungban-org/X-Workspace/commit/96dbae721789ada18f625b6a173a43510b5929e3))
+* **test:** tiêm đồng hồ cố định cho test hẹn giờ SocialAPI, tránh time-bomb ([#47](https://github.com/www-donghanhcungban-org/X-Workspace/issues/47)) ([d363598](https://github.com/www-donghanhcungban-org/X-Workspace/commit/d36359856eea7a76d01fd476fa7a425a32b2bd47))
+
 ## [1.0.2](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.1...v1.0.2) (2026-11-30)
 
 
