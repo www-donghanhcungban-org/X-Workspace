@@ -9,10 +9,15 @@ Công thức, với n = số nhân hiệu dụng (affinity, cắt theo quota cgr
 max(1, n // 4), usable = n − reserve. Mỗi việc chỉ lấy phần còn trống sau khi trừ mọi lease đang chạy.
 Cổng tải: áp lực = MAX(CPU bận thật từ /proc/stat qua 0,5 s, loadavg 1 phút / n, PSI `some avg10` / 100), 1,0 = bão hoà;
 đóng khi vượt ngưỡng cao (85 %), mở lại khi xuống dưới ngưỡng thấp (cao − 15 điểm); luôn nhận khi khay trống. Việc của
-PR đầu hàng bỏ qua cổng tải và có tối đa một suất bổ sung trong ngân sách CPU. Bị từ chối thì chờ lùi dần, không hạn thời gian.
+PR đầu hàng bỏ qua cổng tải và có tối đa một suất bổ sung trong ngân sách CPU. Bị từ chối thì chờ lùi dần, không hạn thời gian,
+và dậy sớm khi có lease được trả (T-5238). Mẫu CPU lấy ngoài khoá; trong khoá chỉ dùng khi còn mới và khớp trạng thái khay.
 
-Fail-open về luồng: `XT_CPU_SHARE=off` (mặc định ở CI, `XT_CPU_SHARE=on` bật lại), nền tảng không có `fcntl` thì chạy lệnh như cũ. Khay hỏng dừng trước khi chạy lệnh;
-khi lệnh đã chạy, khay giữ mã thoát của lệnh."""
+Fail-open về luồng: `XT_CPU_SHARE=off` (mặc định ở CI, `XT_CPU_SHARE=on` bật lại), nền tảng không có `fcntl` hoặc không phải Linux thì chạy lệnh như cũ. Khay hỏng dừng trước khi chạy lệnh;
+khi lệnh đã chạy, khay giữ mã thoát của lệnh.
+
+Giao thức sổ (T-5239, `xt_resource_registry.py`): lease mang nonce/boot/epoch/phiên/chuỗi/pha và target/applied; lease chỉ
+rời sổ khi không còn hậu duệ mang dấu lease (supervisor bị SIGKILL, `setsid`, TTY, leader thoát trước) — còn thì
+`RECOVERY_REQUIRED`; `XT_CPU_SHARE_ID` chỉ được tin khi trỏ lease sống của một tổ tiên."""
 
 from __future__ import annotations
 
@@ -29,11 +34,16 @@ import sys
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 from types import FrameType
 from typing import Any
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python3 -I` không tự thêm thư mục của script
+
+import xt_resource_registry as reg
 
 PROC = Path("/proc")
 CGROUP = Path("/sys/fs/cgroup")
@@ -61,6 +71,10 @@ AVG10_RE = re.compile(r"^some\b.*?\bavg10=([0-9]{1,3}(?:\.[0-9]+)?)(?:\s|$)", re
 FORWARD = frozenset({"SIGINT", "SIGTERM", "SIGHUP"})
 DEPTH = 64  # trần độ sâu khi lần ngược tiến trình cha
 LOCK_POLL = 0.05
+FRESH = 2.0  # giây: mẫu CPU lấy ngoài khoá cũ hơn mức này thì lấy lại (T-5238)
+SAMPLE_TRIES = 3  # số lần lấy mẫu ngoài khoá trước khi đo trong khoá như cũ
+WAKE_POLL = 0.25  # giây giữa hai lần waiter xem có lease vừa được trả
+RELEASED = "released"
 
 
 class AdmissionExpired(ValueError):
@@ -102,10 +116,28 @@ class Seen:
 
 
 @dataclass(frozen=True)
+class Stale:
+    """Cổng tải cần mẫu CPU mới cho trạng thái khay `generation`."""
+
+    generation: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Sample:
+    """Mẫu áp lực CPU lấy ngoài khoá, kèm trạng thái khay lúc quyết định đo và thời điểm đo xong."""
+
+    pressure: float | None
+    generation: tuple[str, ...]
+    at: float
+
+
+@dataclass(frozen=True)
 class Job:
     cpus: tuple[int, ...]
     jobs: int
     nested: bool = False
+    owner: int = field(default=0, compare=False)  # PID chủ lease (0 → tiến trình này)
+    tag: str = field(default="", compare=False)  # nonce của lease (giao thức 2)
 
 
 def off(env: Mapping[str, str]) -> bool:
@@ -283,11 +315,22 @@ def pick(cpus: Sequence[int], reserve: int, taken: Sequence[Sequence[int]], k: i
     return tuple(cpu for cpu in cpus[reserve:] if cpu not in leased)[:k]
 
 
-def worker_budget(sh: Shape, live: Sequence[dict[str, Any]], requested: int | None) -> tuple[int, ...]:
-    """Phần còn trống tính theo số worker đã cấp và các CPU khả dụng của lượt này."""
+def units(live: Sequence[Mapping[str, Any]]) -> int:
+    """Số đơn vị chia: mỗi phiên đã khai một đơn vị; lease không khai phiên mỗi lease một đơn vị (như trước T-5239)."""
+    sessions = [e.get("session", reg.UNKNOWN) for e in live]
+    named = {s for s in sessions if isinstance(s, str) and s != reg.UNKNOWN}
+    return len(named) + sum(1 for s in sessions if not isinstance(s, str) or s == reg.UNKNOWN)
+
+
+def worker_budget(
+    sh: Shape, live: Sequence[dict[str, Any]], requested: int | None, session: str = reg.UNKNOWN
+) -> tuple[int, ...]:
+    """Phần còn trống tính theo số worker đã cấp và các CPU khả dụng của lượt này. Chuỗi thêm của cùng phiên dùng chung
+    phần của phiên, không thành suất mới (SPEC-resource-budget §2.5 mục 2)."""
     usable = min([sh.usable, *(e.get("usable", sh.usable) for e in live)])
     remaining = usable - sum(e["jobs"] for e in live)
-    cap = share(sh.usable, len(live) + 1)
+    mine = [e for e in live if session != reg.UNKNOWN and e.get("session") == session]
+    cap = share(sh.usable, units(live) + (0 if mine else 1)) - sum(e["jobs"] for e in mine)
     count = max(0, min(remaining, cap, requested or cap))
     return pick(sh.cpus, sh.reserve, [e["cpus"] for e in live], count)
 
@@ -379,6 +422,12 @@ def ancestors(pid: int, proc: Path = PROC) -> set[int]:
     return out
 
 
+def parent_lease(live: Sequence[dict[str, Any]], parents: set[int]) -> dict[str, Any] | None:
+    """Lease của tổ tiên. Bỏ lease RECOVERY_REQUIRED: chủ của nó đã chết, PID có thể đã bị tiến trình khác tái dùng, nên
+    không được trao envelope/nonce cũ cho con của chủ mới (AUD-HAR-638)."""
+    return next((e for e in live if e["pid"] in parents and e.get("state") != reg.RECOVERY), None)
+
+
 def read_entry(f: Path) -> dict[str, Any] | None:
     try:
         e = json.loads(f.read_text(encoding="utf-8"))
@@ -391,15 +440,55 @@ def read_entry(f: Path) -> dict[str, Any] | None:
     return e
 
 
-def load(d: Path, prefix: str, proc: Path = PROC) -> list[dict[str, Any]]:
-    """Chỉ dọn lease đã xác minh hết hạn. Báo lỗi nếu không đọc được ngân sách của lease."""
+def quarantine(f: Path, e: dict[str, Any], held: int) -> dict[str, Any]:
+    """Giữ lease ở RECOVERY_REQUIRED dưới tên riêng theo nonce (`job-<pid>-<nonce>.json`): supervisor mới nhận lại cùng
+    PID ghi `job-<pid>.json` mà không đè reservation còn hậu duệ. Client giao thức 1 chỉ bị chặn sau `registry fence`;
+    trước đó nó có thể thấy chủ lease đã chết và xoá lease RECOVERY này."""
+    name = f"{JOB}{e['pid']}-{e['nonce']}.json"
+    if e.get("state") == reg.RECOVERY and f.name == name:
+        return e
+    if e.get("state") != reg.RECOVERY:
+        e = reg.advance(e, reg.RECOVERY)
+    put(f.parent, name, e)
+    if f.name != name:
+        f.unlink(missing_ok=True)
+    log(f"giữ lease {name}: còn {held} hậu duệ mang dấu lease (RECOVERY_REQUIRED)")
+    return e
+
+
+def settle(f: Path, e: dict[str, Any], proc: Path, boot: str) -> dict[str, Any] | None:
+    """Lease mà chủ đã chết: còn hậu duệ mang dấu lease → giữ nguyên reservation ở RECOVERY_REQUIRED; không → xoá."""
+    tag = e.get("nonce")
+    if isinstance(tag, str) and reg.NONCE_RE.fullmatch(tag) and not reg.stale_boot(e, boot):
+        held = reg.holders(e["pid"], tag, proc)
+        if held:
+            return quarantine(f, e, len(held))
+    f.unlink(missing_ok=True)
+    return None
+
+
+def keep(f: Path, e: dict[str, Any] | None, prefix: str, proc: Path, boot: str) -> dict[str, Any] | None:
+    """Bản ghi còn hiệu lực, hoặc None sau khi dọn bản ghi đã xác minh hết hạn. Lease hỏng → lỗi (không thành trống)."""
+    if e is None:
+        if prefix == JOB:
+            raise ValueError(f"lease CPU hỏng: {f.name}")
+    elif alive(e["pid"], e.get("start"), proc) and not reg.stale_boot(e, boot):
+        return e
+    elif prefix == JOB:
+        return settle(f, e, proc, boot)
+    f.unlink(missing_ok=True)
+    return None
+
+
+def load(d: Path, prefix: str, proc: Path = PROC, boot: str = reg.UNKNOWN) -> list[dict[str, Any]]:
+    """Chỉ dọn lease đã xác minh hết hạn (chủ chết, không còn hậu duệ; hoặc lần khởi động khác). Báo lỗi nếu không đọc
+    được ngân sách của lease. Bỏ qua dấu chặn client cũ (`job-fence.json`)."""
     live = []
     for f in sorted(d.glob(prefix + "*.json")):
-        e = read_entry(f)
-        if e is None or not alive(e["pid"], e.get("start"), proc):
-            if e is None and prefix == JOB:
-                raise ValueError(f"lease CPU hỏng: {f.name}")
-            f.unlink(missing_ok=True)
+        if f.name == reg.FENCE:
+            continue
+        e = keep(f, read_entry(f), prefix, proc, boot)
+        if e is None:
             continue
         if prefix == JOB and (type(e.get("jobs")) is not int or e["jobs"] < 1):
             raise ValueError(f"lease CPU thiếu ngân sách: {f.name}")
@@ -411,15 +500,118 @@ def load(d: Path, prefix: str, proc: Path = PROC) -> list[dict[str, Any]]:
     return live
 
 
+def opened(d: Path, proc: Path) -> tuple[reg.Identity, dict[str, Any], list[dict[str, Any]]]:
+    """Dưới khoá: kiểm header (schema/domain/boot/giao thức) trên lease đọc thô trước, chỉ dọn lease đã hết hạn sau khi
+    sổ được chấp nhận — sổ của domain khác không bị xoá lease rồi mới báo lỗi."""
+    ident = reg.identity(d, proc)
+    hdr = reg.open_registry(d, ident, reg.raw_leases(d))
+    return ident, hdr, load(d, JOB, proc, ident.boot)
+
+
 def put(d: Path, name: str, data: Mapping[str, object]) -> None:
-    tmp = d / f".{name}.tmp"
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, d / name)
+    reg.store(d / name, data)
 
 
 def gated(active: int, slots: int, head: bool, head_waiting: bool) -> bool:
     """Kết quả có phụ thuộc cổng tải không — chỉ khi đó mới đo (đo CPU bận tốn SAMPLE giây)."""
     return 0 < active < slots and not head and not head_waiting
+
+
+def generation(jobs: Sequence[dict[str, Any]], head_waiting: bool) -> tuple[str, ...]:
+    """Dấu trạng thái khay mà mẫu CPU phụ thuộc: các lease đang chạy và có PR đầu hàng đang chờ."""
+    return (str(head_waiting), *sorted(f"{e['pid']}:{e.get('start')}:{e['jobs']}" for e in jobs))
+
+
+def gate_pressure(
+    probe: Sample | None, gen: tuple[str, ...], n: int, inside: Callable[[int], float | None] | None
+) -> float | None | Stale:
+    """Áp lực cho cổng tải: đường lùi đo trong khoá; không thì dùng mẫu ngoài khoá khi còn mới và cùng trạng thái khay."""
+    if inside is not None:
+        return inside(n)
+    if probe is None or probe.generation != gen or time.monotonic() - probe.at > FRESH:
+        return Stale(gen)
+    return probe.pressure
+
+
+def grant(
+    d: Path,
+    sh: Shape,
+    jobs: Sequence[dict[str, Any]],
+    entry: dict[str, Any],
+    why: str,
+    proc: Path,
+    requested: int | None,
+    memory: tuple[int, int] | None,
+    deadline: float | None,
+    hdr: Mapping[str, Any],
+) -> Job | str:
+    """Sau quyết định cổng (dưới khoá): ngân sách CPU/RAM tính trên trạng thái vừa đọc; ghi lease (rồi epoch của sổ) hoặc
+    bản ghi chờ."""
+    me = os.getpid()
+    cpus = () if why else worker_budget(sh, jobs, requested, entry.get("session", reg.UNKNOWN))
+    if not cpus:
+        why = why or "hết ngân sách CPU"
+    cost, reserve = memory or (0, 0)
+    if cpus and memory:
+        cap = memory_workers(memory_kib(proc), reserve, cost, jobs)
+        if cap is None:
+            raise ValueError("không đo được RAM khả dụng")
+        cpus = cpus[:cap]
+        if not cpus:
+            why = "thiếu RAM khả dụng"
+    if not cpus:
+        put(d, f"{WAIT}{me}.json", entry)
+        return why
+    ensure_admission_time(deadline)
+    k = len(cpus)
+    epoch = reg.next_epoch(hdr, jobs)
+    put(d, f"{JOB}{me}.json", reg.lease({**entry, "cpus": list(cpus), "usable": sh.usable}, k, epoch, cost))
+    reg.commit_epoch(d, hdr, epoch)
+    (d / f"{WAIT}{me}.json").unlink(missing_ok=True)
+    log(f"việc nặng: {k} tiến trình trên {len(cpus)}/{sh.n} nhân (dành {sh.reserve}; {len(jobs) + 1}/{sh.slots} việc)")
+    return Job(cpus, k, owner=me, tag=str(entry.get("nonce", "")))
+
+
+def commit(
+    d: Path,
+    sh: Shape,
+    head: bool,
+    limits: tuple[float, float],
+    proc: Path,
+    probe: Sample | None,
+    inside: Callable[[int], float | None] | None,
+    requested: int | None,
+    memory: tuple[int, int] | None,
+    deadline: float | None,
+    tags: Mapping[str, str],
+) -> Job | str | Stale:
+    """Giao dịch dưới khoá: kiểm sổ (schema/domain/boot/giao thức), đọc khay, dùng mẫu CPU khi cổng tải quyết định, tính
+    lại ngân sách. Không ngủ trong khoá, trừ đường lùi `inside`."""
+    me = os.getpid()
+    with locked(d, deadline):
+        ident, hdr, jobs = opened(d, proc)
+        parents = ancestors(me, proc)
+        active = parent_lease(jobs, parents)
+        if active is not None:
+            ensure_admission_time(deadline)
+            k = min(active["jobs"], requested or active["jobs"])
+            return Job((), k, nested=True, owner=active["pid"], tag=str(active.get("nonce", "")))
+        waits = [e for e in load(d, WAIT, proc) if e["pid"] != me]
+        head_waiting = any(e.get("head") is True for e in waits)
+        p: float | None = None
+        if gated(len(jobs), sh.slots, head, head_waiting):
+            got = gate_pressure(probe, generation(jobs, head_waiting), sh.n, inside)
+            if isinstance(got, Stale):
+                return got
+            p = got
+        ok, closed, why = decide(Seen(len(jobs), sh.slots, head, head_waiting, p, (d / CLOSED).exists()), *limits)
+        if closed:
+            (d / CLOSED).touch()
+        else:
+            (d / CLOSED).unlink(missing_ok=True)
+        entry: dict[str, Any] = {"pid": me, "start": started(me, proc), "head": head, "nonce": reg.nonce()}
+        entry.update({**dict.fromkeys(reg.LABELS, reg.UNKNOWN), **tags, "boot": ident.boot})
+        return grant(d, sh, jobs, entry, "" if ok else why, proc, requested, memory, deadline, hdr)
 
 
 def attempt(
@@ -432,48 +624,73 @@ def attempt(
     requested: int | None = None,
     memory: tuple[int, int] | None = None,
     deadline: float | None = None,
+    tags: Mapping[str, str] | None = None,
 ) -> Job | str:
-    """Một lần xin vào khay (dưới khoá): Job khi nhận, lý do khi phải chờ."""
+    """Một lần xin vào khay: Job khi nhận, lý do khi phải chờ. Mẫu CPU (SAMPLE giây) lấy ngoài khoá; mẫu lệch trạng thái
+    hay cũ thì lấy lại; quá SAMPLE_TRIES lần hoặc `measure` ném lỗi thì đo trong khoá như trước T-5238 (đường lùi)."""
+    probe = None
+    for _ in range(SAMPLE_TRIES):
+        got = commit(d, sh, head, limits, proc, probe, None, requested, memory, deadline, tags or {})
+        if not isinstance(got, Stale):
+            return got
+        try:
+            p = measure(sh.n)
+        except Exception as e:
+            log(f"đo CPU ngoài khoá lỗi ({type(e).__name__}: {e}); đo trong khoá")
+            break
+        probe = Sample(p, got.generation, time.monotonic())
+    final = commit(d, sh, head, limits, proc, None, measure, requested, memory, deadline, tags or {})
+    assert not isinstance(final, Stale)  # có `inside` thì giao dịch luôn quyết định
+    return final
+
+
+def released(d: Path) -> str:
+    """Dấu lần trả lease gần nhất; thiếu → rỗng."""
+    try:
+        return (d / RELEASED).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def settle_own(d: Path, proc: Path) -> None:
+    """Dưới khoá: lease của tiến trình này rời sổ, trừ khi còn hậu duệ mang dấu lease (leader thoát trước, `setsid`,
+    TTY) — khi đó giữ reservation ở RECOVERY_REQUIRED tới khi lần đọc sổ sau xác minh hết hậu duệ."""
     me = os.getpid()
-    with locked(d, deadline):
-        jobs = load(d, JOB, proc)
-        parents = ancestors(me, proc)
-        for active in jobs:
-            if active["pid"] in parents:
-                ensure_admission_time(deadline)
-                return Job((), min(active["jobs"], requested or active["jobs"]), nested=True)
-        waits = [e for e in load(d, WAIT, proc) if e["pid"] != me]
-        head_waiting = any(e.get("head") is True for e in waits)
-        p = measure(sh.n) if gated(len(jobs), sh.slots, head, head_waiting) else None
-        seen = Seen(len(jobs), sh.slots, head, head_waiting, p, (d / CLOSED).exists())
-        ok, closed, why = decide(seen, *limits)
-        if closed:
-            (d / CLOSED).touch()
-        else:
-            (d / CLOSED).unlink(missing_ok=True)
-        entry: dict[str, object] = {"pid": me, "start": started(me, proc), "head": head}
-        cpus = worker_budget(sh, jobs, requested) if ok else ()
-        if not cpus:
-            why = why or "hết ngân sách CPU"
-        cost, reserve = memory or (0, 0)
-        if cpus and memory:
-            cap = memory_workers(memory_kib(proc), reserve, cost, jobs)
-            if cap is None:
-                raise ValueError("không đo được RAM khả dụng")
-            cpus = cpus[:cap]
-            if not cpus:
-                why = "thiếu RAM khả dụng"
-        if not cpus:
-            put(d, f"{WAIT}{me}.json", entry)
-            return why
-        ensure_admission_time(deadline)
-        k = len(cpus)
-        put(d, f"{JOB}{me}.json", {**entry, "cpus": list(cpus), "jobs": k, "usable": sh.usable, "memory_mib": cost * k})
-        (d / f"{WAIT}{me}.json").unlink(missing_ok=True)
-        log(
-            f"việc nặng: {k} tiến trình trên {len(cpus)}/{sh.n} nhân (dành {sh.reserve}; {len(jobs) + 1}/{sh.slots} việc)"
-        )
-        return Job(cpus, k)
+    f = d / f"{JOB}{me}.json"
+    e = read_entry(f)
+    tag = e.get("nonce") if e is not None else None
+    held = reg.holders(me, tag, proc) if isinstance(tag, str) and reg.NONCE_RE.fullmatch(tag) else []
+    if e is not None and held:
+        quarantine(f, e, len(held))
+        return
+    f.unlink(missing_ok=True)
+
+
+def release(d: Path, proc: Path = PROC) -> None:
+    """Trả lease của tiến trình này rồi đổi dấu trả (ghi nguyên tử, tệp tạm riêng) để waiter dậy; lỗi ghi dấu → bỏ qua.
+    Không khoá được sổ → giữ lease để lần đọc sổ sau xác minh (không trả khi chưa chứng minh hết workload)."""
+    me = os.getpid()
+    if not d.is_dir():
+        return
+    try:
+        with locked(d):
+            settle_own(d, proc)
+    except (OSError, ValueError) as e:
+        log(f"chưa trả được lease ({type(e).__name__}: {e}); lần đọc sổ sau sẽ xác minh")
+    tmp = d / f".{RELEASED}.{me}.tmp"
+    with suppress(OSError):
+        tmp.write_text(f"{me}:{time.time_ns()}", encoding="utf-8")
+        os.replace(tmp, d / RELEASED)
+
+
+def nap(d: Path, mark: str, span: float, sleep: Callable[[float], None]) -> None:
+    """Ngủ tối đa `span` giây theo bước WAKE_POLL; dậy ngay khi dấu trả lease khác `mark` (lấy trước lần xin vừa rồi,
+    nên lease trả giữa lần xin và lúc ngủ không bị lỡ)."""
+    left = span
+    while left > 0 and released(d) == mark:
+        step = min(WAKE_POLL, left)
+        sleep(step)
+        left -= step
 
 
 def ensure_admission_time(deadline: float | None) -> None:
@@ -490,7 +707,8 @@ def admit(
     measure: Callable[[int], float | None] = pressure,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Job:
-    """Thử lại lùi dần (1 s, nhân đôi, trần 30 s) với hạn chờ tuỳ chọn."""
+    """Thử lại lùi dần (1 s, nhân đôi, trần 30 s), dậy sớm khi có lease được trả, với hạn chờ tuỳ chọn. Thoát vì bất kỳ
+    lý do gì (hết hạn, SIGINT) đều dọn bản ghi chờ."""
     limits, wait, last = thresholds(env), FIRST_WAIT, ""
     requested = user_jobs(env)
     cost = env_int(env, "XT_RESOURCE_RAM_PER_WORKER", 1)
@@ -500,17 +718,17 @@ def admit(
     deadline = time.monotonic() + timeout if timeout else None
     try:
         while True:
-            got = attempt(d, sh, head, limits, proc, measure, requested, memory, deadline)
+            mark = released(d)
+            got = attempt(d, sh, head, limits, proc, measure, requested, memory, deadline, reg.labels(env))
             if isinstance(got, Job):
                 return got
             if got != last:
                 log(f"chờ khay: {got}")
                 last = got
-            sleep(wait if deadline is None else min(wait, remaining(deadline, got)))
+            nap(d, mark, wait if deadline is None else min(wait, remaining(deadline, got)), sleep)
             wait = min(wait * 2, MAX_WAIT)
-    except AdmissionExpired:
+    finally:
         (d / f"{WAIT}{os.getpid()}.json").unlink(missing_ok=True)
-        raise
 
 
 def plain(cmd: Sequence[str], env: Mapping[str, str]) -> int:
@@ -533,7 +751,35 @@ def limit(job: Job, head: bool) -> None:
 
 
 def child_env(env: Mapping[str, str], job: Job) -> dict[str, str]:
-    return dict(env, XT_CPU_SHARE_ID=str(os.getpid()), XT_JOBS=str(job.jobs))
+    """Môi trường của lệnh: chủ lease, phần cấp và dấu lease (nonce) để nhận ra hậu duệ khi chủ đã dừng."""
+    owner = job.owner or os.getpid()
+    out = dict(env, XT_CPU_SHARE_ID=str(owner), XT_JOBS=str(job.jobs))
+    out.pop(reg.LEASE_ENV, None)
+    if job.tag:
+        out[reg.LEASE_ENV] = reg.marker(owner, job.tag)
+    return out
+
+
+def owned(env: Mapping[str, str], d: Path, proc: Path = PROC) -> dict[str, Any] | None:
+    """Lease mà `XT_CPU_SHARE_ID` trỏ tới, chỉ khi chủ là tổ tiên của tiến trình này, còn sống, cùng lần khởi động và
+    (giao thức 2) dấu lease khớp nonce. Biến môi trường là tín hiệu phối hợp, không phải hàng rào (SPEC §2.5 mục 4)."""
+    raw = env.get("XT_CPU_SHARE_ID", "")
+    if not PID_RE.fullmatch(raw) or int(raw) not in ancestors(os.getpid(), proc):
+        return None
+    e = read_entry(d / f"{JOB}{int(raw)}.json")
+    if e is None or e["pid"] != int(raw) or not alive(e["pid"], e.get("start"), proc):
+        return None
+    tag = e.get("nonce")
+    if reg.stale_boot(e, reg.boot_id(proc)) or (
+        tag is not None and env.get(reg.LEASE_ENV) != reg.marker(e["pid"], tag)
+    ):
+        return None
+    return e
+
+
+def unverified(env: Mapping[str, str]) -> dict[str, str]:
+    log("XT_CPU_SHARE_ID không trỏ lease sống của tổ tiên; xin khay như việc mới")
+    return {k: v for k, v in env.items() if k not in ("XT_CPU_SHARE_ID", reg.LEASE_ENV)}
 
 
 @contextmanager
@@ -643,9 +889,13 @@ def exit_code(rc: int, kill: Callable[[int, int], None] = os.kill) -> int:
 
 
 def run(cmd: Sequence[str], env: Mapping[str, str], head: bool) -> int:
-    if not probe(env) or env.get("XT_CPU_SHARE_ID"):
+    if not probe(env):
         return plain(cmd, env)
     tray = tray_dir(env)
+    if env.get("XT_CPU_SHARE_ID"):
+        if owned(env, tray) is not None:
+            return plain(cmd, env)
+        env = unverified(env)
     try:
         sh = shape(env, cores=quota())
         job = admit(env, sh, head, tray)
@@ -661,7 +911,7 @@ def run(cmd: Sequence[str], env: Mapping[str, str], head: bool) -> int:
         with child_subreaper(group) as grouped:
             rc = spawn(cmd, child_env(env, job), group=grouped)
     finally:
-        (tray / f"{JOB}{os.getpid()}.json").unlink(missing_ok=True)
+        release(tray)
     return exit_code(rc)
 
 
@@ -672,18 +922,66 @@ def jobs(env: Mapping[str, str], fallback: str) -> str:
     try:
         sh = shape(env, cores=quota())
         user = user_jobs(env)
-        if env.get("XT_CPU_SHARE_ID"):
-            return str(min(user or sh.n, sh.n))
         tray = tray_dir(env)
+        if env.get("XT_CPU_SHARE_ID") and owned(env, tray) is not None:
+            return str(min(user or sh.n, sh.n))
         with locked(tray):
-            live = load(tray, JOB, PROC)
+            live = opened(tray, PROC)[2]
         parents = ancestors(os.getpid())
-        for entry in live:
-            if entry["pid"] in parents:
-                return str(min(sh.n, entry["jobs"], user or sh.n))
-        return str(max(1, len(worker_budget(sh, live, user))))
+        entry = parent_lease(live, parents)
+        if entry is not None:
+            return str(min(sh.n, entry["jobs"], user or sh.n))
+        return str(max(1, len(worker_budget(sh, live, user, reg.labels(env)["session"]))))
     except (OSError, ValueError):
         return "1"
+
+
+def transact(
+    d: Path, pid: int, change: Callable[[dict[str, Any], int], dict[str, Any]], proc: Path = PROC
+) -> dict[str, Any]:
+    """Một bước của giao thức update/ack dưới khoá: kiểm sổ, áp `change(lease, epoch kế)`, ghi lease rồi epoch. Crash giữa
+    hai lần ghi: lần sau lấy epoch lớn nhất của lease, không lùi."""
+    with locked(d):
+        _, hdr, live = opened(d, proc)
+        e = next((x for x in live if x["pid"] == pid and x.get("state") != reg.RECOVERY), None)
+        if e is None:
+            raise reg.Refused(f"không có lease sống của PID {pid}")
+        epoch = reg.next_epoch(hdr, live)
+        new = {**change(e, epoch), "epoch": epoch}
+        usable = min(x.get("usable", reg.MAX_JOBS) for x in live)
+        if new["jobs"] > e["jobs"] and sum(x["jobs"] for x in live if x is not e) + new["jobs"] > usable:
+            raise reg.Refused(f"target {new['target']} vượt ngân sách còn trống")
+        put(d, f"{JOB}{pid}.json", new)
+        reg.commit_epoch(d, hdr, epoch)
+        return new
+
+
+def update(d: Path, pid: int, target: int, borrowed: int = 0, proc: Path = PROC) -> dict[str, Any]:
+    """Authority đặt target mới cho lease; phần trả vẫn giữ tới khi workload ack (pending reclaim)."""
+    return transact(d, pid, lambda e, epoch: reg.propose(e, epoch, target, borrowed), proc)
+
+
+def ack(d: Path, pid: int, tag: str, epoch: int, applied: int, proc: Path = PROC) -> dict[str, Any]:
+    """Workload xác nhận số worker đã áp cho cập nhật ở `epoch`; ack cũ hay của lease khác bị từ chối."""
+    return transact(d, pid, lambda e, _epoch: reg.acknowledge(e, tag, epoch, applied), proc)
+
+
+def registry(env: Mapping[str, str], action: str) -> int:
+    """`status` in header và lease, không đổi phiên bản/fence; mở sổ vẫn là thao tác dọn như mọi lần đọc (tạo header khi
+    khay trống, chmod, xoá lease của chủ đã chết, giữ RECOVERY_REQUIRED, lỗi sổ → mã 2). `fence` chặn client giao thức
+    cũ; `unfence` là đường lùi trước khi hạ phiên bản."""
+    tray = tray_dir(env)
+    try:
+        with locked(tray):
+            _, hdr, live = opened(tray, PROC)
+            if action != "status":
+                minimum = reg.PROTOCOL if action == "fence" else 1
+                hdr = reg.fence(tray, hdr, reg.next_epoch(hdr, live), minimum)
+    except (OSError, ValueError) as e:
+        log(f"sổ khay CPU không dùng được ({type(e).__name__}: {e})")
+        return 2
+    print(json.dumps({"header": hdr, "leases": [reg.view(e) for e in live]}))
+    return 0
 
 
 def resource_info(env: Mapping[str, str]) -> dict[str, object]:
@@ -704,6 +1002,9 @@ def resource_info(env: Mapping[str, str]) -> dict[str, object]:
 
 
 def probe(env: Mapping[str, str]) -> bool:
+    # Giao thức lease v2 cần /proc để xác minh các hậu duệ trước khi trả tài nguyên.
+    if sys.platform != "linux":
+        return False
     if off(env):
         return False
     try:
@@ -713,7 +1014,10 @@ def probe(env: Mapping[str, str]) -> bool:
     return True
 
 
-USAGE = "dùng: xt_cpu_share.py jobs [--fallback X] | run [--head] -- <lệnh> [đối số…] | info | probe"
+USAGE = (
+    "dùng: xt_cpu_share.py jobs [--fallback X] | run [--head] -- <lệnh> [đối số…] | info | probe"
+    " | registry [status|fence|unfence]"
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -723,6 +1027,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if verb == "info" and not rest:
         print(json.dumps(resource_info(env)))
         return 0
+    if verb == "registry" and rest in ([], ["status"], ["fence"], ["unfence"]):
+        return registry(env, rest[0] if rest else "status")
     if verb == "probe" and not rest:
         if probe(env):
             print(MARK)

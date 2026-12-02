@@ -358,3 +358,10 @@
 - Chọn: A: bổ sung nghiên cứu và roadmap vào X-Workspace hiện có; giữ ADR-0002/0007, tái sử dụng provider/inbox/evidence/AI/actions; native adapter và quyền từng kênh là phần triển khai sau, không đổi MVP hay bật gửi thật trong lát tài liệu
 - Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu đưa kế hoạch vào repo. Social-Manager đã đổi tên thành X-Workspace; main đã có nền hội thoại, bằng chứng và action ledger. Phương án A giữ một codebase, ít hạ tầng, có nguồn và cổng kiểm chứng quyền; không suy từ đăng nhập hoặc API đơn hàng sang quyền chat, không đảo D-039/D-040. PROJECT/SCOPE được xét trước lát native adapter vì hiện chưa thuộc MVP.
 - Đường lùi: Revert commit tài liệu; không có migration, runtime, credential hoặc hành động gửi thật bị thay đổi.
+
+### D-053 · 2026-12-02T08:16:11+00:00 · Duyệt PLAN-harden 2026-12-02 và cách đưa X-Templates v3.39.0 vào X-Workspace?
+
+- Phương án: (1) Đồng bộ thay đổi theo SHA vào fork đã tiếp quản, giữ cổng, L3 và nghiệm thu của dự án · (2) Ghi đè bằng bản cài upstream, quản lý lại như một bản cài chuẩn
+- Chọn: Đồng bộ thay đổi theo SHA vào fork đã tiếp quản, giữ cổng, L3 và nghiệm thu của dự án
+- Lý do (tiêu chí chất lượng cuối): ADR-0003 quy định công cụ thuộc dự án. Hợp nhất ba phía giữ được các vá riêng, có thể kiểm qua gate và đảo ngược bằng một PR.
+- Đường lùi: Revert PR đồng bộ khi cần, giữ nguyên xt.yaml và các bản ghi nghiệm thu.

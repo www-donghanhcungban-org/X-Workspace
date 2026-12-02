@@ -1540,17 +1540,14 @@ def update_loop_state(base: Path, fn: StateFn, retries: int = 3) -> Optional[Dic
     return update_state(base, lambda cur: fn(cur) if cur else None, retries) or None
 
 
-EXEC_TIER_RE = re.compile(r"\bexec:\s*(default|deep)\b")  # `(exec: deep)` trong dòng task → tầng executor (ADR-0029)
+EXEC_TIER_RE = re.compile(r"\bexec:\s*(mech|default|deep)\b")  # `(exec: deep)` → tầng executor (ADR-0029)
 TOPO_RE = re.compile(
     r"\btopo:\s*(self|review|parallel|audit)\b"
 )  # `(topo: …)` → cấu hình agent (ADR-0061, LOOP-ORCH-024)
 TOPO_DEFAULT = "self"  # thiếu `topo:` = phiên chính tự làm, không giao executor
 WAVE_MAX_DEFAULT = 4  # `plan waves --max` mặc định (ADR-0061)
 WAVE_MAX_HARD = 5  # trần cứng LOOP-ORCH-008: `--max` lớn hơn bị từ chối (AUD-XFEAT-041)
-EXECUTOR_AGENTS = {
-    "default": "executor",
-    "deep": "executor-deep",
-}  # tên agent trong .claude/agents/, không phải tên model
+EXECUTOR_AGENTS = {"mech": "executor-mech", "default": "executor", "deep": "executor-deep"}  # tên agent
 ESCALATE_AFTER = 2  # tầng mặc định đỏ từng này lần cùng task trong vòng này → tầng sâu (LOOP-ORCH-014: lần 2 đổi cách)
 PLAN_SECTION_RE = re.compile(r"^#{2,3} (.+?)\s*$")  # mục `## …`/`### …` của PLAN = mốc/lát chứa task
 
@@ -1931,17 +1928,19 @@ def executor_choice(t: Dict[str, Any], base: Path, st: Dict[str, Any]) -> Dict[s
     since_green = runs[greens[-1] + 1 :] if greens else runs  # chỉ chuỗi đỏ sau lần xanh cuối (review #169)
     fails = [r for r in since_green if r.get("executor") != EXECUTOR_AGENTS["deep"]]
     topology = str(t.get("topology") or TOPO_DEFAULT)
-    # `exec: deep` chỉ có nghĩa khi `parallel` (đã ở tầng sâu → không chuyển cấp); task tự làm ghi `exec: deep` vẫn
-    # chuyển cấp sau 2 lần đỏ như task thường (review #379)
-    deep_already = topology == "parallel" and t.get("tier", "default") == "deep"
-    escalated = not deep_already and len(fails) >= ESCALATE_AFTER
-    tier = "deep" if escalated else str(t.get("tier", "default"))
+    # `exec: deep` chỉ có nghĩa khi `parallel` (đã sâu → không chuyển cấp; review #379); `exec: mech` đỏ một lần →
+    # `executor` (D-605), rồi ESCALATE_AFTER lần đỏ nữa → sâu
+    planned = str(t.get("tier", "default"))
+    deep_already = topology == "parallel" and planned == "deep"
+    escalated = not deep_already and len(fails) >= ESCALATE_AFTER + (topology == "parallel" and planned == "mech")
+    mech_up = planned == "mech" and topology == "parallel" and bool(fails) and not escalated
+    tier = "deep" if escalated else "default" if mech_up else planned
     executor = EXECUTOR_AGENTS[tier] if escalated or topology == "parallel" else None
     return {
         "topology": topology,
         "tier": tier,
         "executor": executor,
-        "escalated": escalated,
+        "escalated": escalated or mech_up,
         "default_failures": len(fails),
     }
 
@@ -2175,11 +2174,11 @@ def _dispatch_note(v: Dict[str, Any], build: bool) -> str:
     không gọi reviewer/audit giữa nhịp vét việc (AUD-HAR-412)."""
     if v["escalated"]:
         return (
-            f" — chuyển cấp: tầng mặc định đỏ {v['default_failures']} lần → giao `{v['executor']}` kèm diff + evidence lỗi"
-            " + giả thuyết đã loại (LOOP-ORCH-014)"
+            f" — chuyển cấp: tầng {'mặc định' if v['tier'] == 'deep' else 'cơ học'} đỏ {v['default_failures']} lần → giao"
+            f" `{v['executor']}` kèm diff + evidence lỗi + giả thuyết đã loại (LOOP-ORCH-014)"
         )
-    if v["executor"] and v["tier"] == "deep":
-        return f" — tầng sâu theo PLAN (`exec: deep`): giao `{v['executor']}`"
+    if v["executor"] and v["tier"] in ("mech", "deep"):
+        return f" — tầng {'sâu' if v['tier'] == 'deep' else 'cơ học'} theo PLAN (`exec: {v['tier']}`): giao `{v['executor']}`"
     if v["executor"]:
         return f" — `topo: parallel`: giao `{v['executor']}`"
     if v["topology"] == TOPO_DEFAULT:
@@ -2259,7 +2258,7 @@ def _verdict_blueprint(base: Path, st: Dict[str, Any]) -> Dict[str, Any]:
 def loop_verdict(base: Optional[Path] = None) -> Dict[str, Any]:
     """Tính verdict CHỈ từ artifact trên đĩa. Model không tự khai 'xong'."""
     base = base or project_dir()
-    st, design = read_state(base) or {}, design_module()  # không state ≡ chưa bật: `_verdict_loop_state` trả inactive
+    st, design = read_state(base) or {}, addon("design")  # không state ≡ chưa bật: `_verdict_loop_state` trả inactive
     st = design.defer_held(sys.modules[__name__], base, st) if design else st  # ADR-0106: task bị giữ ≡ chờ người
     v = _verdict_loop_state(st, base) or _verdict_plan(base, st) or _verdict_blueprint(base, st)
     return _with_pending_human(v, base, st) if v["verdict"] == "done" else v
@@ -3107,8 +3106,7 @@ def loop_verify(base: Optional[Path] = None, run_all: bool = False) -> int:
     `mode == "all"` (verify một phần chỉ dùng giữa vòng — D-084): bắt cả
     bằng chứng sửa tay lẫn task sau làm hỏng Gate của task trước."""
     base = base or project_dir()
-    timeout = _record_timeout()
-    if timeout is None:
+    if (timeout := _record_timeout()) is None:
         return 2
     st = read_state(base) or {}
     plan = base / st.get("plan", "docs/autopilot/PLAN.md")
@@ -3199,8 +3197,7 @@ def _verify_blueprint(base: Path, st: Dict[str, Any], timeout: int) -> List[Dict
 def final_check(base: Path, ledger: Optional[Path] = None) -> Optional[str]:
     """Lý do chưa được dừng vì chưa kiểm lại cuối trên cây hiện tại; None nếu đã xanh và khớp (hoặc không phải git).
     `ledger`: thư mục sổ máy chứa bản ghi verify (mặc định `.autopilot/` của `base`; worktree khác — AUD-HAR-369)."""
-    fp = tree_fingerprint(base)
-    if fp is None:
+    if (fp := tree_fingerprint(base)) is None:
         return None
     rec = _read_json_obj((ledger or state_dir(base)) / VERIFIED_FILE) or {}
     if rec.get("fingerprint") == fp and rec.get("ok") is True:
@@ -3254,14 +3251,11 @@ def acceptance_module() -> Any:
     return _acceptance_source(path) if sibling_exists("xt_acceptance.py") else None
 
 
-def design_module() -> Any:
-    """`xt_design` (ADR-0106: khách duyệt thiết kế); bộ cài tối giản không có → None, như `acceptance_module`."""
-    if not sibling_exists("xt_design.py"):
-        return None
-    _sibling_imports()
-    import xt_design
-
-    return xt_design
+def addon(name: str) -> Any:
+    """Module anh em tuỳ chọn `xt_<name>` (`design` ADR-0106, `loop_wait` ADR-0120); bộ cài tối giản không có → None."""
+    if sibling_exists(f"xt_{name}.py") and (key := f"xt_{name}") not in sys.modules:  # theo đường tệp, như `_derived`
+        _exec_source(SCRIPT_DIR / f"{key}.py", sys.modules.setdefault(key, types.ModuleType(key)))
+    return sys.modules.get(f"xt_{name}") if sibling_exists(f"xt_{name}.py") else None
 
 
 def loop_record(
@@ -3269,8 +3263,7 @@ def loop_record(
 ) -> int:
     base = base or project_dir()
     st = read_state(base) or {}
-    timeout = _record_timeout()
-    if timeout is None:
+    if (timeout := _record_timeout()) is None:
         return 2
     waiting = open_dependencies(task, base, st)
     if waiting:  # tick theo thứ tự `sau:` (T-1511): dependency chưa đóng thì chưa có bằng chứng cho task này
@@ -3286,7 +3279,7 @@ def loop_record(
             file=sys.stderr,
         )
         return 2
-    locked, design = stage_plan_problem(base, str(st.get("plan"))) if st.get("plan") else "", design_module()
+    locked, design = stage_plan_problem(base, str(st.get("plan"))) if st.get("plan") else "", addon("design")
     locked = locked or (design.record_problem(sys.modules[__name__], base, st, task) if design else "")
     if locked:  # không nhận bằng chứng cho task của giai đoạn khoá (ADR-0058)
         print(f"✗ {locked}", file=sys.stderr)
@@ -3335,7 +3328,7 @@ def loop_record(
         print(ev["output_tail"][-2000:])
     else:
         _tick_after_green(base, st, task, cmd_str, tick and not ev.get("zero_tests_red", False))
-        _slice_task_green(base, st if clears else {}, ev)  # chỉ lần chạy đúng Gate của task mới vào sổ lát
+        _slices().task_green(sys.modules[__name__], base, st if clears else {}, ev)  # chỉ đúng Gate của task
     return code
 
 
@@ -3391,19 +3384,14 @@ def _redact_values(value: Any) -> Any:
     return value
 
 
-def _slice_task_green(base: Path, st: Dict[str, Any], ev: Dict[str, Any]) -> None:
-    """`loop record` xanh đúng Gate của task trong PLAN → sự kiện `task_green` cho lát của task."""
-    plan = st.get("plan")
-    if isinstance(plan, str) and plan:
-        sid = slice_of(base / plan, str(ev["task"]))
-        slice_append(
-            base,
-            sid,
-            "task_green",
-            "loop record",
-            str(ev["task"]),
-            {"head": ev["head"], "cmd_sha256": ev["cmd_sha256"]},
-        )
+def _slices() -> Any:
+    """`xt_slice`: nguồn ghi sổ lát của các lệnh có sẵn (SPEC-slice-ledger §2.3), nạp cạnh xt.py."""
+    _sibling_imports()
+    try:
+        return importlib.import_module("xt_slice")
+    except ImportError:  # số đo không chặn luồng: thiếu module cạnh xt.py → cảnh báo, các lệnh chạy tiếp không ghi sổ
+        print("⚠ thiếu xt_slice.py cạnh xt.py — không ghi sổ lát", file=sys.stderr)
+        return type("NoSlices", (), {"__getattr__": lambda _self, _name: lambda *_: None})()  # mọi nguồn: no-op
 
 
 COST_KEYS = ("id", "usd", "in", "out", "price_in", "price_out", "source", "as_of")
@@ -3490,10 +3478,15 @@ def current_slice(base: Path) -> Optional[str]:
     """Lát của task có bằng chứng mới nhất trong vòng đang chạy (mặc định cho `pr reviewed`); không có → None."""
     st = read_state(base) or {}
     plan, d = st.get("plan"), state_dir(base) / "evidence"
-    files = sorted(d.glob("*.json"), key=lambda p: p.stat().st_mtime) if d.is_dir() else []
+    files = []
+    for path in d.glob("*.json"):
+        try:
+            files.append((path.stat().st_mtime, path.name, path))
+        except OSError:
+            continue
     if not isinstance(plan, str) or not plan or not files:
         return None
-    return slice_of(base / plan, files[-1].stem)
+    return slice_of(base / plan, max(files)[2].stem)
 
 
 def _warn_executor_mismatch(
@@ -3812,6 +3805,7 @@ def _stop_reason(st: Dict[str, Any], v: Dict[str, Any], mode: Optional[str], xt:
         f"[autopilot vòng {st['iterations']}/{st.get('max_iterations', 50)}] Chưa xong: {v['reason']}. "
         f"Gate qua `{xt} loop record --task <ID> -- '<lệnh Gate>'` (một đối số bọc nháy đơn; `'` bên trong viết `'\\''`); "
         "commit nhỏ, đẩy theo lát; quyết định → `loop decide`; "
+        "chờ việc nền sẽ báo về (merge-watch/subagent chạy nền) → `loop wait --reason … [--pid …]` rồi dừng; "
         "việc cần người → `loop defer` (mọi việc phụ thuộc → `loop block`)." + one + _mode_warning(mode)
     )
 
@@ -3879,8 +3873,9 @@ def hook_stop(stdin_text: str, base: Optional[Path] = None) -> Tuple[str, int]:
     if v["verdict"] in ("continue", "verify") and st and st.get("active") and state_dir(base).is_symlink():
         return _stop_symlink(stdin_text, st, v, mode, base)
     if v["verdict"] in ("continue", "verify") and st:
-        st = _stop_write(base, lambda cur: _stop_apply(cur, mode, v, end=False))
-        # lỗi khoá/rev, state biến mất, hoặc `loop stop` chen vào trong lúc tính verdict → cho dừng (fail-open)
+        waited = (w := addon("loop_wait")) and w.grant(sys.modules[__name__], base)  # ADR-0120, D-677
+        st = None if waited else _stop_write(base, lambda cur: _stop_apply(cur, mode, v, end=False))
+        # chờ nền hợp lệ, lỗi khoá/rev, state biến mất, `loop stop` chen vào lúc tính verdict → cho dừng (fail-open)
         if not st or not st.get("active"):
             return "", 0
         return json.dumps(
@@ -5945,7 +5940,9 @@ def _doctor_orchestration(base: Path) -> List[Finding]:
         out.append(
             Finding("orchestration", "warn", msg + "; đổi `model:` thành `inherit` hoặc tầng của khung (LOOP-ORCH-022)")
         )
-    return out + _doctor_review_tiers(base) + _doctor_harness_settings(base)
+    from xt_review_ceiling import doctor_findings as ceiling_findings
+
+    return out + _doctor_review_tiers(base) + _doctor_harness_settings(base) + ceiling_findings(Finding, base)
 
 
 MODEL_TIERS_RELS = (
@@ -7948,6 +7945,7 @@ def _pr_rest_details(
         "number": pr.get("number", n),
         **({"title": pr["title"]} if isinstance(pr.get("title"), str) else {}),
         "state": "MERGED" if pr.get("merged") else str(pr.get("state", "")).upper(),
+        **({"mergeCommit": {"oid": pr["merge_commit_sha"]}} if pr.get("merged") and pr.get("merge_commit_sha") else {}),
         "isDraft": bool(pr.get("draft")),
         "mergeable": "MERGEABLE" if mergeable is True else "CONFLICTING" if mergeable is False else "UNKNOWN",
         "mergeStateStatus": merge_state,
@@ -8033,8 +8031,7 @@ def _validate_today(args: argparse.Namespace) -> Optional[_dt.date]:
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    today = _validate_today(args)
-    if today is None:
+    if (today := _validate_today(args)) is None:
         return 2
     errors = validate(args.framework)
     if errors:
@@ -8541,6 +8538,7 @@ def _loop_init(args: argparse.Namespace, base: Path) -> int:
     _init_warnings(args, base)
     for note in notes:
         print(note, file=sys.stderr)
+    _slices().on_init(sys.modules[__name__], base, args.plan)
     print(
         f"✓ Autopilot bật: plan={args.plan} trần={max_iterations} vòng"
         + (f", hạn {deadline}" if deadline else "")
@@ -8566,6 +8564,7 @@ def _status_notes(st: Dict[str, Any], base: Path) -> List[str]:
     warn = _mode_warning(st.get("permission_mode")) if st.get("active") else ""
     notes += [warn.strip()] if warn else []
     notes += [SESSION_MISMATCH_NOTE] if session_mismatch(st) else []
+    notes += [f"chờ việc nền tới {w.get('until')}: {w.get('reason')}"] if isinstance(w := st.get("wait"), dict) else []
     tasks = _plan_tasks(base, st)
     cycles = plan_cycle_nodes(tasks)
     notes += [f"✗ PLAN có chu trình dependency (sau:) — không bao giờ làm được: {', '.join(cycles)}"] if cycles else []
@@ -8588,7 +8587,7 @@ def _loop_status(args: argparse.Namespace, base: Path) -> int:
     st = read_state(base) or {}
     v["iterations"] = st.get("iterations", 0)
     if args.json:
-        extra = {k: st.get(k) for k in ("single_session", "permission_mode", "checkpoint")}
+        extra = {k: st.get(k) for k in ("single_session", "permission_mode", "checkpoint", "wait")}
         tasks = _plan_tasks(base, st)
         plan = {
             "cycles": plan_cycle_nodes(tasks),
@@ -8615,7 +8614,7 @@ def _loop_next(args: argparse.Namespace, base: Path) -> int:
     if locked:  # PLAN sửa sau `loop init` sang giai đoạn khoá → không giao task (ADR-0058)
         print(f"✗ {locked}", file=sys.stderr)
         return 2
-    ready, design = plan_ready(tasks, _deferred(st)), design_module()
+    ready, design = plan_ready(tasks, _deferred(st)), addon("design")
     ready, held = design.hold(sys.modules[__name__], base, ready) if design else (ready, {})  # ADR-0106
     unknown = plan_unknown_after(tasks)
     bad = plan_bad_links(tasks)
@@ -9622,11 +9621,13 @@ def cmd_context(args: argparse.Namespace) -> int:
     if not plan.is_file():
         print(f"✗ Không thấy PLAN: {plan}", file=sys.stderr)
         return 2
-    task = next((t for t in parse_plan(plan) if t["id"] == args.task), None)
-    if task is None:
+    if (task := next((t for t in parse_plan(plan) if t["id"] == args.task), None)) is None:
         print(f"✗ {args.task} không có trong {plan.name}", file=sys.stderr)
         return 2
     pack = context_pack(task, base)
+    if args.symbols:
+        _sibling_imports()
+        pack["symbols"] = importlib.import_module("xt_guard_profile").symbols_for(base, task["files"])
     if args.json:
         print(json.dumps(pack, ensure_ascii=False))
         return 0
@@ -9806,8 +9807,7 @@ def _loop_decide(args: argparse.Namespace, base: Path) -> int:
     if problems:
         print("✗ " + "; ".join(problems), file=sys.stderr)
         return 2
-    log = _decision_log(base, args.log)
-    if log is None:
+    if (log := _decision_log(base, args.log)) is None:
         return 2
     body = (
         "- Phương án: " + " · ".join(f"({i}) {o}" for i, o in enumerate(options, 1)) + "\n"
@@ -9864,8 +9864,7 @@ def _loop_decide_prod(args: argparse.Namespace, base: Path) -> int:
     if not choice:
         print("✗ --choice không được rỗng — ghi quyết định của chủ dự án", file=sys.stderr)
         return 2
-    log = _decision_log(base, args.log)
-    if log is None:
+    if (log := _decision_log(base, args.log)) is None:
         return 2
     try:
         texts = decision_texts(base.resolve(), log)
@@ -10795,22 +10794,20 @@ LOOP_HANDLERS: Dict[str, Callable[[argparse.Namespace, Path], int]] = {
 }
 
 
-LOOP_HOOK_CMDS = ("hook-stop", "checkpoint")  # Claude Code gọi từ hook: gốc theo CLAUDE_PROJECT_DIR, không theo cwd
+LOOP_HOOK_CMDS = ("hook-stop", "checkpoint", "wait")  # hook đọc/ghi: gốc theo CLAUDE_PROJECT_DIR, không theo cwd
 
 
 def cmd_loop(args: argparse.Namespace) -> int:
-    handler = LOOP_HANDLERS.get(args.loop_cmd)
-    if handler is None:
-        return 2
-    base = project_dir()
-    return handler(args, base if args.loop_cmd in LOOP_HOOK_CMDS else loop_root(base))
+    w, base = addon("loop_wait"), project_dir()  # ADR-0120: `loop wait`; lệnh tiến triển xoá khoá chờ
+    handler = w.handler(sys.modules[__name__], args.loop_cmd) if w else LOOP_HANDLERS.get(args.loop_cmd)
+    return handler(args, base if args.loop_cmd in LOOP_HOOK_CMDS else loop_root(base)) if handler else 2
 
 
 def _wave_label(t: Dict[str, Any]) -> str:
     """Nhãn task trong dòng đợt: topology khác `self` (`[parallel]`, `[review]`, `[audit]`); `(deep)` chỉ khi `parallel`
     — task tự làm ghi `exec: deep` không được giao agent nào (AUD-DOC-149)."""
     topo = str(t.get("topology", TOPO_DEFAULT))
-    deep = " (deep)" if topo == "parallel" and t["tier"] == "deep" else ""
+    deep = f" ({t['tier']})" if topo == "parallel" and t["tier"] != "default" else ""
     return str(t["id"]) + ("" if topo == TOPO_DEFAULT else f" [{topo}]") + deep
 
 
@@ -10853,7 +10850,7 @@ def _wave_handoff(tasks: List[Dict[str, Any]], st: Dict[str, Any], limit: int, b
                     unverified[t["id"]] = problem["reason"]
     # Tiền nhiệm chưa được kiểm chứng vẫn là việc mở bị chặn. Dùng cùng quy tắc lan chặn như task defer.
     pending = [{**t, "state": " "} if t["id"] in unverified else t for t in tasks]
-    design = design_module()  # task `ui: yes` chờ khách duyệt thiết kế: chặn như task defer (ADR-0106)
+    design = addon("design")  # task `ui: yes` chờ khách duyệt thiết kế: chặn như task defer (ADR-0106)
     unverified.update(design.hold(sys.modules[__name__], base, pending)[1] if design else {})
     schedule = plan_waves(pending, {**deferred, **unverified}, limit)
     waves = schedule["waves"]
@@ -10893,7 +10890,7 @@ def _plan_waves(args: argparse.Namespace, base: Path) -> int:
             print(f"✗ {exc}", file=sys.stderr)
             return 2
         return 0
-    design, todo = design_module(), (parse_plan(plan), _deferred(st or {}), args.max)  # ADR-0106: giữ như --handoff
+    design, todo = addon("design"), (parse_plan(plan), _deferred(st or {}), args.max)  # ADR-0106: giữ như --handoff
     out = design.waves(sys.modules[__name__], base, *todo) if design else plan_waves(*todo)
     if args.json:
         print(json.dumps(out, ensure_ascii=False))
@@ -14109,7 +14106,7 @@ def _stage_git(base: Path, *args: str) -> "subprocess.CompletedProcess[str]":
 def cmd_stage(args: argparse.Namespace) -> int:
     base = loop_root(project_dir())  # cùng gốc với `loop` (worktree đang sửa — review #327)
     if args.stage_cmd.startswith("design") or getattr(args, "design", False):  # sổ DESIGN.json, không đụng STAGE.json
-        return int(design_module().cmd(sys.modules[__name__], args, base))
+        return int(addon("design").cmd(sys.modules[__name__], args, base))
     try:
         fn = _stage_dispatch(args, base)
         led = read_stage(base) if fn is None else update_stage(base, fn)
@@ -16377,6 +16374,7 @@ def cmd_deploy_dev(args: argparse.Namespace) -> int:
         timeout = _dev_preflight(base, args.env, config)
         with _dev_lock(base, args.env) as state:
             receipt, ok = _dev_execute(base, state, timeout, args.deploy_cmd == "rollback", args.env, config)
+        _slices().on_deploy(sys.modules[__name__], base, receipt)
     except (DeployError, OSError, ValueError, _ReleaseTreeError) as exc:
         print(f"✗ deploy {args.env}: {exc}", file=sys.stderr)
         return 126 if isinstance(exc, DevGuardDenied) else 2
@@ -17650,7 +17648,10 @@ def _ledger_clean_valid(r: Dict[str, Any]) -> bool:
     vals = {k: r.get(k) for k in ("reviewer_model", "author_model", *REVIEW_EFFORT_KEYS)}
     if not all(v is None or isinstance(v, str) for v in vals.values()):
         return False
-    return _review_models_error(argparse.Namespace(clean=True, **vals)) is None
+    from xt_review_ceiling import reviewer_ceiling_error
+
+    ns = argparse.Namespace(clean=True, **vals)
+    return _review_models_error(ns) is None and reviewer_ceiling_error(ns, MODEL_TIER, model_family) is None
 
 
 def _republish_cmd(n: object, r: Dict[str, Any]) -> str:
@@ -17963,7 +17964,8 @@ def review_family_config_error(keys: Dict[str, str]) -> Optional[str]:
     bad = [k for k in REVIEW_EFFORT_KEYS if keys.get(k) and keys[k] not in EFFORTS]
     if bad:
         return f"xt.yaml: {bad[0]} '{keys[bad[0]]}' không thuộc các mức effort {'/'.join(EFFORTS)}"
-    tier_err = review_tier_config_error(keys)
+    _sibling_imports()
+    tier_err = review_tier_config_error(keys) or __import__("xt_review_ceiling").config_error(keys)  # trần ADR-0110
     if tier_err:
         return tier_err
     a, r = keys.get("author_model_family", ""), keys.get("reviewer_model_family", "")
@@ -18398,19 +18400,18 @@ def _pr_reviewed_key(args: argparse.Namespace, base: Path) -> Optional[str]:
             file=sys.stderr,
         )
         return None
-    if args.inconclusive:
-        args.clean = False
+    args.clean = args.clean and not args.inconclusive
+    from xt_review_ceiling import reviewer_ceiling_error
+
     err = _review_models_error(args, {k: v for k, v in _xt_keys(base).items() if k in REVIEW_KEYS})
-    if err:
+    if err := err or reviewer_ceiling_error(args, MODEL_TIER, model_family):
         print(f"✗ {err}", file=sys.stderr)
         return None
-    key = _pr_key(args.pr)
-    if key is None:
+    if (key := _pr_key(args.pr)) is None:
         return None
     # chỉ review sạch cần miễn trừ bot (lỗi chặn/không kết luận không mở merge — không để REST lỗi làm mất chúng)
     bot = args.clean and args.author_model in TRUSTED_BOTS
-    bot_err = _bot_author_error(str(args.pr), key, args.head, args.author_model) if bot else ""
-    if bot_err:
+    if bot and (bot_err := _bot_author_error(str(args.pr), key, args.head, args.author_model)):
         print(f"✗ {bot_err}", file=sys.stderr)
         return None
     return key
@@ -18446,7 +18447,7 @@ def _pr_reviewed(args: argparse.Namespace, base: Path) -> int:
         return {**rec, "reviews": [*reviews, entry]}
 
     update_reviews(base, key, add)
-    sid = args.slice or current_slice(base)
+    sid = args.slice or _slices().pr_slice(sys.modules[__name__], base, key)
     if not seen and sid:
         data = {"why": args.why, "confirmed": args.confirmed, "rejected": args.rejected, "clean": args.clean}
         slice_append(base, sid, "review", "pr reviewed", key, data)
@@ -19024,6 +19025,8 @@ def cmd_pr(args: argparse.Namespace) -> int:
         return 2
     d, _, rec = _pr_next_state(pr, base)
     _, out = _eval_pr_next(pr, d, rec, base)
+    if not args.pr_json:
+        _slices().on_pr(sys.modules[__name__], loop_root(base), pr, d)  # chỉ ghi trạng thái PR thực
     if out["action"] == "merge" and d.get("lane") == "derived":  # chỉ steward merge làn derived (ADR-0087)
         out.pop("merge_intent", None)
         out = {**out, "action": "wait", "why": DERIVED_STEWARD, "do": DERIVED_WAIT}
@@ -23272,6 +23275,7 @@ def build_parser() -> argparse.ArgumentParser:
     pcx = sub.add_parser("context", help="gói ngữ cảnh một task: ID yêu cầu, spec, Gate, files, số byte (REC-11)")
     pcx.add_argument("--task", required=True, type=_task_id)
     pcx.add_argument("--plan", help="PLAN đọc (mặc định: PLAN của vòng, rồi docs/autopilot/PLAN.md)")
+    pcx.add_argument("--symbols", action="store_true", help="chỉ với --json: thêm `symbols` (định nghĩa .py)")
     pcx.add_argument("--json", action="store_true")
     pcx.set_defaults(fn=cmd_context)
     ppl = sub.add_parser("plan", help="đọc PLAN: chia task mở thành đợt song song (T-1901)")
@@ -23308,6 +23312,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=MAX_TASK_RUNS_DEFAULT,
         help=f"task đỏ từng này lần (mọi chữ ký) → blocked; mặc định {MAX_TASK_RUNS_DEFAULT} (2 × max_same_failure); 0 = tắt",
     )
+    if sibling_exists("xt_loop_wait.py"):  # ADR-0120: chờ việc nền, Stop hook cho dừng không tính vòng
+        addon("loop_wait").add_parser(lsub)
     ls = lsub.add_parser("status")
     ls.add_argument("--json", action="store_true")
     lne = lsub.add_parser("next", help="task sẵn sàng theo `sau:` và cặp giao nhau `files:` (T-1511)")
