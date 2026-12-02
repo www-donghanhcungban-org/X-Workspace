@@ -4,6 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
 import * as schema from "../db/schema";
 import { defaultLogger } from "../log/process";
+import { trustedClientIp } from "../http/client-ip";
 import { logSecurityEvent } from "../log/security-events";
 import type { Db } from "./members";
 import { hashPassword, verifyPassword } from "./password";
@@ -33,12 +34,8 @@ const DEFAULT_AUTH_RATE_PER_MIN = 10;
 /** IP/user-agent/request id từ request gốc; IP theo header proxy tin cậy nếu cấu hình. Không bao giờ ném lỗi. */
 function requestInfo(req: Request | undefined, ipHeader?: string) {
   const h = req?.headers;
-  const first = h
-    ?.get(ipHeader ?? "x-forwarded-for")
-    ?.split(",")[0]
-    ?.trim();
   return {
-    sourceIp: first === undefined || first === "" ? null : first,
+    sourceIp: trustedClientIp(h, ipHeader),
     userAgent: h?.get("user-agent") ?? null,
     requestId: h?.get("x-request-id") ?? crypto.randomUUID(),
   };
