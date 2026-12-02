@@ -269,11 +269,18 @@ export function createEvidenceService({
       let failed = 0;
       for (const m of rows.slice(0, limit)) {
         try {
+          // Giữ khoá cũ nếu vừa giới hạn; ID quá dài dùng UUID tin nội bộ ổn định, thuộc một namespace riêng.
+          const sourceId = `${m.socialAccountId}:${m.externalId}`
+            .normalize("NFC")
+            .trim();
+          const externalId =
+            sourceId.length <= MAX_EXTERNAL_ID
+              ? sourceId
+              : `message-id:${m.id}`;
           await ingestRaw({
             workspaceId,
             source: "message",
-            // Id tin chỉ duy nhất trong một tài khoản: gắn thêm tài khoản để khoá ngoài không đụng nhau.
-            externalId: `${m.socialAccountId}:${m.externalId}`,
+            externalId,
             content: m.text,
             contentType: "text/plain",
             observedAt: m.sentAt,
