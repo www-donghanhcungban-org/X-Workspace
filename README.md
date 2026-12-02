@@ -52,7 +52,7 @@ Cấu hình bằng biến môi trường, kiểm lúc khởi động (thiếu/sa
 | `CLIENT_IP_HEADER`               | Header do reverse proxy đặt chứa IP client                                              |
 | `AUTH_RATE_LIMIT_PER_MIN`        | Hạn mức đăng nhập mỗi IP mỗi phút (mặc định 10)                                         |
 
-Không commit file env; mẫu `.env.example` đang chờ chủ dự án tạo (xem `PROGRESS.md`).
+Sao chép `.env.example` thành `.env`, điền các bí mật riêng trước khi chạy; không commit `.env`.
 
 ## Triển khai tự host (Docker Compose)
 

@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -211,6 +213,45 @@ describe("redactEnv", () => {
 });
 
 describe("quy ước biến môi trường", () => {
+  it("mẫu env liệt kê đủ schema và không chứa bí mật dùng được", () => {
+    const source = readFileSync(".env.example", "utf8");
+    const entries = source
+      .split("\n")
+      .filter((line) => /^[A-Z][A-Z0-9_]*=/.test(line));
+    const env = Object.fromEntries(
+      entries.map((line) => {
+        const at = line.indexOf("=");
+        return [line.slice(0, at), line.slice(at + 1)];
+      }),
+    );
+    expect(Object.keys(env)).toHaveLength(entries.length);
+    expect(new Set(Object.keys(env))).toEqual(
+      new Set([...ENV_KEYS, "POSTGRES_PASSWORD", "APP_VERSION"]),
+    );
+    for (const key of SECRET_KEYS) expect(env[key]).toBe("");
+    expect(env.POSTGRES_PASSWORD).toBe("");
+    expect(() => loadEnv(env)).toThrow(ConfigError);
+  });
+
+  it("git bỏ qua env thật và file khoá riêng", () => {
+    const paths = [
+      ".env",
+      ".env.production.local",
+      "example.pem",
+      "example.key",
+    ];
+    const ignored = execFileSync("git", ["check-ignore", "--stdin"], {
+      input: `${paths.join("\n")}\n`,
+      encoding: "utf8",
+    })
+      .trim()
+      .split("\n");
+    expect(ignored).toEqual(paths);
+    expect(
+      execFileSync("git", ["ls-files", "--", ".env"], { encoding: "utf8" }),
+    ).toBe("");
+  });
+
   it("không biến bí mật nào mang tiền tố công khai NEXT_PUBLIC_", () => {
     for (const k of SECRET_KEYS)
       expect(k.startsWith("NEXT_PUBLIC_")).toBe(false);
