@@ -2,6 +2,14 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.0.5](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.4...v1.0.5) (2026-12-02)
+
+
+### Bug Fixes
+
+* **audit:** chỉ ghi IP từ proxy tin cậy ([#58](https://github.com/www-donghanhcungban-org/X-Workspace/issues/58)) ([9ca331b](https://github.com/www-donghanhcungban-org/X-Workspace/commit/9ca331bd3ea6e29fddf903a53984fb642e79661e))
+* **webhook:** giới hạn hiệu lực secret cũ ([#57](https://github.com/www-donghanhcungban-org/X-Workspace/issues/57)) ([58f1e1b](https://github.com/www-donghanhcungban-org/X-Workspace/commit/58f1e1b734eeeb5546983713859c2da458a1520f))
+
 ## [1.0.4](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.3...v1.0.4) (2026-12-02)
 
 
