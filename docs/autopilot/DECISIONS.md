@@ -365,3 +365,10 @@
 - Chọn: Đồng bộ thay đổi theo SHA vào fork đã tiếp quản, giữ cổng, L3 và nghiệm thu của dự án
 - Lý do (tiêu chí chất lượng cuối): ADR-0003 quy định công cụ thuộc dự án. Hợp nhất ba phía giữ được các vá riêng, có thể kiểm qua gate và đảo ngược bằng một PR.
 - Đường lùi: Revert PR đồng bộ khi cần, giữ nguyên xt.yaml và các bản ghi nghiệm thu.
+
+### D-055 · 2026-12-02T13:43:30+00:00 · AUD-SEC-007: hạn secret webhook trước khi xoay?
+
+- Phương án: (1) Cho phép secret cũ tối đa 24 giờ; secret cũ không có thời hạn lưu từ trước bị từ chối · (2) Chỉ chấp nhận secret hiện hành ngay sau khi xoay
+- Chọn: Cho phép secret cũ tối đa 24 giờ; secret cũ không có thời hạn lưu từ trước bị từ chối
+- Lý do (tiêu chí chất lượng cuối): Giữ thời gian chuyển tiếp có giới hạn, ngăn secret cũ hiệu lực vô hạn; ghi nhận dữ liệu cũ thiếu hạn theo hướng an toàn.
+- Đường lùi: Revert PR và migration xuống; phục hồi hành vi secret trước nếu chủ dự án chấp nhận rủi ro.

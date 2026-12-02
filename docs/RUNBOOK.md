@@ -148,6 +148,7 @@ Trường `last_drilled` của từng mục vận hành: `tests/config/runbook.t
 - `POSTGRES_PASSWORD`: đổi trong CSDL (`ALTER USER social PASSWORD '…'`) rồi đổi biến và `docker compose up -d`.
 - `APP_SECRET_KEY`: **chưa có cơ chế xoay.** Đổi khoá làm mọi khoá nhà cung cấp đã lưu không giải mã được; phải nhập lại từng kết nối. Chỉ đổi khi nghi lộ khoá.
 - Khoá nhà cung cấp (SocialAPI…): xoá kết nối cũ, tạo kết nối mới ở màn hình Kết nối.
+- Secret ký webhook: đặt secret mới trong Kết nối và cập nhật nhà cung cấp trong 24 giờ. Sau thời gian này secret trước bị từ chối; xoay tiếp chỉ giữ một thế hệ. Sau migration 0026, secret cũ đã lưu mà chưa có thời hạn cũng bị từ chối, nên nhà cung cấp cần dùng secret hiện hành. Rollback migration khôi phục cách chấp nhận secret cũ không giới hạn.
 
 ### Lộ bí mật
 
