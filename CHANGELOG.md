@@ -42,10 +42,15 @@
 
 ### Added
 
+- Kế hoạch và nghiên cứu tích hợp tin nhắn Zalo, Facebook, TikTok, Shopee (2026-12-01, D-052): loại kênh, quyền thực tế, tái sử dụng nền X-Workspace, lộ trình và tiêu chí nghiệm thu; chưa thêm adapter trực tiếp.
 - Lớp nhà cung cấp cắm được: registry, ma trận tính năng, hợp đồng hành động, nhà cung cấp demo và adapter SocialAPI (đăng bài + tin nhắn).
 - Mã hoá AES-256-GCM cho khoá nhà cung cấp lưu trong DB.
 - Schema Postgres (Drizzle) và migration có đường lùi: workspace, thành viên, kết nối, tài khoản mạng xã hội.
 - Đăng nhập email + mật khẩu (Better Auth) và phân quyền owner/admin/member.
 - Kiểm cấu hình lúc khởi động, che bí mật khi log.
+
+### Fixed
+
+- Test lịch đăng SocialAPI dùng đồng hồ được tiêm sẵn thay cho giờ thật, tránh lỗi khi mốc hẹn trong fixture đã qua; giữ nguyên kiểm tra payload và logic ứng dụng.
 
 [Unreleased]: https://github.com/www-donghanhcungban-org/X-Workspace/commits/main

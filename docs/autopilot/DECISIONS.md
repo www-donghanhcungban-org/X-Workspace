@@ -351,3 +351,10 @@
 - Chọn: Giữ nguyên gate-fast chạy full test suite (đúng/an toàn hơn tốc độ); ghi nợ XC-DX-006, không tự ý nới
 - Lý do (tiêu chí chất lượng cuối): Nhiều test cổng (tests/config/*) đọc file qua fs.readFileSync thay vì import — đồ thị phụ thuộc tĩnh của vitest related/--changed sẽ bỏ sót chúng khi sửa đúng những file đó (BLUEPRINT.md, xt.yaml, license-policy.json, workflow...), có thể làm lọt lỗi thật qua cổng commit. Vi phạm AGENTS.md §4 'không làm cổng xanh bằng cách nới cấu hình'. Ưu tiên (1) đúng và an toàn theo AGENTS.md §5 cao hơn tốc độ — giữ cổng đầy đủ, chấp nhận pre-commit chậm, để nợ XC-DX-006 cho đợt sau khi có giải pháp an toàn hơn (vd tách whitelist file đọc-bằng-fs khỏi phạm vi rút gọn)
 - Đường lùi: Cấu hình xt.yaml test_fast dùng vitest related/--changed; bỏ ghi nợ XC-DX-006
+
+### D-052 · 2026-12-01T16:45:30+00:00 · Đưa kế hoạch Zalo, Facebook, TikTok và Shopee vào repo theo hướng nào?
+
+- Phương án: (1) A: bổ sung nghiên cứu và roadmap vào X-Workspace hiện có; giữ ADR-0002/0007, tái sử dụng provider/inbox/evidence/AI/actions; native adapter và quyền từng kênh là phần triển khai sau, không đổi MVP hay bật gửi thật trong lát tài liệu · (2) B: tạo repo X-Zalo hoặc gateway Fastify, Redis, MinIO riêng rồi tích hợp lại vào X-Workspace
+- Chọn: A: bổ sung nghiên cứu và roadmap vào X-Workspace hiện có; giữ ADR-0002/0007, tái sử dụng provider/inbox/evidence/AI/actions; native adapter và quyền từng kênh là phần triển khai sau, không đổi MVP hay bật gửi thật trong lát tài liệu
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu đưa kế hoạch vào repo. Social-Manager đã đổi tên thành X-Workspace; main đã có nền hội thoại, bằng chứng và action ledger. Phương án A giữ một codebase, ít hạ tầng, có nguồn và cổng kiểm chứng quyền; không suy từ đăng nhập hoặc API đơn hàng sang quyền chat, không đảo D-039/D-040. PROJECT/SCOPE được xét trước lát native adapter vì hiện chưa thuộc MVP.
+- Đường lùi: Revert commit tài liệu; không có migration, runtime, credential hoặc hành động gửi thật bị thay đổi.
