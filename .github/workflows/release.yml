@@ -49,9 +49,21 @@ jobs:
       tag_name: ${{ steps.release.outputs.tag_name }}
       sha: ${{ steps.release.outputs.sha }}
     steps:
+      - id: release_app_token
+        if: ${{ vars.XT_RELEASE_APP_ID != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.XT_RELEASE_APP_ID }}
+          private-key: ${{ secrets.XT_RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
+          # App tạo PR bằng danh tính bot và cho phép GitHub kích hoạt CI.
+          # Chưa cấu hình App thì giữ hành vi GITHUB_TOKEN hiện tại.
+          token: ${{ steps.release_app_token.outputs.token || secrets.GITHUB_TOKEN }}
           release-type: node
 
   # WF-REL-003: release-please tạo tag qua REST API ("createRef") — luôn là tag rời (lightweight), không annotated.

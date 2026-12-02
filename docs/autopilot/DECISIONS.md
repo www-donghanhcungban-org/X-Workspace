@@ -373,6 +373,13 @@
 - Lý do (tiêu chí chất lượng cuối): Giữ thời gian chuyển tiếp có giới hạn, ngăn secret cũ hiệu lực vô hạn; ghi nhận dữ liệu cũ thiếu hạn theo hướng an toàn.
 - Đường lùi: Revert PR và migration xuống; phục hồi hành vi secret trước nếu chủ dự án chấp nhận rủi ro.
 
+### D-056 · 2026-12-02T14:20:35+00:00 · Tự kích CI cho PR phát hành bằng xác thực nào?
+
+- Phương án: (1) Dùng secret XT_RELEASE_TOKEN riêng khi có, nếu thiếu giữ GITHUB_TOKEN và yêu cầu duyệt workflow · (2) Tiếp tục chỉ dùng GITHUB_TOKEN và duyệt từng workflow
+- Chọn: Dùng secret XT_RELEASE_TOKEN riêng khi có, nếu thiếu giữ GITHUB_TOKEN và yêu cầu duyệt workflow
+- Lý do (tiêu chí chất lượng cuối): Release Please hỗ trợ token riêng để sự kiện PR kích CI; giữ fallback khi chưa có tài khoản hoặc token thật, không ghi bí mật trong mã và không thay required checks.
+- Đường lùi: Revert thay đổi workflow và gỡ secret XT_RELEASE_TOKEN khỏi GitHub.
+
 ### D-057 · 2026-12-02T14:35:10+00:00 · Đặt mức tự chủ merge theo yêu cầu chủ dự án?
 
 - Phương án: (1) Đặt merge_autonomy L4; giữ chính sách ngoại lệ cứng và các cổng hiện hành · (2) Giữ merge_autonomy L3
@@ -386,3 +393,10 @@
 - Chọn: Agent merge sau khi merge-check và CI đạt, bằng merge_hard_exceptions auto
 - Lý do (tiêu chí chất lượng cuối): Chủ dự án trực tiếp yêu cầu chuyển sang agent. Phạm vi gồm đường dẫn auth, bảo mật và dữ liệu cá nhân; quyết định chấp nhận rủi ro này nhưng giữ các cổng, ruleset và điều kiện của khung.
 - Đường lùi: Revert PR cấu hình để đặt merge_hard_exceptions về human.
+
+### D-059 · 2026-12-02T17:02:27+00:00 · Danh tính nào tạo PR phát hành và kích CI?
+
+- Phương án: (1) GitHub App cấp installation token ngắn hạn cho repo · (2) Personal access token của người dùng
+- Chọn: GitHub App cấp installation token ngắn hạn cho repo
+- Lý do (tiêu chí chất lượng cuối): Thay D-056: PR mang danh tính bot phù hợp chính sách hiện hành; token giới hạn repo và thời hạn, không nới cổng.
+- Đường lùi: Revert workflow và gỡ variable cùng secret của App.

@@ -142,6 +142,16 @@ Trường `last_drilled` của từng mục vận hành: `tests/config/runbook.t
 | Xoay bí mật                                      | mục Xoay bí mật                   | chưa         | —                                              |
 | Smoke sau deploy                                 | `scripts/smoke.mjs`               | 2026-11-24   | agent (phiên autopilot, trên bản build cục bộ) |
 
+### CI cho PR phát hành
+
+Workflow `release.yml` có thể dùng GitHub App để tạo PR phát hành dưới danh tính bot và kích hoạt workflow PR. Cấu hình tại GitHub:
+
+1. Tạo GitHub App dành riêng cho phát hành, cấp quyền repository **Contents**, **Pull requests** và **Issues** ở mức **Read and write**, rồi cài App chỉ vào repo này.
+2. Tạo private key của App. Tại Settings → Secrets and variables → Actions, thêm repository variable `XT_RELEASE_APP_ID` với App ID và repository secret `XT_RELEASE_APP_PRIVATE_KEY` với toàn bộ nội dung private key.
+3. Workflow tạo installation token ngắn hạn cho riêng repo khi chạy; kiểm tra PR phát hành kế tiếp có các kiểm tra CI. CI chạy không đồng nghĩa PR được tự merge: chính sách tin cậy tác giả của khung có thể yêu cầu xử lý thủ công. Nếu có App ID nhưng thiếu hoặc sai private key, job thất bại để báo cấu hình lỗi.
+
+Nếu chưa đặt App ID, workflow giữ `GITHUB_TOKEN`; workflow PR phát hành có thể cần duyệt theo chính sách GitHub. Khi xoay khoá, cập nhật secret rồi thu hồi private key cũ. Không gửi private key vào hội thoại hoặc commit.
+
 ### Xoay bí mật
 
 - `BETTER_AUTH_SECRET`: đổi giá trị rồi `docker compose up -d`; mọi phiên hiện có mất hiệu lực, người dùng đăng nhập lại.
