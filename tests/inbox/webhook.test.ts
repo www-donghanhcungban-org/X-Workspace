@@ -243,7 +243,12 @@ describe("từ chối (không lộ kết nối nào tồn tại)", () => {
 
 describe("đặt secret webhook (setWebhookSecret) [F-002/AC-10]", () => {
   const svc = () =>
-    createConnectionService({ db: t.db, box, registry: createRegistry() });
+    createConnectionService({
+      db: t.db,
+      box,
+      registry: createRegistry(),
+      now: () => NOW,
+    });
 
   it("lưu bản mã, không bao giờ trả giá trị; bật cờ webhookEnabled", async () => {
     const [row] = await t.db
@@ -310,6 +315,32 @@ describe("đặt secret webhook (setWebhookSecret) [F-002/AC-10]", () => {
     expect(
       (await call(dm(), { signature: sign(dm(), TS, NEW_SECRET) })).status,
     ).toBe(200);
+  });
+
+  it("secret cũ hết hạn đúng mốc và dữ liệu cũ thiếu hạn không được chấp nhận", async () => {
+    const newSecret = "n".repeat(64);
+    await svc().setWebhookSecret({
+      actorId: "ownerA",
+      workspaceId: wsA,
+      connectionId: connA,
+      secret: newSecret,
+    });
+    const check = (at: number, secret: string) =>
+      createWebhookIngest({ db: t.db, box, now: () => at }).handle({
+        connectionId: connA,
+        rawBody: Buffer.from(dm()),
+        timestamp: String(at / 1000),
+        signature: sign(dm(), String(at / 1000), secret),
+      });
+    const expiry = NOW + 24 * 60 * 60 * 1000;
+    expect((await check(expiry - 1000, SECRET)).status).toBe(200);
+    expect((await check(expiry, SECRET)).status).toBe(401);
+    expect((await check(expiry, newSecret)).status).toBe(200);
+    await t.db
+      .update(providerConnections)
+      .set({ webhookSecretPrevExpiresAt: null })
+      .where(eq(providerConnections.id, connA));
+    expect((await call(dm())).status).toBe(401);
   });
 
   it("bật webhook lần đầu hoặc tắt (null) không giữ thế hệ cũ nào", async () => {
