@@ -2,6 +2,11 @@
 
 ## Đang làm
 
+### Kế hoạch các mảng vận hành chuỗi + bật/tắt module — 2026-12-03
+
+- Theo ảnh "AI skill map" (9 mảng) của chủ dự án: [kế hoạch](docs/work/2026-12-03-business-modules-plan/working.md), [nghiên cứu có nguồn](docs/research/2026-12-03-business-chain-modules.md), ADR-0009 (đề xuất), D-062. Nhánh `seeker/pensive-ramanujan-515jmm`.
+- Chỉ tài liệu; chưa code. Lát kế: MOD-00 (spec F-006, dòng SCOPE.md, registry + `workspace_features` + `requireFeature`).
+
 ### Bổ sung kế hoạch tin nhắn — 2026-12-01
 
 - Theo yêu cầu đưa kế hoạch vào repo: thêm [roadmap Zalo/Facebook/TikTok/Shopee](docs/work/2026-12-01-multichannel-messaging-plan/working.md) và [nghiên cứu có nguồn](docs/research/2026-12-01-multichannel-messaging.md), quyết định D-052. Nhánh: `docs/multichannel-messaging-plan-2026-12-01`.
@@ -48,7 +53,7 @@
   form/Storybook trong cùng task — tách lát.
 - D-048 (T-620): annotated tag qua REST API (`git tags` + `PATCH refs/tags`), không force-push nhánh.
 - D-049 (T-621): thêm `merge_risk_paths` cho 3 vùng nhạy cảm thật không khớp mẫu chung của khung (secret-box.ts,
-  evidence/*, webhook.ts).
+  evidence/\*, webhook.ts).
 - D-050 (T-627): license-policy — PSF-2.0 (argparse, OSI permissive) vào `allow`; exception có hạn cho
   `sentry` (FSL-1.1-Apache-2.0, transitive qua @lhci/cli, chỉ devDependency CI, nhánh không được gọi).
 - D-051 (T-630/XC-DX-006): KHÔNG thu hẹp `test_fast` sang `vitest related`/`--changed` vì sẽ bỏ sót test đọc file

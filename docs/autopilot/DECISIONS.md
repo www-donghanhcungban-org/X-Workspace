@@ -414,3 +414,10 @@
 - Chọn: Chia gate và coverage thành 8 runner mỗi nhóm, gộp và kiểm đủ tệp cùng coverage thực tế
 - Lý do (tiêu chí chất lượng cuối): Các runner GitHub chạy độc lập; phân phối cả hai đường dài, quality chỉ xanh sau mọi phần và ngưỡng coverage gộp đạt.
 - Đường lùi: Revert PR để khôi phục hai job đơn lẻ; ruleset và ngưỡng coverage giữ nguyên.
+
+### D-062 · 2026-12-03T14:43:21+00:00 · Phát triển các mảng vận hành chuỗi còn thiếu và cho admin bật/tắt theo cách nào?
+
+- Phương án: (1) Registry module/playbook trong mã + bảng workspace_features trong Postgres, hai khoá (env người vận hành + cờ workspace), lộ trình M0-M7 bắt đầu bằng MOD-00 · (2) OpenFeature SDK + provider tự host cho cờ, module làm theo yêu cầu từng mảng · (3) Thêm cột boolean trên workspaces cho từng module
+- Chọn: Registry module/playbook trong mã + bảng workspace_features trong Postgres, hai khoá (env người vận hành + cờ workspace), lộ trình M0-M7 bắt đầu bằng MOD-00
+- Lý do (tiêu chí chất lượng cuối): Kiểm ở server, tự host, không phụ thuộc mới, tắt không mất dữ liệu, thêm playbook không cần migration; module nhạy cảm (HCNS, CRM) chỉ owner bật theo cách hiểu chặt hơn; OpenFeature giữ làm đường mở rộng sau requireFeature()
+- Đường lùi: Kế hoạch chưa triển khai: revert commit tài liệu; nếu MOD-00 đã merge thì migration down xoá bảng workspace_features và gỡ requireFeature (module mặc định bật nên hành vi cũ giữ nguyên)
