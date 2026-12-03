@@ -10,7 +10,7 @@ requirements: [R-007]
 
 Trạng thái: Approved for implementation
 
-Phạm vi hiện tại: registry thuần và bảng lưu cờ theo workspace; chưa có quyền quản lý, giao diện hay bất kỳ hành vi bật/tắt nào. Các phần đó phải được bổ sung vào đặc tả cùng test ở các lát tiếp theo. Không coi các lát nền là hoàn thành MOD-00.
+Phạm vi hiện tại: registry thuần, bảng lưu cờ và bộ đánh giá cờ thuần; chưa có quyền quản lý, giao diện hay bất kỳ hành vi bật/tắt thực tế nào. Các phần đó phải được bổ sung vào đặc tả cùng test ở các lát tiếp theo. Không coi các lát nền là hoàn thành MOD-00.
 
 ## 2. Tiêu chí chấp nhận
 
@@ -74,6 +74,42 @@ Phạm vi hiện tại: registry thuần và bảng lưu cờ theo workspace; ch
 - When áp migration, lùi rồi áp lại
 - Then dữ liệu bảng cũ giữ nguyên; các cờ đã tạo sau migration bị mất khi lùi như mô tả trong migration down.
 
+### AC-11 — Mặc định hệ thống
+
+- Given cấu hình khả dụng chưa được đặt
+- When tính tập module khả dụng
+- Then chỉ module đã triển khai được đưa vào tập mặc định.
+
+### AC-12 — Cấu hình sai (ca lỗi)
+
+- Given cấu hình danh sách rỗng, có phần tử rỗng hoặc ID không biết
+- When phân tích cấu hình
+- Then từ chối thay vì âm thầm bật hoặc bỏ qua module.
+
+### AC-13 — Hai lớp kiểm độc lập
+
+- Given module được triển khai
+- When tính trạng thái từ cấu hình hệ thống và cờ workspace
+- Then module chỉ có hiệu lực khi cả hai lớp cho phép; thiếu dòng workspace dùng mặc định registry.
+
+### AC-14 — Module chưa triển khai (ca lỗi)
+
+- Given module chưa triển khai, kể cả khi cấu hình hệ thống là all và workspace bật
+- When tính trạng thái
+- Then module vẫn không có hiệu lực.
+
+### AC-15 — Kiểm phụ thuộc
+
+- Given module phụ thuộc vào module khác
+- When tính trạng thái
+- Then module chỉ có hiệu lực nếu mọi phụ thuộc có hiệu lực trong cùng workspace.
+
+### AC-16 — Module không biết (ca lỗi)
+
+- Given một ID không có trong registry
+- When yêu cầu tính trạng thái
+- Then từ chối thay vì coi module đang bật.
+
 ## 3. Ca biên
 
 | Nhóm | Ca | Hành vi | AC |
@@ -93,4 +129,4 @@ Không có.
 
 ## 12. Truy vết
 
-AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.test.ts`. Các yêu cầu cổng server, audit, giao diện và tìm kiếm của MOD-00 chưa được đóng bằng lát này.
+AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.test.ts`; AC-11..16: `tests/modules/availability.test.ts`. Các yêu cầu cổng server, audit, giao diện và tìm kiếm của MOD-00 chưa được đóng bằng lát này.
