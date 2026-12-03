@@ -18,10 +18,14 @@ permissions:
   contents: read
 
 jobs:
-  readme-smoke:
-    name: readme-smoke
+  readme-smoke-shards:
+    name: readme-smoke ${{ matrix.shard }}/8
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     # Postgres thật cho test tích hợp (AUD-HAR-005): thiếu biến này thì chúng tự `describe.skip` mà job vẫn xanh —
     # cùng ảnh ghim digest với job `gate` của ci.yml.
     services:
@@ -37,6 +41,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://test:test-ci-only@localhost:5432/xw_test
+      XT_CI_SHARD_INDEX: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,3 +53,42 @@ jobs:
         run: npm ci
       - name: README §"Chạy test" — npm test
         run: npm test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: readme-smoke-shard-${{ matrix.shard }}
+          path: .vitest/blob/blob-${{ matrix.shard }}-8.json
+          if-no-files-found: error
+          include-hidden-files: true
+
+  readme-smoke:
+    name: readme-smoke
+    if: ${{ always() }}
+    needs: readme-smoke-shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Kiểm các phần đều thành công
+        env:
+          RESULT: ${{ needs.readme-smoke-shards.result }}
+        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+      - run: npm ci
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: readme-smoke-shard-*
+          path: .vitest/blob
+          merge-multiple: true
+      - name: Kiểm đủ mọi tệp test, không thiếu hoặc trùng
+        run: |
+          set -euo pipefail
+          for i in {1..8}; do test -s ".vitest/blob/blob-$i-8.json"; done
+          test "$(find .vitest/blob -type f | wc -l)" -eq 8
+          npx vitest list --filesOnly --json > expected-tests.json
+          npx vitest --merge-reports .vitest/blob --reporter=json --outputFile=actual-tests.json
+          node scripts/check-test-shards.mjs expected-tests.json actual-tests.json actual-tests.json

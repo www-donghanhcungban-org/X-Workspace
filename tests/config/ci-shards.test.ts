@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,6 +39,15 @@ function fixture(actual = ["/repo/tests/a.test.ts", "/repo/tests/b.test.ts"]) {
 }
 
 describe("gộp các shard test", () => {
+  it("README smoke chạy đủ tám phần và từ chối kết quả thiếu hoặc lỗi", () => {
+    const workflow = readFileSync(".github/workflows/readme-smoke.yml", "utf8");
+    expect(workflow).toContain("shard: [1, 2, 3, 4, 5, 6, 7, 8]");
+    expect(workflow).toContain("XT_CI_SHARD_INDEX: ${{ matrix.shard }}");
+    expect(workflow).toContain("needs.readme-smoke-shards.result");
+    expect(workflow).toContain('run: test "$RESULT" = success');
+    expect(workflow).toContain("scripts/check-test-shards.mjs");
+    expect(workflow).toContain("for i in {1..8}; do test -s");
+  });
   it("nhận kết quả chạy đủ mọi tệp đúng một lần", () => {
     expect(
       execFileSync(process.execPath, [script, ...fixture()], {
