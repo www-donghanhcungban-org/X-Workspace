@@ -2,6 +2,19 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.0.6](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.5...v1.0.6) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ci:** kích CI PR phát hành bằng GitHub App ([#60](https://github.com/www-donghanhcungban-org/X-Workspace/issues/60)) ([cccd6e1](https://github.com/www-donghanhcungban-org/X-Workspace/commit/cccd6e100ee1d0f55970ed8a7975779ffe3d7436))
+* **evidence:** tránh kẹt hàng đợi khi ID nguồn dài ([#61](https://github.com/www-donghanhcungban-org/X-Workspace/issues/61)) ([e3254e5](https://github.com/www-donghanhcungban-org/X-Workspace/commit/e3254e583161233a3bf6877ce008f85950c1a49a))
+
+
+### Performance Improvements
+
+* **ci:** chia test và coverage trên nhiều runner ([#62](https://github.com/www-donghanhcungban-org/X-Workspace/issues/62)) ([bbfd9da](https://github.com/www-donghanhcungban-org/X-Workspace/commit/bbfd9da63403ee32124bd5a679d6d5bd54b7de69))
+
 ## [1.0.5](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.4...v1.0.5) (2026-12-02)
 
 
