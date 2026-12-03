@@ -35,6 +35,12 @@ const mustRows = [
     /^\| Must\s+\| (F-\d{3})\s+\|.*\| `([^`]+)`\s*\|$/gm,
   ),
 ].map((m) => ({ id: m[1]!, file: m[2]! }));
+const plannedRows = [
+  ...read("PROJECT.md").matchAll(
+    /^\| Planned\s+\| (F-\d{3})\s+\|.*\| `([^`]+)`\s*\|$/gm,
+  ),
+].map((m) => ({ id: m[1]!, file: m[2]! }));
+const specRows = [...mustRows, ...plannedRows];
 const specFiles = readdirSync("docs/specs")
   .filter((f) => /^F-\d{3}-.+\.md$/.test(f))
   .map((f) => `docs/specs/${f}`);
@@ -44,12 +50,12 @@ const corpus = [...walk("tests"), ...walk("e2e")]
   .map(read);
 
 describe("mỗi F-NNN của PROJECT.md có spec Approved (PM-SPEC-001, WF-SDD-001)", () => {
-  it("bảng MoSCoW có ≥ 5 dòng Must và khớp đúng tập file docs/specs/F-*.md", () => {
+  it("bảng có ≥ 5 dòng Must và mọi spec được khai trong MVP hoặc sau MVP", () => {
     expect(mustRows.length).toBeGreaterThanOrEqual(5);
-    expect(mustRows.map((r) => r.file).sort()).toEqual([...specFiles].sort());
+    expect(specRows.map((r) => r.file).sort()).toEqual([...specFiles].sort());
   });
 
-  it.each(mustRows)(
+  it.each(specRows)(
     "$id: file tồn tại, dòng Trạng thái: Approved, frontmatter feature khớp",
     ({ id, file }) => {
       expect(existsSync(file), file).toBe(true);

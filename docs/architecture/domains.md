@@ -22,6 +22,7 @@ Mỗi thư mục cấp một của `src/` là một dòng `- \`<tên>\``dưới 
 
 ## Nền tảng dùng chung
 
+- `modules` — registry module và kiểm phụ thuộc (F-006, nền chưa nối công tắc)
 - `auth` — xác thực, phân quyền, giới hạn tần suất
 - `db` — kết nối và schema Drizzle
 - `config` — cấu hình từ biến môi trường

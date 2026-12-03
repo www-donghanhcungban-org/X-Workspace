@@ -31,6 +31,12 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 - Could have: tự động trả lời bằng AI có chế độ duyệt nháp, thống kê, CRM nhẹ, PWA, i18n vi/en.
 - Won't have (lúc này): bản desktop, duyệt bài nhiều cấp, gọi thẳng API từng nền tảng.
 
+### Sau MVP
+
+| Mức | ID | Tính năng | Spec |
+| --- | --- | --- | --- |
+| Planned | F-006 | Nền module theo workspace; triển khai theo lát, chưa có công tắc hoàn chỉnh | `docs/specs/F-006-workspace-modules.md` |
+
 ### Yêu cầu (ID ổn định, không tái sử dụng ID đã bỏ)
 
 | ID    | Yêu cầu                                                                                        | Tính năng |
@@ -41,6 +47,7 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 | R-004 | Tin nhắn và bình luận đồng bộ về hộp thư đúng một lần, kể cả khi đồng bộ hay webhook lặp       | F-003     |
 | R-005 | Mỗi bài chỉ đăng đúng một lần; trạng thái hiển thị đúng sự thật, không tự đăng lại khi chưa rõ | F-004     |
 | R-006 | Tự host được bằng một lệnh Docker Compose, migration lũy đẳng, không chạy bằng root            | F-005     |
+| R-007 | Các module theo workspace phải có định danh ổn định và không bật module chưa triển khai | F-006 |
 
 ## 3. Yêu cầu phi chức năng
 
