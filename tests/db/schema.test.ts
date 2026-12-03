@@ -103,6 +103,7 @@ describe("migration", () => {
     "drafts",
     "draft_versions",
     "action_ledger",
+    "workspace_features",
   ];
 
   // Với mỗi migration: lùi từ bản mới nhất xuống tới nó (đúng thứ tự), sổ drizzle phải khớp,

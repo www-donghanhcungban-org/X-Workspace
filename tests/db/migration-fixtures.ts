@@ -64,6 +64,8 @@ export async function seedAllTables(client: PGlite) {
 INSERT INTO "workspaces" ("id","name","created_at","inbox_retention_days","retain_inbox_forever","ai_cloud_enabled","outbound_enabled","outbound_max_per_hour")
 VALUES ('${ID.ws1}','Shop A','${T0}',30,false,true,true,5),
        ('${ID.ws2}','Shop B ữ','${T0}',null,true,false,false,10);
+INSERT INTO "workspace_features" ("workspace_id","feature_key","enabled","config","updated_by","updated_at")
+VALUES ('${ID.ws1}','core.inbox',true,'{}','user-1','${T0}');
 INSERT INTO "members" ("workspace_id","user_id","role","created_at")
 VALUES ('${ID.ws1}','user-1','owner','${T0}'), ('${ID.ws1}','user-2','member','${T1}'), ('${ID.ws2}','user-2','admin','${T1}');
 INSERT INTO "user" ("id","name","email","email_verified","image","created_at","updated_at")
