@@ -186,6 +186,16 @@ describe("F-001 đăng ký và mật khẩu", () => {
 });
 
 describe("F-001 tạo workspace", () => {
+  beforeEach(async () => {
+    await t.db.insert(user).values(
+      ["u1", "u2"].map((id) => ({
+        id,
+        name: id,
+        email: `${id}@example.test`,
+      })),
+    );
+  });
+
   it("F-001/AC-02: người tạo là owner; tên chuẩn hoá NFC và cắt khoảng trắng", async () => {
     const ws = await workspacesSvc().create({
       actorId: "u1",
@@ -393,6 +403,15 @@ describe("F-001 giới hạn đăng nhập sai theo tài khoản", () => {
 });
 
 describe("F-001 cách ly giữa các workspace", () => {
+  beforeEach(async () => {
+    await t.db.insert(user).values(
+      ["owner-a", "owner-b"].map((id) => ({
+        id,
+        name: id,
+        email: `${id}@example.test`,
+      })),
+    );
+  });
   async function world() {
     const box = createSecretBox(Buffer.alloc(32, 9).toString("base64"));
     const registry = createRegistry();
@@ -630,6 +649,16 @@ describe("F-001 bảng quyền can(role, action)", () => {
 });
 
 describe("F-001 thành viên và owner cuối cùng", () => {
+  beforeEach(async () => {
+    await t.db
+      .insert(user)
+      .values(
+        ["o1", "o2", "o3", "o4", "a1", "a2", "m1", "m2", "x1", "x2", "x"].map(
+          (id) => ({ id, name: id, email: `${id}@example.test` }),
+        ),
+      );
+  });
+
   const ownerCount = async (wsId: string) =>
     (
       await t.db.select().from(members).where(eq(members.workspaceId, wsId))

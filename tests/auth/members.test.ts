@@ -9,7 +9,7 @@ import {
   getRole,
   removeMember,
 } from "@/src/auth/members";
-import { members, workspaces } from "@/src/db/schema";
+import { members, user, workspaces } from "@/src/db/schema";
 
 import { createTestDb } from "../db/helpers";
 
@@ -24,6 +24,13 @@ let ws: string;
 
 beforeEach(async () => {
   t = await createTestDb();
+  await t.db.insert(user).values(
+    ["a2", "m2", "x", "u9", "member1"].map((id) => ({
+      id,
+      name: id,
+      email: `${id}@example.test`,
+    })),
+  );
   ws = await newWorkspace("Shop");
   await t.db.insert(members).values([
     { workspaceId: ws, userId: "owner1", role: "owner" },
@@ -46,6 +53,17 @@ describe("getRole", () => {
 });
 
 describe("addMember", () => {
+  it("không thêm tài khoản không tồn tại", async () => {
+    await expect(
+      addMember(t.db, {
+        actorId: "owner1",
+        workspaceId: ws,
+        userId: "missing",
+        role: "member",
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await roleOf("missing")).toBeNull();
+  });
   it("owner thêm được admin; admin thêm được member", async () => {
     await addMember(t.db, {
       actorId: "owner1",
@@ -253,6 +271,9 @@ describe("changeRole", () => {
     ])("%s", async (_name, run) => {
       const queries: string[] = [];
       const t2 = await createTestDb(queries);
+      await t2.db
+        .insert(user)
+        .values({ id: "u9", name: "u9", email: "u9@example.test" });
       await t2.db
         .insert(workspaces)
         .values({ id: ws, name: "Shop" })

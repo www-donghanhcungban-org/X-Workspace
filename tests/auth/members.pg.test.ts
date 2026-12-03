@@ -6,11 +6,17 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { changeRole, removeMember, type Db } from "@/src/auth/members";
+import {
+  addMember,
+  changeRole,
+  removeMember,
+  type Db,
+} from "@/src/auth/members";
 import * as schema from "@/src/db/schema";
 import { account, members, user, workspaces } from "@/src/db/schema";
 import { hashPassword } from "@/src/auth/password";
 import { createAccountRightsService } from "@/src/retention/account";
+import { createWorkspaceService } from "@/src/workspaces/service";
 
 import { MIGRATIONS } from "../db/helpers";
 
@@ -156,4 +162,65 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
       expect(await ownerCount(ws!.id), `lượt ${i}`).toBe(1);
     }
   });
+  it("xoá tài khoản đồng thời với tạo workspace hoặc thêm thành viên không để membership mồ côi", async () => {
+    const password = "mat-khau-du-dai-123";
+    const hash = await hashPassword(password);
+    const rights = createAccountRightsService({
+      db,
+      evidence: {
+        releaseFiles: async () => ({ files: 0 }),
+        sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
+      },
+    });
+    for (let i = 0; i < 12; i++) {
+      const id = `race-target-${i}`;
+      const owner = `race-owner-${i}`;
+      await db.insert(user).values(
+        [id, owner].map((v) => ({
+          id: v,
+          name: v,
+          email: `${v}@example.test`,
+        })),
+      );
+      await db.insert(account).values({
+        id: `cred-${id}`,
+        accountId: id,
+        providerId: "credential",
+        userId: id,
+        password: hash,
+        updatedAt: new Date(),
+      });
+      const [ws] = await db
+        .insert(workspaces)
+        .values({ name: "race" })
+        .returning();
+      await db
+        .insert(members)
+        .values({ workspaceId: ws!.id, userId: owner, role: "owner" });
+      const results = await Promise.allSettled([
+        rights.deleteAccount({ userId: id, password }),
+        createWorkspaceService({ db }).create({
+          actorId: id,
+          name: "race-created",
+        }),
+        addMember(db, {
+          actorId: owner,
+          workspaceId: ws!.id,
+          userId: id,
+          role: "member",
+        }),
+      ]);
+      expect(results[0]?.status).toBe("fulfilled");
+      const existing = await db.select().from(user).where(eq(user.id, id));
+      const memberRows = await db
+        .select()
+        .from(members)
+        .where(eq(members.userId, id));
+      if (existing.length === 0) expect(memberRows).toHaveLength(0);
+      const orphaned = await pool.query(
+        `SELECT w.id FROM workspaces w WHERE NOT EXISTS (SELECT 1 FROM members m WHERE m.workspace_id = w.id AND m.role = 'owner')`,
+      );
+      expect(orphaned.rows).toHaveLength(0);
+    }
+  }, 60000);
 });

@@ -4,6 +4,7 @@ import { recordAudit } from "../audit/record";
 import { requireAction } from "../auth/access";
 import { ConflictError, NotFoundError } from "../auth/errors";
 import type { Db } from "../auth/members";
+import { lockUser } from "../auth/user-lock";
 import {
   MAX_RETENTION_DAYS,
   consents,
@@ -58,6 +59,7 @@ export function createWorkspaceService({
       if (name === "" || name.length > MAX_NAME)
         throw new ValidationError(`Tên phải dài 1-${MAX_NAME} ký tự`);
       return db.transaction(async (tx) => {
+        await lockUser(tx as unknown as Db, input.actorId);
         const [{ n } = { n: 0 }] = await tx
           .select({ n: count() })
           .from(members)

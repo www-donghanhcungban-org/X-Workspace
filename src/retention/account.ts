@@ -4,6 +4,7 @@ import { recordAudit } from "../audit/record";
 import { ConflictError, ForbiddenError } from "../auth/errors";
 import type { Db } from "../auth/members";
 import { verifyPassword } from "../auth/password";
+import { lockUser } from "../auth/user-lock";
 import {
   account,
   auditEvents,
@@ -183,6 +184,7 @@ export function createAccountRightsService({
       const shas: string[] = [];
       await db.transaction(async (rawTx) => {
         const tx = rawTx as unknown as Db;
+        await lockUser(tx, input.userId);
         // Đếm trước: đồng ý nằm trong workspace bị xoá sẽ đi theo khoá ngoại, không còn để `returning` đếm.
         out.consents = (
           await tx

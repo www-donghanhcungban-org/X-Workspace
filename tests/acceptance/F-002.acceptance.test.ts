@@ -22,7 +22,7 @@ import {
 } from "@/src/auth/errors";
 import { addMember } from "@/src/auth/members";
 import { createConnectionService } from "@/src/connections/service";
-import { providerConnections, socialAccounts } from "@/src/db/schema";
+import { providerConnections, socialAccounts, user } from "@/src/db/schema";
 import { publishPost, sendMessage, listInbox } from "@/src/providers/actions";
 import { createDemoProvider } from "@/src/providers/demo";
 import { createRegistry } from "@/src/providers/registry";
@@ -68,6 +68,13 @@ const limited: SocialProvider = {
 };
 
 async function world() {
+  await t.db.insert(user).values(
+    ["own", "own2", "adm", "mem"].map((id) => ({
+      id,
+      name: id,
+      email: `${id}@example.test`,
+    })),
+  );
   const box = createSecretBox(MASTER_KEY);
   const registry = createRegistry();
   registry.register(createDemoProvider());

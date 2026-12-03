@@ -19,6 +19,7 @@ import {
   members,
   providerConnections,
   socialAccounts,
+  user,
   workspaces,
 } from "@/src/db/schema";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
@@ -221,6 +222,9 @@ describe("mỗi hành động trong danh sách sinh sự kiện (CMP-AUDIT-002)"
   });
 
   it("thành viên: thêm, đổi vai, xoá — cùng giao dịch với thay đổi", async () => {
+    await t.db
+      .insert(user)
+      .values({ id: "newbie", name: "newbie", email: "newbie@example.test" });
     await addMember(t.db, {
       actorId: "owner",
       workspaceId: ws,

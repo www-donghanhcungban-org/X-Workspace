@@ -414,3 +414,10 @@
 - Chọn: Chia gate và coverage thành 8 runner mỗi nhóm, gộp và kiểm đủ tệp cùng coverage thực tế
 - Lý do (tiêu chí chất lượng cuối): Các runner GitHub chạy độc lập; phân phối cả hai đường dài, quality chỉ xanh sau mọi phần và ngưỡng coverage gộp đạt.
 - Đường lùi: Revert PR để khôi phục hai job đơn lẻ; ruleset và ngưỡng coverage giữ nguyên.
+
+### D-063 · 2026-12-03T01:27:49+00:00 · Cập nhật fixture nghiệm thu khi tạo membership yêu cầu tài khoản tồn tại?
+
+- Phương án: (1) Tạo tài khoản thử trong fixture, giữ nguyên tiêu chí nghiệm thu và review độc lập · (2) Giữ fixture dùng ID không có tài khoản và bỏ kiểm tra tài khoản
+- Chọn: Tạo tài khoản thử trong fixture, giữ nguyên tiêu chí nghiệm thu và review độc lập
+- Lý do (tiêu chí chất lượng cuối): Khoá tài khoản ngăn membership mồ côi khi xoá đồng thời; fixture phải phản ánh trạng thái hợp lệ mà không giảm nghiệm thu.
+- Đường lùi: Hoàn tác sửa mã và fixture, giữ khoá nghiệm thu cũ.

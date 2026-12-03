@@ -5,6 +5,7 @@ import { members, workspaces, type Role } from "../db/schema";
 import type { Db } from "../db/types";
 import { ConflictError, ForbiddenError, NotFoundError } from "./errors";
 import { can } from "./permissions";
+import { lockUser } from "./user-lock";
 
 // `Db` sống ở src/db/types; re-export để import cũ không vỡ.
 export type { Db };
@@ -31,8 +32,10 @@ function withWorkspaceLock<T>(
   db: Db,
   workspaceId: string,
   fn: (tx: Db) => Promise<T>,
+  targetUserId?: string,
 ) {
   return db.transaction(async (tx) => {
+    if (targetUserId) await lockUser(tx as unknown as Db, targetUserId);
     await tx
       .select({ id: workspaces.id })
       .from(workspaces)
@@ -57,29 +60,34 @@ export function addMember(
   db: Db,
   input: { actorId: string; workspaceId: string; userId: string; role: Role },
 ) {
-  return withWorkspaceLock(db, input.workspaceId, async (tx) => {
-    const actor = await getRole(tx, input.workspaceId, input.actorId);
-    if (!can(actor, "members.invite")) throw new ForbiddenError();
-    // Admin chỉ thêm được member: không tự nâng quyền cho người khác ngang hoặc hơn mình.
-    if (actor === "admin" && input.role !== "member")
-      throw new ForbiddenError();
-    if ((await getRole(tx, input.workspaceId, input.userId)) !== null) {
-      throw new ConflictError("already_member", "Người này đã là thành viên");
-    }
-    await tx.insert(members).values({
-      workspaceId: input.workspaceId,
-      userId: input.userId,
-      role: input.role,
-    });
-    await recordAudit(tx, {
-      workspaceId: input.workspaceId,
-      actorId: input.actorId,
-      action: "member.added",
-      targetType: "user",
-      targetId: input.userId,
-      reason: `role=${input.role}`,
-    });
-  });
+  return withWorkspaceLock(
+    db,
+    input.workspaceId,
+    async (tx) => {
+      const actor = await getRole(tx, input.workspaceId, input.actorId);
+      if (!can(actor, "members.invite")) throw new ForbiddenError();
+      // Admin chỉ thêm được member: không tự nâng quyền cho người khác ngang hoặc hơn mình.
+      if (actor === "admin" && input.role !== "member")
+        throw new ForbiddenError();
+      if ((await getRole(tx, input.workspaceId, input.userId)) !== null) {
+        throw new ConflictError("already_member", "Người này đã là thành viên");
+      }
+      await tx.insert(members).values({
+        workspaceId: input.workspaceId,
+        userId: input.userId,
+        role: input.role,
+      });
+      await recordAudit(tx, {
+        workspaceId: input.workspaceId,
+        actorId: input.actorId,
+        action: "member.added",
+        targetType: "user",
+        targetId: input.userId,
+        reason: `role=${input.role}`,
+      });
+    },
+    input.userId,
+  );
 }
 
 export function changeRole(

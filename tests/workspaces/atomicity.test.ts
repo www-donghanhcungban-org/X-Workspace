@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { members, workspaces } from "@/src/db/schema";
+import { members, user, workspaces } from "@/src/db/schema";
 import { createWorkspaceService } from "@/src/workspaces/service";
 
 import { createTestDb } from "../db/helpers";
@@ -8,6 +8,11 @@ import { createTestDb } from "../db/helpers";
 let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
   t = await createTestDb();
+  await t.db
+    .insert(user)
+    .values(
+      ["u1"].map((id) => ({ id, name: id, email: `${id}@example.test` })),
+    );
 });
 afterEach(async () => {
   await t.client.close();

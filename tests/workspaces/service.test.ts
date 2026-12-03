@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ForbiddenError } from "@/src/auth/errors";
 import { createWorkspaceService } from "@/src/workspaces/service";
 import { ValidationError } from "@/src/providers/types";
-import { members, workspaces } from "@/src/db/schema";
+import { members, user, workspaces } from "@/src/db/schema";
 
 import { createTestDb } from "../db/helpers";
 
@@ -12,12 +12,25 @@ const svc = () => createWorkspaceService({ db: t.db });
 
 beforeEach(async () => {
   t = await createTestDb();
+  await t.db.insert(user).values(
+    ["u1", "u2", "owner"].map((id) => ({
+      id,
+      name: id,
+      email: `${id}@example.test`,
+    })),
+  );
 });
 afterEach(async () => {
   await t.client.close();
 });
 
 describe("create", () => {
+  it("không tạo workspace cho tài khoản không tồn tại", async () => {
+    await expect(
+      svc().create({ actorId: "missing", name: "W" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await t.db.select().from(workspaces)).toEqual([]);
+  });
   it("tạo workspace và biến người tạo thành owner trong cùng một giao dịch [F-001/AC-02]", async () => {
     const ws = await svc().create({ actorId: "u1", name: "Cửa hàng A" });
     expect(ws).toEqual({

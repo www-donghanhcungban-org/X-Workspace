@@ -26,6 +26,7 @@ import {
   conversations,
   inboxItems,
   messages,
+  user,
   type InboxStatus,
 } from "@/src/db/schema";
 import { createInboxService } from "@/src/inbox/service";
@@ -111,6 +112,13 @@ const item = (
 const ago = (minutes: number) => new Date(NOW_MS - minutes * 60_000);
 
 async function world() {
+  await t.db.insert(user).values(
+    ["own", "own-b", "mem"].map((id) => ({
+      id,
+      name: id,
+      email: `${id}@example.test`,
+    })),
+  );
   const box = createSecretBox(MASTER_KEY);
   const registry = createRegistry();
   const demo = createDemoProvider({ now: () => NOW });
