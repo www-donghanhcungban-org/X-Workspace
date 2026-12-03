@@ -21,8 +21,12 @@ describe("năm lệnh chuẩn (BASE-GATE-001)", () => {
     ["test", "test"],
     ["build", "build"],
   ])("`%s` có trong xt.yaml và trỏ tới script npm có thật", (key, script) => {
-    const m = new RegExp(`^${key}:\\s*"npm (?:run )?${script}"`, "m").exec(xt);
-    expect(m, `xt.yaml thiếu ${key}`).not.toBeNull();
+    const command =
+      key === "typecheck" || key === "build"
+        ? `bash scripts/next-gate.sh ${key}`
+        : `npm ${key === "test" ? "" : "run "}${script}`;
+    const m = xt.split("\n").find((line) => line === `${key}: "${command}"`);
+    expect(m, `xt.yaml thiếu ${key}`).toBeDefined();
     expect(
       pkg.scripts[script],
       `package.json thiếu script ${script}`,
@@ -141,15 +145,16 @@ describe("cổng, repo và quy ước commit (T-513)", () => {
 
   it("BASE-GATE-006: mọi cổng của commit_gate (format_check, lint, typecheck, test) được CI chạy lại", () => {
     expect(xt).toMatch(/^commit_gate: fast/m);
-    for (const k of ["format_check", "lint", "typecheck", "test"])
+    for (const k of ["format_check", "lint", "test"])
       expect(xt, k).toMatch(new RegExp(`^${k}: "npm `, "m"));
+    expect(xt).toMatch(/^typecheck: "bash scripts\/next-gate.sh typecheck"/m);
     expect(ci).toMatch(/gate-par/); // typecheck ∥ lint ∥ build → test
     expect(ci).toMatch(/xt\.py floor --run/); // format_check, coverage
   });
 
   it("BASE-GATE-008: CI cài phụ thuộc đóng băng (npm ci) rồi build trên runner mới", () => {
     expect(xt).toMatch(/^setup: "npm ci"/m);
-    expect(xt).toMatch(/^build: "npm run build"/m);
+    expect(xt).toMatch(/^build: "bash scripts\/next-gate.sh build"/m);
     expect(ci).toMatch(/runs-on: ubuntu-latest/);
     expect(ci).toMatch(/dev-task\.sh setup/);
     expect(tracked()).toContain("package-lock.json");

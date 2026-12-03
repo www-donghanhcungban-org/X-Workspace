@@ -4,10 +4,11 @@
 # gate = build → typecheck → lint → test (CI mẫu chạy cùng lệnh qua gate-par: typecheck ∥ lint ∥ build → test song song
 # trong job `gate`, ADR-0039/D-128); gate-fast = format_check → lint → typecheck → test_fast.
 # Autopilot đang chạy mà lint/test rỗng hay no-op (true, :, echo …) = cổng ĐỎ (ADR-0011); CI mẫu đỏ tới khi có lệnh thật.
+# build và typecheck cùng ghi .next; khóa giữ đủ hai cổng khi gate-par chạy song song (D-067).
 lint: "npm run lint"
-typecheck: "npm run type-check"
+typecheck: "bash scripts/next-gate.sh typecheck"
 test: "npm test"
-build: "npm run build"
+build: "bash scripts/next-gate.sh build"
 format: "npm run format"
 setup: "npm ci" # cài phụ thuộc trước mỗi job CI (npm ci · pip install …); trống = bỏ qua
 format_check: "npm run format:check" # sàn M/L: kiểm format không ghi file, đỏ khi lệch

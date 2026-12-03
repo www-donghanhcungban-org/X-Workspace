@@ -101,6 +101,7 @@ with tempfile.TemporaryDirectory() as folder:
       "scripts/check-test-shards.mjs",
       "scripts/db-roles.sql",
       "scripts/migrate.mjs",
+      "scripts/next-gate.sh",
       "scripts/reindex.ts",
       "scripts/restore-drill.sh",
       "scripts/seed.ts",
