@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/.vitest/blob/
 # báo cáo JUnit của cổng production (acceptance_report trong xt.yaml)
 /reports
 

@@ -129,7 +129,8 @@ describe("cổng, repo và quy ước commit (T-513)", () => {
   const xt = read("xt.yaml");
 
   it("BASE-GATE-005: test chạy bằng một lệnh tất định, CI chạy toàn bộ và không bước nào được đỏ mà xanh", () => {
-    expect(pkg.scripts.test).toMatch(/vitest run/);
+    expect(pkg.scripts.test).toBe("bash scripts/vitest-ci.sh");
+    expect(read("scripts/vitest-ci.sh")).toContain("vitest/vitest.mjs");
     expect(xt).toMatch(/^test: "npm test"/m);
     expect(ci).toMatch(/dev-task\.sh gate-par/);
     expect(ci).not.toMatch(/continue-on-error:\s*true/);
