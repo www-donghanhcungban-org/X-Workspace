@@ -35,7 +35,8 @@ function withWorkspaceLock<T>(
   targetUserId?: string,
 ) {
   return db.transaction(async (tx) => {
-    if (targetUserId) await lockUser(tx as unknown as Db, targetUserId);
+    if (targetUserId !== undefined)
+      await lockUser(tx as unknown as Db, targetUserId);
     await tx
       .select({ id: workspaces.id })
       .from(workspaces)

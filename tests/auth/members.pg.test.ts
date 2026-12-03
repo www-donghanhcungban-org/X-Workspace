@@ -223,4 +223,138 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
       expect(orphaned.rows).toHaveLength(0);
     }
   }, 60000);
+  it("tạo workspace và thêm thành viên phải chờ khoá tài khoản", async () => {
+    const ids = ["locked-target", "locked-owner"];
+    await db
+      .insert(user)
+      .values(ids.map((id) => ({ id, name: id, email: `${id}@example.test` })));
+    const [ws] = await db
+      .insert(workspaces)
+      .values({ name: "lock test" })
+      .returning();
+    await db
+      .insert(members)
+      .values({ workspaceId: ws!.id, userId: ids[1]!, role: "owner" });
+    const blocker = await pool.connect();
+    await blocker.query("BEGIN");
+    await blocker.query('SELECT id FROM "user" WHERE id = $1 FOR UPDATE', [
+      ids[0],
+    ]);
+    const attempts = Promise.allSettled([
+      createWorkspaceService({ db }).create({
+        actorId: ids[0]!,
+        name: "locked",
+      }),
+      addMember(db, {
+        actorId: ids[1]!,
+        workspaceId: ws!.id,
+        userId: ids[0]!,
+        role: "member",
+      }),
+    ]);
+    let waiting = 0;
+    try {
+      for (let i = 0; i < 100 && waiting < 2; i++) {
+        const result = await pool.query(
+          `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%from "user"%' AND query ILIKE '%for update%'`,
+        );
+        waiting = result.rows[0].n;
+        if (waiting < 2)
+          await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    } finally {
+      await blocker.query("ROLLBACK");
+      blocker.release();
+    }
+    const results = await attempts;
+    expect(waiting).toBe(2);
+    expect(results.every((result) => result.status === "fulfilled")).toBe(true);
+  }, 20000);
+  it("xoá giữ khóa tài khoản trước khi chờ workspace, ngăn tạo membership mới", async () => {
+    const id = "delete-locked-user";
+    const owner = "delete-lock-owner";
+    const password = "mat-khau-du-dai-123";
+    await db.insert(user).values(
+      [id, owner].map((v) => ({
+        id: v,
+        name: v,
+        email: `${v}@example.test`,
+      })),
+    );
+    await db.insert(account).values({
+      id: `cred-${id}`,
+      accountId: id,
+      providerId: "credential",
+      userId: id,
+      password: await hashPassword(password),
+      updatedAt: new Date(),
+    });
+    const [owned] = await db
+      .insert(workspaces)
+      .values({ name: "owned" })
+      .returning();
+    const [other] = await db
+      .insert(workspaces)
+      .values({ name: "other" })
+      .returning();
+    await db.insert(members).values([
+      { workspaceId: owned!.id, userId: id, role: "owner" },
+      { workspaceId: other!.id, userId: owner, role: "owner" },
+    ]);
+    const rights = createAccountRightsService({
+      db,
+      evidence: {
+        releaseFiles: async () => ({ files: 0 }),
+        sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
+      },
+    });
+    const blocker = await pool.connect();
+    await blocker.query("BEGIN");
+    await blocker.query(
+      "SELECT id FROM workspaces WHERE id = $1 FOR NO KEY UPDATE",
+      [owned!.id],
+    );
+    const deletion = rights.deleteAccount({ userId: id, password });
+    let workspaceWaiting = 0;
+    let userWaiting = 0;
+    let attempts: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    try {
+      for (let i = 0; i < 200 && !workspaceWaiting; i++) {
+        const r = await pool.query(
+          `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%from "workspaces"%' AND query ILIKE '%for no key update%'`,
+        );
+        workspaceWaiting = r.rows[0].n;
+        if (!workspaceWaiting)
+          await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      attempts = Promise.allSettled([
+        createWorkspaceService({ db }).create({ actorId: id, name: "late" }),
+        addMember(db, {
+          actorId: owner,
+          workspaceId: other!.id,
+          userId: id,
+          role: "member",
+        }),
+      ]);
+      for (let i = 0; i < 100 && userWaiting < 2; i++) {
+        const r = await pool.query(
+          `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%from "user"%' AND query ILIKE '%for update%'`,
+        );
+        userWaiting = r.rows[0].n;
+        if (userWaiting < 2)
+          await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    } finally {
+      await blocker.query("ROLLBACK");
+      blocker.release();
+    }
+    await deletion;
+    const results = await attempts!;
+    expect(workspaceWaiting).toBeGreaterThan(0);
+    expect(userWaiting).toBe(2);
+    expect(results.every((r) => r.status === "rejected")).toBe(true);
+    expect(
+      await db.select().from(members).where(eq(members.userId, id)),
+    ).toHaveLength(0);
+  }, 30000);
 });

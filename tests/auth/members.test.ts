@@ -53,17 +53,20 @@ describe("getRole", () => {
 });
 
 describe("addMember", () => {
-  it("không thêm tài khoản không tồn tại", async () => {
-    await expect(
-      addMember(t.db, {
-        actorId: "owner1",
-        workspaceId: ws,
-        userId: "missing",
-        role: "member",
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    expect(await roleOf("missing")).toBeNull();
-  });
+  it.each(["missing", ""])(
+    "không thêm tài khoản không tồn tại: %s",
+    async (id) => {
+      await expect(
+        addMember(t.db, {
+          actorId: "owner1",
+          workspaceId: ws,
+          userId: id,
+          role: "member",
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await roleOf(id)).toBeNull();
+    },
+  );
   it("owner thêm được admin; admin thêm được member", async () => {
     await addMember(t.db, {
       actorId: "owner1",
