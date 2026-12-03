@@ -11,6 +11,16 @@
   certification: (chưa xác minh)
   risk: trung bình — giữ nội dung tin của khách
   reviewed: 2026-11-24
+- id: facebook-graph
+  service: Meta Graph API (kiểm tra kết nối Facebook Page; chưa bật trong ứng dụng)
+  code: src/providers/facebook
+  host: graph.facebook.com
+  data: Page ID và Page access token; yêu cầu kiểm quyền đọc hội thoại
+  location: (chưa xác minh)
+  dpa: (chưa xác minh)
+  certification: (chưa xác minh)
+  risk: cao — quyền đọc tin nhắn; cần kiểm điều khoản và quyền trước khi bật
+  reviewed: 2026-12-03
 - id: ai-endpoint
   service: Dịch vụ AI tương thích OpenAI do chủ triển khai cấu hình (mặc định tắt)
   code: src/ai

@@ -421,3 +421,17 @@
 - Chọn: Registry module/playbook trong mã + bảng workspace_features trong Postgres, hai khoá (env người vận hành + cờ workspace), lộ trình M0-M7 bắt đầu bằng MOD-00
 - Lý do (tiêu chí chất lượng cuối): Kiểm ở server, tự host, không phụ thuộc mới, tắt không mất dữ liệu, thêm playbook không cần migration; module nhạy cảm (HCNS, CRM) chỉ owner bật theo cách hiểu chặt hơn; OpenFeature giữ làm đường mở rộng sau requireFeature()
 - Đường lùi: Kế hoạch chưa triển khai: revert commit tài liệu; nếu MOD-00 đã merge thì migration down xoá bảng workspace_features và gỡ requireFeature (module mặc định bật nên hành vi cũ giữ nguyên)
+
+### D-066 · 2026-12-03T14:45:56+00:00 · Thứ tự hoàn thiện Facebook Page và harden
+
+- Phương án: (1) Xây kết nối trực tiếp theo lát có kiểm thử, xác minh quyền trước khi bật thực tế · (2) Bật toàn bộ tích hợp trước khi xác minh quyền và dữ liệu
+- Chọn: Xây kết nối trực tiếp theo lát có kiểm thử, xác minh quyền trước khi bật thực tế
+- Lý do (tiêu chí chất lượng cuối): Giữ cách ly dữ liệu, khả năng rollback và minh bạch giới hạn; không phụ thuộc tài khoản thật để kiểm mã cục bộ
+- Đường lùi: Tắt từng adapter và hoàn nguyên PR theo lát
+
+### D-067 · 2026-12-03T22:24:02+00:00 · Cách ngăn typecheck và build tranh chấp .next trong gate-par?
+
+- Phương án: (1) Khóa hai lệnh Next trong cổng dự án · (2) Chạy lại CI khi lỗi xuất hiện
+- Chọn: Khóa hai lệnh Next trong cổng dự án
+- Lý do (tiêu chí chất lượng cuối): Giữ đầy đủ typecheck và build, tránh xung đột tệp sinh; lint và test vẫn theo cổng hiện hành.
+- Đường lùi: Khôi phục lệnh cổng sau khi Next hoặc bộ điều phối cách ly thư mục sinh.
