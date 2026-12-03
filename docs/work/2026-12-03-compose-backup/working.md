@@ -1,0 +1,15 @@
+# Sao lưu nhất quán Compose trên WSL2
+
+Trạng thái: thiết kế, **chưa triển khai và chưa chứng minh sẵn sàng production**. Quyết định D-065: dừng mọi writer khi chụp CSDL và blob. `pg_dump` chỉ bảo đảm snapshot trong PostgreSQL, không đồng bộ với volume ngoài CSDL. Nguồn đọc 2026-12-03: [PostgreSQL pg_dump](https://www.postgresql.org/docs/16/app-pgdump.html), [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
+
+Lát thử: `scripts/backup-compose-experimental.sh` yêu cầu thư mục đích đã tồn tại, người vận hành đã dừng mọi writer và xác nhận qua `BACKUP_WRITERS_STOPPED=1`; script kiểm app dừng và DB chạy, kiểm dump/volume trong staging rồi công bố thành một thư mục. `COMPLETE` chỉ ghi nhận artifact đã được kiểm: marker có thể xuất hiện trước khi fsync cuối hoàn tất, và không đủ làm bằng chứng thành công nếu lệnh lỗi. Consumer phải có receipt mã thoát 0 của lần chạy và kiểm checksum; giao thức receipt/khóa consumer chưa triển khai, **không được tự động sử dụng backup này trong production**. Trên project Compose tổng hợp dùng migration thật, bộ gồm 3 dòng metadata và 2 blob khác nhau đã khôi phục sang project riêng; đối chiếu từng hash và kích thước đều khớp. Ca metadata trỏ blob thiếu bị từ chối. Chưa chứng minh không còn writer ngoài app hoặc app không chạy trong khoảng giữa hai lần kiểm; chưa có khôi phục và lịch production.
+
+1. Xác định và dừng app, worker và mọi client khác có thể ghi DB hoặc blob; giữ DB chạy. Ghi nhận trạng thái app trước đó để khôi phục chính xác sau thành công, lỗi hoặc tín hiệu. Không coi kiểm tra container app là bằng chứng không có writer khác.
+2. Tạo thư mục staging riêng trên filesystem Linux với `umask 077`. Dump qua `docker compose exec -T db pg_dump -U social -Fc social`; đọc volume blob bằng helper container gắn đúng volume, không giả định `/data/blobs` trong container là đường dẫn host. Không đưa khóa vào log.
+3. Kiểm dump bằng `pg_restore --list`, archive bằng `tar -tzf`, và tính manifest SHA-256. Công bố nguyên bộ bằng rename cùng filesystem sau khi tất cả kiểm đạt; không xóa bản tốt khi có lỗi. Xoay vòng theo bộ, không theo từng loại tệp. Không đặt tên chỉ dựa vào giây: bảo vệ cạnh tranh và tránh đè bộ cũ.
+4. Khôi phục vào project Compose, DB và volume riêng. Đối chiếu từng cặp `DISTINCT sha256, size_bytes` trong `evidence_blobs` với nội dung blob đã khôi phục: tệp phải có đúng hash và số byte. Đếm tệp không đủ để xác nhận toàn vẹn. Thiếu bất kỳ blob được tham chiếu nào là FAIL. Kiểm migration, role và extension cần thiết.
+5. Thiết lập lịch, cảnh báo đã thử, lưu trữ mã hóa ngoài máy và sao lưu khóa ứng dụng riêng; chốt RPO/RTO. Các mục này chỉ được coi là đạt sau khi cấu hình và diễn tập thực tế.
+
+## Ca biên bắt buộc
+
+Project và volume thử phải có tên riêng, env thử riêng, không đụng dữ liệu production. Kiểm DB/tar/checksum lỗi, thiếu hoặc không đọc được blob, volume rỗng hợp lệ, `BACKUP_KEEP` sai, hai lần sao lưu cùng lúc, ngắt giữa hai artifact, app vốn đã tắt và khởi động lại thất bại. Khôi phục dữ liệu tổng hợp có ít nhất hai blob và đối chiếu hash lẫn kích thước. Không chạy `docker compose down -v` với project thật.

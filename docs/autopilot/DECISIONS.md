@@ -414,3 +414,10 @@
 - Chọn: Chia gate và coverage thành 8 runner mỗi nhóm, gộp và kiểm đủ tệp cùng coverage thực tế
 - Lý do (tiêu chí chất lượng cuối): Các runner GitHub chạy độc lập; phân phối cả hai đường dài, quality chỉ xanh sau mọi phần và ngưỡng coverage gộp đạt.
 - Đường lùi: Revert PR để khôi phục hai job đơn lẻ; ruleset và ngưỡng coverage giữ nguyên.
+
+### D-065 · 2026-12-03T14:21:53+00:00 · Sao lưu nhất quán CSDL và blob trên Compose một máy như thế nào?
+
+- Phương án: (1) Dump CSDL và chụp blob khi ứng dụng vẫn ghi · (2) Dừng toàn bộ writer, chụp và kiểm hai artifact thành một bộ, khôi phục thử cách ly
+- Chọn: Dừng toàn bộ writer, chụp và kiểm hai artifact thành một bộ, khôi phục thử cách ly
+- Lý do (tiêu chí chất lượng cuối): pg_dump chỉ nhất quán trong CSDL, không đồng bộ với volume blob; dừng writer giữ đường lùi và đơn giản trên một máy.
+- Đường lùi: Chuyển sang snapshot đồng bộ theo hạ tầng khác sau khi có diễn tập tương đương.
