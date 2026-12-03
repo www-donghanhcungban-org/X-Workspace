@@ -16,7 +16,10 @@ import {
   workspaces,
 } from "@/src/db/schema";
 import { createPostService } from "@/src/posts/service";
-import { SocialApiError } from "@/src/providers/socialapi";
+import {
+  createSocialApiProvider,
+  SocialApiError,
+} from "@/src/providers/socialapi";
 import {
   ValidationError,
   type PublishInput,
@@ -394,6 +397,37 @@ describe("confirmSubmitted", () => {
   const confirm = (now = NOW) =>
     make(now).confirmSubmitted({ limit: 10, deadlineMs: DAY });
   const row = async () => (await t.db.select().from(posts))[0]!;
+
+  it("SocialAPI POST published vẫn chờ GET đúng ID xác nhận", async () => {
+    let getId = "wrong";
+    const provider = createSocialApiProvider({
+      apiKey: "test",
+      fetch: vi.fn(
+        async (_url, init) =>
+          new Response(
+            JSON.stringify({
+              id: init?.method === "POST" ? "post-1" : getId,
+              status: "published",
+            }),
+            { status: 200 },
+          ),
+      ),
+    });
+    const service = createPostService({
+      db: t.db,
+      box,
+      now: () => NOW,
+      resolveProvider: () => provider,
+    });
+    await service.schedule(input());
+    await service.runDue({ limit: 10 });
+    expect((await row()).status).toBe("submitted");
+    await service.confirmSubmitted({ limit: 10, deadlineMs: DAY });
+    expect((await row()).status).toBe("submitted");
+    getId = "post-1";
+    await service.confirmSubmitted({ limit: 10, deadlineMs: DAY });
+    expect((await row()).status).toBe("published");
+  });
 
   it("nhà cung cấp xác nhận published → published kèm publishedAt; hỏi đúng id bài [F-004/AC-08]", async () => {
     await submitted();

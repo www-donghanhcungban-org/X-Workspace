@@ -31,9 +31,32 @@ export {
  * Hình dạng phản hồi theo kiểu của repo tham chiếu qthupro/socials-manager (các kiểu này tự dẫn
  * docs.social-api.ai/api-reference); CHƯA đối chiếu trực tiếp với docs: kiểm khi có khoá thật.
  */
-const PostResponse = z.object({
-  data: z.object({ id: z.string().min(1), status: z.string() }),
-});
+const PostData = z.object({ id: z.string().min(1), status: z.string() });
+// Tài liệu SocialAPI trả bài ở gốc; phiên bản cũ có thể bọc trong data.
+const PostResponse = z
+  .object({
+    id: z.string().min(1).optional(),
+    status: z.string().optional(),
+    data: PostData.optional(),
+  })
+  .superRefine((value, ctx) => {
+    const root = value.id !== undefined && value.status !== undefined;
+    if (
+      (!root && !value.data) ||
+      (value.id === undefined) !== (value.status === undefined) ||
+      (root &&
+        value.data &&
+        (value.id !== value.data.id || value.status !== value.data.status))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Phản hồi bài không hợp lệ hoặc mâu thuẫn",
+      });
+    }
+  })
+  .transform((value) => ({
+    data: value.data ?? { id: value.id!, status: value.status! },
+  }));
 
 const isoDate = (s: string) => parseIsoWithOffset(s) !== undefined;
 
@@ -141,10 +164,10 @@ function firstNonEmpty(...values: (string | null | undefined)[]): string {
  * Trạng thái bài của SocialAPI (docs, đọc 2026-11-22): draft, scheduled, publishing, published, partial, failed,
  * cancelled. `publishing` là ĐÃ NHẬN, chưa phải đã lên mạng → `submitted`, xác nhận sau (ADR-0002, H2).
  */
-const STATUS_MAP = new Map<string, "scheduled" | "published" | "submitted">([
+const STATUS_MAP = new Map<string, "scheduled" | "submitted">([
   ["scheduled", "scheduled"],
   ["publishing", "submitted"],
-  ["published", "published"],
+  ["published", "submitted"],
 ]);
 
 const REMOTE_STATUS_MAP = new Map<string, RemotePostStatus>([
@@ -212,11 +235,17 @@ export function createSocialApiProvider(
     },
 
     async getPostStatus({ postId }) {
-      // Hình dạng phản hồi giả định giống POST /posts (`data{id,status}`) — (chưa xác minh với khoá thật).
       const res = await client.get(
         `/posts/${encodeURIComponent(postId)}`,
         PostResponse,
       );
+      if (res.data.id !== postId) {
+        throw new SocialApiError(
+          "ID bài trả về không khớp",
+          200,
+          "client.invalid_response",
+        );
+      }
       const status = REMOTE_STATUS_MAP.get(res.data.status);
       if (status === undefined) {
         throw new SocialApiError(

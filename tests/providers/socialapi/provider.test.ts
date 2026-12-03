@@ -41,10 +41,10 @@ describe("SocialAPI: phản hồi bất thường (review 🟠)", () => {
     },
   );
 
-  it("`publishing` chỉ là đã nhận (submitted); chỉ `published` mới là đã đăng", async () => {
+  it("POST chỉ xác nhận đã nhận, kể cả khi nhà cung cấp trả published", async () => {
     for (const [status, want] of [
       ["publishing", "submitted"],
-      ["published", "published"],
+      ["published", "submitted"],
     ]) {
       const p = createSocialApiProvider({
         apiKey: "k",
@@ -70,7 +70,7 @@ describe("SocialAPI: phản hồi bất thường (review 🟠)", () => {
       ["cancelled", "cancelled"],
     ] as const;
     for (const [status, want] of cases) {
-      const fetchMock = vi.fn(async () => json(post({ status })));
+      const fetchMock = vi.fn(async () => json(post({ id: "post/1", status })));
       const p = createSocialApiProvider({ apiKey: "k", fetch: fetchMock });
       expect(
         await getPostStatus(p, {
@@ -90,6 +90,37 @@ describe("SocialAPI: phản hồi bất thường (review 🟠)", () => {
     });
     await expect(
       getPostStatus(odd, { platform: "facebook", accountId: "a", postId: "p" }),
+    ).rejects.toMatchObject({ code: "client.invalid_response" });
+  });
+
+  it("từ chối GET trả sai ID và phản hồi hai dạng mâu thuẫn", async () => {
+    const wrong = createSocialApiProvider({
+      apiKey: "k",
+      fetch: vi.fn(async () => json({ id: "other", status: "published" })),
+    });
+    await expect(
+      getPostStatus(wrong, {
+        platform: "facebook",
+        accountId: "a",
+        postId: "wanted",
+      }),
+    ).rejects.toMatchObject({ code: "client.invalid_response" });
+    const conflict = createSocialApiProvider({
+      apiKey: "k",
+      fetch: vi.fn(async () =>
+        json({
+          id: "root",
+          status: "publishing",
+          data: { id: "other", status: "published" },
+        }),
+      ),
+    });
+    await expect(
+      publishPost(conflict, {
+        platform: "facebook",
+        accountId: "a",
+        text: "x",
+      }),
     ).rejects.toMatchObject({ code: "client.invalid_response" });
   });
 
@@ -120,6 +151,26 @@ describe("SocialAPI: phản hồi bất thường (review 🟠)", () => {
 });
 
 describe("publishPost qua SocialAPI", () => {
+  it("nhận phản hồi bài ở gốc theo hợp đồng SocialAPI, và xác nhận trạng thái bằng GET", async () => {
+    const fetchMock = vi.fn(
+      async (_url: string | URL | Request, init?: RequestInit) =>
+        json({
+          id: "post_root",
+          status: init?.method === "POST" ? "publishing" : "published",
+        }),
+    );
+    const p = createSocialApiProvider({ apiKey: "k", fetch: fetchMock });
+    expect(
+      await publishPost(p, { platform: "facebook", accountId: "a", text: "x" }),
+    ).toEqual({ id: "post_root", status: "submitted" });
+    expect(
+      await getPostStatus(p, {
+        platform: "facebook",
+        accountId: "a",
+        postId: "post_root",
+      }),
+    ).toBe("published");
+  });
   it("đăng ngay: POST /posts với publish_now và targets; `publishing` trả submitted", async () => {
     const fetchMock = vi.fn(async () => json(post({ status: "publishing" })));
     const p = createSocialApiProvider({ apiKey: "k", fetch: fetchMock });
