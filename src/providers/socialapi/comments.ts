@@ -18,10 +18,15 @@ const posts = z.object({
       z.object({
         account_id: z.string().min(1),
         platform: z.string().min(1),
-        platform_id: z
+        id: z
           .string()
           .min(1)
           .refine((v) => !v.includes("\0")),
+        platform_id: z
+          .string()
+          .min(1)
+          .refine((v) => !v.includes("\0"))
+          .nullish(),
       }),
     )
     .nullable(),
@@ -85,7 +90,7 @@ export async function listCommentPosts(
           p.account_id === input.accountId &&
           matches(p.platform, input.platform),
       )
-      .map((p) => ({ platformId: p.platform_id })),
+      .map((p) => ({ platformId: p.platform_id ?? p.id })),
     nextCursor: nextCursor(res.pagination),
   };
 }

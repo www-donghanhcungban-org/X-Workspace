@@ -17,7 +17,12 @@ describe("SocialAPI: các trang bình luận", () => {
   it.each([
     {
       data: [
-        { account_id: "acc", platform: "facebook", platform_id: "bad\0id" },
+        {
+          id: "post",
+          account_id: "acc",
+          platform: "facebook",
+          platform_id: "bad\0id",
+        },
       ],
       pagination: { has_more: false },
     },
@@ -36,13 +41,24 @@ describe("SocialAPI: các trang bình luận", () => {
       json(
         page(
           [
-            { account_id: "acc", platform: "facebook", platform_id: "post/1" },
+            {
+              id: "p1",
+              account_id: "acc",
+              platform: "facebook",
+              platform_id: "post/1",
+            },
             {
               account_id: "other",
+              id: "p2",
               platform: "facebook",
               platform_id: "post/2",
             },
-            { account_id: "acc", platform: "instagram", platform_id: "post/3" },
+            {
+              id: "p3",
+              account_id: "acc",
+              platform: "instagram",
+              platform_id: "post/3",
+            },
           ],
           "next",
         ),
@@ -61,6 +77,21 @@ describe("SocialAPI: các trang bình luận", () => {
     expect(url.searchParams.get("account_id")).toBe("acc");
     expect(url.searchParams.get("cursor")).toBe("old");
     expect(url.searchParams.get("min_comments")).toBe("1");
+  });
+
+  it("dùng ID bài khi phản hồi không có platform_id như mẫu quickstart", async () => {
+    const client = createSocialApiClient({
+      apiKey: "test",
+      fetch: vi.fn(async () =>
+        json(page([{ id: "post-1", account_id: "acc", platform: "facebook" }])),
+      ),
+    });
+    expect(
+      await listCommentPosts(client, {
+        accountId: "acc",
+        platform: "facebook",
+      }),
+    ).toEqual({ items: [{ platformId: "post-1" }], nextCursor: null });
   });
 
   it("mã hoá ID bài, ánh xạ bình luận và không nhận nền tảng khác", async () => {
