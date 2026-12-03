@@ -414,3 +414,10 @@
 - Chọn: Chia gate và coverage thành 8 runner mỗi nhóm, gộp và kiểm đủ tệp cùng coverage thực tế
 - Lý do (tiêu chí chất lượng cuối): Các runner GitHub chạy độc lập; phân phối cả hai đường dài, quality chỉ xanh sau mọi phần và ngưỡng coverage gộp đạt.
 - Đường lùi: Revert PR để khôi phục hai job đơn lẻ; ruleset và ngưỡng coverage giữ nguyên.
+
+### D-066 · 2026-12-03T14:45:56+00:00 · Thứ tự hoàn thiện Facebook Page và harden
+
+- Phương án: (1) Xây kết nối trực tiếp theo lát có kiểm thử, xác minh quyền trước khi bật thực tế · (2) Bật toàn bộ tích hợp trước khi xác minh quyền và dữ liệu
+- Chọn: Xây kết nối trực tiếp theo lát có kiểm thử, xác minh quyền trước khi bật thực tế
+- Lý do (tiêu chí chất lượng cuối): Giữ cách ly dữ liệu, khả năng rollback và minh bạch giới hạn; không phụ thuộc tài khoản thật để kiểm mã cục bộ
+- Đường lùi: Tắt từng adapter và hoàn nguyên PR theo lát
