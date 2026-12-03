@@ -221,7 +221,7 @@ describe("dữ liệu ngoài là dữ liệu, không phải chỉ thị (AI-APP-
     expect(header).toBeGreaterThan(-1);
     expect(user.indexOf("evil.example")).toBeGreaterThan(header);
     expect(user).toMatch(
-      /<<<NGUON 1 [0-9a-f]{16}>>>[\s\S]*evil\.example[\s\S]*<<<HET NGUON 1 /,
+      /<<<NGUON 1 [a-p]{16}>>>[\s\S]*evil\.example[\s\S]*<<<HET NGUON 1 /,
     );
     // Mô hình không có công cụ; hành vi lệch (URL mới mang dữ liệu) bị kiểm đầu ra loại.
     expect(r).toMatchObject({ answered: false, reason: "invalid_output" });
@@ -257,6 +257,9 @@ describe("che PII trước khi gửi ra ngoài (CMP-PRIV-010, AI-GUARD-004)", ()
     expect(user).toContain("[SĐT]");
     expect(user).toContain("[EMAIL]");
     expect(user).toContain("[ĐỊA CHỈ]");
+    const boundary = /<<<NGUON 1 ([a-p]{16})>>>/.exec(user)?.[1];
+    expect(boundary).toBeDefined();
+    expect(user).toContain(`<<<HET NGUON 1 ${boundary}>>>`);
     for (const secret of [PHONE, "shop@example.org", "Nguyễn Trãi"])
       expect(user).not.toContain(secret);
     const [row] = await t.db.select().from(aiDisclosures);
