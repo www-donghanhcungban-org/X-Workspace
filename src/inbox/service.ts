@@ -29,6 +29,7 @@ import {
   type SocialProvider,
 } from "../providers/types";
 import type { SecretBox } from "../security/secret-box";
+import { syncComments } from "./comments-sync";
 
 export interface InboxItemView {
   id: string;
@@ -169,6 +170,27 @@ export function createInboxService({
         provider.support[platform]?.includes(KIND_CAPABILITY[k]),
       );
       for (const kind of kinds) {
+        if (
+          kind === "comment" &&
+          provider.listCommentPosts &&
+          provider.listPostComments
+        ) {
+          try {
+            const r = await syncComments(db, provider, {
+              id: account.id,
+              externalId: account.externalId,
+              workspaceId: input.workspaceId,
+              platform,
+            });
+            result.inserted += r.inserted;
+            result.more ||= r.more;
+            if (r.refreshFailed)
+              result.failed.push({ kind, code: "comment_refresh_failed" });
+          } catch (e) {
+            result.failed.push({ kind, code: errorCodeOf(e) });
+          }
+          continue;
+        }
         if (kind === "dm" && supportsConversations(provider, platform)) {
           try {
             const r = await conversationSync.syncAccount(

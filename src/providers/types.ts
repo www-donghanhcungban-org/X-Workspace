@@ -93,6 +93,12 @@ export interface InboxQuery {
   kind: InboxKind;
 }
 
+export interface CommentPageQuery {
+  platform: Platform;
+  accountId: string;
+  cursor?: string;
+}
+
 export interface PublishInput {
   platform: Platform;
   accountId: string;
@@ -160,7 +166,8 @@ export interface PostStatusQuery {
 
 /**
  * Nguồn dữ liệu mạng xã hội cắm được (SocialAPI, chế độ demo, API trực tiếp của nền tảng…).
- * Hành động là tuỳ chọn ở kiểu nhưng provider khai `support` thì phải cài đặt hành động tương ứng
+ * Hành động là tuỳ chọn ở kiểu nhưng provider khai `support` thì phải cài đặt hành động tương ứng;
+ * comments có thể dùng hai hàm phân trang thay cho listInbox
  * (bộ hợp đồng `tests/providers/actions.test.ts` kiểm trên mọi provider đã đăng ký).
  * Gọi qua `src/providers/actions.ts`, không gọi trực tiếp, để luôn qua kiểm tra hỗ trợ + đầu vào.
  */
@@ -170,6 +177,12 @@ export interface SocialProvider {
   /** Nền tảng nào làm được việc gì; nền tảng vắng mặt = không hỗ trợ. */
   readonly support: Partial<Record<Platform, readonly Capability[]>>;
   listInbox?(query: InboxQuery): Promise<InboxItem[]>;
+  listCommentPosts?(
+    query: CommentPageQuery,
+  ): Promise<Page<{ platformId: string }>>;
+  listPostComments?(
+    query: CommentPageQuery & { postId: string },
+  ): Promise<Page<InboxItem>>;
   /** Hội thoại DM, hoạt động gần nhất trước. Khai `dm` mà có hàm này thì đồng bộ đọc theo hội thoại + tin nhắn. */
   listConversations?(
     query: ConversationQuery,

@@ -7,7 +7,10 @@ import { SocialApiError, type SocialApiClient } from "./client";
 // SocialAPI inbox comments: bài đăng trước, rồi bình luận của từng bài (docs, 2026-12-03).
 const pagination = z.object({
   has_more: z.boolean(),
-  next_cursor: z.string().nullish(),
+  next_cursor: z
+    .string()
+    .refine((v) => !v.includes("\0"))
+    .nullish(),
 });
 const posts = z.object({
   data: z
@@ -15,7 +18,10 @@ const posts = z.object({
       z.object({
         account_id: z.string().min(1),
         platform: z.string().min(1),
-        platform_id: z.string().min(1),
+        platform_id: z
+          .string()
+          .min(1)
+          .refine((v) => !v.includes("\0")),
       }),
     )
     .nullable(),

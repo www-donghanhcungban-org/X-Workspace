@@ -14,6 +14,23 @@ const page = (data: unknown, next: string | null = null) => ({
 });
 
 describe("SocialAPI: các trang bình luận", () => {
+  it.each([
+    {
+      data: [
+        { account_id: "acc", platform: "facebook", platform_id: "bad\0id" },
+      ],
+      pagination: { has_more: false },
+    },
+    { data: [], pagination: { has_more: true, next_cursor: "bad\0cursor" } },
+  ])("từ chối ID hoặc cursor không thể lưu PostgreSQL", async (response) => {
+    const client = createSocialApiClient({
+      apiKey: "test",
+      fetch: vi.fn(async () => json(response)),
+    });
+    await expect(
+      listCommentPosts(client, { accountId: "acc", platform: "facebook" }),
+    ).rejects.toMatchObject({ code: "client.invalid_response" });
+  });
   it("lọc bài theo tài khoản và nền tảng, giữ cursor từ nhà cung cấp", async () => {
     const fetch = vi.fn(async () =>
       json(

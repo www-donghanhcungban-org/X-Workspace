@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -316,6 +317,15 @@ export const sourceCheckpoints = pgTable(
     index("source_checkpoints_workspace_idx").on(t.workspaceId),
   ],
 );
+
+/** Vị trí quét bình luận theo từng tài khoản, được cập nhật cùng lô mục hộp thư. */
+export const commentSyncCheckpoints = pgTable("comment_sync_checkpoints", {
+  socialAccountId: uuid("social_account_id")
+    .primaryKey()
+    .references(() => socialAccounts.id, { onDelete: "cascade" }),
+  version: integer("version").notNull().default(0),
+  state: jsonb("state").notNull(),
+});
 
 /**
  * Con trỏ nhập của một connector theo phạm vi (vd `github` + `owner/repo`): `cursor` là mốc `updated_at` đã xử lý tới

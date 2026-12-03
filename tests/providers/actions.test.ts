@@ -95,6 +95,12 @@ function fakeSocialApiFetch() {
         { status: 200 },
       );
     }
+    if (u.includes("/inbox/comments")) {
+      return new Response(
+        JSON.stringify({ data: [], pagination: { has_more: false } }),
+        { status: 200 },
+      );
+    }
     return new Response("{}", { status: 404 });
   };
 }
@@ -163,6 +169,15 @@ describe.each(providersUnderContract)(
             !p.support[platform]?.includes(cap as (typeof CAPABILITIES)[number])
           )
             continue;
+          if (kind === "comment" && p.listCommentPosts && p.listPostComments) {
+            const page = await p.listCommentPosts({
+              platform,
+              accountId: "acc1",
+            });
+            expect(Array.isArray(page.items)).toBe(true);
+            expect(page.nextCursor).toBeNull();
+            continue;
+          }
           const items = await listInbox(p, {
             platform,
             accountId: "acc1",

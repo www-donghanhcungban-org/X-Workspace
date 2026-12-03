@@ -16,6 +16,7 @@ import {
   type SocialApiClientOptions,
 } from "./client";
 import { socialApiPlatformSupport } from "./matrix";
+import { listCommentPosts, listPostComments } from "./comments";
 
 export { socialApiPlatformSupport } from "./matrix";
 export { createSocialApiClient, SocialApiError } from "./client";
@@ -158,17 +159,20 @@ const REMOTE_STATUS_MAP = new Map<string, RemotePostStatus>([
 ]);
 
 /** Chỉ phần ĐÃ cài đặt; phần còn lại của ma trận nền tảng thêm theo từng đợt. */
-const IMPLEMENTED: readonly Capability[] = ["publish", "dm"];
+const IMPLEMENTED: readonly Capability[] = ["publish", "dm", "comments"];
 
-// DEBT: chỉ đăng bài + DM; bình luận/đánh giá/lượt nhắc/thống kê chưa cài | trần: listInbox ném
-// not_implemented cho kind khác dm | xem lại khi: làm hộp thư bình luận/đánh giá (đợt 2)
+// Bình luận Facebook dùng giao diện phân trang riêng; review/mention và các nền tảng bình luận khác chưa cài.
 function implementedSupport(): SocialProvider["support"] {
   const out: SocialProvider["support"] = {};
   for (const [platform, caps] of Object.entries(socialApiPlatformSupport) as [
     Platform,
     readonly Capability[],
   ][]) {
-    const kept = caps.filter((c) => IMPLEMENTED.includes(c));
+    const kept = caps.filter(
+      (c) =>
+        IMPLEMENTED.includes(c) &&
+        (c !== "comments" || platform === "facebook"),
+    );
     if (kept.length > 0) out[platform] = kept;
   }
   return out;
@@ -186,6 +190,8 @@ export function createSocialApiProvider(
     id: "socialapi",
     label: "SocialAPI",
     support: implementedSupport(),
+    listCommentPosts: (query) => listCommentPosts(client, query),
+    listPostComments: (query) => listPostComments(client, query),
 
     async publishPost({ accountId, text, scheduledAt }) {
       const res = await client.post(

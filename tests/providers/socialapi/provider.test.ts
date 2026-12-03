@@ -20,7 +20,7 @@ const post = (over: Record<string, unknown> = {}) => ({
 describe("createSocialApiProvider: support", () => {
   it("chỉ khai phần đã cài đặt (đăng bài và DM), không hứa bình luận/đánh giá", () => {
     const p = createSocialApiProvider({ apiKey: "k", fetch: vi.fn() });
-    expect(p.support.facebook).toEqual(["publish", "dm"]);
+    expect(p.support.facebook).toEqual(["publish", "dm", "comments"]);
     expect(p.support.telegram).toEqual(["dm"]);
     expect(p.support.google).toEqual(["publish"]);
     expect(p.support.app_store_connect).toBeUndefined();

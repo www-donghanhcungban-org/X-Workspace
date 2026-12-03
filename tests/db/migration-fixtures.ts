@@ -80,6 +80,8 @@ INSERT INTO "provider_connections" ("id","workspace_id","provider","label","cred
 VALUES ('${ID.pc1}','${ID.ws1}','socialapi','chính','v1:cred','${T0}','v1:wh');
 INSERT INTO "social_accounts" ("id","connection_id","platform","external_id","display_name","created_at")
 VALUES ('${ID.sa1}','${ID.pc1}','facebook','page-1','Trang A','${T0}');
+INSERT INTO "comment_sync_checkpoints" ("social_account_id","version","state")
+VALUES ('${ID.sa1}',1,'{"pageCursor":null,"posts":null,"nextPageCursor":null,"index":0,"commentCursor":null,"refreshIndex":0}');
 INSERT INTO "posts" ("id","workspace_id","social_account_id","created_by","text","status","scheduled_at","published_at","external_id","error_code","attempts","idempotency_key","created_at")
 VALUES ('${ID.post1}','${ID.ws1}','${ID.sa1}','user-1','Bài hẹn giờ','scheduled','${T2}',null,null,null,0,'k1','${T0}'),
        ('${ID.post2}','${ID.ws1}','${ID.sa1}','user-1','Bài đã nộp','submitted','${T1}',null,'ext-p2',null,1,'k2','${T0}'),

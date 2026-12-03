@@ -37,6 +37,7 @@ export async function syncAccountAction(
     });
     revalidatePath(`/app/${workspaceId}/inbox`);
     const parts = [`Đã nhập ${r.inserted} tin mới`];
+    if (r.more) parts.push("còn dữ liệu đang đồng bộ; hãy đồng bộ lại sau");
     if (r.skipped.length > 0)
       parts.push(`chưa hỗ trợ: ${r.skipped.join(", ")}`);
     if (r.failed.length > 0)
