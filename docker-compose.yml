@@ -36,6 +36,7 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?đặt BETTER_AUTH_URL (URL công khai của app)}
       APP_SECRET_KEY: ${APP_SECRET_KEY:?đặt APP_SECRET_KEY (32 byte base64)}
       NODE_ENV: production
+      RUN_WORKERS: ${RUN_WORKERS:-true}
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       SOCIALAPI_BASE_URL: ${SOCIALAPI_BASE_URL:-}
       BLOB_DIR: /data/blobs

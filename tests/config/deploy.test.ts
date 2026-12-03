@@ -94,6 +94,12 @@ describe("không mặc định, không bí mật cứng, bắt buộc TLS ra ngo
     );
   });
 
+  it("Compose truyền RUN_WORKERS để có thể dừng worker theo runbook", () => {
+    expect(read("docker-compose.yml")).toMatch(
+      /RUN_WORKERS:\s*\$\{RUN_WORKERS:-true\}/,
+    );
+  });
+
   it("compose chuyển cấu hình AI và gửi tin vào container, mặc định TẮT (không có thì giá trị trong file env không tới được app) [F-005/AC-05]", () => {
     const compose = read("docker-compose.yml");
     expect(compose).toMatch(/AI_BASE_URL:\s*\$\{AI_BASE_URL:-\}/);
