@@ -65,26 +65,30 @@ test("xếp lịch đăng ngay và hẹn giờ tương lai; giờ quá khứ b�
   await expect(form.getByLabel("Nội dung")).toHaveValue("");
 
   // hẹn giờ tương lai (giờ địa phương của trình duyệt → lưu UTC)
-  const future = new Date(Date.now() + 3 * 24 * 3600 * 1000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const local = `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}T${pad(future.getHours())}:${pad(future.getMinutes())}`;
+  const localTime = (offset: number) =>
+    page.evaluate((ms) => {
+      const date = new Date(Date.now() + ms);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const local = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      return { local, timestamp: new Date(local).getTime() };
+    }, offset);
+  const future = await localTime(3 * 24 * 3600 * 1000);
   await form.getByLabel("Nội dung").fill("Bài hẹn giờ ba ngày sau");
-  await form.getByLabel(/Hẹn giờ/).fill(local);
+  await form.getByLabel(/Hẹn giờ/).fill(future.local);
   await form.getByRole("button", { name: "Đăng / hẹn giờ" }).click();
   const item = list
     .getByRole("listitem")
     .filter({ hasText: "Bài hẹn giờ ba ngày sau" });
   await expect(item).toBeVisible();
   const iso = await item.locator("time").getAttribute("datetime");
-  expect(
-    Math.abs(new Date(iso!).getTime() - new Date(local).getTime()),
-  ).toBeLessThan(60_000);
+  expect(Math.abs(new Date(iso!).getTime() - future.timestamp)).toBeLessThan(
+    60_000,
+  );
 
   // giờ quá khứ
-  const past = new Date(Date.now() - 3600 * 1000);
-  const pastLocal = `${past.getFullYear()}-${pad(past.getMonth() + 1)}-${pad(past.getDate())}T${pad(past.getHours())}:${pad(past.getMinutes())}`;
+  const past = await localTime(-3600 * 1000);
   await form.getByLabel("Nội dung").fill("Bài giờ quá khứ");
-  await form.getByLabel(/Hẹn giờ/).fill(pastLocal);
+  await form.getByLabel(/Hẹn giờ/).fill(past.local);
   await form.getByRole("button", { name: "Đăng / hẹn giờ" }).click();
   await expect(form.locator("p[role=alert]")).toContainText(
     "Giờ hẹn phải ở tương lai",
