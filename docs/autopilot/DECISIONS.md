@@ -414,3 +414,10 @@
 - Chọn: Chia gate và coverage thành 8 runner mỗi nhóm, gộp và kiểm đủ tệp cùng coverage thực tế
 - Lý do (tiêu chí chất lượng cuối): Các runner GitHub chạy độc lập; phân phối cả hai đường dài, quality chỉ xanh sau mọi phần và ngưỡng coverage gộp đạt.
 - Đường lùi: Revert PR để khôi phục hai job đơn lẻ; ruleset và ngưỡng coverage giữ nguyên.
+
+### D-064 · 2026-12-03T12:55:24+00:00 · Đồng bộ bình luận phân trang hai cấp, kể cả bình luận mới trên bài cũ, tiến triển thế nào?
+
+- Phương án: (1) Mỗi lượt chỉ quét trang đầu, không lưu vị trí · (2) Quét luân phiên có giới hạn, lưu trang bài và con trỏ bình luận bền vững với cập nhật nguyên tử
+- Chọn: Quét luân phiên có giới hạn, lưu trang bài và con trỏ bình luận bền vững với cập nhật nguyên tử
+- Lý do (tiêu chí chất lượng cuối): Tránh bỏ đói bài cũ, giới hạn công việc và cho phép thử lại an toàn; đọc mạng ngoài giao dịch, ghi mục và checkpoint cùng giao dịch với kiểm phiên bản.
+- Đường lùi: Tắt khả năng comments của provider, giữ dữ liệu đã nhập và migration có đường lùi.
