@@ -64,9 +64,9 @@ describe("phiên bản công cụ ghim và build không giấu lỗi", () => {
   it("FE-BUILD-003, PRF-WEB-002: build không bỏ qua lỗi (ignoreBuildErrors/ignoreDuringBuilds); CI chạy typecheck, lint và build", () => {
     const next = read("next.config.mjs");
     expect(next).not.toMatch(/ignoreBuildErrors|ignoreDuringBuilds/);
-    expect(xt).toMatch(/^typecheck: "npm run type-check"/m);
+    expect(xt).toMatch(/^typecheck: "bash scripts\/next-gate.sh typecheck"/m);
     expect(xt).toMatch(/^lint: "npm run lint"/m);
-    expect(xt).toMatch(/^build: "npm run build"/m);
+    expect(xt).toMatch(/^build: "bash scripts\/next-gate.sh build"/m);
     expect(ci).toMatch(/gate-par — typecheck ∥ lint ∥ build → test/);
     // skipLibCheck chỉ bỏ qua kiểm .d.ts của gói bên thứ ba (lỗi trong node_modules, không phải của dự án — D-022);
     // mã dự án luôn được kiểm ở chế độ strict.
