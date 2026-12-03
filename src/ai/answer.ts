@@ -126,7 +126,10 @@ export function createAnswerService({
         return { answered: false, reason: "no_evidence", disclosureId: null };
 
       // Ranh giới ngẫu nhiên mỗi lượt: nội dung nguồn không thể giả mạo dấu kết thúc vì không biết nonce.
-      const nonce = randomBytes(8).toString("hex");
+      // Chỉ dùng chữ cái để bộ che PII không nhận nhầm nonce là số điện thoại hoặc CCCD.
+      const nonce = randomBytes(8)
+        .toString("hex")
+        .replace(/[0-9]/g, (digit) => String.fromCharCode(103 + Number(digit)));
       const blocks = sources
         .map(
           (s, i) =>
