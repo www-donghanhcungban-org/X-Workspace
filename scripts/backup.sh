@@ -26,13 +26,23 @@ alert() {
 }
 trap 'alert "lệnh lỗi ở dòng $LINENO"' ERR
 
+# Không để cấu hình sai xoá toàn bộ bản sao lưu hoặc âm thầm bỏ sót kho blob.
+if ! [[ "$BACKUP_KEEP" =~ ^[1-9][0-9]{0,5}$ ]]; then
+  alert "BACKUP_KEEP phải là số nguyên từ 1 đến 999999"
+  exit 1
+fi
+if [ -n "${BLOB_DIR:-}" ] && { [ ! -d "$BLOB_DIR" ] || [ ! -r "$BLOB_DIR" ] || [ ! -x "$BLOB_DIR" ]; }; then
+  alert "BLOB_DIR không phải thư mục có thể đọc"
+  exit 1
+fi
+
 dump="$BACKUP_DIR/db-$stamp.dump"
 pg_dump --format=custom --file="$dump" "$DATABASE_URL"
 # Dump rỗng hoặc hỏng thì đỏ ngay, không đợi tới lúc cần khôi phục.
 pg_restore --list "$dump" >/dev/null
 
 files=("$dump")
-if [ -n "${BLOB_DIR:-}" ] && [ -d "$BLOB_DIR" ]; then
+if [ -n "${BLOB_DIR:-}" ]; then
   blobs="$BACKUP_DIR/blobs-$stamp.tgz"
   tar czf "$blobs" -C "$(dirname "$BLOB_DIR")" "$(basename "$BLOB_DIR")"
   files+=("$blobs")
