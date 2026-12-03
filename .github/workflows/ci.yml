@@ -2,14 +2,9 @@
 # nguyên, bản mới ở `ci.yml.xtemplates-new` để gộp tay). KHÔNG phụ thuộc stack: mọi lệnh lấy từ
 # `xt.yaml` qua `.xtemplates/scripts/dev-task.sh <task>` (WF-CI-002). CI ghim Python cho công cụ quy trình `.xtemplates/`.
 # Toolchain và phụ thuộc của ứng dụng do dự án khai ở khoá `setup:` của xt.yaml.
-# Tối thiểu số job, song song tối đa trong số đó (ADR-0039, D-128, WF-CI-025): `gate` (một lần cài phụ thuộc,
-# `dev-task.sh gate-par` = typecheck ∥ lint ∥ build → test, rồi kiểm quy trình) · `coverage` (sàn M/L `coverage` —
-# `npm run test:coverage`, chạy LẠI toàn bộ suite có instrumentation v8, đo 2026-12-02 cộng dồn với `gate-par` từng
-# sát/vượt trần 30 phút của job `gate` — tách job riêng, trần giờ riêng, đỡ chặn `typecheck/lint/build` của `gate`) ·
-# `e2e` (job dài) — ba job không `needs`, bắt đầu cùng lúc · `quality` (TỔNG HỢP với `if: always()`, WF-CI-001, kèm bước
-# protection-guard). Các repo cùng tài khoản dùng chung trần job đồng thời: job ngắn tách riêng làm job dài xếp hàng chờ
-# runner — không tách lại build/typecheck/lint/test thành job riêng (chỉ `coverage` tách, vì đo thấy trùng lệnh `test`
-# của `gate-par` chạy suite 2 lần trong cùng 1 job).
+# Chia `gate` và `coverage` thành 8 shard mỗi nhóm để chạy trên các runner độc lập; `gate` vẫn chạy đủ build/lint/kiểu
+# và một phần test trên mỗi runner, `coverage` gộp đủ 8 báo cáo trước khi áp ngưỡng. `quality` kiểm mọi nhóm.
+# Các repo chung tài khoản dùng chung giới hạn job đồng thời; theo dõi hàng đợi trước khi tăng số shard.
 # Ruleset mẫu (D-116, D-117, D-122) chỉ đòi 2 check: `quality`, `gitleaks` (secret-scan.yml), không đòi "up to date" — PR
 # merge song song, lỗi kết hợp hai PR bị CI trên `main` bắt (merge của steward: `push` khi có `XT_STEWARD_TOKEN`,
 # không thì steward gọi `workflow_dispatch` — xem pr-steward.yml). Thêm kiểm ngắn (vd `dep-audit` theo ngôn ngữ): thêm BƯỚC vào `gate`; thêm job dài và độc lập
@@ -40,12 +35,15 @@ jobs:
   # song song trong job (log từng nhóm in lại nguyên khối; nhóm nào đỏ thì bước đỏ). Nhóm ghi chung file (vd typecheck
   # sinh mã mà build đọc) → đổi bước thành `dev-task.sh gate` (tuần tự). `test` ở đây là `npm test` (KHÔNG coverage) —
   # sàn M/L `coverage` (`npm run test:coverage`, suite có instrumentation) chạy ở job `coverage` riêng (xem trên).
-  # `test_list`/`test_unit`/`test_combine` (chia shard) chỉ dùng thêm nếu sau khi tách job mà `coverage` một mình vẫn
-  # áp sát trần của nó.
+  # Mỗi shard dùng cùng gate-par; biến XT_CI_SHARD_INDEX giới hạn phần Vitest trên runner đó.
   gate:
     name: gate
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     # Postgres thật cho test tích hợp (race khoá workspace, pg-boss) — trước đây thiếu biến này nên chúng tự `describe.skip`
     # mà CI vẫn xanh (AUD-HAR-005, QA-INT-001). Test tự tạo/xoá DB riêng trên server này. Image ghim digest (BASE-DEP-008);
     # mật khẩu chỉ dùng cho container dùng một lần trong job, không phải bí mật.
@@ -62,6 +60,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://test:test-ci-only@localhost:5432/xw_test
+      XT_CI_SHARD_INDEX: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,12 +90,15 @@ jobs:
         run: git diff --exit-code -- package-lock.json
       # CMP-LIC-003: SBOM CycloneDX mỗi build, từ lockfile (không cần cây cài hợp lệ); lưu cùng artifact.
       - name: SBOM CycloneDX (sbom.cdx.json)
+        if: matrix.shard == 1
         run: npm sbom --sbom-format cyclonedx --package-lock-only --omit dev > sbom.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.shard == 1
         with:
           name: sbom
           path: sbom.cdx.json
           if-no-files-found: error
+          overwrite: true
           retention-days: 90
       - name: gate-par — typecheck ∥ lint ∥ build → test (kèm ngưỡng coverage của `test`) đúng lệnh trong xt.yaml
         id: gate-checks
@@ -114,6 +116,15 @@ jobs:
             echo 'flow_error=true' >> "$GITHUB_OUTPUT"
           fi
           exit "$gate_status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: gate-blob-${{ matrix.shard }}
+          path: .vitest/blob/blob-${{ matrix.shard }}-8.json
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 30
       # FE-PERF-004/XC-PERF-003: ngân sách bundle (perf-budget.json) đo trên bản build của gate-par; vượt = đỏ.
       - name: Ngân sách bundle — node scripts/check-bundle.mjs
         run: node scripts/check-bundle.mjs
@@ -158,14 +169,16 @@ jobs:
             "$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt_flow.py --github-summary >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # `coverage` (sàn M/L, xem ghi chú đầu file): tách khỏi `gate` vì `npm run test:coverage` chạy LẠI toàn bộ suite đã
-  # chạy ở `gate-par` (`npm test`, không coverage) — v8 instrumentation nặng hơn nhiều, cộng dồn trong job 30 phút của
-  # `gate` từng sát/vượt trần (đo 2026-12-02). Chạy CÙNG LÚC với `gate`/`e2e`, không `needs`; Postgres riêng như `gate`
-  # (test tích hợp tự tạo/xoá DB, không migrate trước).
-  coverage:
-    name: coverage
+  # Coverage chia 8 shard trên runner riêng. Mỗi phần chạy đầy đủ test được phân, ghi blob; chỉ sau khi đủ các phần
+  # thành công mới gộp và kiểm ngưỡng toàn bộ ở job `coverage`. Postgres riêng như `gate`.
+  coverage_shards:
+    name: coverage shard ${{ matrix.shard }}/8
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     services:
       postgres:
         image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
@@ -179,6 +192,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://test:test-ci-only@localhost:5432/xw_test
+      XT_CI_SHARD_INDEX: ${{ matrix.shard }}
+      XT_CI_COVERAGE_SHARD: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -199,14 +214,70 @@ jobs:
         run: bash .xtemplates/scripts/dev-task.sh setup
       - name: Sàn Gate M/L `coverage` — `xt.py floor --run` (chỉ khoá `coverage`, các khoá khác chạy ở job `gate`)
         run: '"$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt.py floor --run --skip e2e --skip format_check'
-      # QA-COV-001: báo cáo coverage (kèm nhánh) lưu artifact kể cả khi cổng đỏ để xem chỗ hụt — SAU khi chạy, không
-      # phải trước (bản gốc ở job `gate` đặt bước này trước `gate-par` nên luôn upload thư mục rỗng/cũ; sửa ở đây).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-shard-${{ matrix.shard }}
+          path: .vitest/blob/blob-${{ matrix.shard }}-8.json
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 30
+
+  # Chỉ gộp khi cả 8 shard thành công; kiểm đủ từng artifact trước khi áp ngưỡng toàn bộ.
+  coverage:
+    name: coverage
+    needs: [coverage_shards, gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: framework-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15.2"
+          update-environment: false
+      - name: Runtime công cụ quy trình
+        env:
+          FRAMEWORK_PYTHON: ${{ steps.framework-python.outputs.python-path }}
+        run: printf 'XT_FRAMEWORK_PYTHON=%s\n' "$FRAMEWORK_PYTHON" >> "$GITHUB_ENV"
+      - name: Toolchain của dự án
+        uses: ./.github/actions/xt-ci-tools
+      - name: setup — khoá `setup:` của xt.yaml
+        run: bash .xtemplates/scripts/dev-task.sh setup
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: coverage-shard-*
+          path: .vitest/blob
+          merge-multiple: true
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: gate-blob-*
+          path: gate-blobs
+          merge-multiple: true
+      - name: Kiểm đủ shard, tệp đã chạy và coverage toàn bộ
+        run: |
+          set -euo pipefail
+          for i in {1..8}; do
+            test -s ".vitest/blob/blob-$i-8.json"
+            test -s "gate-blobs/blob-$i-8.json"
+          done
+          test "$(find .vitest/blob -type f | wc -l)" -eq 8
+          test "$(find gate-blobs -type f | wc -l)" -eq 8
+          npx vitest list --filesOnly --json > expected-tests.json
+          npx vitest --merge-reports gate-blobs --reporter=json --outputFile=actual-gate.json
+          npx vitest --merge-reports .vitest/blob --coverage --reporter=json --outputFile=actual-coverage.json
+          node scripts/check-test-shards.mjs expected-tests.json actual-gate.json actual-coverage.json
+          node scripts/check-coverage-blobs.mjs .vitest/blob 8 coverage/coverage-summary.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
           name: coverage
           path: coverage/
           if-no-files-found: warn
+          overwrite: true
           retention-days: 30
 
   # E2E (QA-E2E-001, QA-E2E-029): chạy CÙNG LÚC với `gate`, không `needs` — lệnh `e2e` tự build và phục vụ (vd `webServer`

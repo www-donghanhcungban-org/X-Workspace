@@ -96,13 +96,16 @@ with tempfile.TemporaryDirectory() as folder:
     expect(tracked.filter((f) => f.startsWith("scripts/"))).toEqual([
       "scripts/backup.sh",
       "scripts/check-bundle.mjs",
+      "scripts/check-coverage-blobs.mjs",
       "scripts/check-migrations.mjs",
+      "scripts/check-test-shards.mjs",
       "scripts/db-roles.sql",
       "scripts/migrate.mjs",
       "scripts/reindex.ts",
       "scripts/restore-drill.sh",
       "scripts/seed.ts",
       "scripts/smoke.mjs",
+      "scripts/vitest-ci.sh",
     ]);
   });
 
