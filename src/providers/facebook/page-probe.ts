@@ -39,33 +39,42 @@ export async function probeFacebookPage(input: {
     }
     if (!response.ok) {
       let graphCode: unknown;
+      let isTransient = false;
       try {
         const payload: unknown = await response.json();
         if (payload && typeof payload === "object" && "error" in payload) {
           const error = payload.error;
-          if (error && typeof error === "object" && "code" in error)
-            graphCode = error.code;
+          if (error && typeof error === "object") {
+            if ("code" in error) graphCode = error.code;
+            if ("is_transient" in error)
+              isTransient = error.is_transient === true;
+          }
         }
-      } catch {
+      } catch (error) {
+        if (!(error instanceof SyntaxError))
+          throw new FacebookProbeError("unavailable");
         // Có thể không có JSON; không lưu hoặc tiết lộ nội dung lỗi.
       }
-      const throttled =
-        typeof graphCode === "number" &&
-        [2, 4, 17, 32, 341, 368, 613, 80001, 80006].includes(graphCode);
+      const temporary =
+        isTransient ||
+        (typeof graphCode === "number" &&
+          [1, 2, 4, 17, 32, 341, 368, 613, 80001, 80006].includes(graphCode));
       throw new FacebookProbeError(
         response.status >= 400 &&
           response.status < 500 &&
           response.status !== 408 &&
           response.status !== 429 &&
-          !throttled
+          !temporary
           ? "denied"
           : "unavailable",
       );
     }
     try {
       return await response.json();
-    } catch {
-      throw new FacebookProbeError("invalid_response");
+    } catch (error) {
+      throw new FacebookProbeError(
+        error instanceof SyntaxError ? "invalid_response" : "unavailable",
+      );
     }
   }
   const page = await get("me?fields=id");

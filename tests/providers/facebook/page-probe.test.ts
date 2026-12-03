@@ -60,8 +60,8 @@ describe("kiểm kết nối Facebook Page", () => {
     ).rejects.toBeInstanceOf(FacebookProbeError);
   });
 
-  it.each([2, 4, 17, 32, 341, 368, 613, 80001, 80006])(
-    "xem mã giới hạn Graph %i là lỗi tạm thời ngay cả khi HTTP 403",
+  it.each([1, 2, 4, 17, 32, 341, 368, 613, 80001, 80006])(
+    "xem mã Graph %i là lỗi tạm thời ngay cả khi HTTP 403",
     async (code) => {
       const request = vi
         .fn()
@@ -80,4 +80,38 @@ describe("kiểm kết nối Facebook Page", () => {
       ).rejects.toMatchObject({ code: "unavailable" });
     },
   );
+
+  it("ưu tiên cờ is_transient của Graph", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { error: { code: 999, is_transient: true } },
+          { status: 400 },
+        ),
+      );
+    await expect(
+      probeFacebookPage({
+        pageId: "123",
+        accessToken: "secret",
+        fetch: request,
+      }),
+    ).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it.each([200, 403])("lỗi đọc body HTTP %i là lỗi kết nối", async (status) => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.error(new DOMException("disconnected", "AbortError"));
+      },
+    });
+    const request = vi.fn().mockResolvedValue(new Response(body, { status }));
+    await expect(
+      probeFacebookPage({
+        pageId: "123",
+        accessToken: "secret",
+        fetch: request,
+      }),
+    ).rejects.toMatchObject({ code: "unavailable" });
+  });
 });
