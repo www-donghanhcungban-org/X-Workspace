@@ -38,11 +38,26 @@ export async function probeFacebookPage(input: {
       throw new FacebookProbeError("unavailable");
     }
     if (!response.ok) {
+      let graphCode: unknown;
+      try {
+        const payload: unknown = await response.json();
+        if (payload && typeof payload === "object" && "error" in payload) {
+          const error = payload.error;
+          if (error && typeof error === "object" && "code" in error)
+            graphCode = error.code;
+        }
+      } catch {
+        // Có thể không có JSON; không lưu hoặc tiết lộ nội dung lỗi.
+      }
+      const throttled =
+        typeof graphCode === "number" &&
+        [2, 4, 17, 32, 341, 368, 613, 80001, 80006].includes(graphCode);
       throw new FacebookProbeError(
         response.status >= 400 &&
           response.status < 500 &&
           response.status !== 408 &&
-          response.status !== 429
+          response.status !== 429 &&
+          !throttled
           ? "denied"
           : "unavailable",
       );

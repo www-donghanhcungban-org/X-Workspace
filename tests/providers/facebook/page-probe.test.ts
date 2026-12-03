@@ -59,4 +59,25 @@ describe("kiểm kết nối Facebook Page", () => {
       probeFacebookPage({ pageId: "../me", accessToken: "secret", fetch: bad }),
     ).rejects.toBeInstanceOf(FacebookProbeError);
   });
+
+  it.each([2, 4, 17, 32, 341, 368, 613, 80001, 80006])(
+    "xem mã giới hạn Graph %i là lỗi tạm thời ngay cả khi HTTP 403",
+    async (code) => {
+      const request = vi
+        .fn()
+        .mockResolvedValue(
+          Response.json(
+            { error: { code, message: "secret" } },
+            { status: 403 },
+          ),
+        );
+      await expect(
+        probeFacebookPage({
+          pageId: "123",
+          accessToken: "secret",
+          fetch: request,
+        }),
+      ).rejects.toMatchObject({ code: "unavailable" });
+    },
+  );
 });
