@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.0.7](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.6...v1.0.7) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ai:** giữ dấu phân cách nguồn khi che PII ([#65](https://github.com/www-donghanhcungban-org/X-Workspace/issues/65)) ([d36ed49](https://github.com/www-donghanhcungban-org/X-Workspace/commit/d36ed49d983dea65697b95ef03720fec3d125fb8))
+
 ## [1.0.6](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.5...v1.0.6) (2026-12-03)
 
 
