@@ -1,6 +1,6 @@
 ---
 version: 2
-updated: 2026-11-24
+updated: 2026-12-03
 owner: chủ dự án
 ---
 
@@ -153,15 +153,16 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 
 ## 6. Hành động còn mở
 
-| Mối đe doạ | Việc                                                                                                                                                          | Task/PR                 | Hạn                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------ |
-| TM-14      | bộ đếm giới hạn tần suất đang ở bộ nhớ tiến trình (DEBT trong `auth.ts`), chuyển sang CSDL khi chạy nhiều bản sao                                             | BE-REL-006 (loop defer) | trước khi nhân bản |
-| TM-15      | chưa có nhật ký kiểm toán chung cho mọi hành động (xoá kết nối, đổi vai trò)                                                                                  | chưa có                 | đợt 2              |
-| TM-17      | gitleaks toàn lịch sử chỉ chạy ở CI (`secret-scan.yml`), chưa chạy được trong phiên cục bộ                                                                    | CI                      | mỗi PR             |
-| TM-18      | `data.account_id` của SocialAPI được giả định trùng `social_accounts.external_id`; chưa thử với dịch vụ thật (tài liệu chỉ nói "ID của tài khoản đã kết nối") | chưa có                 | trước phát hành    |
-| TM-18      | màn hình Kết nối chưa có ô nhập secret webhook (hiện chỉ đặt qua dịch vụ); chưa nhận 2 secret khi xoay                                                        | T-034, BE-INT-002       | đợt 2              |
-| TM-25      | cảnh báo khi hàng chết có việc và quy trình đưa lại hàng đợi (redrive)                                                                                        | BE-JOB-004 (loop defer) | đợt 2              |
-| A09        | hệ thống cảnh báo tự động (log/metric) chưa có                                                                                                                | chưa có                 | đợt 2              |
+| Mối đe doạ | Việc                                                                                                                                                                                                                                                                                                                                       | Task/PR                 | Hạn                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ---------------------- |
+| TM-14      | bộ đếm giới hạn tần suất đang ở bộ nhớ tiến trình (DEBT trong `auth.ts`), chuyển sang CSDL khi chạy nhiều bản sao                                                                                                                                                                                                                          | BE-REL-006 (loop defer) | trước khi nhân bản     |
+| TM-15      | chưa có nhật ký kiểm toán chung cho mọi hành động (xoá kết nối, đổi vai trò)                                                                                                                                                                                                                                                               | chưa có                 | đợt 2                  |
+| TM-17      | gitleaks toàn lịch sử chỉ chạy ở CI (`secret-scan.yml`), chưa chạy được trong phiên cục bộ                                                                                                                                                                                                                                                 | CI                      | mỗi PR                 |
+| TM-18      | `data.account_id` của SocialAPI được giả định trùng `social_accounts.external_id`; chưa thử với dịch vụ thật (tài liệu chỉ nói "ID của tài khoản đã kết nối")                                                                                                                                                                              | chưa có                 | trước phát hành        |
+| TM-18      | màn hình Kết nối chưa có ô nhập secret webhook (hiện chỉ đặt qua dịch vụ); chưa nhận 2 secret khi xoay                                                                                                                                                                                                                                     | T-034, BE-INT-002       | đợt 2                  |
+| TM-25      | cảnh báo khi hàng chết có việc và quy trình đưa lại hàng đợi (redrive)                                                                                                                                                                                                                                                                     | BE-JOB-004 (loop defer) | đợt 2                  |
+| A09        | hệ thống cảnh báo tự động (log/metric) chưa có                                                                                                                                                                                                                                                                                             | chưa có                 | đợt 2                  |
+| ADR-0009   | bật/tắt module (đề xuất, chưa có mã): khi làm MOD-00 thêm vào §4 các mối đe doạ — leo quyền bật module nhạy cảm (E: `modules.manageSensitive` chỉ owner, kiểm ở server), module tắt vẫn lộ dữ liệu qua route/job/tìm kiếm/AI (I: `requireFeature` + lọc trước khi trả), đổi cờ không dấu vết (R: `audit_events`) — kèm test làm bằng chứng | MOD-00                  | trước khi merge MOD-00 |
 
 ## Lịch sử
 
@@ -170,3 +171,4 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 | 1         | 2026-11-22 | bản đầu tiên                                                                                                     | MUST BASE-SEC-011, sau đợt 1 xong           |
 | 2         | 2026-11-23 | DFD Mermaid có ranh giới tin cậy, cột Quyết định, thêm kho bằng chứng/cổng AI/sổ gửi tin/GitHub, bảng OWASP 2025 | T-562 (SEC-TM-001/003/005/006, STD-SEC-003) |
 | 3         | 2026-11-24 | thêm TM-26 (cache dùng chung làm lộ dữ liệu người dùng)                                                          | T-526, ADR-0008 (SEC-TM-001)                |
+| 4         | 2026-12-03 | rà theo ADR-0009 (đề xuất): chưa có mã nên chưa thêm dòng §4; ghi việc mở ở §6                                   | ADR-0009, D-062 (SEC-TM-001)                |
