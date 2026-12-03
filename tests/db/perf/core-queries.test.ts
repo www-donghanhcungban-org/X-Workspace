@@ -19,7 +19,8 @@ import { createTestDb } from "../helpers";
  * hoạt động nhiều tháng, không phải trần cứng.
  */
 
-const EXPLAIN_DIR = "docs/db/explain";
+// Chỉ ghi lại bằng chứng khi chủ động yêu cầu; chạy test thường không làm bẩn cây Git.
+const EXPLAIN_DIR = process.env.EXPLAIN_OUTPUT_DIR;
 const EPOCH = "1970-01-01T00:00:00.000Z";
 
 let ctx: Awaited<ReturnType<typeof createTestDb>>;
@@ -39,7 +40,7 @@ async function explain(query: {
 
 beforeAll(async () => {
   ctx = await createTestDb();
-  mkdirSync(EXPLAIN_DIR, { recursive: true });
+  if (EXPLAIN_DIR) mkdirSync(EXPLAIN_DIR, { recursive: true });
 
   const [ws] = await ctx.db
     .insert(workspaces)
@@ -113,7 +114,8 @@ describe("EXPLAIN truy vấn lõi (DB-PERF-001)", () => {
       .orderBy(desc(lastAt), desc(conversations.id))
       .limit(31);
     const plan = await explain(q);
-    writeFileSync(`${EXPLAIN_DIR}/conversations-list.txt`, plan);
+    if (EXPLAIN_DIR)
+      writeFileSync(`${EXPLAIN_DIR}/conversations-list.txt`, plan);
     expect(plan).not.toMatch(/Seq Scan on conversations/);
   });
 
@@ -125,7 +127,7 @@ describe("EXPLAIN truy vấn lõi (DB-PERF-001)", () => {
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(101);
     const plan = await explain(q);
-    writeFileSync(`${EXPLAIN_DIR}/messages-thread.txt`, plan);
+    if (EXPLAIN_DIR) writeFileSync(`${EXPLAIN_DIR}/messages-thread.txt`, plan);
     expect(plan).not.toMatch(/Seq Scan on messages/);
   });
 });
