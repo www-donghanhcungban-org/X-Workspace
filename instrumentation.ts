@@ -16,8 +16,9 @@ export async function register() {
     const { startWorkers } = await import("./src/jobs/start");
     stop = await startWorkers(cfg);
   } catch (error) {
-    // Worker không lên được không được làm sập web, nhưng phải nhìn thấy rõ trong log.
+    // Không báo ứng dụng sẵn sàng khi worker bắt buộc không khởi động được.
     defaultLogger().error("không khởi động được worker nền", { error });
+    throw new Error("Không khởi động được worker nền");
   }
   // Tắt êm (ARC-RES-009): readiness lỗi → dừng worker êm → đóng pool; máy chủ Next tự đợi request đang chạy rồi thoát,
   // nên ở đây không gọi process.exit (xem src/server/shutdown.ts).
