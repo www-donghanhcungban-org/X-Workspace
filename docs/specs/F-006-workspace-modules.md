@@ -173,3 +173,9 @@ Kiểm: `npx vitest run tests/modules/require-feature.test.ts`.
 Khi `core.evidence` không khả dụng, dịch vụ từ chối đọc hoặc nhập bằng chứng, gồm cả nhập hệ thống; thao tác của người dùng vẫn kiểm quyền trước. Dữ liệu đã lưu không bị xóa. Tác vụ dọn và xóa theo quyền dữ liệu không bị chặn; xuất dữ liệu dùng đường đọc riêng kiểm quyền `data.export` và giới hạn workspace (D-069). Cờ hệ thống hiện được truyền qua cấu hình dịch vụ, chưa được nối từ cấu hình ứng dụng. Lát này chưa bảo vệ truy vấn metadata trực tiếp, tìm kiếm, AI và toàn bộ job; chưa cho tắt module.
 
 Kiểm: `npx vitest run tests/evidence/service.test.ts`.
+
+## Lọc kết quả tìm kiếm — lát chuẩn bị
+
+Khi `core.evidence` không khả dụng, tìm kiếm sau kiểm quyền không trả metadata hay đoạn trích bằng chứng; `reindexMissing` bỏ qua nếu tìm kiếm hoặc bằng chứng không khả dụng. Đọc lại trạng thái trước khi trả kết quả. Cờ hệ thống được truyền qua cấu hình dịch vụ, chưa nối container; `reindex-core` xuyên workspace, các đường AI và cạnh tranh với thao tác tắt vẫn cần được xử lý trước khi cho phép tắt.
+
+Kiểm: `npx vitest run tests/search/service.test.ts`.

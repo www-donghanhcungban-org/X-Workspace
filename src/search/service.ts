@@ -11,6 +11,10 @@ import {
   type EvidenceSource,
 } from "../db/schema";
 import type { Db } from "../db/types";
+import {
+  FeatureDisabledError,
+  requireFeature,
+} from "../modules/require-feature";
 import { ValidationError } from "../providers/types";
 import { fold, queryTokens } from "./fold";
 import type { EvidenceContentReader } from "./types";
@@ -51,10 +55,30 @@ export function snippetOf(original: string, tokens: string[]): string {
 export function createSearchService({
   db,
   evidence,
+  moduleAvailabilityConfig,
 }: {
   db: Db;
   evidence: EvidenceContentReader;
+  moduleAvailabilityConfig?: string;
 }) {
+  const checkModule = (workspaceId: string, id: string) =>
+    requireFeature(db, {
+      workspaceId,
+      id,
+      availabilityConfig: moduleAvailabilityConfig,
+    });
+  async function moduleEnabled(
+    workspaceId: string,
+    id: string,
+  ): Promise<boolean> {
+    try {
+      await checkModule(workspaceId, id);
+      return true;
+    } catch (error) {
+      if (error instanceof FeatureDisabledError) return false;
+      throw error;
+    }
+  }
   return {
     /**
      * Tìm toàn văn có dấu hoặc không dấu, khớp tiền tố (gõ dở vẫn tìm thấy), mọi từ phải có mặt. Chỉ trả bằng chứng của
@@ -80,6 +104,8 @@ export function createSearchService({
         input.workspaceId,
         "evidence.read",
       );
+      await checkModule(input.workspaceId, "core.search");
+      if (!(await moduleEnabled(input.workspaceId, "core.evidence"))) return [];
       if (input.projectId !== undefined) {
         if (!UUID.test(input.projectId)) throw new NotFoundError();
         const [p] = await db
@@ -189,6 +215,7 @@ export function createSearchService({
         }
         hits.push({ ...r, score: Number(r.score), snippet });
       }
+      if (!(await moduleEnabled(input.workspaceId, "core.evidence"))) return [];
       return hits;
     },
 
@@ -205,6 +232,11 @@ export function createSearchService({
       limit?: number;
       readRaw: (itemId: string) => Promise<Uint8Array | null>;
     }): Promise<{ indexed: number; more: boolean }> {
+      if (
+        !(await moduleEnabled(workspaceId, "core.search")) ||
+        !(await moduleEnabled(workspaceId, "core.evidence"))
+      )
+        return { indexed: 0, more: false };
       const rows = await db
         .select({ id: evidenceItems.id })
         .from(evidenceItems)

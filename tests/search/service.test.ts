@@ -11,6 +11,7 @@ import {
   searchDocuments,
   socialAccounts,
   workspaces,
+  workspaceFeatures,
 } from "@/src/db/schema";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
@@ -304,5 +305,56 @@ describe("chỉ mục", () => {
       indexed: 0,
       more: false,
     });
+  });
+});
+
+describe("lọc module trong tìm kiếm", () => {
+  it("không trả metadata hoặc đoạn trích của bằng chứng khi module tắt", async () => {
+    await doc("private-doc", "nội dung riêng tư");
+    expect(await ids("rieng tu")).toEqual(["private-doc"]);
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: ws,
+      featureKey: "core.evidence",
+      enabled: false,
+      updatedBy: "admin",
+    });
+    expect(await find("rieng tu")).toEqual([]);
+    await expect(find("rieng tu", { actorId: "other" })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect(
+      await search.reindexMissing({
+        workspaceId: ws,
+        readRaw: async () => {
+          throw new Error("không được đọc");
+        },
+      }),
+    ).toEqual({ indexed: 0, more: false });
+  });
+  it("job không lập chỉ mục khi module tìm kiếm tắt", async () => {
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: ws,
+      featureKey: "core.search",
+      enabled: false,
+      updatedBy: "admin",
+    });
+    expect(
+      await search.reindexMissing({
+        workspaceId: ws,
+        readRaw: async () => {
+          throw new Error("không được đọc");
+        },
+      }),
+    ).toEqual({ indexed: 0, more: false });
+  });
+  it("cờ workspace khác không chặn tìm kiếm hiện tại", async () => {
+    await doc("own", "riêng tư");
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: wsB,
+      featureKey: "core.evidence",
+      enabled: false,
+      updatedBy: "other",
+    });
+    expect(await ids("rieng tu")).toEqual(["own"]);
   });
 });
