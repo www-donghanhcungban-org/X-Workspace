@@ -12,6 +12,7 @@ import {
   evidenceItems,
   members,
   workspaces,
+  workspaceFeatures,
 } from "@/src/db/schema";
 import {
   createFsBlobStore,
@@ -23,6 +24,7 @@ import {
   IntegrityError,
   MAX_EVIDENCE_BYTES,
 } from "@/src/evidence/service";
+import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { ValidationError } from "@/src/providers/types";
 
 import { createTestDb } from "../db/helpers";
@@ -312,5 +314,72 @@ describe("BlobStore thư mục", () => {
       itemId: r.itemId,
     });
     expect(new TextDecoder().decode(got.content)).toBe("Còn hàng không?");
+  });
+});
+
+describe("hàng rào module bằng chứng", () => {
+  it("chặn đọc và nhập khi cờ workspace tắt nhưng không xóa dữ liệu", async () => {
+    const item = await svc().ingestAsSystem(base());
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: wsA,
+      featureKey: "core.evidence",
+      enabled: false,
+      updatedBy: "admin",
+    });
+    await expect(
+      svc().get({ actorId: "member", workspaceId: wsA, itemId: item.itemId }),
+    ).rejects.toBeInstanceOf(FeatureDisabledError);
+    await expect(
+      svc().getContent({
+        actorId: "member",
+        workspaceId: wsA,
+        itemId: item.itemId,
+      }),
+    ).rejects.toBeInstanceOf(FeatureDisabledError);
+    await expect(
+      svc().ingest({ actorId: "admin", ...base({ externalId: "new" }) }),
+    ).rejects.toBeInstanceOf(FeatureDisabledError);
+    await expect(
+      svc().ingestAsSystem(base({ externalId: "system" })),
+    ).rejects.toBeInstanceOf(FeatureDisabledError);
+    await expect(
+      svc().backfillMessages({ workspaceId: wsA }),
+    ).rejects.toBeInstanceOf(FeatureDisabledError);
+    expect(await t.db.select().from(evidenceItems)).toHaveLength(1);
+    expect(store.size).toBe(1);
+    const exported = await svc().getContentForExport({
+      actorId: "admin",
+      workspaceId: wsA,
+      itemId: item.itemId,
+    });
+    expect(new TextDecoder().decode(exported.content)).toBe("Còn hàng không?");
+    await expect(
+      svc().getContentForExport({
+        actorId: "member",
+        workspaceId: wsA,
+        itemId: item.itemId,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      svc().getContentForExport({
+        actorId: "other",
+        workspaceId: wsB,
+        itemId: item.itemId,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      svc().get({ actorId: "other", workspaceId: wsA, itemId: item.itemId }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+  it("cờ hệ thống chặn nhập dù workspace theo mặc định bật", async () => {
+    const blocked = createEvidenceService({
+      db: t.db,
+      store,
+      moduleAvailabilityConfig: "core.inbox",
+    });
+    await expect(blocked.ingestAsSystem(base())).rejects.toBeInstanceOf(
+      FeatureDisabledError,
+    );
+    expect(await t.db.select().from(evidenceItems)).toEqual([]);
   });
 });

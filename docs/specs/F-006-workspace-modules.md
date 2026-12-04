@@ -167,3 +167,9 @@ AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.t
 Dịch vụ `requireFeature` kiểm workspace tồn tại, đọc cờ hiện tại và kết hợp cờ hệ thống, trạng thái triển khai cùng phụ thuộc. Workspace khác không ảnh hưởng; mã hoặc dữ liệu cờ không biết bị từ chối. Dịch vụ không thay thế kiểm quyền hay xác minh workspace và chưa được nối vào route, action hoặc job. Mỗi tác vụ phải kiểm lại trước tác động ra ngoài; không xem kiểm tra đơn lẻ là thu hồi được hành động đã gửi.
 
 Kiểm: `npx vitest run tests/modules/require-feature.test.ts`.
+
+## Hàng rào dịch vụ bằng chứng — lát chuẩn bị
+
+Khi `core.evidence` không khả dụng, dịch vụ từ chối đọc hoặc nhập bằng chứng, gồm cả nhập hệ thống; thao tác của người dùng vẫn kiểm quyền trước. Dữ liệu đã lưu không bị xóa. Tác vụ dọn và xóa theo quyền dữ liệu không bị chặn; xuất dữ liệu dùng đường đọc riêng kiểm quyền `data.export` và giới hạn workspace (D-069). Cờ hệ thống hiện được truyền qua cấu hình dịch vụ, chưa được nối từ cấu hình ứng dụng. Lát này chưa bảo vệ truy vấn metadata trực tiếp, tìm kiếm, AI và toàn bộ job; chưa cho tắt module.
+
+Kiểm: `npx vitest run tests/evidence/service.test.ts`.
