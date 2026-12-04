@@ -1,4 +1,5 @@
 import type { Logger } from "../log/logger";
+import { InboxSyncDisabledError } from "../inbox/sync-disabled";
 import {
   deadLetterRecord,
   DLQ_RETENTION_SECONDS,
@@ -192,9 +193,16 @@ export function createJobRunner({
       );
       await queue.work(
         QUEUES.syncAccount,
-        guarded(QUEUES.syncAccount, (data) =>
-          inbox.syncAsSystem(parseSyncAccountPayload(data)),
-        ),
+        guarded(QUEUES.syncAccount, async (data) => {
+          const input = parseSyncAccountPayload(data);
+          try {
+            return await inbox.syncAsSystem(input);
+          } catch (error) {
+            if (error instanceof InboxSyncDisabledError)
+              return { skipped: true };
+            throw error;
+          }
+        }),
       );
 
       await queue.work(

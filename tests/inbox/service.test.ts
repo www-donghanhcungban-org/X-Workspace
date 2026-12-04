@@ -8,9 +8,11 @@ import {
   members,
   providerConnections,
   socialAccounts,
+  workspaceFeatures,
   workspaces,
 } from "@/src/db/schema";
 import { createInboxService } from "@/src/inbox/service";
+import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { SocialApiError } from "@/src/providers/socialapi";
 import {
   UnsupportedError,
@@ -109,6 +111,36 @@ const sync = (over = {}) =>
     accountId: account,
     ...over,
   });
+
+it("dừng đồng bộ người dùng và job khi inbox tắt, trước khi gọi provider", async () => {
+  await t.db.insert(workspaceFeatures).values({
+    workspaceId: ws,
+    featureKey: "core.inbox",
+    enabled: false,
+    updatedBy: "member",
+  });
+  await expect(sync()).rejects.toBeInstanceOf(FeatureDisabledError);
+  await expect(
+    svc().syncAsSystem({ workspaceId: ws, accountId: account }),
+  ).rejects.toBeInstanceOf(FeatureDisabledError);
+  expect(credsSeen).toEqual([]);
+  expect(listFn).not.toHaveBeenCalled();
+  expect(await t.db.select().from(inboxItems)).toEqual([]);
+});
+
+it("khóa hệ thống chặn đồng bộ dù cờ workspace chưa được ghi", async () => {
+  const resolveProvider = vi.fn(() => provider());
+  const service = createInboxService({
+    db: t.db,
+    box,
+    resolveProvider,
+    moduleAvailabilityConfig: "core.posts",
+  });
+  await expect(
+    service.sync({ actorId: "member", workspaceId: ws, accountId: account }),
+  ).rejects.toBeInstanceOf(FeatureDisabledError);
+  expect(resolveProvider).not.toHaveBeenCalled();
+});
 
 describe("sync", () => {
   it("nhập tin mới vào DB bằng khoá đã giải mã, hỏi mọi loại provider hỗ trợ [F-003/AC-01]", async () => {
