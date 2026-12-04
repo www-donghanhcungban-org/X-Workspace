@@ -1,6 +1,6 @@
 # docs/specs — spec từng tính năng (hợp đồng)
 
-Mỗi tính năng `F-NNN` trong bảng MoSCoW của `PROJECT.md` có một file `docs/specs/F-NNN-<slug>.md` theo mẫu khung `.xtemplates/framework/templates/SPEC.md` (WF-SDD-001, PM-SPEC-001). Chưa `status: approved` thì chưa được code.
+Mỗi tính năng `F-NNN` trong bảng MoSCoW hoặc bảng sau MVP của `PROJECT.md` có một file `docs/specs/F-NNN-<slug>.md` theo mẫu khung `.xtemplates/framework/templates/SPEC.md` (WF-SDD-001, PM-SPEC-001). Chưa `status: approved` thì chưa được code.
 
 ## Bắt buộc trong mỗi spec
 

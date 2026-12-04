@@ -11,3 +11,4 @@ Phạm vi MVP (bảng MoSCoW trong `PROJECT.md` §2) đóng băng ở cổng G1.
 | Ngày       | Người quyết                        | Thay đổi                                                                                  | Bù bằng                           |
 | ---------- | ---------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------- |
 | 2026-11-23 | chủ dự án (qua phiên chính, D-016) | Trang dự án xw-4e và cổng hành động gửi tin thuộc hướng "trợ lý công việc" (`docs/work/`) | không đẩy mục Must nào ra (Could) |
+| 2026-12-04 | phiên chính (D-062) | Thêm F-006 sau MVP: nền module theo workspace, triển khai theo lát | không đẩy mục Must MVP; hoãn module nghiệp vụ sau nền |
