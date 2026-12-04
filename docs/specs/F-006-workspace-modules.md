@@ -10,7 +10,7 @@ requirements: [R-007]
 
 Trạng thái: Approved for implementation
 
-Phạm vi hiện tại: registry thuần, bảng lưu cờ và bộ đánh giá cờ thuần; chưa có quyền quản lý, giao diện hay bất kỳ hành vi bật/tắt thực tế nào. Các phần đó phải được bổ sung vào đặc tả cùng test ở các lát tiếp theo. Không coi các lát nền là hoàn thành MOD-00.
+Phạm vi hiện tại: registry thuần, bảng lưu cờ, bộ đánh giá và dịch vụ đọc trạng thái có kiểm thành viên; chưa có quyền quản lý, giao diện hay bất kỳ hành vi bật/tắt thực tế nào. Các phần đó phải được bổ sung vào đặc tả cùng test ở các lát tiếp theo. Không coi các lát nền là hoàn thành MOD-00.
 
 ## 2. Tiêu chí chấp nhận
 
@@ -110,6 +110,30 @@ Phạm vi hiện tại: registry thuần, bảng lưu cờ và bộ đánh giá 
 - When yêu cầu tính trạng thái
 - Then từ chối thay vì coi module đang bật.
 
+### AC-17 — Thành viên xem trạng thái
+
+- Given người dùng là thành viên workspace
+- When yêu cầu dịch vụ đọc trạng thái module của workspace đó
+- Then nhận danh mục và trạng thái hiệu lực theo hai lớp cờ, không nhận cấu hình lưu trong bảng.
+
+### AC-18 — Người ngoài (ca lỗi)
+
+- Given người dùng không thuộc workspace
+- When gọi trực tiếp dịch vụ đọc trạng thái
+- Then từ chối và không tiết lộ trạng thái hay cấu hình của workspace.
+
+### AC-19 — Cô lập workspace
+
+- Given hai workspace có trạng thái cờ khác nhau
+- When thành viên đọc workspace của mình
+- Then kết quả chỉ phụ thuộc các cờ của workspace đó.
+
+### AC-20 — Cờ dữ liệu không biết (ca lỗi)
+
+- Given bảng chứa khóa không có trong registry
+- When dịch vụ đọc trạng thái
+- Then từ chối kết quả thay vì âm thầm cho phép module.
+
 ## 3. Ca biên
 
 | Nhóm | Ca | Hành vi | AC |
@@ -129,4 +153,4 @@ Không có.
 
 ## 12. Truy vết
 
-AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.test.ts`; AC-11..16: `tests/modules/availability.test.ts`. Các yêu cầu cổng server, audit, giao diện và tìm kiếm của MOD-00 chưa được đóng bằng lát này.
+AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.test.ts`; AC-11..16: `tests/modules/availability.test.ts`; AC-17..20: `tests/modules/state-reader.test.ts`. Các yêu cầu ghi cờ, audit, cổng route/job, giao diện và tìm kiếm của MOD-00 chưa được đóng bằng lát này.
