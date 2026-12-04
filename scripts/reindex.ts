@@ -52,7 +52,11 @@ async function main(url: string, blobDir: string) {
   const store = createFsBlobStore(blobDir);
   const start = Date.now();
   try {
-    const result = await rebuildSearchIndex(db, store);
+    const result = await rebuildSearchIndex(
+      db,
+      store,
+      process.env.XW_MODULES_AVAILABLE,
+    );
     const seconds = ((Date.now() - start) / 1000).toFixed(1);
     console.log(
       `reindex xong: ${result.indexed} mục, ${result.missingBlobs} thiếu blob, ${seconds}s`,
