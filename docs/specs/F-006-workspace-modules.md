@@ -154,3 +154,10 @@ Không có.
 ## 12. Truy vết
 
 AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.test.ts`; AC-11..16: `tests/modules/availability.test.ts`; AC-17..20: `tests/modules/state-reader.test.ts`. Các yêu cầu ghi cờ, audit, cổng route/job, giao diện và tìm kiếm của MOD-00 chưa được đóng bằng lát này.
+
+## Dịch vụ ghi cờ — lát chuẩn bị
+
+- Admin hoặc owner được yêu cầu thay đổi cờ; thành viên thường và người ngoài bị từ chối trước khi kiểm tra mã module. Khóa workspace và kiểm quyền trong cùng giao dịch với thay đổi.
+- Không cho bật module chưa triển khai hoặc bị cấu hình hệ thống hay phụ thuộc chặn. Chưa cho tắt module đã triển khai vì các cổng route, job và tìm kiếm chưa được kết nối.
+- Ghi audit trong cùng giao dịch khi giá trị thay đổi; lặp yêu cầu cùng giá trị không tạo audit mới. Không ghi cấu hình vào audit, và giữ nguyên cấu hình đã lưu.
+- Kiểm: `npx vitest run tests/modules/state-writer.test.ts`. Đây chưa phải chức năng quản lý module hoàn chỉnh.

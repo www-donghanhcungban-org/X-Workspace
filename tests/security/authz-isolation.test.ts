@@ -451,7 +451,7 @@ describe("api5-bfla: chức năng vượt vai trò", () => {
     const expected: Record<Role | "none", number> = {
       none: 0,
       member: 5,
-      admin: 12,
+      admin: 13,
       owner: ACTIONS.length,
     };
     for (const role of ["none", "member", "admin", "owner"] as const) {
