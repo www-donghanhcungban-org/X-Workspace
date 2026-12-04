@@ -161,3 +161,9 @@ AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.t
 - Không cho bật module chưa triển khai hoặc bị cấu hình hệ thống hay phụ thuộc chặn. Chưa cho tắt module đã triển khai vì các cổng route, job và tìm kiếm chưa được kết nối.
 - Ghi audit trong cùng giao dịch khi giá trị thay đổi; lặp yêu cầu cùng giá trị không tạo audit mới. Không ghi cấu hình vào audit, và giữ nguyên cấu hình đã lưu.
 - Kiểm: `npx vitest run tests/modules/state-writer.test.ts`. Đây chưa phải chức năng quản lý module hoàn chỉnh.
+
+## Kiểm module phía server — lát chuẩn bị
+
+Dịch vụ `requireFeature` kiểm workspace tồn tại, đọc cờ hiện tại và kết hợp cờ hệ thống, trạng thái triển khai cùng phụ thuộc. Workspace khác không ảnh hưởng; mã hoặc dữ liệu cờ không biết bị từ chối. Dịch vụ không thay thế kiểm quyền hay xác minh workspace và chưa được nối vào route, action hoặc job. Mỗi tác vụ phải kiểm lại trước tác động ra ngoài; không xem kiểm tra đơn lẻ là thu hồi được hành động đã gửi.
+
+Kiểm: `npx vitest run tests/modules/require-feature.test.ts`.
