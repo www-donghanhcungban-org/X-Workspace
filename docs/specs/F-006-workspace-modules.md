@@ -179,3 +179,9 @@ Kiểm: `npx vitest run tests/evidence/service.test.ts`.
 Đồng bộ hộp thư kiểm `core.inbox` trước khi giải mã khóa hoặc gọi provider; worker coi tín hiệu tắt tại bước kiểm đầu là bỏ qua, không thử lại hoặc đưa job vào hàng chết. Lỗi từ các bước khác vẫn theo chính sách retry hiện tại. Cấu hình hệ thống chưa nối container; lát này chưa xử lý race hoặc đối soát sau khi bật lại, nên D-068 vẫn chặn tắt module hiện có. Job đối soát và retention không bị thay đổi.
 
 Kiểm: `npx vitest run tests/jobs/runner.test.ts tests/inbox/service.test.ts`.
+
+## Lọc kết quả tìm kiếm — lát chuẩn bị
+
+Khi `core.evidence` không khả dụng, tìm kiếm sau kiểm quyền không trả metadata hay đoạn trích bằng chứng; `reindexMissing` bỏ qua nếu tìm kiếm hoặc bằng chứng không khả dụng. Đọc lại trạng thái trước khi trả kết quả. Cờ hệ thống được truyền qua cấu hình dịch vụ, chưa nối container; `reindex-core` xuyên workspace, các đường AI và cạnh tranh với thao tác tắt vẫn cần được xử lý trước khi cho phép tắt.
+
+Kiểm: `npx vitest run tests/search/service.test.ts`.
