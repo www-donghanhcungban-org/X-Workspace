@@ -449,3 +449,10 @@
 - Chọn: Cho phép đường xuất được kiểm quyền riêng và giới hạn workspace
 - Lý do (tiêu chí chất lượng cuối): Giữ khả năng xuất dữ liệu hiện có cho người có quyền, trong khi truy cập thường và tìm kiếm vẫn bị chặn; không cấp quyền đọc mới cho thành viên.
 - Đường lùi: Gỡ đường đọc dành riêng cho xuất và khôi phục kiểm module tại xuất nếu chính sách sản phẩm thay đổi.
+
+### D-070 · 2026-12-04T03:24:07+00:00 · Dựng lại chỉ mục toàn hệ thống khi một workspace có module bị tắt?
+
+- Phương án: (1) Dừng trước khi xóa chỉ mục nếu không thể dựng đủ · (2) Xóa toàn bộ rồi bỏ qua workspace bị tắt
+- Chọn: Dừng trước khi xóa chỉ mục nếu không thể dựng đủ
+- Lý do (tiêu chí chất lượng cuối): Tránh mất chỉ mục hiện có và tránh đọc blob của workspace bị chặn; cho người vận hành kết quả rõ ràng.
+- Đường lùi: Sau khi có cơ chế dựng chỉ mục theo workspace và kiểm đồng thời đầy đủ, thay bằng xử lý từng workspace.
