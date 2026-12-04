@@ -10,7 +10,7 @@ requirements: [R-007]
 
 Trạng thái: Approved for implementation
 
-Phạm vi lát đầu: registry thuần và kiểm hợp lệ; chưa có bảng cờ, quyền quản lý, giao diện hay bất kỳ hành vi bật/tắt nào. Các phần đó phải được bổ sung vào đặc tả cùng test ở các lát tiếp theo. Không coi registry là hoàn thành MOD-00.
+Phạm vi hiện tại: registry thuần và bảng lưu cờ theo workspace; chưa có quyền quản lý, giao diện hay bất kỳ hành vi bật/tắt nào. Các phần đó phải được bổ sung vào đặc tả cùng test ở các lát tiếp theo. Không coi các lát nền là hoàn thành MOD-00.
 
 ## 2. Tiêu chí chấp nhận
 
@@ -50,6 +50,30 @@ Phạm vi lát đầu: registry thuần và kiểm hợp lệ; chưa có bảng 
 - When kiểm registry
 - Then từ chối registry, kể cả khi vòng chỉ có một module.
 
+### AC-07 — Cờ riêng theo workspace
+
+- Given hai workspace có cùng định danh module
+- When lưu trạng thái cho từng workspace
+- Then hai trạng thái độc lập và một workspace không có hai dòng cùng khóa.
+
+### AC-08 — Dọn cờ khi xoá workspace
+
+- Given workspace có dòng cờ module
+- When workspace được xoá qua quy trình được phép
+- Then cờ của workspace đó bị xoá và cờ workspace khác còn nguyên.
+
+### AC-09 — Dữ liệu cờ sai dạng (ca lỗi)
+
+- Given khoá rỗng, cấu hình không phải object hoặc người cập nhật rỗng
+- When ghi trực tiếp vào bảng
+- Then cơ sở dữ liệu từ chối dòng sai.
+
+### AC-10 — Migration thuận và lùi
+
+- Given dữ liệu tổng hợp ở schema trước migration
+- When áp migration, lùi rồi áp lại
+- Then dữ liệu bảng cũ giữ nguyên; các cờ đã tạo sau migration bị mất khi lùi như mô tả trong migration down.
+
 ## 3. Ca biên
 
 | Nhóm | Ca | Hành vi | AC |
@@ -69,4 +93,4 @@ Không có.
 
 ## 12. Truy vết
 
-AC-01..06: `tests/modules/registry.test.ts`. Các yêu cầu cổng server, audit, persistence, giao diện và tìm kiếm của MOD-00 chưa được đóng bằng lát này.
+AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.test.ts`. Các yêu cầu cổng server, audit, giao diện và tìm kiếm của MOD-00 chưa được đóng bằng lát này.

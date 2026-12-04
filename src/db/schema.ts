@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -62,6 +63,41 @@ export const workspaces = pgTable(
     check(
       "workspaces_retention_days_check",
       sql`${t.inboxRetentionDays} is null or ${t.inboxRetentionDays} between 1 and ${sql.raw(String(MAX_RETENTION_DAYS))}`,
+    ),
+  ],
+);
+
+/** Lưu trạng thái module; chưa tạo điểm quản lý hoặc bật/tắt trong runtime. */
+export const workspaceFeatures = pgTable(
+  "workspace_features",
+  {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    featureKey: text("feature_key").notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    config: jsonb("config")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.featureKey] }),
+    check(
+      "workspace_features_key_check",
+      sql`length(${t.featureKey}) between 1 and 128`,
+    ),
+    check(
+      "workspace_features_config_check",
+      sql`jsonb_typeof(${t.config}) = 'object'`,
+    ),
+    check(
+      "workspace_features_actor_check",
+      sql`length(${t.updatedBy}) between 1 and 255`,
     ),
   ],
 );
