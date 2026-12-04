@@ -11,6 +11,7 @@ Nguồn dữ liệu **cắm được nhiều nhà cung cấp** (`src/providers/`
 - Node.js 22 hoặc 24 LTS (`.nvmrc`)
 - PostgreSQL 15+
 - Python 3.15 (chỉ cho công cụ quy trình `.xtemplates/`)
+- `flock` tương thích util-linux trong `PATH` khi chạy cổng `.xtemplates/`; trên hệ thiếu lệnh này cần cài trước.
 
 ## Cài và chạy
 

@@ -129,7 +129,7 @@ describe("tài liệu khớp mã (BASE-DOC-007, WF-DOC-002 phần nội bộ)", 
 
 describe("khai báo pháp lý và chuẩn (T-530)", () => {
   const project = read("PROJECT.md");
-  const today = new Date("2026-11-24T00:00:00Z");
+  const today = new Date("2026-12-03T00:00:00Z");
   const ageDaysOf = (ymd: string) =>
     (today.getTime() - new Date(`${ymd}T00:00:00Z`).getTime()) / 86_400_000;
 
