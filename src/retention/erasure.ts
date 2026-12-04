@@ -68,7 +68,7 @@ export function createErasureService({
   now = () => new Date(),
 }: {
   db: Db;
-  evidence: Pick<EvidenceService, "getContent" | "sweepOrphanBlobs">;
+  evidence: Pick<EvidenceService, "getContentForExport" | "sweepOrphanBlobs">;
   now?: () => Date;
 }) {
   function checkMax(maxRows: number) {
@@ -395,7 +395,7 @@ export function createErasureService({
               .orderBy(evidenceItems.observedAt, evidenceItems.id);
       const items: ProjectExport["items"] = [];
       for (const r of rows) {
-        const { content } = await evidence.getContent({
+        const { content } = await evidence.getContentForExport({
           actorId: input.actorId,
           workspaceId: input.workspaceId,
           itemId: r.id,

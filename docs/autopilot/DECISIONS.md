@@ -442,3 +442,10 @@
 - Chọn: Từ chối tắt cho tới khi các hàng rào hoàn chỉnh
 - Lý do (tiêu chí chất lượng cuối): Giữ trạng thái cờ nhất quán với hành vi và tránh tiếp tục xử lý dữ liệu khi người dùng nghĩ module đã tắt.
 - Đường lùi: Sau khi chứng minh các hàng rào đầy đủ, thay điều kiện từ chối bằng kiểm tra theo module và bổ sung kiểm thử.
+
+### D-069 · 2026-12-04T03:05:15+00:00 · Khi kho bằng chứng tắt, tác vụ xuất dữ liệu được cấp quyền có còn đọc bản gốc?
+
+- Phương án: (1) Cho phép đường xuất được kiểm quyền riêng và giới hạn workspace · (2) Chặn toàn bộ xuất nội dung khi module tắt
+- Chọn: Cho phép đường xuất được kiểm quyền riêng và giới hạn workspace
+- Lý do (tiêu chí chất lượng cuối): Giữ khả năng xuất dữ liệu hiện có cho người có quyền, trong khi truy cập thường và tìm kiếm vẫn bị chặn; không cấp quyền đọc mới cho thành viên.
+- Đường lùi: Gỡ đường đọc dành riêng cho xuất và khôi phục kiểm module tại xuất nếu chính sách sản phẩm thay đổi.
