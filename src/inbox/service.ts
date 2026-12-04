@@ -11,6 +11,11 @@ import {
 } from "../db/schema";
 import type { CoverageService } from "../conversations/coverage";
 import {
+  FeatureDisabledError,
+  requireFeature,
+} from "../modules/require-feature";
+import { InboxSyncDisabledError } from "./sync-disabled";
+import {
   createConversationSync,
   type EvidenceBackfill,
 } from "../conversations/sync";
@@ -103,6 +108,7 @@ export interface InboxServiceDeps {
   evidence?: EvidenceBackfill;
   /** Có thì mỗi lượt đồng bộ ghi mốc bao phủ của tài khoản. */
   coverage?: Pick<CoverageService, "record">;
+  moduleAvailabilityConfig?: string;
 }
 
 export function createInboxService({
@@ -111,6 +117,7 @@ export function createInboxService({
   resolveProvider,
   evidence,
   coverage,
+  moduleAvailabilityConfig,
 }: InboxServiceDeps) {
   const conversationSync = createConversationSync({
     db,
@@ -138,6 +145,17 @@ export function createInboxService({
     workspaceId: string;
     accountId: string;
   }) {
+    try {
+      await requireFeature(db, {
+        workspaceId: input.workspaceId,
+        id: "core.inbox",
+        availabilityConfig: moduleAvailabilityConfig,
+      });
+    } catch (error) {
+      if (error instanceof FeatureDisabledError)
+        throw new InboxSyncDisabledError();
+      throw error;
+    }
     {
       const account = await accountInWorkspace(
         db,

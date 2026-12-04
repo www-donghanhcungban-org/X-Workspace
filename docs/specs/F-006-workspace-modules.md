@@ -173,3 +173,9 @@ Kiểm: `npx vitest run tests/modules/require-feature.test.ts`.
 Khi `core.evidence` không khả dụng, dịch vụ từ chối đọc hoặc nhập bằng chứng, gồm cả nhập hệ thống; thao tác của người dùng vẫn kiểm quyền trước. Dữ liệu đã lưu không bị xóa. Tác vụ dọn và xóa theo quyền dữ liệu không bị chặn; xuất dữ liệu dùng đường đọc riêng kiểm quyền `data.export` và giới hạn workspace (D-069). Cờ hệ thống hiện được truyền qua cấu hình dịch vụ, chưa được nối từ cấu hình ứng dụng. Lát này chưa bảo vệ truy vấn metadata trực tiếp, tìm kiếm, AI và toàn bộ job; chưa cho tắt module.
 
 Kiểm: `npx vitest run tests/evidence/service.test.ts`.
+
+## Xử lý job đồng bộ bị tắt — lát chuẩn bị
+
+Đồng bộ hộp thư kiểm `core.inbox` trước khi giải mã khóa hoặc gọi provider; worker coi tín hiệu tắt tại bước kiểm đầu là bỏ qua, không thử lại hoặc đưa job vào hàng chết. Lỗi từ các bước khác vẫn theo chính sách retry hiện tại. Cấu hình hệ thống chưa nối container; lát này chưa xử lý race hoặc đối soát sau khi bật lại, nên D-068 vẫn chặn tắt module hiện có. Job đối soát và retention không bị thay đổi.
+
+Kiểm: `npx vitest run tests/jobs/runner.test.ts tests/inbox/service.test.ts`.

@@ -8,6 +8,8 @@ import {
   type QueueOptions,
 } from "@/src/jobs/runner";
 import { createLogger } from "@/src/log/logger";
+import { FeatureDisabledError } from "@/src/modules/require-feature";
+import { InboxSyncDisabledError } from "@/src/inbox/sync-disabled";
 import { SocialApiError } from "@/src/providers/socialapi";
 
 function fakeQueue() {
@@ -311,6 +313,23 @@ describe("createJobRunner", () => {
       error: "dữ liệu job không hợp lệ",
       permanent: true,
     });
+  });
+
+  it("bỏ qua job đồng bộ khi module tắt, không thử lại hoặc đưa vào hàng chết", async () => {
+    const { q, runner, inbox, lines } = setup();
+    await runner.start();
+    inbox.syncAsSystem.mockRejectedValueOnce(new InboxSyncDisabledError());
+    await expect(
+      q.run(QUEUES.syncAccount, { workspaceId: "w1", accountId: "a1" }),
+    ).resolves.toBeUndefined();
+    expect(
+      q.sent.filter((s) => s.name === dlqName(QUEUES.syncAccount)),
+    ).toEqual([]);
+    expect(lines.some((line) => line.includes('"skipped":true'))).toBe(true);
+    inbox.syncAsSystem.mockRejectedValueOnce(new FeatureDisabledError());
+    await expect(
+      q.run(QUEUES.syncAccount, { workspaceId: "w1", accountId: "a1" }),
+    ).rejects.toBeInstanceOf(FeatureDisabledError);
   });
 
   it("BE-JOB-003/004: mọi hàng đợi retry hữu hạn 3–5 lần, backoff mũ có trần, hàng chết giữ lâu hơn", async () => {
