@@ -14,6 +14,10 @@ import {
   socialAccounts,
 } from "../db/schema";
 import {
+  FeatureDisabledError,
+  requireFeature,
+} from "../modules/require-feature";
+import {
   parseWebhookEvent,
   verifyWebhookSignature,
 } from "../providers/socialapi";
@@ -47,11 +51,13 @@ export function createWebhookIngest({
   box,
   now = () => Date.now(),
   evidence,
+  moduleAvailabilityConfig,
 }: {
   db: Db;
   box: SecretBox;
   now?: () => number;
   evidence?: EvidenceBackfill;
+  moduleAvailabilityConfig?: string;
 }) {
   return {
     async handle(input: {
@@ -99,6 +105,19 @@ export function createWebhookIngest({
         }),
       );
       if (!valid) return UNAUTHORIZED;
+
+      // Xác thực trước để không tiết lộ trạng thái kết nối cho người gửi lạ.
+      try {
+        await requireFeature(db, {
+          workspaceId: conn.workspaceId,
+          id: "core.inbox",
+          availabilityConfig: moduleAvailabilityConfig,
+        });
+      } catch (error) {
+        if (error instanceof FeatureDisabledError)
+          return { status: 200, body: { status: "ignored" } };
+        throw error;
+      }
 
       let event;
       try {

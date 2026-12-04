@@ -15,6 +15,7 @@ import {
   messages,
   providerConnections,
   socialAccounts,
+  workspaceFeatures,
   workspaces,
 } from "@/src/db/schema";
 import { createWebhookIngest } from "@/src/inbox/webhook";
@@ -124,6 +125,42 @@ afterEach(async () => {
 });
 
 describe("nhận webhook", () => {
+  it("module inbox tắt: xác thực chữ ký trước, bỏ qua nội dung không ghi dữ liệu", async () => {
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: wsA,
+      featureKey: "core.inbox",
+      enabled: false,
+      updatedBy: "ownerA",
+    });
+    expect(await call(dm(), { signature: "sha256=wrong" })).toEqual({
+      status: 401,
+      body: { status: "unauthorized" },
+    });
+    expect(await call(dm())).toEqual({
+      status: 200,
+      body: { status: "ignored" },
+    });
+    expect(await t.db.select().from(inboxItems)).toHaveLength(0);
+    expect(await t.db.select().from(messages)).toHaveLength(0);
+    expect(await t.db.select().from(conversations)).toHaveLength(0);
+  });
+
+  it("cờ hệ thống chặn inbox dù workspace dùng mặc định", async () => {
+    const body = dm();
+    const result = await createWebhookIngest({
+      db: t.db,
+      box,
+      now: () => NOW,
+      moduleAvailabilityConfig: "core.posts",
+    }).handle({
+      connectionId: connA,
+      rawBody: Buffer.from(body),
+      timestamp: TS,
+      signature: sign(body),
+    });
+    expect(result).toEqual({ status: 200, body: { status: "ignored" } });
+    expect(await t.db.select().from(inboxItems)).toHaveLength(0);
+  });
   it("chữ ký đúng → nhập tin vào đúng workspace/tài khoản, 200 [F-003/AC-06]", async () => {
     const r = await call(dm());
     expect(r).toEqual({ status: 200, body: { status: "ok", inserted: 1 } });
