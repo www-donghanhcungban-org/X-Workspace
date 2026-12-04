@@ -5,6 +5,7 @@ export const ACTIONS = [
   "inbox.reply",
   "posts.publish",
   "connections.manage",
+  "modules.manage",
   "members.invite",
   "members.remove",
   "members.changeRole",
@@ -39,6 +40,7 @@ const ADMIN: readonly Action[] = [
   "data.export",
   "actions.resolve",
   "connections.manage",
+  "modules.manage",
   "members.invite",
   "members.remove",
 ];

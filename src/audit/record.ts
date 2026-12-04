@@ -22,6 +22,8 @@ export const AUDIT_ACTIONS = [
   "workspace.retention_changed",
   "workspace.ai_cloud_changed",
   "workspace.outbound_changed",
+  "feature.enabled",
+  "feature.disabled",
   "member.added",
   "member.role_changed",
   "member.removed",

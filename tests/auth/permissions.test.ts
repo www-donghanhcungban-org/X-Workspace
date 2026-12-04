@@ -18,7 +18,7 @@ describe("can [F-001/AC-06]", () => {
     );
   });
 
-  it("admin thêm: quản lý kết nối, mời và xoá thành viên", () => {
+  it("admin thêm: quản lý module, kết nối, mời và xoá thành viên", () => {
     expect(allowed("admin")).toEqual(
       [
         "inbox.read",
@@ -31,6 +31,7 @@ describe("can [F-001/AC-06]", () => {
         "data.export",
         "actions.resolve",
         "connections.manage",
+        "modules.manage",
         "members.invite",
         "members.remove",
       ].sort(),

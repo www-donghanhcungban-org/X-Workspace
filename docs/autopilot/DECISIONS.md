@@ -435,3 +435,10 @@
 - Chọn: Khóa hai lệnh Next trong cổng dự án
 - Lý do (tiêu chí chất lượng cuối): Giữ đầy đủ typecheck và build, tránh xung đột tệp sinh; lint và test vẫn theo cổng hiện hành.
 - Đường lùi: Khôi phục lệnh cổng sau khi Next hoặc bộ điều phối cách ly thư mục sinh.
+
+### D-068 · 2026-12-04T00:31:14+00:00 · Có cho tắt module hiện hữu khi chưa bảo vệ mọi route và job?
+
+- Phương án: (1) Từ chối tắt cho tới khi các hàng rào hoàn chỉnh · (2) Cho ghi cờ tắt ngay và bổ sung hàng rào sau
+- Chọn: Từ chối tắt cho tới khi các hàng rào hoàn chỉnh
+- Lý do (tiêu chí chất lượng cuối): Giữ trạng thái cờ nhất quán với hành vi và tránh tiếp tục xử lý dữ liệu khi người dùng nghĩ module đã tắt.
+- Đường lùi: Sau khi chứng minh các hàng rào đầy đủ, thay điều kiện từ chối bằng kiểm tra theo module và bổ sung kiểm thử.
