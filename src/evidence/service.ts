@@ -15,6 +15,7 @@ import {
   type EvidenceContentType,
   type EvidenceSource,
 } from "../db/schema";
+import { requireFeature } from "../modules/require-feature";
 import { ValidationError } from "../providers/types";
 import { fold } from "../search/fold";
 import type { BlobStore } from "./blob-store";
@@ -72,10 +73,18 @@ const bytesOf = (c: string | Uint8Array) =>
 export function createEvidenceService({
   db,
   store,
+  moduleAvailabilityConfig,
 }: {
   db: Db;
   store: BlobStore;
+  moduleAvailabilityConfig?: string;
 }) {
+  const requireEvidence = (workspaceId: string) =>
+    requireFeature(db, {
+      workspaceId,
+      id: "core.evidence",
+      availabilityConfig: moduleAvailabilityConfig,
+    });
   /**
    * Nhập một bản gốc. Thứ tự: kiểm đầu vào → ghi nội dung vào kho (lũy đẳng, theo hash) → một giao dịch ghi blob và lần
    * xuất hiện. Lỗi ở bước nào cũng không để lại dòng DB trỏ vào nội dung không có; tệp mồ côi (ghi xong rồi DB lỗi) vô hại
@@ -83,6 +92,7 @@ export function createEvidenceService({
    */
   async function ingestRaw(input: IngestInput): Promise<IngestResult> {
     if (!UUID.test(input.workspaceId)) throw new NotFoundError();
+    await requireEvidence(input.workspaceId);
     if (!(EVIDENCE_SOURCES as readonly string[]).includes(input.source))
       throw new ValidationError("Nguồn bằng chứng không hợp lệ");
     if (
@@ -225,6 +235,15 @@ export function createEvidenceService({
     return row;
   }
 
+  async function loadContent(workspaceId: string, itemId: string) {
+    const item = await loadItem(workspaceId, itemId);
+    const content = await store.get(item.sha256);
+    if (!content) throw new NotFoundError();
+    if (createHash("sha256").update(content).digest("hex") !== item.sha256)
+      throw new IntegrityError();
+    return { item, content };
+  }
+
   return {
     /**
      * Tạo bằng chứng cho các tin nhắn chưa có (đồng bộ và webhook chỉ ghi `messages`; hàm này tự lành nếu lần trước lỗi
@@ -239,6 +258,7 @@ export function createEvidenceService({
       socialAccountId?: string;
       limit?: number;
     }): Promise<{ ingested: number; failed: number; more: boolean }> {
+      await requireEvidence(workspaceId);
       const rows = await db
         .select({
           id: messages.id,
@@ -402,6 +422,7 @@ export function createEvidenceService({
         input.workspaceId,
         "evidence.read",
       );
+      await requireEvidence(input.workspaceId);
       return loadItem(input.workspaceId, input.itemId);
     },
 
@@ -417,12 +438,18 @@ export function createEvidenceService({
         input.workspaceId,
         "evidence.read",
       );
-      const item = await loadItem(input.workspaceId, input.itemId);
-      const content = await store.get(item.sha256);
-      if (!content) throw new NotFoundError();
-      if (createHash("sha256").update(content).digest("hex") !== item.sha256)
-        throw new IntegrityError();
-      return { item, content };
+      await requireEvidence(input.workspaceId);
+      return loadContent(input.workspaceId, input.itemId);
+    },
+
+    /** Chỉ dành cho dịch vụ xuất dữ liệu đã kiểm phạm vi; không cấp cho member. */
+    async getContentForExport(input: {
+      actorId: string;
+      workspaceId: string;
+      itemId: string;
+    }): Promise<{ item: EvidenceItemView; content: Uint8Array }> {
+      await requireAction(db, input.actorId, input.workspaceId, "data.export");
+      return loadContent(input.workspaceId, input.itemId);
     },
   };
 }

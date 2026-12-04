@@ -15,6 +15,7 @@ import {
   providerConnections,
   socialAccounts,
   workspaces,
+  workspaceFeatures,
 } from "@/src/db/schema";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
@@ -372,6 +373,31 @@ describe("xuất dự án", () => {
     for (const i of out.items) expect(i.sha256).toMatch(/^[0-9a-f]{64}$/);
     const json = JSON.stringify(out);
     expect(json).not.toMatch(/credentials|webhook_secret|created_by|"owner"/i);
+  });
+
+  it("xuất có quyền vẫn lấy bản gốc khi module bằng chứng bị tắt", async () => {
+    const p = await setup();
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: ws,
+      featureKey: "core.evidence",
+      enabled: false,
+      updatedBy: "owner",
+    });
+    const out = await erasure().exportProject({
+      actorId: "admin",
+      workspaceId: ws,
+      projectId: p.id,
+    });
+    expect(out.items.map((item) => item.content)).toContain(
+      "# Biên bản\nChốt giá",
+    );
+    await expect(
+      erasure().exportProject({
+        actorId: "member",
+        workspaceId: ws,
+        projectId: p.id,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("member không xuất được; workspace khác là NotFound; vượt trần xuất bị từ chối", async () => {

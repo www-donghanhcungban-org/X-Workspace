@@ -173,3 +173,9 @@ Kiểm: `npx vitest run tests/modules/require-feature.test.ts`.
 Webhook SocialAPI xác thực chữ ký trước, sau đó bỏ qua sự kiện khi `core.inbox` không khả dụng, không ghi nội dung. Lỗi kiểm cấu hình hoặc cơ sở dữ liệu vẫn được báo lỗi để nhà cung cấp thử lại. Cờ hệ thống chưa được nối từ cấu hình ứng dụng; kiểm tra này chưa xử lý race với tắt module hoặc đối soát những sự kiện bị bỏ qua. D-068 vẫn chặn tắt module hiện có.
 
 Kiểm: `npx vitest run tests/inbox/webhook.test.ts`.
+
+## Hàng rào dịch vụ bằng chứng — lát chuẩn bị
+
+Khi `core.evidence` không khả dụng, dịch vụ từ chối đọc hoặc nhập bằng chứng, gồm cả nhập hệ thống; thao tác của người dùng vẫn kiểm quyền trước. Dữ liệu đã lưu không bị xóa. Tác vụ dọn và xóa theo quyền dữ liệu không bị chặn; xuất dữ liệu dùng đường đọc riêng kiểm quyền `data.export` và giới hạn workspace (D-069). Cờ hệ thống hiện được truyền qua cấu hình dịch vụ, chưa được nối từ cấu hình ứng dụng. Lát này chưa bảo vệ truy vấn metadata trực tiếp, tìm kiếm, AI và toàn bộ job; chưa cho tắt module.
+
+Kiểm: `npx vitest run tests/evidence/service.test.ts`.
