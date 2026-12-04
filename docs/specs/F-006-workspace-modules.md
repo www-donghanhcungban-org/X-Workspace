@@ -179,3 +179,9 @@ Kiểm: `npx vitest run tests/evidence/service.test.ts`.
 Khi `core.evidence` không khả dụng, tìm kiếm sau kiểm quyền không trả metadata hay đoạn trích bằng chứng; `reindexMissing` bỏ qua nếu tìm kiếm hoặc bằng chứng không khả dụng. Đọc lại trạng thái trước khi trả kết quả. Cờ hệ thống được truyền qua cấu hình dịch vụ, chưa nối container; `reindex-core` xuyên workspace, các đường AI và cạnh tranh với thao tác tắt vẫn cần được xử lý trước khi cho phép tắt.
 
 Kiểm: `npx vitest run tests/search/service.test.ts`.
+
+## Dựng lại toàn bộ chỉ mục — lát chuẩn bị
+
+Trước khi xóa chỉ mục, công cụ kiểm cấu hình và kiểm `core.search` cùng `core.evidence` ở mọi workspace; nếu workspace nào bị chặn, dừng và giữ nguyên chỉ mục hiện tại (D-070). Trong khi dựng lại, kiểm lại trước khi đọc mỗi blob. Công cụ chưa giải quyết được cạnh tranh đầy đủ giữa thay đổi cờ và tác động đang diễn ra; D-068 vẫn cấm tắt module hiện hữu.
+
+Kiểm: `npx vitest run tests/search/reindex.test.ts`.

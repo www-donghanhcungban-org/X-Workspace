@@ -1,7 +1,12 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { members, searchDocuments, workspaces } from "@/src/db/schema";
+import {
+  members,
+  searchDocuments,
+  workspaceFeatures,
+  workspaces,
+} from "@/src/db/schema";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
 import { rebuildSearchIndex } from "@/src/search/reindex-core";
@@ -113,5 +118,36 @@ describe("rebuildSearchIndex (DB-SEARCH-001)", () => {
     expect(r1).toEqual({ indexed: 1, missingBlobs: 0 });
     expect(r2).toEqual({ indexed: 1, missingBlobs: 0 });
     expect(await t.db.select().from(searchDocuments)).toHaveLength(1);
+  });
+});
+
+describe("dựng lại chỉ mục khi module tắt", () => {
+  it("từ chối trước khi xóa chỉ mục nếu một workspace bị tắt", async () => {
+    const evidence = createEvidenceService({ db: t.db, store });
+    await evidence.ingestAsSystem({
+      workspaceId: wsA,
+      source: "document",
+      externalId: "a",
+      content: "nội dung",
+      contentType: "text/plain",
+      observedAt: new Date("2026-11-22T08:00:00Z"),
+    });
+    const before = await t.db.select().from(searchDocuments);
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: wsA,
+      featureKey: "core.evidence",
+      enabled: false,
+      updatedBy: "admin",
+    });
+    await expect(rebuildSearchIndex(t.db, store)).rejects.toThrow(
+      "Module không khả dụng",
+    );
+    expect(await t.db.select().from(searchDocuments)).toEqual(before);
+  });
+  it("từ chối cấu hình sai cả khi không có workspace", async () => {
+    await t.db.delete(workspaces);
+    await expect(
+      rebuildSearchIndex(t.db, store, "unknown.item"),
+    ).rejects.toThrow("invalid_module_availability");
   });
 });

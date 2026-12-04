@@ -1,8 +1,16 @@
 import { asc, eq, gt } from "drizzle-orm";
 
-import { evidenceBlobs, evidenceItems, searchDocuments } from "../db/schema";
+import {
+  evidenceBlobs,
+  evidenceItems,
+  searchDocuments,
+  workspaces,
+} from "../db/schema";
 import type { Db } from "../db/types";
 import type { BlobStore } from "../evidence/blob-store";
+import { parseAvailableModules } from "../modules/availability";
+import { MODULES } from "../modules/registry";
+import { requireFeature } from "../modules/require-feature";
 import { fold } from "./fold";
 
 const BATCH = 500;
@@ -21,7 +29,24 @@ export interface RebuildResult {
 export async function rebuildSearchIndex(
   db: Db,
   store: BlobStore,
+  availabilityConfig?: string,
 ): Promise<RebuildResult> {
+  // Không xoá chỉ mục nếu không thể dựng đủ. Kiểm cấu hình ngay cả khi DB không có workspace.
+  parseAvailableModules(availabilityConfig, MODULES);
+  const checkWorkspace = async (workspaceId: string) => {
+    await requireFeature(db, {
+      workspaceId,
+      id: "core.search",
+      availabilityConfig,
+    });
+    await requireFeature(db, {
+      workspaceId,
+      id: "core.evidence",
+      availabilityConfig,
+    });
+  };
+  const existing = await db.select({ id: workspaces.id }).from(workspaces);
+  for (const workspace of existing) await checkWorkspace(workspace.id);
   await db.delete(searchDocuments);
   let indexed = 0;
   let missingBlobs = 0;
@@ -40,6 +65,8 @@ export async function rebuildSearchIndex(
       .limit(BATCH);
     if (rows.length === 0) break;
     for (const r of rows) {
+      // Đọc cờ lại trước khi chạm kho; khi cho phép tắt cần giải quyết cạnh tranh đầy đủ.
+      await checkWorkspace(r.workspaceId);
       const raw = await store.get(r.sha256);
       if (!raw) {
         missingBlobs++;
