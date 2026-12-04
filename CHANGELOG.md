@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.0.8](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.7...v1.0.8) (2026-12-03)
+
+
+### Performance Improvements
+
+* **ci:** chia README smoke để giảm thời gian chờ ([#67](https://github.com/www-donghanhcungban-org/X-Workspace/issues/67)) ([97d6128](https://github.com/www-donghanhcungban-org/X-Workspace/commit/97d61283869ce5c5cc74ca942e1d45fbe4acf251))
+
 ## [1.0.7](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.6...v1.0.7) (2026-12-03)
 
 
