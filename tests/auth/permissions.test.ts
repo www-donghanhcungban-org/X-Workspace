@@ -14,6 +14,7 @@ describe("can [F-001/AC-06]", () => {
         "posts.publish",
         "evidence.read",
         "projects.read",
+        "retail.store_read",
       ].sort(),
     );
   });
@@ -27,11 +28,13 @@ describe("can [F-001/AC-06]", () => {
         "evidence.read",
         "evidence.write",
         "projects.read",
+        "retail.store_read",
         "projects.write",
         "data.export",
         "actions.resolve",
         "connections.manage",
         "modules.manage",
+        "retail.scope_manage",
         "members.invite",
         "members.remove",
       ].sort(),

@@ -10,6 +10,7 @@ Mỗi thư mục cấp một của `src/` là một dòng `- \`<tên>\``dưới 
 - `inbox` — hộp thư hợp nhất, nhận webhook (F-003)
 - `conversations` — hội thoại, đồng bộ, độ phủ (F-003)
 - `posts` — bài đăng, hẹn giờ, idempotency (F-004)
+- `retail` — danh mục cửa hàng và phạm vi truy cập theo workspace (F-007; nền chưa mở UI)
 - `actions` — nháp, sổ hành động gửi tin, chính sách gửi (ADR-0006)
 - `evidence` — kho bằng chứng theo băm (ADR-0004)
 - `format` — định dạng số/tiền/ngày giờ bằng Intl theo locale và hằng số đổi đơn vị tập trung
