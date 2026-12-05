@@ -2,6 +2,33 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.1.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.8...v1.1.0) (2026-12-05)
+
+
+### Features
+
+* **ci:** vitest-ci.sh xếp hàng qua devq khi chạy cục bộ ([#91](https://github.com/www-donghanhcungban-org/X-Workspace/issues/91)) ([6501380](https://github.com/www-donghanhcungban-org/X-Workspace/commit/6501380554298f3b25e0dcf9fe3c174f42dcd387))
+* **modules:** bảo vệ đồng bộ hộp thư ([#82](https://github.com/www-donghanhcungban-org/X-Workspace/issues/82)) ([f808a0b](https://github.com/www-donghanhcungban-org/X-Workspace/commit/f808a0b07dc7871db4d1ce674f479389670b7c2c))
+* **modules:** bảo vệ job đăng bài khi module bị chặn ([#86](https://github.com/www-donghanhcungban-org/X-Workspace/issues/86)) ([b6eed8d](https://github.com/www-donghanhcungban-org/X-Workspace/commit/b6eed8d2e93cd862ef138bdc6aab0bde5bc4db46))
+* **modules:** bảo vệ webhook hộp thư ([#81](https://github.com/www-donghanhcungban-org/X-Workspace/issues/81)) ([8421e14](https://github.com/www-donghanhcungban-org/X-Workspace/commit/8421e14770d73647095114f454e620082815b472))
+* **modules:** define workspace module registry ([#72](https://github.com/www-donghanhcungban-org/X-Workspace/issues/72)) ([f04ea76](https://github.com/www-donghanhcungban-org/X-Workspace/commit/f04ea76b203501aa5f2ca08b4395f1245248fcc7))
+* **modules:** evaluate workspace module availability ([#74](https://github.com/www-donghanhcungban-org/X-Workspace/issues/74)) ([2843069](https://github.com/www-donghanhcungban-org/X-Workspace/commit/284306921282c4c60888491a3a192c4ee075e6ee))
+* **modules:** filter disabled evidence from search ([#79](https://github.com/www-donghanhcungban-org/X-Workspace/issues/79)) ([dd19374](https://github.com/www-donghanhcungban-org/X-Workspace/commit/dd19374bbe4f0f9711ba98015439bbae9476ddd3))
+* **modules:** guard evidence access and preserve exports ([#78](https://github.com/www-donghanhcungban-org/X-Workspace/issues/78)) ([0420bbb](https://github.com/www-donghanhcungban-org/X-Workspace/commit/0420bbb9c490ae0e8503072dbc98ca0d5f4c4b80))
+* **modules:** kiểm nguồn trước và sau hỏi đáp AI ([#83](https://github.com/www-donghanhcungban-org/X-Workspace/issues/83)) ([26f1d74](https://github.com/www-donghanhcungban-org/X-Workspace/commit/26f1d748d21fb32452d2119d3d6bdff97bd464ba))
+* **modules:** prepare secure state management ([#76](https://github.com/www-donghanhcungban-org/X-Workspace/issues/76)) ([613b1a9](https://github.com/www-donghanhcungban-org/X-Workspace/commit/613b1a92ae45297f4a50e0e3b3280b3ccb3dc74f))
+* **modules:** prepare server feature check ([#77](https://github.com/www-donghanhcungban-org/X-Workspace/issues/77)) ([d74eff6](https://github.com/www-donghanhcungban-org/X-Workspace/commit/d74eff619b3c2b3cc3d2cfce47dd6ec680000d04))
+* **modules:** read workspace module states ([#75](https://github.com/www-donghanhcungban-org/X-Workspace/issues/75)) ([0fb4891](https://github.com/www-donghanhcungban-org/X-Workspace/commit/0fb4891763b51b8a1a40baa357aec344ab72df9f))
+* **modules:** store workspace feature flags ([#73](https://github.com/www-donghanhcungban-org/X-Workspace/issues/73)) ([118d972](https://github.com/www-donghanhcungban-org/X-Workspace/commit/118d97258a00fb7f02ac0212fe9978587c4c17b7))
+* **retail:** thêm lưu trữ nền phạm vi cửa hàng ([#88](https://github.com/www-donghanhcungban-org/X-Workspace/issues/88)) ([25ee146](https://github.com/www-donghanhcungban-org/X-Workspace/commit/25ee146457973b382b51da645686ce759e264c4d))
+
+
+### Bug Fixes
+
+* **config:** bổ sung mẫu biến môi trường an toàn ([#84](https://github.com/www-donghanhcungban-org/X-Workspace/issues/84)) ([1b007d3](https://github.com/www-donghanhcungban-org/X-Workspace/commit/1b007d38f3820c1b9547594ed4400f3f0c03f517))
+* **posts:** tránh workspace bị tắt chiếm hàng đợi ([#87](https://github.com/www-donghanhcungban-org/X-Workspace/issues/87)) ([6b9e9d4](https://github.com/www-donghanhcungban-org/X-Workspace/commit/6b9e9d40f17010f8ed0cee8cb605d8b303ef9490))
+* **search:** guard complete index rebuild by module state ([#80](https://github.com/www-donghanhcungban-org/X-Workspace/issues/80)) ([a0d2115](https://github.com/www-donghanhcungban-org/X-Workspace/commit/a0d2115056fd81980f36a7fd459db9e8bd94e1f5))
+
 ## [1.0.8](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.7...v1.0.8) (2026-12-03)
 
 
