@@ -201,6 +201,41 @@ describe("schedule", () => {
 });
 
 describe("runDue", () => {
+  it("bài workspace bị tắt không chiếm giới hạn của workspace còn hoạt động", async () => {
+    await make().schedule(
+      input({ idempotencyKey: "disabled", text: "Không gửi" }),
+    );
+    const other = (await t.db.select().from(workspaces)).find(
+      (w) => w.id !== ws,
+    )!;
+    await make().schedule({
+      actorId: "outsider",
+      workspaceId: other.id,
+      accountId: foreignAccount,
+      text: "Được gửi",
+      idempotencyKey: "enabled",
+      scheduledAt: "2026-11-22T10:00:01Z",
+    });
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: ws,
+      featureKey: "core.posts",
+      enabled: false,
+      updatedBy: "admin",
+    });
+    const later = new Date("2026-11-22T10:00:02Z");
+    expect(await make(later).runDue({ limit: 1 })).toEqual({
+      published: 1,
+      failed: 0,
+      skipped: 0,
+    });
+    expect(publish).toHaveBeenCalledOnce();
+    expect(publish.mock.calls[0]![0].text).toBe("Được gửi");
+    const rows = await t.db.select().from(posts);
+    expect(rows.find((row) => row.text === "Không gửi")).toMatchObject({
+      status: "scheduled",
+      attempts: 0,
+    });
+  });
   it("lỗi cấu hình trả lại cả lô chưa gửi và báo lỗi để thử lại", async () => {
     await make().schedule(input({ idempotencyKey: "a" }));
     await make().schedule(input({ idempotencyKey: "b" }));
@@ -235,7 +270,7 @@ describe("runDue", () => {
     expect(await make().runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 0,
-      skipped: 1,
+      skipped: 0,
     });
     expect(publish).not.toHaveBeenCalled();
     expect(credsSeen).toEqual([]);

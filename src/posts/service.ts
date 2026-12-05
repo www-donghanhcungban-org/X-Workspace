@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, notExists, sql } from "drizzle-orm";
 
 import { ConflictError, ForbiddenError, NotFoundError } from "../auth/errors";
 import { getRole, type Db } from "../auth/members";
@@ -7,6 +7,7 @@ import {
   posts,
   providerConnections,
   socialAccounts,
+  workspaceFeatures,
   type PostStatus,
 } from "../db/schema";
 import {
@@ -341,7 +342,23 @@ export function createPostService({
           .select({ id: posts.id })
           .from(posts)
           .where(
-            and(eq(posts.status, "scheduled"), lte(posts.scheduledAt, now())),
+            and(
+              eq(posts.status, "scheduled"),
+              lte(posts.scheduledAt, now()),
+              // Chỉ loại cờ workspace đã tắt rõ ràng; vẫn kiểm đầy đủ trước khi gửi.
+              notExists(
+                tx
+                  .select({ workspaceId: workspaceFeatures.workspaceId })
+                  .from(workspaceFeatures)
+                  .where(
+                    and(
+                      eq(workspaceFeatures.workspaceId, posts.workspaceId),
+                      eq(workspaceFeatures.featureKey, "core.posts"),
+                      eq(workspaceFeatures.enabled, false),
+                    ),
+                  ),
+              ),
+            ),
           )
           .orderBy(asc(posts.scheduledAt), asc(posts.createdAt))
           .limit(limit)
