@@ -33,7 +33,7 @@ describe("vitest-ci.sh xếp hàng qua devq", () => {
       `if [ "$1" = status ]; then exit ${devqStatus}; fi\necho "devq $*" >>"${dir}/calls"\nexit 0`,
     );
     fake("node", `echo "node $*" >>"${dir}/calls"\nexit 0`);
-    const clean = {
+    const clean: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${dir}:${process.env.PATH}`,
       ...env,
