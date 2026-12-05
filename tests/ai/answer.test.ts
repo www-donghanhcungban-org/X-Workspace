@@ -8,7 +8,13 @@ import {
   type ModelPort,
 } from "@/src/ai/port";
 import { ForbiddenError } from "@/src/auth/errors";
-import { aiDisclosures, members, workspaces } from "@/src/db/schema";
+import {
+  aiDisclosures,
+  members,
+  workspaceFeatures,
+  workspaces,
+} from "@/src/db/schema";
+import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
 import { createKnowledgeService } from "@/src/knowledge/service";
@@ -42,7 +48,11 @@ const scripted = (
   ...over,
 });
 const answerer = (m: ModelPort | null) =>
-  createAnswerService({ search, ai: createAiGateway({ db: t.db, model: m }) });
+  createAnswerService({
+    db: t.db,
+    search,
+    ai: createAiGateway({ db: t.db, model: m }),
+  });
 const ask = (
   m: ModelPort | null,
   question = "Giá hoa hồng là bao nhiêu?",
@@ -205,6 +215,52 @@ describe("loại đầu ra không hợp lệ", () => {
 });
 
 describe("điều kiện chạy", () => {
+  it.each(["core.search", "core.evidence"])(
+    "không gửi nguồn khi %s bị tắt sau truy xuất",
+    async (id) => {
+      await doc("a", "Giá hoa hồng 200k.");
+      const svc = createAnswerService({
+        db: t.db,
+        search: {
+          search: async (input) => {
+            const hits = await search.search(input);
+            await t.db.insert(workspaceFeatures).values({
+              workspaceId: ws,
+              featureKey: id,
+              enabled: false,
+              updatedBy: "admin",
+            });
+            return hits;
+          },
+        },
+        ai: createAiGateway({ db: t.db, model: scripted("không được gọi") }),
+      });
+      await expect(
+        svc.ask({
+          actorId: "member",
+          workspaceId: ws,
+          question: "giá hoa hồng",
+        }),
+      ).rejects.toBeInstanceOf(FeatureDisabledError);
+      expect(prompts).toEqual([]);
+    },
+  );
+
+  it("không trả câu trả lời nếu nguồn bị tắt khi mô hình đang chạy", async () => {
+    await doc("a", "Giá hoa hồng 200k.");
+    const m = scripted("", {
+      generate: async () => {
+        await t.db.insert(workspaceFeatures).values({
+          workspaceId: ws,
+          featureKey: "core.evidence",
+          enabled: false,
+          updatedBy: "admin",
+        });
+        return { text: '{"answer":"200k","citations":[1]}' };
+      },
+    });
+    await expect(ask(m)).rejects.toBeInstanceOf(FeatureDisabledError);
+  });
   it("không có bằng chứng thì không gọi mô hình và không ghi nhật ký", async () => {
     await doc("a", "Lịch họp tuần sau.");
     const r = await ask(
