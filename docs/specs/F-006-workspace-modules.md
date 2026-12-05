@@ -203,3 +203,11 @@ Kiểm: `npx vitest run tests/search/reindex.test.ts`.
 Sau khi truy xuất nguồn, dịch vụ kiểm `core.search` và `core.evidence` trước khi gọi mô hình và kiểm lại sau khi mô hình trả lời. Nếu một module không khả dụng thì từ chối thao tác; kiểm tra sau không thu hồi được dữ liệu đã gửi. Cấu hình hệ thống chưa nối container, và vẫn có khoảng cạnh tranh giữa kiểm tra và gửi. D-068 tiếp tục chặn tắt module hiện có.
 
 Kiểm: `npx vitest run tests/ai/answer.test.ts`.
+
+## Bảo vệ job đăng bài — lát chuẩn bị
+
+Sau khi nhận bài đến hạn, worker kiểm `core.posts` trước giải mã khóa và gọi nhà cung cấp. Nếu module không khả dụng, bài chưa gửi được trả về trạng thái chờ, không tính thêm lần thử; kết quả job ghi số bài bỏ qua. Nếu kiểm trạng thái gặp lỗi khác, worker trả lại các bài chưa xử lý và báo lỗi để retry. Việc trả bài chỉ thành công khi trạng thái và lần nhận vẫn khớp, không ghi đè tác vụ phục hồi đã đánh dấu kết quả chưa rõ. Đối soát bài đã gửi và phục hồi bài kẹt vẫn chạy.
+
+Cấu hình hệ thống chưa nối container; kiểm đơn lẻ chưa loại bỏ cạnh tranh giữa kiểm và gửi. Các bài bị chặn ở đầu hàng có thể chiếm giới hạn mỗi lần quét, cần giải quyết công bằng trước khi cho tắt module. D-068 vẫn chặn tắt module hiện có.
+
+Kiểm: `npx vitest run tests/posts/service.test.ts tests/jobs/runner.test.ts`.

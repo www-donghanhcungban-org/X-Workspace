@@ -14,6 +14,7 @@ import {
   providerConnections,
   socialAccounts,
   workspaces,
+  workspaceFeatures,
 } from "@/src/db/schema";
 import { createPostService } from "@/src/posts/service";
 import { SocialApiError } from "@/src/providers/socialapi";
@@ -200,10 +201,76 @@ describe("schedule", () => {
 });
 
 describe("runDue", () => {
+  it("lỗi cấu hình trả lại cả lô chưa gửi và báo lỗi để thử lại", async () => {
+    await make().schedule(input({ idempotencyKey: "a" }));
+    await make().schedule(input({ idempotencyKey: "b" }));
+    const svc = createPostService({
+      db: t.db,
+      box,
+      now: () => NOW,
+      moduleAvailabilityConfig: "unknown.module",
+      resolveProvider: () => stubProvider(),
+    });
+    await expect(svc.runDue({ limit: 10 })).rejects.toThrow(
+      "invalid_module_availability",
+    );
+    expect(publish).not.toHaveBeenCalled();
+    const rows = await t.db.select().from(posts);
+    expect(rows).toHaveLength(2);
+    for (const row of rows)
+      expect(row).toMatchObject({
+        status: "scheduled",
+        attempts: 0,
+        claimedAt: null,
+      });
+  });
+  it("không giải mã hay gửi khi module tắt, giữ bài chờ và số lần thử", async () => {
+    await make().schedule(input());
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: ws,
+      featureKey: "core.posts",
+      enabled: false,
+      updatedBy: "admin",
+    });
+    expect(await make().runDue({ limit: 10 })).toEqual({
+      published: 0,
+      failed: 0,
+      skipped: 1,
+    });
+    expect(publish).not.toHaveBeenCalled();
+    expect(credsSeen).toEqual([]);
+    expect((await t.db.select().from(posts))[0]).toMatchObject({
+      status: "scheduled",
+      attempts: 0,
+      claimedAt: null,
+    });
+  });
+
+  it("cấu hình hệ thống chặn module trước khi gửi", async () => {
+    await make().schedule(input());
+    const svc = createPostService({
+      db: t.db,
+      box,
+      now: () => NOW,
+      moduleAvailabilityConfig: "core.inbox",
+      resolveProvider: () => stubProvider(),
+    });
+    expect(await svc.runDue({ limit: 10 })).toEqual({
+      published: 0,
+      failed: 0,
+      skipped: 1,
+    });
+    expect(publish).not.toHaveBeenCalled();
+    expect((await t.db.select().from(posts))[0]).toMatchObject({
+      status: "scheduled",
+      attempts: 0,
+    });
+  });
+
   it("đăng bài đến hạn bằng đúng khoá đã giải mã, ghi published + external id [F-004/AC-05]", async () => {
     await make().schedule(input());
     const r = await make().runDue({ limit: 10 });
-    expect(r).toEqual({ published: 1, failed: 0 });
+    expect(r).toEqual({ published: 1, failed: 0, skipped: 0 });
     expect(credsSeen).toEqual(["KEY-page1"]);
     const [row] = await t.db.select().from(posts);
     expect(row).toMatchObject({
@@ -227,12 +294,14 @@ describe("runDue", () => {
     expect(await make().runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 0,
+      skipped: 0,
     });
     expect(publish).not.toHaveBeenCalled();
     const later = new Date("2026-11-22T10:00:01.000Z");
     expect(await make(later).runDue({ limit: 10 })).toEqual({
       published: 1,
       failed: 0,
+      skipped: 0,
     });
   });
 
@@ -271,6 +340,7 @@ describe("runDue", () => {
     expect(await make(later).runDue({ limit: 1 })).toEqual({
       published: 1,
       failed: 0,
+      skipped: 0,
     });
     expect(publish.mock.calls[0]![0].text).toBe("B");
   });
@@ -283,6 +353,7 @@ describe("runDue", () => {
     expect(await make().runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 1,
+      skipped: 0,
     });
     const [row] = await t.db.select().from(posts);
     expect(row).toMatchObject({ status: "failed", errorCode: "http.401" });
@@ -300,6 +371,7 @@ describe("runDue", () => {
     expect(await make().runDue({ limit: 10 })).toEqual({
       published: 1,
       failed: 1,
+      skipped: 0,
     });
     const rows = await t.db.select().from(posts);
     const failed = rows.find((r) => r.status === "failed");
@@ -358,6 +430,7 @@ describe("runDue", () => {
     expect(await svc.runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 1,
+      skipped: 0,
     });
     const [row] = await t.db.select().from(posts);
     expect(row!.errorCode).toBe("provider_unavailable");
