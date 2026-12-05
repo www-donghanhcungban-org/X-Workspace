@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -71,9 +72,7 @@ export const workspaces = pgTable(
 export const workspaceFeatures = pgTable(
   "workspace_features",
   {
-    workspaceId: uuid("workspace_id")
-      .notNull()
-      .references(() => workspaces.id, { onDelete: "cascade" }),
+    workspaceId: uuid("workspace_id").notNull(),
     featureKey: text("feature_key").notNull(),
     enabled: boolean("enabled").notNull().default(false),
     config: jsonb("config")
@@ -86,7 +85,15 @@ export const workspaceFeatures = pgTable(
       .defaultNow(),
   },
   (t) => [
-    primaryKey({ columns: [t.workspaceId, t.featureKey] }),
+    primaryKey({
+      name: "workspace_features_pkey",
+      columns: [t.workspaceId, t.featureKey],
+    }),
+    foreignKey({
+      name: "workspace_features_workspace_id_fkey",
+      columns: [t.workspaceId],
+      foreignColumns: [workspaces.id],
+    }).onDelete("cascade"),
     check(
       "workspace_features_key_check",
       sql`length(${t.featureKey}) between 1 and 128`,
@@ -118,6 +125,181 @@ export const members = pgTable(
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.userId] }),
     check("members_role_check", sql`${t.role} in (${inList(ROLES)})`),
+  ],
+);
+
+/** Nền lưu trữ RET-01; chưa cấp quyền truy cập hoặc bật module. */
+export const retailRegions = pgTable(
+  "retail_regions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("retail_regions_workspace_id_id").on(t.workspaceId, t.id),
+    unique("retail_regions_workspace_code").on(t.workspaceId, t.code),
+    check(
+      "retail_regions_code_check",
+      sql`${t.code} ~ '^[a-z0-9][a-z0-9-]{0,63}$'`,
+    ),
+    check(
+      "retail_regions_name_check",
+      sql`length(${t.name}) between 1 and 120 and ${t.name} ~ '[^[:space:]]'`,
+    ),
+  ],
+);
+
+export const retailStores = pgTable(
+  "retail_stores",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    regionId: uuid("region_id"),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("retail_stores_workspace_id_id").on(t.workspaceId, t.id),
+    unique("retail_stores_workspace_code").on(t.workspaceId, t.code),
+    foreignKey({
+      columns: [t.workspaceId, t.regionId],
+      foreignColumns: [retailRegions.workspaceId, retailRegions.id],
+      name: "retail_stores_region_fk",
+    }).onDelete("restrict"),
+    index("retail_stores_region_idx").on(t.workspaceId, t.regionId),
+    check(
+      "retail_stores_code_check",
+      sql`${t.code} ~ '^[a-z0-9][a-z0-9-]{0,63}$'`,
+    ),
+    check(
+      "retail_stores_name_check",
+      sql`length(${t.name}) between 1 and 120 and ${t.name} ~ '[^[:space:]]'`,
+    ),
+  ],
+);
+
+export const retailChannels = pgTable(
+  "retail_channels",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("retail_channels_workspace_id_id").on(t.workspaceId, t.id),
+    unique("retail_channels_workspace_code").on(t.workspaceId, t.code),
+    check(
+      "retail_channels_code_check",
+      sql`${t.code} ~ '^[a-z0-9][a-z0-9-]{0,63}$'`,
+    ),
+    check(
+      "retail_channels_name_check",
+      sql`length(${t.name}) between 1 and 120 and ${t.name} ~ '[^[:space:]]'`,
+    ),
+  ],
+);
+
+export const retailStoreChannels = pgTable(
+  "retail_store_channels",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    storeId: uuid("store_id").notNull(),
+    channelId: uuid("channel_id").notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: "retail_store_channels_pkey",
+      columns: [t.workspaceId, t.storeId, t.channelId],
+    }),
+    index("retail_store_channels_channel_idx").on(t.workspaceId, t.channelId),
+    foreignKey({
+      columns: [t.workspaceId, t.storeId],
+      foreignColumns: [retailStores.workspaceId, retailStores.id],
+      name: "retail_store_channels_store_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.workspaceId, t.channelId],
+      foreignColumns: [retailChannels.workspaceId, retailChannels.id],
+      name: "retail_store_channels_channel_fk",
+    }).onDelete("cascade"),
+  ],
+);
+
+export const retailStoreGrants = pgTable(
+  "retail_store_grants",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    userId: text("user_id").notNull(),
+    storeId: uuid("store_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({
+      name: "retail_store_grants_pkey",
+      columns: [t.workspaceId, t.userId, t.storeId],
+    }),
+    index("retail_store_grants_store_idx").on(t.workspaceId, t.storeId),
+    foreignKey({
+      columns: [t.workspaceId, t.userId],
+      foreignColumns: [members.workspaceId, members.userId],
+      name: "retail_store_grants_member_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.workspaceId, t.storeId],
+      foreignColumns: [retailStores.workspaceId, retailStores.id],
+      name: "retail_store_grants_store_fk",
+    }).onDelete("cascade"),
+  ],
+);
+
+export const retailRegionGrants = pgTable(
+  "retail_region_grants",
+  {
+    workspaceId: uuid("workspace_id").notNull(),
+    userId: text("user_id").notNull(),
+    regionId: uuid("region_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({
+      name: "retail_region_grants_pkey",
+      columns: [t.workspaceId, t.userId, t.regionId],
+    }),
+    index("retail_region_grants_region_idx").on(t.workspaceId, t.regionId),
+    foreignKey({
+      columns: [t.workspaceId, t.userId],
+      foreignColumns: [members.workspaceId, members.userId],
+      name: "retail_region_grants_member_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.workspaceId, t.regionId],
+      foreignColumns: [retailRegions.workspaceId, retailRegions.id],
+      name: "retail_region_grants_region_fk",
+    }).onDelete("cascade"),
   ],
 );
 

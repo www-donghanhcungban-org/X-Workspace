@@ -36,6 +36,7 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 | Mức | ID | Tính năng | Spec |
 | --- | --- | --- | --- |
 | Planned | F-006 | Nền module theo workspace; triển khai theo lát, chưa có công tắc hoàn chỉnh | `docs/specs/F-006-workspace-modules.md` |
+| Planned | F-007 | Lưu trữ nền vùng, cửa hàng, kênh và phạm vi theo workspace; chưa mở truy cập | `docs/specs/F-007-retail-storage.md` |
 
 ### Yêu cầu (ID ổn định, không tái sử dụng ID đã bỏ)
 
@@ -48,6 +49,7 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 | R-005 | Mỗi bài chỉ đăng đúng một lần; trạng thái hiển thị đúng sự thật, không tự đăng lại khi chưa rõ | F-004     |
 | R-006 | Tự host được bằng một lệnh Docker Compose, migration lũy đẳng, không chạy bằng root            | F-005     |
 | R-007 | Các module theo workspace phải có định danh ổn định và không bật module chưa triển khai | F-006 |
+| R-008 | Dữ liệu danh mục và gán phạm vi bán lẻ không được liên kết xuyên workspace | F-007 |
 
 ## 3. Yêu cầu phi chức năng
 

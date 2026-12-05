@@ -49,6 +49,9 @@ export const ID = {
   al1: u(160),
   ae1: u(170),
   cs1: u(180),
+  retailRegion: u(190),
+  retailStore: u(191),
+  retailChannel: u(192),
 };
 const hex = (c: string) => c.repeat(64);
 const T0 = "2026-11-20T08:00:00Z";
@@ -68,6 +71,18 @@ INSERT INTO "workspace_features" ("workspace_id","feature_key","enabled","config
 VALUES ('${ID.ws1}','core.inbox',true,'{}','user-1','${T0}');
 INSERT INTO "members" ("workspace_id","user_id","role","created_at")
 VALUES ('${ID.ws1}','user-1','owner','${T0}'), ('${ID.ws1}','user-2','member','${T1}'), ('${ID.ws2}','user-2','admin','${T1}');
+INSERT INTO "retail_regions" ("id","workspace_id","code","name")
+VALUES ('${ID.retailRegion}','${ID.ws1}','north','Vùng Bắc');
+INSERT INTO "retail_stores" ("id","workspace_id","region_id","code","name")
+VALUES ('${ID.retailStore}','${ID.ws1}','${ID.retailRegion}','shop-1','Cửa hàng 1');
+INSERT INTO "retail_channels" ("id","workspace_id","code","name")
+VALUES ('${ID.retailChannel}','${ID.ws1}','online','Trực tuyến');
+INSERT INTO "retail_store_channels" ("workspace_id","store_id","channel_id")
+VALUES ('${ID.ws1}','${ID.retailStore}','${ID.retailChannel}');
+INSERT INTO "retail_store_grants" ("workspace_id","user_id","store_id")
+VALUES ('${ID.ws1}','user-2','${ID.retailStore}');
+INSERT INTO "retail_region_grants" ("workspace_id","user_id","region_id")
+VALUES ('${ID.ws1}','user-2','${ID.retailRegion}');
 INSERT INTO "user" ("id","name","email","email_verified","image","created_at","updated_at")
 VALUES ('user-1','Lan','lan@example.test',true,null,'${T0}','${T0}'), ('user-2','Minh','minh@example.test',false,'https://example.test/a.png','${T0}','${T1}');
 INSERT INTO "session" ("id","expires_at","token","created_at","updated_at","ip_address","user_agent","user_id")
