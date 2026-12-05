@@ -23,6 +23,10 @@ import {
   type SocialProvider,
 } from "../providers/types";
 import type { SecretBox } from "../security/secret-box";
+import {
+  FeatureDisabledError,
+  requireFeature,
+} from "../modules/require-feature";
 
 export interface PostView {
   id: string;
@@ -75,6 +79,7 @@ function outcomeUnknown(e: unknown): boolean {
 export interface PostServiceDeps {
   db: Db;
   box: SecretBox;
+  moduleAvailabilityConfig?: string;
   now?: () => Date;
   /** Dựng provider từ id và khoá đã giải mã; `undefined` nếu provider không còn đăng ký. */
   resolveProvider: (
@@ -86,6 +91,7 @@ export interface PostServiceDeps {
 export function createPostService({
   db,
   box,
+  moduleAvailabilityConfig,
   now = () => new Date(),
   resolveProvider,
 }: PostServiceDeps) {
@@ -363,11 +369,46 @@ export function createPostService({
       );
       let published = 0;
       let failed = 0;
-      for (const post of claimed) {
+      let skipped = 0;
+      // Chỉ trả lại bài chưa gửi; đối soát có thể đã đổi trạng thái khi lease quá hạn.
+      async function release(post: typeof posts.$inferSelect) {
+        await db
+          .update(posts)
+          .set({
+            status: "scheduled",
+            attempts: post.attempts - 1,
+            claimedAt: null,
+          })
+          .where(
+            and(
+              eq(posts.id, post.id),
+              eq(posts.status, "publishing"),
+              eq(posts.attempts, post.attempts),
+              eq(posts.claimedAt, post.claimedAt!),
+            ),
+          );
+      }
+      for (let index = 0; index < claimed.length; index++) {
+        const post = claimed[index]!;
+        try {
+          await requireFeature(db, {
+            workspaceId: post.workspaceId,
+            id: "core.posts",
+            availabilityConfig: moduleAvailabilityConfig,
+          });
+        } catch (error) {
+          if (error instanceof FeatureDisabledError) {
+            await release(post);
+            skipped++;
+            continue;
+          }
+          for (const pending of claimed.slice(index)) await release(pending);
+          throw error;
+        }
         if (await publishOne(post)) published++;
         else failed++;
       }
-      return { published, failed };
+      return { published, failed, skipped };
     },
 
     /**
