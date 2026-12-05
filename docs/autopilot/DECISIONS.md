@@ -456,3 +456,10 @@
 - Chọn: Dừng trước khi xóa chỉ mục nếu không thể dựng đủ
 - Lý do (tiêu chí chất lượng cuối): Tránh mất chỉ mục hiện có và tránh đọc blob của workspace bị chặn; cho người vận hành kết quả rõ ràng.
 - Đường lùi: Sau khi có cơ chế dựng chỉ mục theo workspace và kiểm đồng thời đầy đủ, thay bằng xử lý từng workspace.
+
+### D-071 · 2026-12-05T09:31:31+00:00 · Phạm vi thành viên cho dữ liệu cửa hàng được cấp như thế nào?
+
+- Phương án: (1) Cấp quyền theo vùng hoặc cửa hàng tường minh, mặc định không có phạm vi; owner và admin quản lý toàn workspace · (2) Mọi thành viên workspace mặc định xem toàn bộ cửa hàng và chỉ lọc trên giao diện
+- Chọn: Cấp quyền theo vùng hoặc cửa hàng tường minh, mặc định không có phạm vi; owner và admin quản lý toàn workspace
+- Lý do (tiêu chí chất lượng cuối): Giới hạn theo phạm vi được cấp ở server, tránh lộ dữ liệu giữa cửa hàng và giữ khả năng quản trị của owner và admin.
+- Đường lùi: Thu hồi các gán phạm vi, hoàn nguyên tính năng theo từng PR; dữ liệu cửa hàng được giữ để xuất hoặc xóa theo chính sách workspace.

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -63,6 +64,17 @@ describe("bảng cờ workspace", () => {
   });
   it("[F-006/AC-10] lùi và tiến lại giữ workspace cũ, không giữ cờ bị lùi", async () => {
     await t.db.insert(workspaceFeatures).values(row(a));
+    // Lùi các migration mới hơn trước để sổ migrator và schema luôn cùng mốc.
+    const journal = JSON.parse(
+      readFileSync(`${MIGRATIONS}/meta/_journal.json`, "utf8"),
+    ) as {
+      entries: { tag: string }[];
+    };
+    const tags = journal.entries.map((entry) => entry.tag);
+    const index = tags.indexOf("0027_workspace_features");
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (const tag of tags.slice(index + 1).reverse())
+      await t.client.exec(readDownSql(tag));
     await t.client.exec(readDownSql("0027_workspace_features"));
     expect(
       (await t.db.select().from(workspaces)).map((x) => x.id).sort(),
