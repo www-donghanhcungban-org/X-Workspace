@@ -208,6 +208,12 @@ Kiểm: `npx vitest run tests/ai/answer.test.ts`.
 
 Sau khi nhận bài đến hạn, worker kiểm `core.posts` trước giải mã khóa và gọi nhà cung cấp. Nếu module không khả dụng, bài chưa gửi được trả về trạng thái chờ, không tính thêm lần thử; kết quả job ghi số bài bỏ qua. Nếu kiểm trạng thái gặp lỗi khác, worker trả lại các bài chưa xử lý và báo lỗi để retry. Việc trả bài chỉ thành công khi trạng thái và lần nhận vẫn khớp, không ghi đè tác vụ phục hồi đã đánh dấu kết quả chưa rõ. Đối soát bài đã gửi và phục hồi bài kẹt vẫn chạy.
 
-Cấu hình hệ thống chưa nối container; kiểm đơn lẻ chưa loại bỏ cạnh tranh giữa kiểm và gửi. Các bài bị chặn ở đầu hàng có thể chiếm giới hạn mỗi lần quét, cần giải quyết công bằng trước khi cho tắt module. D-068 vẫn chặn tắt module hiện có.
+Cấu hình hệ thống chưa nối container; kiểm đơn lẻ chưa loại bỏ cạnh tranh giữa kiểm và gửi. D-068 vẫn chặn tắt module hiện có.
 
 Kiểm: `npx vitest run tests/posts/service.test.ts tests/jobs/runner.test.ts`.
+
+## Công bằng hàng đợi đăng bài — lát chuẩn bị
+
+Trước khi áp giới hạn nhận bài, truy vấn loại các bài thuộc workspace có cờ `core.posts` tắt rõ ràng. Bài của workspace đó vẫn ở hàng chờ và không ngăn bài đến hạn của workspace khác. Đây chỉ là bộ lọc bảo thủ: bài còn lại vẫn qua kiểm module đầy đủ trước khi gửi, gồm cấu hình hệ thống và trạng thái cập nhật. Số `skipped` chỉ đếm bài đã nhận rồi bị chặn, không đếm các bài bị loại ngay trong truy vấn. Thay đổi cờ đồng thời vẫn có thể xảy ra sau kiểm; D-068 tiếp tục chặn tắt module hiện có.
+
+Kiểm: `npx vitest run tests/posts/service.test.ts`.
