@@ -37,6 +37,7 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 | --- | --- | --- | --- |
 | Planned | F-006 | Nền module theo workspace; triển khai theo lát, chưa có công tắc hoàn chỉnh | `docs/specs/F-006-workspace-modules.md` |
 | Planned | F-007 | Lưu trữ nền vùng, cửa hàng, kênh và phạm vi theo workspace; chưa mở truy cập | `docs/specs/F-007-retail-storage.md` |
+| Planned | F-008 | Nền giao việc qua Telegram DM cho Hermes: owner liên kết, task/run bền, trạng thái và yêu cầu dừng; một workspace/runtime chuyên dụng, tắt mặc định | `docs/specs/F-008-hermes-telegram-tasks.md` |
 
 ### Yêu cầu (ID ổn định, không tái sử dụng ID đã bỏ)
 
@@ -50,6 +51,7 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 | R-006 | Tự host được bằng một lệnh Docker Compose, migration lũy đẳng, không chạy bằng root            | F-005     |
 | R-007 | Các module theo workspace phải có định danh ổn định và không bật module chưa triển khai | F-006 |
 | R-008 | Dữ liệu danh mục và gán phạm vi bán lẻ không được liên kết xuyên workspace | F-007 |
+| R-009 | Chỉ owner đã xác nhận danh tính chat được giao việc; replay hoặc lỗi thông báo không tạo lại run; trạng thái chưa rõ không bị báo là đã xong hay đã huỷ | F-008 |
 
 ## 3. Yêu cầu phi chức năng
 
@@ -143,6 +145,15 @@ Nguyên tắc: chỉ thu cái cần cho chức năng; lớp bí mật không bao
 | `audit_events.user_agent`                      | PII                          | audit trail: ai làm ở đâu (CMP-AUDIT-002)                                      | chỉ ghi thêm (trigger), cắt 256 ký tự      | giữ ≥ 12 tháng, không xoá tự động; xoá chỉ qua job riêng có ghi nhận            |
 | `audit_events.actor_id`                        | định danh                    | audit trail: ai làm gì                                                         | chỉ ghi thêm (trigger)                     | giữ ≥ 12 tháng; sau khi xoá tài khoản chỉ còn mã không gắn tên hay email        |
 | `consents.subject_id`                          | định danh                    | chứng minh đồng ý theo từng mục đích (CMP-RIGHTS-001)                          | chỉ ghi thêm ở dịch vụ, hạn chế truy cập   | đến khi xoá workspace hoặc tài khoản người cấp                                  |
+| `agent_bindings.actor_id` | định danh | ràng buộc người cấp quyền giao việc | chỉ owner tương ứng trong workspace | giữ định danh tới khi xoá workspace |
+| `agent_bindings.sender_id` | định danh | nhận đúng người giao việc Telegram | binding xác nhận; không ghép theo tên | tới khi xoá workspace; revoke ngừng dùng |
+| `agent_bindings.chat_id` | định danh | trả trạng thái về đúng hội thoại riêng | khớp sender đã xác nhận | tới khi xoá workspace; revoke ngừng dùng |
+| `agent_bindings.nonce_hash` | bí mật | liên kết tài khoản một lần | chỉ SHA-256 của mã ngẫu nhiên 32 byte; không trả hash | xoá khi đã quan sát hoặc hết hạn 10 phút |
+| `agent_tasks.actor_id` | định danh | kiểm quyền và đối soát task | owner và workspace ở server | giữ cùng ledger tới khi xoá workspace |
+| `agent_tasks.prompt` | PII (có thể chứa bên thứ ba) | nội dung owner trực tiếp giao việc | chỉ owner tạo task; che PII theo mẫu trước Hermes | xoá nội dung sau 30 ngày; giữ ID/hash/trạng thái |
+| `agent_tasks.output` | PII (có thể chứa bên thứ ba) | xem kết quả agent trả về | chỉ owner tạo task; text thuần; không tự thực thi | xoá nội dung sau 30 ngày; giữ ID/hash/trạng thái |
+| `agent_deliveries.chat_id` | định danh | gửi thông báo trạng thái đúng đích | kiểm binding và actor trước gửi | giữ cùng receipt tới khi xoá workspace |
+| `agent_deliveries.text` | định danh | thông báo mã task và trạng thái; không gửi prompt/output | outbox riêng; kiểm binding trước gửi; không log nội dung | giữ cùng receipt tới khi xoá workspace |
 | `provider_connections.credentials_enc`         | bí mật                       | gọi nhà cung cấp thay mặt người dùng                                           | AES-256-GCM, khoá `APP_SECRET_KEY`         | đến khi xoá kết nối                                                             |
 | `provider_connections.webhook_secret_enc`      | bí mật                       | xác minh chữ ký webhook của nhà cung cấp                                       | AES-256-GCM, khoá `APP_SECRET_KEY`         | đến khi xoá kết nối hoặc gỡ secret                                              |
 | `provider_connections.webhook_secret_prev_enc` | bí mật                       | thế hệ secret trước khi xoay, vẫn xác minh được trong cửa sổ xoay (BE-INT-002) | AES-256-GCM, khoá `APP_SECRET_KEY`         | bị ghi đè ở lần xoay kế tiếp hoặc đến khi xoá kết nối                           |
@@ -168,12 +179,14 @@ Nguyên tắc: chỉ thu cái cần cho chức năng; lớp bí mật không bao
 - **AI và dữ liệu rời máy (ADR-0005, H6):** AI tắt khi `AI_BASE_URL` trống. Điểm cuối cục bộ (máy/mạng riêng) không cần cờ; điểm cuối đám mây chỉ chạy khi owner bật `workspaces.ai_cloud_enabled` (mặc định tắt) — bật nghĩa là trích đoạn tin của khách có thể được gửi ra ngoài máy chủ, owner chịu trách nhiệm có căn cứ pháp lý, thông báo cho người nhắn tin và hồ sơ đánh giá tác động chuyển dữ liệu. Mỗi lượt gọi ghi `ai_disclosures` TRƯỚC khi gửi (điểm cuối, mô hình, số mục, số byte; không nội dung); nhật ký này **chưa có hạn tự xoá** (giữ tới khi xoá workspace) và không có cột nhạy cảm.
 - **Thực thi:** job `maintenance.purge-expired` (`src/retention/service.ts`, chạy 03:17 UTC hằng ngày, xoá theo lô) xoá tin quá hạn của từng workspace (cả `inbox_items` lẫn `messages`, hội thoại không còn tin trong hạn, bản sao bằng chứng của tin — xoá theo khoá ngoại `evidence_items.message_id` — và blob/tệp nội dung không còn lần xuất hiện nào), phiên và mã xác minh hết hạn quá 1 ngày, bộ đếm đăng nhập cũ hơn 24 giờ. Chỉ chạy khi `RUN_WORKERS=true`. Chưa thực thi: xử lý yêu cầu của người nhắn tin (khách không có tài khoản) theo hạn từng loại yêu cầu — hàng chờ DSAR (nợ ghi ở mục 10); xoá tài khoản của chủ tài khoản đã làm (§Quyền chủ thể bên dưới).
 
+- **Giao việc Hermes/Telegram (F-008):** chỉ owner đã liên kết, một workspace/runtime chuyên dụng; chỉ chuyển nội dung owner gửi trong DM, không tự đọc kho inbox. Consent `agent_tasks` theo người cấp, tách consent `ai_cloud`; thu hồi binding chặn lệnh mới và yêu cầu dừng run đã biết. Worker dọn prompt/output sau 30 ngày, giữ ID/hash/receipt để đối soát; nonce hết hạn 10 phút được bỏ hash. Xoá tài khoản có task active/unknown bị chặn tới khi dừng/đối soát để không mất mapping runtime. [Runbook](docs/runbooks/hermes-telegram.md) ghi bản sao bên ngoài và giới hạn hiệu lực của yêu cầu dừng.
+
 ### Quyền chủ thể, đồng ý và kiểm kê (STD-PRIV-002/004, CMP-RIGHTS-001/004/007, CMP-VN-001)
 
 - **Vai trò:** chủ workspace là bên kiểm soát dữ liệu của khách nhắn tin; dự án là bên xử lý. Chủ tài khoản là chủ thể của dữ liệu tài khoản (email, tên, phiên).
 - **Kiểm kê:** `docs/compliance/data-inventory.csv` (hệ thống, cột, lớp, mục đích, cơ sở pháp lý, thời hạn, bản sao, bên nhận) khớp bảng phân loại ở trên và migration; `tests/config/data-classification.test.ts` đỏ khi lệch. Đây là sổ dữ liệu cá nhân duy nhất (D-030: không lập thêm `docs/privacy/data-map.yaml` trùng nội dung).
 - **Xem/xuất (rights-access):** trang `/app/account`, nút "Tải dữ liệu của tôi" → `GET /app/account/export` (JSON: hồ sơ, workspace, đồng ý, phiên, hành động trong audit; không có mật khẩu hay mã phiên). Dữ liệu trong workspace xuất theo dự án (`exportProject`).
-- **Xoá (rights-delete):** cùng trang, đòi nhập lại mật khẩu và tích xác nhận. Workspace chỉ có mình bạn bị xoá hẳn (cascade, kể cả tệp nội dung không còn nơi dùng); workspace còn người khác chỉ gỡ bạn khỏi danh sách; chủ duy nhất của workspace còn người khác bị từ chối cho tới khi chuyển quyền. Bản ghi đồng ý, phiên, đăng nhập, người dùng bị xoá. **Giữ lại có căn cứ:** dòng `audit_events` (append-only; sau xoá chỉ còn `actor_id` không gắn tên/email, `source_ip` giữ theo thời hạn ghi nhận an ninh) và các cột `actor_id`/`*_by` trong dữ liệu của workspace còn lại. Chưa có bên xử lý thứ ba nào giữ bản sao ngoài nhà cung cấp AI đám mây (không lưu theo hợp đồng; xem mục AI ở trên).
+- **Xoá (rights-delete):** cùng trang, đòi nhập lại mật khẩu và tích xác nhận. Workspace chỉ có mình bạn bị xoá hẳn (cascade, kể cả tệp nội dung không còn nơi dùng); workspace còn người khác chỉ gỡ bạn khỏi danh sách; chủ duy nhất của workspace còn người khác bị từ chối cho tới khi chuyển quyền. Bản ghi đồng ý, phiên, đăng nhập, người dùng bị xoá. **Giữ lại có căn cứ:** dòng `audit_events` (append-only; sau xoá chỉ còn `actor_id` không gắn tên/email, `source_ip` giữ theo thời hạn ghi nhận an ninh) và các cột `actor_id`/`*_by` trong dữ liệu của workspace còn lại. F-008 có thể tạo bản sao lệnh/kết quả tại runtime Hermes, nhà cung cấp mô hình của runtime và tin trạng thái tại Telegram; vòng đời các bản sao này cần quản lý riêng theo runbook, không coi xoá X-Workspace là đã xoá bên ngoài.
 - **Đồng ý (rights-withdraw-consent):** bật AI đám mây ở trang workspace là cấp đồng ý, ghi vào `consents` (chủ thể, mục đích, phiên bản văn bản, thời điểm, kênh, băm văn bản đã hiển thị); rút = cùng nút, một dòng MỚI có `withdrawn_at`, không sửa dòng cũ. Cổng AI đòi cả cờ lẫn bản ghi đang hiệu lực: rút xong, lượt gọi kế tiếp bị chặn ngay (không có độ trễ). Mục đích hiện có: `ai_cloud`. Chưa có tiếp thị hay chia sẻ cho bên thứ ba nên không có mục đích khác cần đồng ý.
 - **Thời hạn xử lý yêu cầu:** thao tác tự phục vụ có hiệu lực tức thì (nhanh hơn mọi mốc theo NĐ 356/2025). Mốc cho yêu cầu của khách không có tài khoản chờ hàng chờ DSAR (CMP-VN-007, chưa làm).
 

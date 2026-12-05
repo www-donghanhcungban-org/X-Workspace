@@ -1,10 +1,10 @@
 ---
-version: 2
-updated: 2026-12-03
+version: 3
+updated: 2026-12-06
 owner: chủ dự án
 ---
 
-# THREAT-MODEL — X-Workspace · phiên bản 2 · 2026-11-23
+# THREAT-MODEL — X-Workspace · phiên bản 3 · 2026-12-06
 
 > Chủ: chủ dự án · Duyệt: chưa có người duyệt riêng (phiên chính tự soạn theo ADR-0008 của khung; cần người chịu trách nhiệm bảo mật xem lại trước khi chạy thật) · Phạm vi: web app, CSDL, hàng đợi nền, kho bằng chứng, cổng AI, sổ hành động gửi tin, tích hợp nhà cung cấp mạng xã hội và GitHub · Ngoài phạm vi: hạ tầng host/reverse proxy của người triển khai, bảo mật phía nhà cung cấp (SocialAPI, GitHub, nhà cung cấp mô hình).
 
@@ -55,7 +55,25 @@ flowchart LR
   W --> L --> Q
 ```
 
-Ranh giới tin cậy: **TB1** = Internet ↔ app (client↔server, bên thứ ba↔server) · **TB2** = app ↔ CSDL/kho tệp · **TB3** = app ↔ nhà cung cấp/GitHub · **TB4** = nội dung ngoài ↔ mô hình (cổng AI: luồng 7) · **agent↔tool**: mô hình **không có công cụ ghi**, chỉ nhận chữ và trả chữ; hành động ghi đi qua chính sách bằng mã và người duyệt (ADR-0005, ADR-0006).
+Ranh giới tin cậy: **TB1** = Internet ↔ app (client↔server, bên thứ ba↔server) · **TB2** = app ↔ CSDL/kho tệp · **TB3** = app ↔ nhà cung cấp/GitHub · **TB4** = nội dung ngoài ↔ mô hình (cổng AI: luồng 7). Ranh giới **agent↔tool** của hỏi đáp vẫn chỉ nhận/trả chữ (ADR-0005); F-008 thêm runtime Hermes có tool nên không được áp giả định này cho toàn sản phẩm. Chính sách công cụ bên Hermes chưa được X-Workspace kiểm từng hành động.
+
+Luồng F-008 bổ sung, tắt mặc định theo D-074:
+
+```mermaid
+flowchart TD
+  TG["Telegram: sender và nội dung ngoài"] -->|"Secret header, body có hạn"| IN["Ingress và owner binding"]
+  UI["Owner đã đăng nhập"] -->|"Nonce và consent"| IN
+  IN --> DBT["Task, receipt, event trong Postgres"]
+  DBT --> WORK["Worker kiểm quyền và consent"]
+  WORK -->|"Bearer, session và key riêng"| H["Hermes: ranh giới runtime có tool"]
+  H -->|"Trạng thái được báo"| DBT
+  DBT --> OUT["Notification có claim và receipt"]
+  OUT -->|"Đúng DM đã ghép"| TG
+```
+
+`HERMES_BASE_URL` và `HERMES_API_KEY` trỏ một deployment/profile chuyên dụng cho `HERMES_WORKSPACE_ID`; `TELEGRAM_BOT_TOKEN`/`TELEGRAM_WEBHOOK_SECRET` nằm ở server. Hostname loopback không chứng minh provider model là local. Consent agent theo owner, AI cloud consent và che PII chỉ áp nội dung lệnh X-Workspace chuyển đi; không chứng nhận toàn bộ tool/model egress của Hermes đã qua gateway. X-Workspace không đưa inbox/evidence/credential vào runtime tự động. Bản sao memory/transcript ở Hermes và tin ở Telegram có vòng đời ngoài DB của ứng dụng.
+
+Các hàng TM-19/20/27 và bảng hành vi phía dưới mô tả Q&A hiện hữu; với Hermes phải áp thêm các rủi ro F-008 sau và nghiệm thu deployment trước rollout. Kết quả fixture không thay việc kiểm tool scope, ngân sách, giám sát và dừng runtime thật.
 
 Mỗi tích hợp bên ngoài trong cấu hình môi trường nằm trên sơ đồ: `SOCIALAPI_BASE_URL` (SocialAPI), `AI_BASE_URL` (mô hình AI), `BLOB_DIR` (volume blobdata), `DATABASE_URL` (PostgreSQL), GitHub (hằng số `GITHUB_API_BASE`, token do người gọi cấp).
 
@@ -114,6 +132,10 @@ Mức = khả năng × tác động (Cao/TB/Thấp). Quyết định: mitigate /
 | TM-26 | 1, 2  | I Information disclosure | trang theo người dùng bị cache dùng chung rồi trả cho người khác                                                                      | Cao | mitigate   | mọi route giao diện render động (ADR-0008), `Cache-Control: private, no-store` ở proxy, cấm `use cache`/`unstable_cache`/ISR/cacheComponents bằng test; bảng route ở `docs/ROUTES.md`                                                                                          | `tests/config/render-perf.test.ts`, `e2e/auth-flow.spec.ts`, `e2e/security-headers.spec.ts`                                                | đã giảm    |
 | TM-27 | 7     | S Spoofing               | người dùng tưởng đang nói chuyện với người, hoặc AI bị dùng cho hành vi bị cấm                                                        | TB  | mitigate   | thông báo AI bằng chữ trước khi hỏi, nhãn "Do AI tạo" và `generatedBy: "ai"` trên mỗi câu trả lời; guard tất định từ chối yêu cầu thao túng/chấm điểm xã hội/nhận diện cảm xúc/deepfake/giả làm người/che giám sát; mô hình không có công cụ (xem mục hành vi bị cấm bên dưới) | `tests/ai/transparency.test.ts`, `tests/ai/agent-boundary.test.ts`, `e2e/search.spec.ts`                                                   | đã giảm    |
 | TM-28 | 4, 8  | I Information disclosure | dữ liệu cá nhân còn lại sau khi người dùng xoá tài khoản hoặc rút đồng ý (tệp nội dung mồ côi, bản ghi đồng ý cũ, dữ liệu vẫn gửi AI) | Cao | mitigate   | xoá tài khoản tự phục vụ đòi nhập lại mật khẩu, xoá workspace chỉ có mình cùng tệp nội dung không còn nơi dùng; bản ghi đồng ý chỉ ghi thêm và cổng AI đòi bản ghi đang hiệu lực nên rút là dừng ngay                                                                          | `tests/retention/rights.test.ts`, `e2e/rights.spec.ts`                                                                                     | đã giảm    |
+| TM-29 | F-008 | S Spoofing | người gửi chat tự nhận owner hoặc update bị replay | Cao | mitigate | secret trước body; DM sender/chat; nonce một lần; confirm ở UI; dedupe transaction và kiểm owner hiện hành | `tests/tasks/telegram.test.ts`, `tests/tasks/service.test.ts`, `tests/tasks/flow.test.ts` | đã giảm |
+| TM-30 | F-008 | T Tampering | timeout/crash làm chạy task lại hoặc báo dừng giả | Cao | mitigate | một admission; unknown không replay; stop retry cùng run; late receipt; giữ mapping và chặn xoá tài khoản còn việc | `tests/tasks/service.test.ts`, `tests/tasks/account-lifecycle.test.ts` | đã giảm |
+| TM-31 | F-008 | E Elevation of privilege | Hermes tool hoặc memory vượt phạm vi task hay vượt consent gateway | Cao | mitigate | tắt mặc định; một workspace/runtime chuyên dụng; owner consent có giới hạn rõ; chưa có tool broker per task hoặc kiểm toàn bộ model egress | `docs/specs/F-008-hermes-telegram-tasks.md`, `docs/runbooks/hermes-telegram.md`; các mục blueprint agent mở lại | một phần |
+| TM-32 | F-008 | I Information disclosure | prompt/output/token vào log hoặc kết quả gửi sai người | Cao | mitigate | lỗi persistence được thay bằng mã an toàn; output text trong UI owner; notification chỉ ID/status/link; receipt đúng chat; config secret được che | `tests/tasks/service.test.ts`, `tests/tasks/telegram.test.ts`, `tests/tasks/hermes.test.ts`, `tests/config/env.test.ts` | đã giảm |
 
 ### Hành vi bị cấm (CMP-AI-002)
 
@@ -152,6 +174,9 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 - Chấp nhận TM-16: kẻ tấn công có thể khoá một email tối đa 15 phút mỗi đợt; đánh đổi để dò mật khẩu bị hạn chế mạnh — người chấp nhận: phiên chính (D-007 liên quan) — xem lại khi có xác thực nhiều lớp (MFA). **Chấp nhận rủi ro chính thức (SEC-TM-007) là việc của chủ dự án**, chưa ký.
 
 ## 6. Hành động còn mở
+
+- **TM-31 / F-008:** nghiệm thu runtime chuyên dụng, tool broker/grant theo task, model egress/budget, approval và retention bên Hermes trước rollout quyền thực thi rộng. Bản nền chưa giải quyết các mục này; không tick blueprint theo lời runtime.
+
 
 | Mối đe doạ | Việc                                                                                                                                                                                                                                                                                                                                       | Task/PR                 | Hạn                    |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ---------------------- |

@@ -463,3 +463,24 @@
 - Chọn: Cấp quyền theo vùng hoặc cửa hàng tường minh, mặc định không có phạm vi; owner và admin quản lý toàn workspace
 - Lý do (tiêu chí chất lượng cuối): Giới hạn theo phạm vi được cấp ở server, tránh lộ dữ liệu giữa cửa hàng và giữ khả năng quản trị của owner và admin.
 - Đường lùi: Thu hồi các gán phạm vi, hoàn nguyên tính năng theo từng PR; dữ liệu cửa hàng được giữ để xuất hoặc xóa theo chính sách workspace.
+
+### D-072 · 2026-12-05T18:27:55+00:00 · Bổ sung ý tưởng đọc và trả lời tin nhắn đáng tin cậy vào X-Workspace theo hướng nào?
+
+- Phương án: (1) Mở rộng nền hiện có bằng thiết kế ngữ cảnh theo người nhận, duyệt gắn phiên bản và đối soát có bằng chứng; nối MC-06/MC-07 và MOD-01; browser cá nhân chỉ nghiên cứu MC-R1 · (2) Thêm một hệ nhiều agent, Browser Use, Redis/BullMQ và vector riêng để tự đọc và gửi · (3) Chỉ lưu gợi ý chung trong chat, chưa đưa vào tài liệu dự án
+- Chọn: Mở rộng nền hiện có bằng thiết kế ngữ cảnh theo người nhận, duyệt gắn phiên bản và đối soát có bằng chứng; nối MC-06/MC-07 và MOD-01; browser cá nhân chỉ nghiên cứu MC-R1
+- Lý do (tiêu chí chất lượng cuối): Giữ ADR-0002/0005/0007, dùng Postgres và pg-boss sẵn có; ưu tiên khoảng trống thấy trong mã về phiên bản người duyệt đã xem, quyền chia sẻ với người nhận, kiểm trước gửi và đối soát. Phạm vi lần này là tài liệu đề xuất, không đổi runtime, PROJECT/SCOPE, quyền tài khoản hay cờ gửi. ADR-0010 giữ proposed; triển khai và tự gửi cần spec cùng cổng tương ứng.
+- Đường lùi: Revert commit tài liệu đề xuất; không có migration, phụ thuộc hay trạng thái tài khoản cần hoàn tác.
+
+### D-073 · 2026-12-05T18:47:11+00:00 · Tích hợp Hermes để giao việc qua Telegram hoặc Zalo theo ranh giới nào?
+
+- Phương án: (1) Bổ sung thiết kế X-Workspace sở hữu command identity và task ledger, Hermes thực thi qua Runs API; Telegram DM trước, Zalo Bot sau kiểm chứng contract · (2) Dùng trực tiếp Hermes gateway và plugin Zalo cộng đồng rồi đồng bộ kết quả về inbox · (3) Đổi endpoint ModelPort hiện tại sang Hermes để nhận cả sinh chữ và thực thi tool
+- Chọn: Bổ sung thiết kế X-Workspace sở hữu command identity và task ledger, Hermes thực thi qua Runs API; Telegram DM trước, Zalo Bot sau kiểm chứng contract
+- Lý do (tiêu chí chất lượng cuối): Giữ một nơi cấp quyền và theo dõi công việc, tận dụng Postgres/pg-boss, tách trạng thái task khỏi gửi thông báo. API Hermes stable đã đối chiếu nhưng plugin Zalo có điểm bất nhất tĩnh; cần pin, capability probe và test. D-073 bổ sung đề xuất ADR-0011/kế hoạch HT trong đợt nghiên cứu, chưa đổi runtime, scope, D-029 hoặc cấp quyền tài khoản thật.
+- Đường lùi: Revert tài liệu đề xuất; khi triển khai phải chặn admission mới, quiesce runner và đối soát effect chưa rõ trước tháo adapter, giữ task/receipt/audit.
+
+### D-074 · 2026-12-05T18:53:27+00:00 · Sau khi chủ dự án chọn triển khai nền Hermes và Telegram ngay, phạm vi lát F-008 là gì?
+
+- Phương án: (1) Triển khai nền owner DM cho một workspace/runtime chuyên dụng: pairing có xác nhận, task ledger bền, Runs API submit/status/stop và notification riêng; tắt mặc định, mở lại các miễn trừ agent của D-029 · (2) Chỉ lưu tài liệu và chờ một đợt triển khai khác · (3) Bật gateway Hermes toàn quyền và plugin Zalo cộng đồng ngay để nhận mọi tin
+- Chọn: Triển khai nền owner DM cho một workspace/runtime chuyên dụng: pairing có xác nhận, task ledger bền, Runs API submit/status/stop và notification riêng; tắt mặc định, mở lại các miễn trừ agent của D-029
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án đã xác nhận triển khai nền. Lát nhỏ có đường chạy thực và test fixture, không cần token thật để viết/test. Runs API không có allowlist tool per request, vì vậy không nhận định prompt/profile name là sandbox; giới hạn một workspace, owner, consent riêng, không nối dữ liệu inbox hay auto-approve. Task có tối đa một run; unknown không tự retry. Zalo Bot còn cần kiểm chứng contract và endpoint nên giữ spike. F-008/ADR-0011 ghi rõ phần foundation và phần agent policy còn mở.
+- Đường lùi: Tắt admission mới, yêu cầu dừng runtime đã biết rồi đối soát unknown trước rollback; migration down chỉ sau xuất ledger và xác nhận không còn run/effect đang bay. Giữ bot tokens ngoài repo.

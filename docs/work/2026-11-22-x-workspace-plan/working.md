@@ -8,6 +8,10 @@
 
 ## 1. Kế hoạch gốc giữ nguyên ở đâu
 
+> Bổ sung ngày 2026-12-06: [thiết kế đọc và phản hồi tin nhắn có kiểm chứng](../2026-12-06-reliable-messaging-agent/working.md) (D-072, ADR-0010 đề xuất) làm sâu ngữ cảnh theo người nhận, approval phiên bản và sổ hành động. Giữ ADR-0002/0005/0007 và nền Postgres/pg-boss; các thay đổi dự kiến đối với ADR-0006 được liệt kê để cập nhật khi triển khai, chưa thay hành vi hiện tại.
+
+> Bổ sung theo yêu cầu giao việc qua chat: [Hermes + Telegram/Zalo Bot](../2026-12-06-hermes-task-channels/working.md) (D-073/D-074, ADR-0011) cụ thể hóa phần task/runner của xw-5. [F-008](../../specs/F-008-hermes-telegram-tasks.md) triển khai nền Telegram owner DM, ledger và Runs API; không thay Companion. Các miễn trừ agent của D-029 được mở lại; full tool broker/approval/Zalo còn các lát sau.
+
 Giữ toàn bộ các quyết định ở mục 16 của bản gốc: tên sản phẩm (bản gốc X-Working, chủ dự án đổi thành X-Workspace — D-012), một codebase phát triển từ Social-Manager (repo nay là X-Workspace), Next.js và Postgres làm hub, lưu bản gốc có phiên bản, một orchestrator, ba giai đoạn, MVP một người dùng, một dự án, một kênh, một workflow Windows. Tài liệu này chỉ thêm phần bản gốc còn để ngỏ, sửa những chỗ nghiên cứu cho thấy sai, và chia việc thành lát có cổng máy kiểm.
 
 ## 2. Bổ sung và hiệu chỉnh sau nghiên cứu

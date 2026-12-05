@@ -32,6 +32,8 @@ describe("createContainer", () => {
       "posts",
       "retention",
       "search",
+      "tasks",
+      "telegramWebhook",
       "threads",
       "webhooks",
       "workspaces",

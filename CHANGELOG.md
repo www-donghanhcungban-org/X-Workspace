@@ -98,6 +98,9 @@
 ### Added
 
 - Kế hoạch và nghiên cứu tích hợp tin nhắn Zalo, Facebook, TikTok, Shopee (2026-12-01, D-052): loại kênh, quyền thực tế, tái sử dụng nền X-Workspace, lộ trình và tiêu chí nghiệm thu; chưa thêm adapter trực tiếp.
+- Nghiên cứu và thiết kế trợ lý đọc/phản hồi tin nhắn có kiểm chứng (2026-12-06, D-072, ADR-0010 đề xuất): ngữ cảnh theo người nhận, bản duyệt có phiên bản, quyền trước gửi, đối soát có bằng chứng, backlog nối MC/MOD và 24 tiêu chí nghiệm thu. Lát tài liệu, chưa triển khai AI soạn/gửi hoặc browser connector.
+- Thiết kế giao việc qua Telegram/Zalo Bot cho Hermes (2026-12-06, D-073, ADR-0011 đề xuất): binding danh tính, task/run, quyền thực thi, Runs API, approval/cancel và thông báo có trạng thái riêng; nghiên cứu stable và plugin Zalo có pin. Chưa cài runtime hoặc nối bot/tài khoản thật.
+- Nền F-008 theo lựa chọn triển khai ngay (D-074): Telegram DM owner pairing có xác nhận/consent; task ledger và migration 0029; Hermes Runs adapter, capability probe, status/cancel; thông báo có receipt và unknown; UI giao việc và helper xác minh/đăng ký webhook. Tắt mặc định, một workspace/runtime; không tự retry run hoặc auto-approve tool. Mở lại các yêu cầu agent của D-029; Zalo live/tool broker còn sau.
 - Lớp nhà cung cấp cắm được: registry, ma trận tính năng, hợp đồng hành động, nhà cung cấp demo và adapter SocialAPI (đăng bài + tin nhắn).
 - Mã hoá AES-256-GCM cho khoá nhà cung cấp lưu trong DB.
 - Schema Postgres (Drizzle) và migration có đường lùi: workspace, thành viên, kết nối, tài khoản mạng xã hội.

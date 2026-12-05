@@ -21,12 +21,13 @@ export async function startWorkers(
     actions: container.services.actions,
     inbox: container.services.inbox,
     retention: container.services.retention,
+    tasks: container.services.tasks,
     listAccounts: container.listAccounts,
     log,
   });
   await runner.start();
   log.info("worker nền đã chạy", {
-    queues: "posts, actions, inbox, maintenance",
+    queues: "posts, actions, inbox, maintenance, agents",
   });
   return async () => {
     await boss.stop({ graceful: true, timeout: 20_000 });

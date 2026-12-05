@@ -93,6 +93,7 @@ with tempfile.TemporaryDirectory() as folder:
 
   it("scripts/ chỉ có tệp của dự án (migrate.mjs, check-bundle.mjs); di sản projects-template đã gỡ", () => {
     // check-bundle.mjs: bộ kiểm ngân sách bundle của dự án (D-026), CI chạy sau gate-par.
+    // telegram-webhook.mjs: helper vận hành bot thuộc F-008/D-074, mặc định chỉ kiểm cấu hình.
     expect(tracked.filter((f) => f.startsWith("scripts/"))).toEqual([
       "scripts/backup.sh",
       "scripts/check-bundle.mjs",
@@ -106,6 +107,7 @@ with tempfile.TemporaryDirectory() as folder:
       "scripts/restore-drill.sh",
       "scripts/seed.ts",
       "scripts/smoke.mjs",
+      "scripts/telegram-webhook.mjs",
       "scripts/vitest-ci.sh",
     ]);
   });

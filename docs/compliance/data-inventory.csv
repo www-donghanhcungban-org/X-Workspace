@@ -26,3 +26,12 @@ Postgres,decisions.text,PII (có thể chứa bên thứ ba),ghi quyết định
 Postgres,draft_versions.text,PII (có thể chứa bên thứ ba),soạn trả lời khách; lưu mọi phiên bản để duyệt và đối soát,lợi ích chính đáng của chủ workspace (bên kiểm soát); dự án là bên xử lý,xoá cùng hội thoại (cascade) hoặc workspace,không,nhà cung cấp mạng xã hội (khi người dùng duyệt gửi)
 Postgres,members.user_id,định danh,quyền thành viên,hợp đồng (cung cấp dịch vụ),đến khi gỡ thành viên hoặc xoá tài khoản,không,không
 Postgres,login_throttle.key_hash,định danh,giới hạn đăng nhập theo tài khoản,lợi ích chính đáng (an ninh),24 giờ kể từ lần sai gần nhất,không (HMAC của email),không
+Postgres,agent_bindings.actor_id,định danh,ràng buộc người cấp quyền giao việc,đồng ý của owner; chủ workspace là bên kiểm soát,giữ định danh tới khi xoá workspace,không,không
+Postgres,agent_bindings.sender_id,định danh,nhận đúng người giao việc Telegram,đồng ý của owner; chủ workspace là bên kiểm soát,tới khi xoá workspace; revoke ngừng dùng,không,không
+Postgres,agent_bindings.chat_id,định danh,trả trạng thái về đúng hội thoại riêng,đồng ý của owner; chủ workspace là bên kiểm soát,tới khi xoá workspace; revoke ngừng dùng,không,không
+Postgres,agent_bindings.nonce_hash,bí mật,liên kết tài khoản một lần,đồng ý của owner; chủ workspace là bên kiểm soát,xoá khi đã quan sát hoặc hết hạn 10 phút,không,không
+Postgres,agent_tasks.actor_id,định danh,kiểm quyền và đối soát task,đồng ý của owner; chủ workspace là bên kiểm soát,giữ cùng ledger tới khi xoá workspace,không,không
+Postgres,agent_tasks.prompt,PII (có thể chứa bên thứ ba),nội dung owner trực tiếp giao việc,đồng ý của owner; chủ workspace là bên kiểm soát,xoá nội dung sau 30 ngày; giữ ID/hash/trạng thái,transcript Hermes; dữ liệu gửi model theo cấu hình runtime,Hermes và dịch vụ model do operator cấu hình khi owner đồng ý
+Postgres,agent_tasks.output,PII (có thể chứa bên thứ ba),xem kết quả agent trả về,đồng ý của owner; chủ workspace là bên kiểm soát,xoá nội dung sau 30 ngày; giữ ID/hash/trạng thái,transcript Hermes; nhà cung cấp model theo cấu hình,owner tạo task qua UI
+Postgres,agent_deliveries.chat_id,định danh,gửi thông báo trạng thái đúng đích,đồng ý của owner; chủ workspace là bên kiểm soát,giữ cùng receipt tới khi xoá workspace,Telegram,Telegram và tài khoản đã liên kết
+Postgres,agent_deliveries.text,định danh,thông báo mã task và trạng thái; không gửi prompt/output,đồng ý của owner; chủ workspace là bên kiểm soát,giữ cùng receipt tới khi xoá workspace,Telegram,Telegram và tài khoản đã liên kết

@@ -23,6 +23,9 @@ export const ACTIONS = [
   "data.export",
   /** Quyết định số phận một hành động gửi `send_unknown` (đã gửi hay chưa): admin/owner. */
   "actions.resolve",
+  /** Giao việc cho runtime đã cấu hình: nền đầu chỉ owner, độc lập quyền trả lời inbox. */
+  "tasks.manage",
+  "tasks.execute",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

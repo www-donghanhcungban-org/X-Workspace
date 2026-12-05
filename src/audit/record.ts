@@ -34,6 +34,13 @@ export const AUDIT_ACTIONS = [
   "account.removed",
   "data.erased",
   "data.exported",
+  "task.binding_started",
+  "task.binding_observed",
+  "task.binding_confirmed",
+  "task.binding_revoked",
+  "task.created",
+  "task.cancel_requested",
+  "task.state_changed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

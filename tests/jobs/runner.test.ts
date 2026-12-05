@@ -99,6 +99,7 @@ function setup() {
     env: "test",
     write: (l) => lines.push(l),
   });
+  const tasks = { tick: vi.fn(async () => ({ processed: 1 })) };
   const runner = createJobRunner({
     queue: q,
     posts,
@@ -110,8 +111,9 @@ function setup() {
       { workspaceId: "w1", accountId: "a2" },
     ],
     log,
+    tasks,
   });
-  return { q, posts, actions, inbox, retention, runner, lines };
+  return { q, posts, actions, inbox, retention, tasks, runner, lines };
 }
 
 describe("createJobRunner", () => {
@@ -131,7 +133,16 @@ describe("createJobRunner", () => {
       [QUEUES.actionsDispatch]: "* * * * *",
       [QUEUES.actionsReconcile]: "*/2 * * * *",
       [QUEUES.actionsRecoverStuck]: "*/5 * * * *",
+      [QUEUES.agentTasks]: "* * * * *",
     });
+  });
+
+  it("job agent chỉ đánh thức ledger, không mang prompt/token và không chạy task trực tiếp", async () => {
+    const { q, tasks, runner } = setup();
+    await runner.start();
+    await q.run(QUEUES.agentTasks);
+    expect(tasks.tick).toHaveBeenCalledExactlyOnceWith({ limit: 10 });
+    expect(q.sent).toEqual([]);
   });
 
   it("job purgeExpired lặp theo lô tới khi hết, cộng dồn kết quả và ghi log", async () => {

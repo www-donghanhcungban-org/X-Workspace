@@ -33,6 +33,12 @@ import type { SocialProvider } from "../providers/types";
 import { createSecretBox } from "../security/secret-box";
 import { createWorkspaceService } from "../workspaces/service";
 import { createAccountService } from "../accounts/service";
+import { createTaskService } from "../tasks/service";
+import { createHermesRuntime } from "../tasks/hermes";
+import {
+  createTelegramTransport,
+  createTelegramWebhook,
+} from "../tasks/telegram";
 import { eq } from "drizzle-orm";
 
 /**
@@ -80,6 +86,28 @@ export function createContainer(cfg: Env) {
 
   const search = createSearchService({ db, evidence });
   const ai = createAiGateway({ db, model, log: defaultLogger(), metrics });
+  const tasksEnabled = () => cfg.AGENT_TASKS_ENABLED === "true";
+  const connectorId = `telegram:${cfg.TELEGRAM_BOT_ID ?? "disabled"}`;
+  // Tách runtime agent khỏi gateway hỏi đáp; không dùng AI_BASE_URL cho Hermes.
+  const agentRuntime = tasksEnabled()
+    ? createHermesRuntime({
+        baseUrl: cfg.HERMES_BASE_URL!,
+        apiKey: cfg.HERMES_API_KEY!,
+        runtimeId: cfg.HERMES_RUNTIME_ID!,
+      })
+    : null;
+  const taskDelivery = tasksEnabled()
+    ? createTelegramTransport({ token: cfg.TELEGRAM_BOT_TOKEN! })
+    : null;
+  const tasks = createTaskService({
+    db,
+    runtime: agentRuntime,
+    delivery: taskDelivery,
+    workspaceId: cfg.HERMES_WORKSPACE_ID ?? "",
+    connectorId,
+    enabled: tasksEnabled,
+    appUrl: cfg.BETTER_AUTH_URL.replace(/\/+$/, ""),
+  });
 
   const services = {
     workspaces: createWorkspaceService({ db }),
@@ -113,6 +141,13 @@ export function createContainer(cfg: Env) {
     search,
     knowledge: createKnowledgeService({ db, evidence }),
     webhooks: createWebhookIngest({ db, box, evidence }),
+    tasks,
+    telegramWebhook: createTelegramWebhook({
+      secret: cfg.TELEGRAM_WEBHOOK_SECRET ?? "",
+      connectorId,
+      enabled: tasksEnabled,
+      ingest: (envelope) => tasks.ingest(envelope),
+    }),
   };
 
   /** Mọi tài khoản mạng xã hội của mọi workspace, cho job đồng bộ định kỳ. */

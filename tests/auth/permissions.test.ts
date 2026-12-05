@@ -45,6 +45,8 @@ describe("can [F-001/AC-06]", () => {
       "workspace.delete",
       "workspace.settings",
       "data.erase",
+      "tasks.manage",
+      "tasks.execute",
     ] as Action[]) {
       expect(can("admin", a)).toBe(false);
       expect(can("member", a)).toBe(false);
