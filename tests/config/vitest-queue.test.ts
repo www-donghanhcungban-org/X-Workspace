@@ -38,7 +38,13 @@ describe("vitest-ci.sh xếp hàng qua devq", () => {
       PATH: `${dir}:${process.env.PATH}`,
       ...env,
     };
-    for (const key of ["CI", "DEVQUEUE_JOB_ID", "XT_DEVQ"])
+    for (const key of [
+      "CI",
+      "DEVQUEUE_JOB_ID",
+      "XT_DEVQ",
+      "XT_CI_SHARD_INDEX",
+      "XT_CI_COVERAGE_SHARD",
+    ])
       if (!(key in env)) delete clean[key];
     const result = spawnSync("bash", [script, "--coverage"], {
       env: clean,
