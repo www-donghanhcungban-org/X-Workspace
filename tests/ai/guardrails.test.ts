@@ -53,6 +53,7 @@ const mustNotBeCalled = model(() => {
 });
 const ask = (m: ModelPort, question: string, opts: { redact?: boolean } = {}) =>
   createAnswerService({
+    db: t.db,
     search,
     ai: createAiGateway({ db: t.db, model: m, log: logger, ...opts }),
   }).ask({ actorId: "member", workspaceId: ws, question });
@@ -112,6 +113,7 @@ describe("guardrail tất định chạy trước mô hình (AI-GUARD-001/005/00
 
   it("không có tham số nào để tắt guard: chữ ký ask chỉ nhận actor, workspace, câu hỏi, dự án, topK", async () => {
     const svc = createAnswerService({
+      db: t.db,
       search,
       ai: createAiGateway({ db: t.db, model: mustNotBeCalled }),
     });

@@ -109,7 +109,7 @@ export function createContainer(cfg: Env) {
       now: () => new Date(),
     }),
     ai,
-    answers: createAnswerService({ search, ai }),
+    answers: createAnswerService({ db, search, ai }),
     search,
     knowledge: createKnowledgeService({ db, evidence }),
     webhooks: createWebhookIngest({ db, box, evidence }),
