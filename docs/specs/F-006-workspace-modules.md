@@ -197,3 +197,9 @@ Kiểm: `npx vitest run tests/search/service.test.ts`.
 Trước khi xóa chỉ mục, công cụ kiểm cấu hình và kiểm `core.search` cùng `core.evidence` ở mọi workspace; nếu workspace nào bị chặn, dừng và giữ nguyên chỉ mục hiện tại (D-070). Trong khi dựng lại, kiểm lại trước khi đọc mỗi blob. Công cụ chưa giải quyết được cạnh tranh đầy đủ giữa thay đổi cờ và tác động đang diễn ra; D-068 vẫn cấm tắt module hiện hữu.
 
 Kiểm: `npx vitest run tests/search/reindex.test.ts`.
+
+## Kiểm nguồn hỏi đáp AI — lát chuẩn bị
+
+Sau khi truy xuất nguồn, dịch vụ kiểm `core.search` và `core.evidence` trước khi gọi mô hình và kiểm lại sau khi mô hình trả lời. Nếu một module không khả dụng thì từ chối thao tác; kiểm tra sau không thu hồi được dữ liệu đã gửi. Cấu hình hệ thống chưa nối container, và vẫn có khoảng cạnh tranh giữa kiểm tra và gửi. D-068 tiếp tục chặn tắt module hiện có.
+
+Kiểm: `npx vitest run tests/ai/answer.test.ts`.

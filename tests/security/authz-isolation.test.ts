@@ -410,6 +410,7 @@ describe("api1-bola: tìm kiếm và RAG lọc theo quyền ngay trong truy vấ
       },
     };
     const answer = createAnswerService({
+      db: t.db,
       search: searchSvc(),
       ai: createAiGateway({ db: t.db, model }),
     });
