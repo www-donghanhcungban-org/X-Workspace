@@ -14,6 +14,10 @@
 - [Nghiên cứu mã](docs/research/2026-12-06-reliable-messaging-agent.md), [thiết kế RM và 24 AC](docs/work/2026-12-06-reliable-messaging-agent/working.md), [ADR-0010 đề xuất](docs/adr/0010-reliable-message-replies.md), **D-072**. Phát hiện version duyệt, audience nguồn, receipt/retry, fair sync và race vẫn là backlog, chưa sửa runtime trả lời khách trong F-008.
 - [Nghiên cứu Hermes/Zalo](docs/research/2026-12-06-hermes-task-channels.md), [kế hoạch HT](docs/work/2026-12-06-hermes-task-channels/working.md). Plugin Zalo cộng đồng chưa được chọn nguyên trạng; cần xác minh contract/endpoint/entitlement và lỗi ID/webhook/partial send trước token thật.
 
+### Tích hợp lựa chọn agent vào kế hoạch — D-075
+
+- [ADR-0012 đề xuất](docs/adr/0012-agent-integration-boundaries.md), kế hoạch nền/đa kênh và THREAT-MODEL thêm AG-01–05, AC-MC-13–23; nối RM/HT, giữ F-008. AG-04 mở rộng TaskService/AgentRuntimePort cho profile chỉ đọc, chưa nghiệm thu; OpenClaw tùy chọn, JAVIS là tham khảo UX. Thay đổi này chỉ tài liệu.
+
 ## Tiếp theo
 
 1. Nghiệm thu F-008 trên runtime/bot thử có quyền: cấu hình theo runbook, webhook, owner pairing, task/status/cancel, restart/timeout. Có key không tự chứng nhận tool scope hoặc policy production.
@@ -24,8 +28,8 @@
 
 ## Quyết định
 
-- [Sổ quyết định](docs/autopilot/DECISIONS.md): D-001…074. D-072 thêm thiết kế RM; D-073 chọn X-Workspace giữ task/quyền, Hermes thực thi; **D-074** ghi user chọn code nền F-008 và giới hạn được triển khai.
-- ADR-0010 vẫn proposed. ADR-0011 accepted, implementation partial; không sửa nội dung ADR-0006 đã chấp nhận. Giữ modular monolith và Postgres/pg-boss, runtime bên ngoài có ranh giới riêng.
+- [Sổ quyết định](docs/autopilot/DECISIONS.md): D-001…075. D-072 thêm thiết kế RM; D-073 chọn X-Workspace giữ task/quyền, Hermes thực thi; **D-074** ghi user chọn code nền F-008 và giới hạn được triển khai.
+- D-075 giữ quyền/điều phối tại hub và hòa nhập phần agent; ADR-0012 proposed, phần AG chưa triển khai. ADR-0010 vẫn proposed. ADR-0011 accepted, implementation partial; không sửa nội dung ADR-0006 đã chấp nhận. Giữ modular monolith và Postgres/pg-boss, runtime bên ngoài có ranh giới riêng.
 - D-029 vẫn giữ ModelPort Q&A chỉ sinh chữ; không còn miễn trừ agent cho toàn sản phẩm. Boundary tests Q&A được giữ và thêm tests hành vi task; không nới gate/coverage.
 
 ## Bàn giao phiên

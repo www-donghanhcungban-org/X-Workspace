@@ -97,6 +97,7 @@
 
 ### Added
 
+- Tích hợp vai trò API/AI Gateway, browser, Windows Companion, Hermes và edge tùy chọn vào kế hoạch hiện có (D-075, ADR-0012 đề xuất); nối AG-01–05 và 11 tiêu chí AC vào MC/RM/HT, dùng lại TaskService/AgentRuntimePort của F-008. Chỉ sửa tài liệu; profile đọc dữ liệu workspace, egress/budget và nghiệm thu runtime còn mở.
 - Kế hoạch và nghiên cứu tích hợp tin nhắn Zalo, Facebook, TikTok, Shopee (2026-12-01, D-052): loại kênh, quyền thực tế, tái sử dụng nền X-Workspace, lộ trình và tiêu chí nghiệm thu; chưa thêm adapter trực tiếp.
 - Nghiên cứu và thiết kế trợ lý đọc/phản hồi tin nhắn có kiểm chứng (2026-12-06, D-072, ADR-0010 đề xuất): ngữ cảnh theo người nhận, bản duyệt có phiên bản, quyền trước gửi, đối soát có bằng chứng, backlog nối MC/MOD và 24 tiêu chí nghiệm thu. Lát tài liệu, chưa triển khai AI soạn/gửi hoặc browser connector.
 - Thiết kế giao việc qua Telegram/Zalo Bot cho Hermes (2026-12-06, D-073, ADR-0011 đề xuất): binding danh tính, task/run, quyền thực thi, Runs API, approval/cancel và thông báo có trạng thái riêng; nghiên cứu stable và plugin Zalo có pin. Chưa cài runtime hoặc nối bot/tài khoản thật.
