@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.3.1](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.3.0...v1.3.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **deps:** vá minimatch 11.0.9 → 11.0.10 ([#97](https://github.com/www-donghanhcungban-org/X-Workspace/issues/97)) ([c0a0b5f](https://github.com/www-donghanhcungban-org/X-Workspace/commit/c0a0b5f2b6cb8733c276a98438878dd72bbe1901))
+
 ## [1.3.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.2.0...v1.3.0) (2026-12-06)
 
 
