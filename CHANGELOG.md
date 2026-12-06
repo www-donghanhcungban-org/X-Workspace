@@ -2,6 +2,14 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.2.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.1.0...v1.2.0) (2026-12-06)
+
+
+### Features
+
+* **agents:** thêm nền giao việc Hermes qua Telegram ([#92](https://github.com/www-donghanhcungban-org/X-Workspace/issues/92)) ([59d4a1f](https://github.com/www-donghanhcungban-org/X-Workspace/commit/59d4a1fe24cbbbe3b4d000a14d90166d1449b044))
+* **retail:** kiểm phạm vi cửa hàng phía server ([#93](https://github.com/www-donghanhcungban-org/X-Workspace/issues/93)) ([32676ad](https://github.com/www-donghanhcungban-org/X-Workspace/commit/32676adeaefe102a76541ae27c7491a54ae0065d))
+
 ## [1.1.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.0.8...v1.1.0) (2026-12-05)
 
 
