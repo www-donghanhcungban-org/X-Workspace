@@ -20,6 +20,7 @@ export const QUEUES = {
   actionsDispatch: "actions.dispatch",
   actionsReconcile: "actions.reconcile",
   actionsRecoverStuck: "actions.recover-stuck",
+  agentTasks: "agents.tick",
 } as const;
 
 /** Dọn dữ liệu quá hạn lưu mỗi ngày lúc 03:17 UTC (giờ ít người dùng, lệch khỏi phút tròn). */
@@ -107,6 +108,9 @@ export interface JobRunnerDeps {
     }>;
   };
   listAccounts(): Promise<{ workspaceId: string; accountId: string }[]>;
+  tasks?: {
+    tick(input: { limit: number }): Promise<Record<string, number>>;
+  };
   log: Logger;
 }
 
@@ -117,6 +121,7 @@ export function createJobRunner({
   inbox,
   retention,
   listAccounts,
+  tasks,
   log,
 }: JobRunnerDeps) {
   let started = false;
@@ -264,6 +269,14 @@ export function createJobRunner({
       );
 
       await queue.schedule(QUEUES.purgeExpired, PURGE_CRON);
+      // Retry job chỉ tiếp tục ledger. TaskService không tạo admission mới sau submit/unknown.
+      await queue.work(
+        QUEUES.agentTasks,
+        guarded(QUEUES.agentTasks, () =>
+          tasks ? tasks.tick({ limit: 10 }) : Promise.resolve({ disabled: 1 }),
+        ),
+      );
+      await queue.schedule(QUEUES.agentTasks, "* * * * *");
       await queue.schedule(QUEUES.actionsDispatch, "* * * * *");
       await queue.schedule(QUEUES.actionsReconcile, "*/2 * * * *");
       await queue.schedule(QUEUES.actionsRecoverStuck, "*/5 * * * *");

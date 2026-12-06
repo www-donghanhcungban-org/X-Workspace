@@ -2,79 +2,35 @@
 
 ## Đang làm
 
-### Kế hoạch các mảng vận hành chuỗi + bật/tắt module — 2026-12-03
+### Nền giao việc Hermes + Telegram — 2026-12-06
 
-- Theo ảnh "AI skill map" (9 mảng) của chủ dự án: [kế hoạch](docs/work/2026-12-03-business-modules-plan/working.md), [nghiên cứu có nguồn](docs/research/2026-12-03-business-chain-modules.md), ADR-0009 (đề xuất), D-062. Nhánh `seeker/pensive-ramanujan-515jmm`.
-- Chỉ tài liệu; chưa code. Lát kế: MOD-00 (spec F-006, dòng SCOPE.md, registry + `workspace_features` + `requireFeature`).
+- Chủ dự án đã chọn triển khai nền ngay sau nghiên cứu. Nhánh `feat/hermes-telegram-foundation-2026-12-06`, nền `main` @ `25ee146457973b382b51da645686ce759e264c4d`. [F-008](docs/specs/F-008-hermes-telegram-tasks.md), [ADR-0011](docs/adr/0011-hermes-task-channels.md), **D-073/D-074**, [runbook](docs/runbooks/hermes-telegram.md).
+- Đã thêm mã: Telegram webhook xác thực trước body; owner DM pairing có xác nhận/consent; năm bảng và migration 0029; task admission một lần, poll/cancel, unknown không replay; Hermes Runs adapter; outbox thông báo; worker pg-boss; UI Giao việc; helper getMe/setWebhook. Không thay ModelPort hỏi đáp.
+- Bản nền tắt mặc định, một workspace/runtime chuyên dụng. Chưa có Zalo runtime, group/file, amendment/rerun/steer, approval bridge hoặc tool broker per task. Runs API không có allowlist tool theo request; không coi profile name/prompt là sandbox. Các yêu cầu agent dựa vào D-029 được mở lại, chưa tick đạt.
+- Rà chéo đã sửa stop retry cùng run, fairness khi có unknown, consent theo actor, revoke đúng binding, lỗi DB không lộ SQL/params, body deadline và giữ mapping khi xoá tài khoản còn task. Các suite transport/service/storage/flow/UI có bằng chứng riêng; kết quả cổng cuối và CI ghi ở PR. Chưa chạy bot/Hermes thật.
 
-### Bổ sung kế hoạch tin nhắn — 2026-12-01
+### Nghiên cứu đọc và trả lời tin nhắn
 
-- Theo yêu cầu đưa kế hoạch vào repo: thêm [roadmap Zalo/Facebook/TikTok/Shopee](docs/work/2026-12-01-multichannel-messaging-plan/working.md) và [nghiên cứu có nguồn](docs/research/2026-12-01-multichannel-messaging.md), quyết định D-052. Nhánh: `docs/multichannel-messaging-plan-2026-12-01`.
-- Nền đã đối chiếu: `main` tại `8366c30c65ec76e77e9314f13b2a533c0d43d4fe`; PR #18 và #44 đã merge. Các mục bàn giao harden bên dưới là lịch sử của phiên trước, không phải trạng thái PR hiện tại.
-- Cập nhật tài liệu và sửa clock của một test lịch đăng SocialAPI đã lỗi theo ngày; không đổi logic ứng dụng, chưa thêm native adapter, chưa thay scope MVP, chưa chạy tài khoản thật. Lát đầu triển khai là MC-01: xác nhận kênh/quyền pilot và cập nhật PROJECT/SCOPE/spec. Giữ ADR-0002/0007 và D-039/D-040.
-- Bằng chứng kiểm và trạng thái PR của lát tài liệu được ghi trong PR; không coi kiểm tài liệu là nghiệm thu live connector.
-
-### Bàn giao harden từ phiên trước
-
-- Vòng harden đợt 2: `docs/autopilot/PLAN-harden-2026-11-30.md` (D-045). Nhóm (a) 30 task: T-601..T-630 xong
-  hoặc đã xử lý đúng cách (chi tiết ở Quyết định); chỉ còn **T-614** mở một phần (phần tự sửa được đã làm, phần
-  `coordinator.md` cần người gỡ — `loop defer`, ADR-0003) và **XC-DX-006** (pre-commit < 30s) ghi nợ thật (D-051),
-  không waiver giả.
-- Vừa sửa một lỗi hệ thống quan trọng: nhiều mục `[~]` trong BLUEPRINT.md dùng sai định dạng ghi chú "Không áp
-  dụng"/"Miễn" (thiếu dấu `—` ngay trước, hoặc đặt trước `· Nguồn:` cuối dòng thay vì sau) khiến
-  `xt.py blueprint-status` báo "Miễn trừ không hợp lệ" cho ~25 mục — đã rà và sửa toàn bộ, `blueprint-status`
-  sạch (không còn dòng "✗ Miễn trừ không hợp lệ").
-- Nhóm (b)/(c)/(d) (~45 mục blueprint: hạ tầng/tài khoản thật, quyền GitHub admin, quyết định chủ dự án/pháp lý,
-  đã deferred ở D-033 trước) đều `loop defer` ngay từ đầu đợt, không mở task.
-- PR #44 (nháp) đang gom các commit của đợt 1 + đợt 2 trên `fix/reconcile-framework-upgrade`, chờ PR #43 theo
-  `LOOP-STOP-031`.
-- Thêm trong đợt 2 (T-610 trở đi, chi tiết ở Quyết định): reindex search (T-610), bộ test component (T-611),
-  schema/aria PostForm (T-612), ConfirmSubmitButton (T-613), harness-check settings fix (T-614 một phần), handover
-  docs (T-615), k6 smoke (T-617), runtime-eol mở rộng + VULN-SLA.md (T-618), annotated tag + SBOM release (T-620),
-  merge_risk_paths (T-621), ngân sách ảnh container + Lighthouse CI (T-622/T-627), SECURITY.md + THIRD-PARTY.md
-  (T-624), seed.ts demo (T-629).
+- [Nghiên cứu mã](docs/research/2026-12-06-reliable-messaging-agent.md), [thiết kế RM và 24 AC](docs/work/2026-12-06-reliable-messaging-agent/working.md), [ADR-0010 đề xuất](docs/adr/0010-reliable-message-replies.md), **D-072**. Phát hiện version duyệt, audience nguồn, receipt/retry, fair sync và race vẫn là backlog, chưa sửa runtime trả lời khách trong F-008.
+- [Nghiên cứu Hermes/Zalo](docs/research/2026-12-06-hermes-task-channels.md), [kế hoạch HT](docs/work/2026-12-06-hermes-task-channels/working.md). Plugin Zalo cộng đồng chưa được chọn nguyên trạng; cần xác minh contract/endpoint/entitlement và lỗi ID/webhook/partial send trước token thật.
 
 ## Tiếp theo
 
-1. Xác nhận gate-fast xanh trên lô T-622..T-630 (đang chạy lúc ghi file này), commit + push.
-2. Xong đợt 2: `/audit delta`, trả nợ review, `release-check --json` → `loop next-step`, GO-NO-GO (§5 người ký).
-3. **Cần chủ dự án merge hoặc đóng PR #43** (release 1.0.2, bot) — PR #44 bị khoá nháp chờ đúng nó (`LOOP-STOP-031`).
-4. Sau khi #43 xong: `gh pr ready 44`, rồi người merge **PR #44** (`merge_autonomy: L1` — máy không tự merge).
-5. T-521/T-524/T-550 (e2e cục bộ, đợt 1): cài lại Playwright system deps khi có quyền `sudo apt`, đối chiếu D-044.
-6. Dọn (không phải git, không ảnh hưởng repo): Postgres tạm cổng 55433 và 55434 (`xw-reindex-verify`), thư mục
-   `.tmp-verify/` ở gốc repo (untracked, đừng `git add`) — cleanup bị chặn bởi permission trong phiên, còn lại.
-7. XC-DX-006 (D-051): tìm cách thu hẹp `test_fast` an toàn (không bỏ sót test đọc-file-qua-fs) cho pre-commit nhanh hơn.
+1. Nghiệm thu F-008 trên runtime/bot thử có quyền: cấu hình theo runbook, webhook, owner pairing, task/status/cancel, restart/timeout. Có key không tự chứng nhận tool scope hoặc policy production.
+2. HT: broker công cụ và resource grant, budget/model egress, approval có version/hash, retention ngoài runtime; hoàn tất các mục agent mở lại trước rollout quyền rộng. Zalo Bot qua HT-07 sau kiểm chứng; inbox Zalo cá nhân vẫn MC-R1.
+3. RM-00 rồi RM-01/03/04/08: spec và test tái hiện trên Postgres trước sửa hợp đồng duyệt/gửi/đối soát; RM-05/06/07 cho nguồn theo người nhận và AI nháp.
+4. [Đa kênh](docs/work/2026-12-01-multichannel-messaging-plan/working.md) và [module vận hành chuỗi](docs/work/2026-12-03-business-modules-plan/working.md) giữ roadmap. D-068 chưa cho tắt module hiện hữu; F-007/D-071 mới là storage cửa hàng/vùng.
+5. Harden cũ: [PLAN 2026-11-30](docs/autopilot/PLAN-harden-2026-11-30.md), T-614 còn một phần, XC-DX-006 còn nợ; tài khoản/hạ tầng/pháp lý thật theo D-033/D-045. Đối chiếu trạng thái hiện tại, không dùng PR chờ trong bản lịch sử làm chỉ thị.
 
 ## Quyết định
 
-- D-001..D-034, D-042, D-044 ở `docs/autopilot/DECISIONS.md` (đợt 1). D-045: duyệt PLAN-harden-2026-11-30 (đợt 2,
-  115 mục MUST), chia nhóm (a) làm trong phiên / (b)(c)(d) defer ngay.
-- D-046/D-047 (T-612/T-613): phạm vi tham chiếu 1 form (PostForm)/1 hành động (xoá kết nối), không làm hết mọi
-  form/Storybook trong cùng task — tách lát.
-- D-048 (T-620): annotated tag qua REST API (`git tags` + `PATCH refs/tags`), không force-push nhánh.
-- D-049 (T-621): thêm `merge_risk_paths` cho 3 vùng nhạy cảm thật không khớp mẫu chung của khung (secret-box.ts,
-  evidence/\*, webhook.ts).
-- D-050 (T-627): license-policy — PSF-2.0 (argparse, OSI permissive) vào `allow`; exception có hạn cho
-  `sentry` (FSL-1.1-Apache-2.0, transitive qua @lhci/cli, chỉ devDependency CI, nhánh không được gọi).
-- D-051 (T-630/XC-DX-006): KHÔNG thu hẹp `test_fast` sang `vitest related`/`--changed` vì sẽ bỏ sót test đọc file
-  qua `fs.readFileSync` (không nằm trong đồ thị import tĩnh) — ưu tiên đúng/an toàn hơn tốc độ, ghi nợ thật.
-- T-601..T-630 (đã tick `[x]`/`[~]` trong BLUEPRINT + PLAN, bằng chứng ở `.autopilot/evidence/T-6NN.json`): xem
-  nội dung từng mục trong PLAN-harden-2026-11-30.md; mỗi dòng `[~]` có ghi chú "Không áp dụng: …" nêu rõ phần
-  chưa làm và lý do (hạ tầng thiếu / quyền admin GitHub / quyết định tự duyệt scope).
-- Lỗi thật đã sửa trong đợt 2: PLAN multi-line task làm mất Gate (parser `xt.py` chỉ đọc một dòng); migration SQL
-  nhiều câu cần `--> statement-breakpoint`; định dạng ghi chú "Không áp dụng" trong BLUEPRINT.md sai vị trí/thiếu
-  dấu gạch ngang khiến `blueprint-status` không nhận ra (sửa ~25 mục, xem "Đang làm").
+- [Sổ quyết định](docs/autopilot/DECISIONS.md): D-001…074. D-072 thêm thiết kế RM; D-073 chọn X-Workspace giữ task/quyền, Hermes thực thi; **D-074** ghi user chọn code nền F-008 và giới hạn được triển khai.
+- ADR-0010 vẫn proposed. ADR-0011 accepted, implementation partial; không sửa nội dung ADR-0006 đã chấp nhận. Giữ modular monolith và Postgres/pg-boss, runtime bên ngoài có ranh giới riêng.
+- D-029 vẫn giữ ModelPort Q&A chỉ sinh chữ; không còn miễn trừ agent cho toàn sản phẩm. Boundary tests Q&A được giữ và thêm tests hành vi task; không nới gate/coverage.
 
 ## Bàn giao phiên
 
-- Nền: `main` @ `541928a`; nhánh làm việc `fix/reconcile-framework-upgrade` (PR #44). Lệnh kiểm:
-  `.xtemplates/scripts/dev-task.sh gate-fast` — đang chờ kết quả lô cuối (T-622..T-630) lúc ghi file này.
-- Chưa xác minh: SocialAPI và GitHub với khoá thật; Dockerfile/compose chưa build thật qua Docker daemon thật
-  trên môi trường triển khai thật (chỉ build cục bộ trong sandbox cho Trivy/đo kích thước ảnh); các thẻ AC trong
-  `e2e/` chưa chạy ở phiên này; luật VN (Luật 91/2025, NĐ 356/2025) mới đối chiếu nguồn thứ cấp, chưa với bản gốc;
-  Lighthouse CI (`lighthouserc.json`) chưa chạy thật trong sandbox này — `chrome-launcher` rơi về Windows Chrome
-  qua WSL interop (không kết nối lại được vào mạng WSL), cài Chrome Linux riêng bị permission classifier của
-  phiên chặn (nhóm "Undermining Oversight") — cổng thật sẽ xác nhận khi CI (`ubuntu-latest`) chạy PR.
-- Cần người (đã `loop defer` ở D-033 và D-045, xem `docs/autopilot/PLAN-harden-2026-11-30.md` mục "Việc cần
-  người"): khoá/tài khoản thật (SocialAPI, GitHub admin), quyết định pháp lý/VN, duyệt GO-NO-GO, oasdiff/redocly,
-  gỡ `tools:` của `.claude/agents/coordinator.md` (T-614, ADR-0003 — guard chặn agent tự gỡ năng lực agent).
+- Commit nền nghiên cứu: `25ee146457973b382b51da645686ce759e264c4d`; SHA triển khai và bằng chứng cổng gắn với head của PR nền Hermes + Telegram.
+- Lệnh kiểm trước commit/push: `bash .xtemplates/scripts/dev-task.sh gate-fast`, Python 3.15 trên PATH. Kiểm build và contrast cho UI; các test PostgreSQL thật cần TEST_DATABASE_URL, không coi skip local là pass. Kết quả chính xác ghi ở PR.
+- Chưa xác minh: nghiệm thu runtime/bot thật; credential chưa cấu hình, chưa gửi Telegram/Zalo. Không tự đọc toàn bộ inbox cá nhân, không claim trả lời đúng 100%, không có auto-approve tool. Tắt AGENT_TASKS_ENABLED không tự dừng Hermes; dừng/đối soát trước bảo trì hay migration down.
+- [Bản bàn giao trước nghiên cứu tại commit nền](https://github.com/www-donghanhcungban-org/X-Workspace/blob/25ee146457973b382b51da645686ce759e264c4d/PROGRESS.md) giữ đầy đủ lịch sử harden và giới hạn môi trường cũ. Giữ bản hiện tại gọn theo giới hạn SessionStart.

@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { PLATFORMS } from "../providers/types";
+import { TASK_STATES } from "../tasks/port";
 export * from "./auth-schema";
 
 export const ROLES = ["owner", "admin", "member"] as const;
@@ -876,7 +877,7 @@ export const aiDisclosures = pgTable(
 );
 
 /** Mục đích xử lý cần đồng ý (CMP-RIGHTS-001). Thêm mục đích mới = thêm giá trị ở đây và dòng trong kiểm kê dữ liệu. */
-export const CONSENT_PURPOSES = ["ai_cloud"] as const;
+export const CONSENT_PURPOSES = ["ai_cloud", "agent_tasks"] as const;
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 
 /**
@@ -1193,4 +1194,281 @@ export const loginThrottle = pgTable(
       .defaultNow(),
   },
   (t) => [check("login_throttle_failures_check", sql`${t.failures} >= 0`)],
+);
+
+export const AGENT_BINDING_STATES = [
+  "pending",
+  "observed",
+  "active",
+  "revoked",
+  "expired",
+] as const;
+
+/** Owner ghép một principal Telegram; thu hồi mềm để không mất run đang đối soát. */
+export const agentBindings = pgTable(
+  "agent_bindings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").notNull(),
+    connectorId: text("connector_id").notNull(),
+    state: text("state", { enum: AGENT_BINDING_STATES }).notNull(),
+    nonceHash: text("nonce_hash"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    senderId: text("sender_id"),
+    chatId: text("chat_id"),
+    createdAt: createdAt(),
+    observedAt: timestamp("observed_at", { withTimezone: true }),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("agent_bindings_ws_id").on(t.workspaceId, t.id),
+    unique("agent_bindings_nonce").on(t.nonceHash),
+    uniqueIndex("agent_bindings_principal_active")
+      .on(t.connectorId, t.senderId, t.chatId)
+      .where(sql`${t.state} in ('observed', 'active')`),
+    index("agent_bindings_owner_idx").on(t.workspaceId, t.actorId),
+    check(
+      "agent_bindings_state_check",
+      sql`${t.state} in (${inList(AGENT_BINDING_STATES)})`,
+    ),
+    check(
+      "agent_bindings_actor_check",
+      sql`length(${t.actorId}) between 1 and 255 and length(${t.connectorId}) between 1 and 128`,
+    ),
+    check(
+      "agent_bindings_nonce_check",
+      sql`${t.nonceHash} is null or ${t.nonceHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "agent_bindings_pending_check",
+      sql`${t.state} <> 'pending' or ${t.nonceHash} is not null`,
+    ),
+    check(
+      "agent_bindings_principal_check",
+      sql`${t.state} not in ('observed', 'active') or (${t.senderId} is not null and ${t.chatId} is not null and ${t.nonceHash} is null)`,
+    ),
+  ],
+);
+
+/** Một task chỉ có một admission. Purge chỉ xoá nội dung, không xoá idempotency/mapping. */
+export const agentTasks = pgTable(
+  "agent_tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    actorId: text("actor_id").notNull(),
+    bindingId: uuid("binding_id").notNull(),
+    sourceMessageId: text("source_message_id").notNull(),
+    sourceUpdateId: text("source_update_id").notNull(),
+    prompt: text("prompt"),
+    promptHash: text("prompt_hash").notNull(),
+    output: text("output"),
+    state: text("state", { enum: TASK_STATES }).notNull(),
+    version: integer("version").notNull().default(1),
+    runtimeScope: text("runtime_scope"),
+    submissionKey: uuid("submission_key").notNull().defaultRandom(),
+    claimToken: uuid("claim_token"),
+    attempts: integer("attempts").notNull().default(0),
+    runtimeRunId: text("runtime_run_id"),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
+    stopAttemptedAt: timestamp("stop_attempted_at", { withTimezone: true }),
+    lastPolledAt: timestamp("last_polled_at", { withTimezone: true }),
+    errorCode: text("error_code"),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    contentExpiresAt: timestamp("content_expires_at", {
+      withTimezone: true,
+    }).notNull(),
+    purgedAt: timestamp("purged_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("agent_tasks_ws_id").on(t.workspaceId, t.id),
+    unique("agent_tasks_source_message").on(t.bindingId, t.sourceMessageId),
+    unique("agent_tasks_submission_key").on(t.submissionKey),
+    unique("agent_tasks_remote_run").on(t.runtimeScope, t.runtimeRunId),
+    foreignKey({
+      name: "agent_tasks_binding_fk",
+      columns: [t.workspaceId, t.bindingId],
+      foreignColumns: [agentBindings.workspaceId, agentBindings.id],
+    }).onDelete("cascade"),
+    index("agent_tasks_binding_idx").on(t.workspaceId, t.bindingId),
+    index("agent_tasks_owner_idx").on(t.workspaceId, t.actorId, t.createdAt),
+    index("agent_tasks_state_idx").on(t.state, t.updatedAt),
+    check(
+      "agent_tasks_state_check",
+      sql`${t.state} in (${inList(TASK_STATES)})`,
+    ),
+    check("agent_tasks_attempts_check", sql`${t.attempts} between 0 and 1`),
+    check("agent_tasks_version_check", sql`${t.version} >= 1`),
+    check(
+      "agent_tasks_prompt_check",
+      sql`${t.prompt} is null or length(btrim(${t.prompt})) between 1 and 8000`,
+    ),
+    check(
+      "agent_tasks_output_check",
+      sql`${t.output} is null or length(${t.output}) <= 24000`,
+    ),
+    check("agent_tasks_hash_check", sql`${t.promptHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "agent_tasks_error_check",
+      sql`${t.errorCode} is null or ${t.errorCode} ~ '^[a-zA-Z0-9_.-]{1,64}$'`,
+    ),
+    check(
+      "agent_tasks_claim_check",
+      sql`${t.attempts} = 0 or (${t.claimToken} is not null and ${t.claimedAt} is not null and ${t.runtimeScope} is not null)`,
+    ),
+  ],
+);
+
+/** Chỉ lưu envelope đã xác thực; không lưu raw update, token hay prompt vào receipt. */
+export const agentCommandReceipts = pgTable(
+  "agent_command_receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    bindingId: uuid("binding_id").notNull(),
+    connectorId: text("connector_id").notNull(),
+    updateId: text("update_id").notNull(),
+    messageId: text("message_id").notNull(),
+    payloadHash: text("payload_hash").notNull(),
+    decision: text("decision").notNull(),
+    taskId: uuid("task_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("agent_command_receipts_update").on(t.connectorId, t.updateId),
+    foreignKey({
+      name: "agent_receipts_binding_fk",
+      columns: [t.workspaceId, t.bindingId],
+      foreignColumns: [agentBindings.workspaceId, agentBindings.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "agent_receipts_task_fk",
+      columns: [t.workspaceId, t.taskId],
+      foreignColumns: [agentTasks.workspaceId, agentTasks.id],
+    }).onDelete("cascade"),
+    index("agent_receipts_binding_idx").on(t.workspaceId, t.bindingId),
+    index("agent_receipts_task_idx").on(t.workspaceId, t.taskId),
+    check(
+      "agent_receipts_hash_check",
+      sql`${t.payloadHash} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "agent_receipts_decision_check",
+      sql`${t.decision} ~ '^[a-z_]{1,32}$'`,
+    ),
+  ],
+);
+
+export const agentTaskEvents = pgTable(
+  "agent_task_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id").notNull(),
+    eventKey: text("event_key").notNull(),
+    kind: text("kind").notNull(),
+    state: text("state", { enum: TASK_STATES }).notNull(),
+    errorCode: text("error_code"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("agent_task_events_key").on(t.taskId, t.eventKey),
+    foreignKey({
+      name: "agent_events_task_fk",
+      columns: [t.workspaceId, t.taskId],
+      foreignColumns: [agentTasks.workspaceId, agentTasks.id],
+    }).onDelete("cascade"),
+    index("agent_events_task_idx").on(t.workspaceId, t.taskId, t.createdAt),
+    check("agent_events_kind_check", sql`${t.kind} ~ '^[a-z_]{1,32}$'`),
+    check(
+      "agent_events_state_check",
+      sql`${t.state} in (${inList(TASK_STATES)})`,
+    ),
+    check(
+      "agent_events_error_check",
+      sql`${t.errorCode} is null or ${t.errorCode} ~ '^[a-zA-Z0-9_.-]{1,64}$'`,
+    ),
+  ],
+);
+
+export const AGENT_DELIVERY_STATES = [
+  "queued",
+  "sending",
+  "sent",
+  "send_unknown",
+  "failed",
+  "blocked",
+] as const;
+
+/** Outbox thông báo độc lập với task; không gửi prompt hoặc output trong thông báo. */
+export const agentDeliveries = pgTable(
+  "agent_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    bindingId: uuid("binding_id").notNull(),
+    taskId: uuid("task_id"),
+    connectorId: text("connector_id").notNull(),
+    logicalKey: text("logical_key").notNull(),
+    chatId: text("chat_id").notNull(),
+    text: text("text").notNull(),
+    state: text("state", { enum: AGENT_DELIVERY_STATES })
+      .notNull()
+      .default("queued"),
+    attempts: integer("attempts").notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    providerMessageId: text("provider_message_id"),
+    errorCode: text("error_code"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("agent_deliveries_key").on(t.connectorId, t.logicalKey),
+    foreignKey({
+      name: "agent_deliveries_binding_fk",
+      columns: [t.workspaceId, t.bindingId],
+      foreignColumns: [agentBindings.workspaceId, agentBindings.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "agent_deliveries_task_fk",
+      columns: [t.workspaceId, t.taskId],
+      foreignColumns: [agentTasks.workspaceId, agentTasks.id],
+    }).onDelete("cascade"),
+    index("agent_deliveries_binding_idx").on(t.workspaceId, t.bindingId),
+    index("agent_deliveries_task_idx").on(t.workspaceId, t.taskId),
+    index("agent_deliveries_state_idx").on(t.state, t.createdAt),
+    check(
+      "agent_deliveries_state_check",
+      sql`${t.state} in (${inList(AGENT_DELIVERY_STATES)})`,
+    ),
+    check(
+      "agent_deliveries_attempts_check",
+      sql`${t.attempts} between 0 and 1`,
+    ),
+    check(
+      "agent_deliveries_text_check",
+      sql`length(btrim(${t.text})) between 1 and 3500`,
+    ),
+    check(
+      "agent_deliveries_error_check",
+      sql`${t.errorCode} is null or ${t.errorCode} ~ '^[a-zA-Z0-9_.-]{1,64}$'`,
+    ),
+  ],
 );

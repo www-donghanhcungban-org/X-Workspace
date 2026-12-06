@@ -52,6 +52,12 @@ export const ID = {
   retailRegion: u(190),
   retailStore: u(191),
   retailChannel: u(192),
+  agentBinding: u(200),
+  agentTask: u(201),
+  agentReceipt: u(202),
+  agentEvent: u(203),
+  agentDelivery: u(204),
+  agentClaim: u(205),
 };
 const hex = (c: string) => c.repeat(64);
 const T0 = "2026-11-20T08:00:00Z";
@@ -144,6 +150,16 @@ INSERT INTO "audit_events" ("id","workspace_id","actor_id","action","target_type
 VALUES ('${ID.ae1}','${ID.ws1}','user-1','consent.grant','workspace','${ID.ws1}','success',null,'203.0.113.5','Vitest','req-1','${T1}');
 INSERT INTO "consents" ("id","workspace_id","subject_id","purpose_id","policy_version","granted_at","channel","ui_snapshot_hash","withdrawn_at","created_at")
 VALUES ('${ID.cs1}','${ID.ws1}','user-1','ai_cloud','2026-11','${T1}','settings','${hex("d")}',null,'${T1}');
+INSERT INTO "agent_bindings" ("id","workspace_id","actor_id","connector_id","state","expires_at","sender_id","chat_id","created_at","confirmed_at")
+VALUES ('${ID.agentBinding}','${ID.ws1}','user-1','telegram:fixture','active','${T2}','123','123','${T0}','${T0}');
+INSERT INTO "agent_tasks" ("id","workspace_id","actor_id","binding_id","source_message_id","source_update_id","prompt","prompt_hash","output","state","runtime_scope","attempts","claim_token","claimed_at","runtime_run_id","created_at","updated_at","finished_at","content_expires_at")
+VALUES ('${ID.agentTask}','${ID.ws1}','user-1','${ID.agentBinding}','1','2','Tổng hợp công việc','${hex("e")}','Kết quả tổng hợp','completed','fixture-scope',1,'${ID.agentClaim}','${T0}','run-fixture','${T0}','${T1}','${T1}','${T2}');
+INSERT INTO "agent_command_receipts" ("id","workspace_id","binding_id","connector_id","update_id","message_id","payload_hash","decision","task_id","created_at")
+VALUES ('${ID.agentReceipt}','${ID.ws1}','${ID.agentBinding}','telegram:fixture','2','1','${hex("f")}','task_created','${ID.agentTask}','${T0}');
+INSERT INTO "agent_task_events" ("id","workspace_id","task_id","event_key","kind","state","created_at")
+VALUES ('${ID.agentEvent}','${ID.ws1}','${ID.agentTask}','v1','created','completed','${T0}');
+INSERT INTO "agent_deliveries" ("id","workspace_id","binding_id","task_id","connector_id","logical_key","chat_id","text","state","created_at")
+VALUES ('${ID.agentDelivery}','${ID.ws1}','${ID.agentBinding}','${ID.agentTask}','telegram:fixture','fixture-completed','123','Việc đã trả kết quả','queued','${T1}');
 `);
 }
 

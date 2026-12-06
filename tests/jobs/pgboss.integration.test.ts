@@ -93,7 +93,7 @@ d("pg-boss trên Postgres thật", () => {
     }
   }, 30_000);
 
-  it("lịch được đăng ký trong DB cho cả tám việc định kỳ", async () => {
+  it("lịch được đăng ký trong DB cho cả chín việc định kỳ", async () => {
     const boss = await startBoss(url);
     try {
       const runner = createJobRunner({
@@ -126,6 +126,7 @@ d("pg-boss trên Postgres thật", () => {
           QUEUES.actionsDispatch,
           QUEUES.actionsReconcile,
           QUEUES.actionsRecoverStuck,
+          QUEUES.agentTasks,
         ].sort(),
       );
       // BE-JOB-003/004: chính sách retry và hàng chết thật sự được pg-boss lưu cho từng hàng đợi.

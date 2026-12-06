@@ -8,6 +8,8 @@
 
 ## 1. Cách đọc ảnh
 
+> Bổ sung ngày 2026-12-06: [thiết kế phản hồi tin nhắn có kiểm chứng](../2026-12-06-reliable-messaging-agent/working.md) nối MOD-01, CS-01, RET-13 và ECO-02 với MC-06/MC-07. Playbook đối ngoại phải lọc nguồn theo người nhận và duyệt đúng phiên bản; quyền đọc nội bộ không tự cho phép tiết lộ cho khách. [Nghiên cứu hiện trạng](../../research/2026-12-06-reliable-messaging-agent.md) ghi rõ AI draft chưa triển khai, D-068 chưa cho tắt module hiện hữu và F-007 mới có storage. Những hàng “Có nền” bên dưới không chứng nhận các phần đó đã hoàn tất. Browser cá nhân vẫn chỉ là nghiên cứu MC-R1, chưa thay mục “Không làm”.
+
 Ảnh là bản đồ **vai trò** trong chuỗi. "Skill" ở đây là một **playbook AI**: đầu vào có phạm vi dữ liệu, mẫu prompt, schema đầu ra, người duyệt. Vì vậy kế hoạch làm hai lớp:
 
 - **Module** (khoảng 30, ánh xạ một-một với các nhánh con trong ảnh): dữ liệu, màn hình, quyền, job. Admin bật/tắt theo workspace.

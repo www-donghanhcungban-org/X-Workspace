@@ -37,6 +37,12 @@ export function isLinkLocalUrl(value: string): boolean {
 }
 const LINK_LOCAL_MSG = "không được trỏ vào địa chỉ link-local/metadata";
 
+const optional = <T extends z.ZodType>(value: T) =>
+  z.preprocess(
+    (v) => (typeof v === "string" ? v.trim() || undefined : v),
+    value.optional(),
+  );
+
 const baseSchema = z.object({
   DATABASE_URL: text().refine(
     (v) => URL.canParse(v) && /^postgres(ql)?:\/\//.test(v),
@@ -114,6 +120,48 @@ const baseSchema = z.object({
     (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined),
     z.string().min(1).max(500).optional(),
   ),
+  /** Nền giao việc tắt mặc định; không liên quan cờ gửi trả lời khách OUTBOUND_LIVE. */
+  AGENT_TASKS_ENABLED: z.preprocess(
+    (v) => (typeof v === "string" ? v.trim() || undefined : v),
+    z.enum(["true", "false"]).default("false"),
+  ),
+  /** Một runtime/profile dành riêng cho đúng workspace này trong nền đầu tiên. */
+  HERMES_WORKSPACE_ID: optional(z.uuid()),
+  HERMES_BASE_URL: optional(
+    z
+      .url({ protocol: /^https?$/ })
+      .refine((v) => !isLinkLocalUrl(v), LINK_LOCAL_MSG)
+      .refine((v) => {
+        const u = new URL(v);
+        return (
+          !u.username &&
+          !u.password &&
+          !u.search &&
+          !u.hash &&
+          (u.protocol === "https:" ||
+            ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname))
+        );
+      }, "chỉ HTTPS hoặc HTTP loopback; không userinfo/query/fragment"),
+  ),
+  HERMES_API_KEY: optional(z.string().min(32).max(512)),
+  /** Nhãn deployment/profile đã cấu hình; đổi nhãn hoặc khoá làm scope khác, không tự chạy lại task cũ. */
+  HERMES_RUNTIME_ID: optional(
+    z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/),
+  ),
+  TELEGRAM_BOT_ID: optional(z.string().regex(/^[1-9]\d{0,19}$/)),
+  TELEGRAM_BOT_TOKEN: optional(
+    z
+      .string()
+      .max(512)
+      .regex(/^[1-9]\d{0,19}:[A-Za-z0-9_-]{20,}$/),
+  ),
+  TELEGRAM_WEBHOOK_SECRET: optional(
+    z
+      .string()
+      .min(32)
+      .max(256)
+      .regex(/^[A-Za-z0-9_-]+$/),
+  ),
   SOCIALAPI_BASE_URL: z.preprocess(
     (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined),
     // Chỉ https: khoá API không bao giờ được gửi qua kênh không mã hoá (BASE-SEC-004).
@@ -125,10 +173,40 @@ const baseSchema = z.object({
 });
 
 /** Có điểm cuối AI thì phải có mô hình (không đoán mô hình mặc định). */
-const schema = baseSchema.refine(
-  (e) => e.AI_BASE_URL === undefined || e.AI_MODEL !== undefined,
-  { message: "AI_MODEL bắt buộc khi đặt AI_BASE_URL", path: ["AI_MODEL"] },
-);
+const schema = baseSchema
+  .refine((e) => e.AI_BASE_URL === undefined || e.AI_MODEL !== undefined, {
+    message: "AI_MODEL bắt buộc khi đặt AI_BASE_URL",
+    path: ["AI_MODEL"],
+  })
+  .superRefine((e, ctx) => {
+    if (e.AGENT_TASKS_ENABLED !== "true") return;
+    for (const key of [
+      "HERMES_WORKSPACE_ID",
+      "HERMES_BASE_URL",
+      "HERMES_API_KEY",
+      "HERMES_RUNTIME_ID",
+      "TELEGRAM_BOT_ID",
+      "TELEGRAM_BOT_TOKEN",
+      "TELEGRAM_WEBHOOK_SECRET",
+    ] as const) {
+      if (!e[key])
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: "bắt buộc khi bật giao việc",
+        });
+    }
+    if (
+      e.TELEGRAM_BOT_ID &&
+      e.TELEGRAM_BOT_TOKEN &&
+      e.TELEGRAM_BOT_TOKEN.split(":")[0] !== e.TELEGRAM_BOT_ID
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["TELEGRAM_BOT_ID"],
+        message: "ID bot không khớp token",
+      });
+  });
 
 export type Env = z.infer<typeof baseSchema>;
 export const ENV_KEYS = Object.keys(baseSchema.shape) as (keyof Env)[];
@@ -139,6 +217,9 @@ export const SECRET_KEYS = [
   "BETTER_AUTH_SECRET",
   "APP_SECRET_KEY",
   "AI_API_KEY",
+  "HERMES_API_KEY",
+  "TELEGRAM_BOT_TOKEN",
+  "TELEGRAM_WEBHOOK_SECRET",
 ] as const satisfies readonly (keyof Env)[];
 
 /** Chỉ mang TÊN biến sai, không mang giá trị: thông báo của nó an toàn để in/log. */

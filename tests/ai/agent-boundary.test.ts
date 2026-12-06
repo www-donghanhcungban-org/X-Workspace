@@ -15,11 +15,11 @@ const code = [...walk("src"), ...walk("app")].filter((f) =>
 );
 
 /**
- * Điều kiện của các mục blueprint về tác tử AI (AI-AGENT-*, AI-AGENTIC-006/007/008, SEC-AI-002/007, UX-AI-004,
- * CMP-AI-006) được miễn: sản phẩm KHÔNG có tác tử. Mô hình chỉ nhận chữ, trả chữ (H13); mọi hành động ghi đi qua mã
- * của dự án và do người kích hoạt. Test này đỏ ngay khi điều đó thôi đúng — lúc đó phải bỏ miễn trừ và làm các mục thật.
+ * D-074/F-008 thêm Hermes bên ngoài qua src/tasks. D-029 không còn miễn trừ các yêu cầu agent cho toàn sản phẩm.
+ * Các test này giữ ranh giới Q&A/ModelPort cũ; tests/tasks kiểm hành vi admission, quyền, consent, unknown và delivery.
+ * Không được dùng việc suite này xanh để chứng nhận tool sandbox của một Hermes deployment.
  */
-describe("sản phẩm không có tác tử AI (điều kiện miễn trừ)", () => {
+describe("AI hỏi đáp giữ ranh giới nhận/trả chữ khi thêm runtime giao việc", () => {
   it("cổng mô hình không có công cụ, chỉ thị hàm hay lựa chọn công cụ", () => {
     const port = read("src/ai/port.ts");
     const req = /export interface ModelRequest \{[\s\S]*?\n\}/.exec(port)![0];
@@ -34,7 +34,7 @@ describe("sản phẩm không có tác tử AI (điều kiện miễn trừ)", (
     expect(a).not.toMatch(/tool_calls?|tool_choice|\btools\s*:|function_call/);
   });
 
-  it("chỉ có một nơi gọi mô hình (hỏi đáp) và nó không nhận hay chạy hành động", () => {
+  it("ModelPort chỉ được hỏi đáp gọi và không nhận hay chạy hành động", () => {
     const callers = code.filter((f) => /\.complete\(\{/.test(read(f)));
     expect(callers).toEqual(["src/ai/answer.ts"]);
     const answer = read("src/ai/answer.ts");
@@ -44,7 +44,7 @@ describe("sản phẩm không có tác tử AI (điều kiện miễn trừ)", (
     expect(answer).not.toMatch(/\.(insert|update|delete)\(/);
   });
 
-  it("không có thư viện hay vòng lặp tác tử, không có agent con", () => {
+  it("không nhúng SDK tác tử hoặc cờ bỏ qua quyền trong tiến trình web", () => {
     const pkg = read("package.json");
     expect(pkg).not.toMatch(
       /"(@anthropic-ai\/(claude-agent-sdk|sdk)|openai|langchain|@langchain\/[\w-]+|ai|@ai-sdk\/[\w-]+|autogen|crewai|llamaindex|@modelcontextprotocol\/sdk)"/,
@@ -76,8 +76,30 @@ describe("sản phẩm không có tác tử AI (điều kiện miễn trừ)", (
   });
 });
 
-/** Tác dụng phụ đối ngoại luôn do người yêu cầu và đi qua sổ hành động (SEC-AI-005, AI-AGENTIC-003). */
-describe("tác dụng phụ đối ngoại: người yêu cầu, sổ hành động, gửi một lần", () => {
+describe("F-008: runtime giao việc tách khỏi ModelPort", () => {
+  it("composition root dựng Hermes qua port riêng, không đổi adapter hỏi đáp", () => {
+    const container = read("src/server/container.ts");
+    expect(container).toMatch(/createHermesRuntime/);
+    expect(container).toMatch(/baseUrl: cfg\.HERMES_BASE_URL/);
+    expect(container).toMatch(/baseUrl: cfg\.AI_BASE_URL/);
+    expect(read("src/tasks/port.ts")).toMatch(/interface AgentRuntimePort/);
+    expect(read("src/tasks/hermes.ts")).not.toMatch(
+      /from ["'].*ai\/openai-compat/,
+    );
+  });
+
+  it("ranh giới agent được mở lại trong blueprint, không giữ miễn trừ vì không có agent", () => {
+    const blueprint = read("BLUEPRINT.md");
+    expect(blueprint).not.toMatch(/Không áp dụng: sản phẩm không có tác tử AI/);
+    expect(blueprint).toMatch(/D-074/);
+    expect(read("docs/specs/F-008-hermes-telegram-tasks.md")).toMatch(
+      /không phải sandbox/,
+    );
+  });
+});
+
+/** Gửi trả lời khách qua X-Workspace giữ sổ hành động; không chứng nhận tool/effect của Hermes bên ngoài. */
+describe("trả lời khách qua X-Workspace: người yêu cầu, sổ hành động, gửi một lần", () => {
   it("dịch vụ sổ hành động đòi người dùng có quyền và không có đường gửi trực tiếp từ giao diện", () => {
     const ledger = read("src/actions/ledger.ts");
     expect(ledger).toMatch(/requestSend/);

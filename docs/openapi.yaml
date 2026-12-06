@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: X-Workspace HTTP API
-  version: 1.0.0
+  version: 1.1.0
   summary: Route handler HTTP của X-Workspace (không gồm Server Action).
   description: >-
     Hợp đồng máy đọc cho mọi route handler trong `app/**/route.ts`. Tóm tắt, quy tắc phiên bản, mô hình lỗi,
@@ -19,7 +19,7 @@ tags:
   - name: ops
     description: Giám sát và vận hành.
   - name: webhooks
-    description: Sự kiện từ nhà cung cấp, xác thực bằng chữ ký.
+    description: Sự kiện từ nhà cung cấp, xác thực bằng chữ ký hoặc secret của transport.
   - name: auth
     description: Đăng nhập (Better Auth).
   - name: account
@@ -191,6 +191,96 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/webhooks/telegram:
+    post:
+      operationId: postTelegramTaskWebhook
+      tags: [webhooks]
+      summary: Nhận lệnh Telegram DM cho kênh giao việc
+      description: >-
+        Không dùng cookie phiên. Kiểm `x-telegram-bot-api-secret-token` trước khi đọc body; đây là secret tĩnh
+        do operator cấu hình, không phải chữ ký HMAC của body. Thiếu/sai secret hoặc secret chưa cấu hình hợp lệ
+        luôn trả 401. Secret hợp lệ nhưng kênh giao việc đang tắt trả 503 trước khi đọc body; handler kiểm lại
+        secret/cờ sau khi đọc. Giới hạn 32768 byte theo Content-Length và stream thực, deadline đọc body 5000 ms.
+        Chỉ parse Update có update_id và message văn bản mới từ người thật trong private DM, sender ID bằng chat ID.
+        Edit, forward, reply/quote, media, group, callback, business/guest và trường Update/message chưa hỗ trợ
+        trả 200 ignored. Text thường hoặc /task tạo ý định giao việc; /start ghép danh tính; /status và /cancel
+        dùng task UUID; slash không biết/sai cú pháp thành help. Prompt sau chuẩn hóa tối đa 8000 ký tự.
+        TaskService tiếp tục kiểm binding active, owner hiện hành, workspace cấu hình và consent. `ok` chỉ có
+        nghĩa ingest kết thúc bình thường, không chứng nhận tạo task hoặc Hermes đã chạy: người chưa ghép,
+        replay hoặc yêu cầu vượt hạn mức có thể không tạo task. Các ghi bền được commit trước ACK.
+        Receipt khử trùng theo connector_id/update_id và hash envelope; task có khóa source message riêng.
+        Không dùng Idempotency-Key. Lỗi ingest, kể cả cùng update ID nhưng hash khác, được route đổi thành 500
+        chung với mã log tĩnh, không lộ SQL/params/nonce/prompt. Hạn mức tạo task là 10 việc/giờ và tối đa
+        3 việc chưa kết thúc mỗi owner; vượt hạn mức không trả HTTP 429. Route không có rate limit HTTP theo IP.
+      security:
+        - telegramWebhookSecret: []
+      parameters:
+        - name: x-telegram-bot-api-secret-token
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 256
+            pattern: "^[A-Za-z0-9_-]+$"
+      requestBody:
+        required: true
+        description: >-
+          JSON UTF-8 của Telegram Update. Tối đa 32768 byte, kể cả khi không có Content-Length; đọc xong trong
+          5000 ms. Content-Length có ký tự ngoài chữ số, lỗi đọc stream, UTF-8 hoặc JSON không hợp lệ trả 400.
+          JSON hợp lệ nhưng không thuộc tập update/message được parser hỗ trợ được ACK ignored.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TelegramWebhookUpdate"
+      responses:
+        "200":
+          description: >-
+            `ignored` khi JSON hợp lệ nhưng không parse thành command được hỗ trợ. `ok` khi ingest hoàn tất,
+            bao gồm replay và trường hợp không đủ binding/quyền hoặc không tạo task vì hạn mức. Không trả task ID,
+            output hoặc inserted; việc đã nhận có thể được thông báo sau qua outbox riêng.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramWebhookAck"
+        "400":
+          description: Content-Length sai định dạng, lỗi đọc stream, UTF-8 hoặc JSON không hợp lệ (`status = invalid`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramWebhookAck"
+        "401":
+          description: Thiếu/sai secret hoặc secret chưa cấu hình hợp lệ (`status = unauthorized`); kiểm trước body và cờ enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramWebhookAck"
+        "403":
+          $ref: "#/components/responses/CrossSiteForbidden"
+        "408":
+          description: Đọc stream vượt deadline 5000 ms (`status = timeout`); hủy đọc, không ingest phần body dở.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramWebhookAck"
+        "413":
+          description: Content-Length hoặc số byte thực đọc vượt 32768 (`status = too_large`); không ingest.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramWebhookAck"
+        "500":
+          description: Lỗi ingest/CSDL/bất ngờ; ErrorBody code internal, chỉ log mã tĩnh và request ID, không lỗi SQL thô.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "503":
+          description: Secret hợp lệ nhưng kênh giao việc đang tắt (`status = disabled`); không nhận command mới.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramWebhookAck"
   /api/auth/{all}:
     parameters:
       - name: all
@@ -295,6 +385,15 @@ components:
       in: header
       name: x-socialapi-timestamp
       description: Thời điểm ký (giây Unix); lệch quá 300 s so với đồng hồ server thì từ chối.
+    telegramWebhookSecret:
+      type: apiKey
+      in: header
+      name: x-telegram-bot-api-secret-token
+      description: >-
+        Secret webhook Telegram cấu hình bằng TELEGRAM_WEBHOOK_SECRET; X-Workspace yêu cầu 32-256 ký tự
+        A-Z/a-z/0-9/_/-, nằm trong giới hạn 1-256 của Telegram setWebhook secret_token. Telegram gửi giá trị
+        đã đăng ký trong header. So digest SHA-256 cùng độ dài bằng timingSafeEqual;
+        không phải HMAC, không có timestamp window riêng. Quyền owner/binding kiểm ở TaskService.
   headers:
     NoStore:
       description: Không cache.
@@ -389,6 +488,40 @@ components:
         inserted:
           type: integer
           minimum: 0
+      additionalProperties: false
+    TelegramWebhookUpdate:
+      description: >-
+        Telegram Update dưới dạng JSON. Schema cố ý cho phép JSON bất kỳ vì parser trả ignored cho dữ liệu
+        hợp lệ về JSON nhưng không thuộc subset hỗ trợ; không biến các trường chưa hỗ trợ thành lỗi validation.
+        Subset nhận lệnh chỉ có update_id và message; update_id là số nguyên an toàn không âm; message_id,
+        from.id và chat.id là số nguyên an toàn dương, from.is_bot=false, chat.type=private và from.id=chat.id.
+        Message chỉ chứa các trường message_id/date/from/chat/text/entities/link_preview_options/has_protected_content.
+      examples:
+        - update_id: 100
+          message:
+            message_id: 10
+            date: 1796515200
+            from:
+              id: 123456
+              is_bot: false
+            chat:
+              id: 123456
+              type: private
+            text: /task Tổng hợp các ghi chú tôi cung cấp
+    TelegramWebhookAck:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - ignored
+            - unauthorized
+            - invalid
+            - timeout
+            - too_large
+            - disabled
       additionalProperties: false
     ErrorBody:
       type: object

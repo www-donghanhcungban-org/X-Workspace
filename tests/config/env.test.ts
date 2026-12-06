@@ -23,6 +23,69 @@ const valid = () => ({
 const without = (name: string) => ({ ...valid(), [name]: undefined });
 
 describe("loadEnv", () => {
+  it("F-008: giao việc tắt mặc định; bật đòi đủ cấu hình; bí mật không vào bản dump [F-008/AC-01]", () => {
+    expect(loadEnv(valid()).AGENT_TASKS_ENABLED).toBe("false");
+    const config = {
+      ...valid(),
+      AGENT_TASKS_ENABLED: "true",
+      HERMES_WORKSPACE_ID: "d45ecb2a-80eb-4805-9c52-f28514b52616",
+      HERMES_BASE_URL: "http://127.0.0.1:8642",
+      HERMES_API_KEY: "h".repeat(40),
+      HERMES_RUNTIME_ID: "workspace-one-v1",
+      TELEGRAM_BOT_ID: "12345678",
+      TELEGRAM_BOT_TOKEN: "12345678:fake-token-for-configuration-test",
+      TELEGRAM_WEBHOOK_SECRET: "w".repeat(40),
+    };
+    const parsed = loadEnv(config);
+    expect(parsed.HERMES_WORKSPACE_ID).toBe(config.HERMES_WORKSPACE_ID);
+    expect(() => loadEnv({ ...config, TELEGRAM_BOT_ID: "999" })).toThrow(
+      /TELEGRAM_BOT_ID/,
+    );
+    for (const key of [
+      "HERMES_WORKSPACE_ID",
+      "HERMES_BASE_URL",
+      "HERMES_API_KEY",
+      "HERMES_RUNTIME_ID",
+      "TELEGRAM_BOT_ID",
+      "TELEGRAM_BOT_TOKEN",
+      "TELEGRAM_WEBHOOK_SECRET",
+    ] as const)
+      expect(() => loadEnv({ ...config, [key]: undefined })).toThrow(key);
+    const printed = JSON.stringify(redactEnv(parsed));
+    for (const key of [
+      "HERMES_API_KEY",
+      "TELEGRAM_BOT_TOKEN",
+      "TELEGRAM_WEBHOOK_SECRET",
+    ] as const) {
+      expect(SECRET_KEYS).toContain(key);
+      expect(printed).not.toContain(config[key]);
+    }
+  });
+
+  it("F-008: endpoint Hermes không rò key qua HTTP ngoài loopback, redirect userinfo hoặc metadata [F-008/AC-01]", () => {
+    for (const url of [
+      "http://hermes.example.com",
+      "http://192.168.1.3:8642",
+      "https://user:password@example.com",
+      "https://example.com?key=x",
+      "https://example.com#fragment",
+      "https://169.254.169.254",
+    ]) {
+      expect(() => loadEnv({ ...valid(), HERMES_BASE_URL: url })).toThrow(
+        /HERMES_BASE_URL/,
+      );
+    }
+    expect(
+      loadEnv({ ...valid(), HERMES_BASE_URL: "https://hermes.example.com" })
+        .HERMES_BASE_URL,
+    ).toBe("https://hermes.example.com");
+    expect(() =>
+      loadEnv({ ...valid(), TELEGRAM_WEBHOOK_SECRET: "weak" }),
+    ).toThrow(/TELEGRAM_WEBHOOK_SECRET/);
+    expect(() =>
+      loadEnv({ ...valid(), HERMES_WORKSPACE_ID: "workspace-A" }),
+    ).toThrow(/HERMES_WORKSPACE_ID/);
+  });
   it("đủ biến hợp lệ thì trả cấu hình có kiểu, kèm mặc định an toàn", () => {
     const env = loadEnv(valid());
     expect(env.BETTER_AUTH_URL).toBe("https://social.example.com");

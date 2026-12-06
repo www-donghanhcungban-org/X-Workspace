@@ -14,7 +14,11 @@ export const CONSENT_POLICY_VERSION = "2026-11-24";
 export const CONSENT_TEXT: Record<ConsentPurpose, string> = {
   ai_cloud:
     "Cho phép gửi trích đoạn tin nhắn và tài liệu của workspace này tới dịch vụ AI đám mây do máy chủ cấu hình, chỉ để trả lời câu hỏi bạn đặt ra. Số điện thoại, email, số căn cước và địa chỉ bị che trước khi gửi. Bạn chịu trách nhiệm có căn cứ pháp lý và đã thông báo cho người nhắn tin. Bạn rút lại được bất cứ lúc nào ở cùng trang này; rút xong, không có trích đoạn nào được gửi nữa.",
+  agent_tasks:
+    "Tôi liên kết tài khoản Telegram đang hiển thị để giao việc cho Hermes của workspace này. Nội dung lệnh tôi gửi sẽ được lưu trong X-Workspace và chuyển tới Hermes cùng nhà cung cấp mô hình do máy chủ cấu hình; ứng dụng che các mẫu số điện thoại, email, căn cước và địa chỉ trước khi chuyển. Bot gửi mã việc, trạng thái và đường dẫn kết quả về đúng hội thoại riêng đã liên kết. Hermes có thể dùng công cụ theo cấu hình của máy chạy; bản nền chưa giới hạn từng công cụ theo từng lệnh. Tôi chỉ giao việc trong phạm vi đã chuẩn bị cho máy chạy đó. Thu hồi liên kết chặn lệnh mới và yêu cầu dừng việc đang chạy; không hoàn tác tác động đã xảy ra. Nội dung lệnh và kết quả trong X-Workspace được dọn sau 30 ngày; bản sao tại Hermes và Telegram cần được quản lý riêng.",
 };
+
+export const AGENT_CONSENT_POLICY_VERSION = "2026-12-06";
 
 export const consentTextHash = (p: ConsentPurpose): string =>
   textHashOf(CONSENT_TEXT[p]);
@@ -31,6 +35,7 @@ export async function currentConsent(
   db: Db,
   workspaceId: string,
   purpose: ConsentPurpose,
+  subjectId?: string,
 ): Promise<ConsentState> {
   const [latest] = await db
     .select()
@@ -39,6 +44,7 @@ export async function currentConsent(
       and(
         eq(consents.workspaceId, workspaceId),
         eq(consents.purposeId, purpose),
+        subjectId === undefined ? undefined : eq(consents.subjectId, subjectId),
       ),
     )
     .orderBy(desc(consents.createdAt), desc(consents.id))
@@ -60,7 +66,12 @@ export async function recordGrant(
     channel?: string;
   },
 ): Promise<Row> {
-  const prev = await currentConsent(db, input.workspaceId, input.purpose);
+  const prev = await currentConsent(
+    db,
+    input.workspaceId,
+    input.purpose,
+    input.purpose === "agent_tasks" ? input.subjectId : undefined,
+  );
   const createdAt = afterLatest(input.now, prev.latest);
   const [row] = await db
     .insert(consents)
@@ -68,7 +79,10 @@ export async function recordGrant(
       workspaceId: input.workspaceId,
       subjectId: input.subjectId,
       purposeId: input.purpose,
-      policyVersion: CONSENT_POLICY_VERSION,
+      policyVersion:
+        input.purpose === "agent_tasks"
+          ? AGENT_CONSENT_POLICY_VERSION
+          : CONSENT_POLICY_VERSION,
       grantedAt: createdAt,
       channel: input.channel ?? "web",
       uiSnapshotHash: consentTextHash(input.purpose),
@@ -93,7 +107,12 @@ export async function recordWithdrawal(
     channel?: string;
   },
 ): Promise<Row | null> {
-  const prev = await currentConsent(db, input.workspaceId, input.purpose);
+  const prev = await currentConsent(
+    db,
+    input.workspaceId,
+    input.purpose,
+    input.purpose === "agent_tasks" ? input.subjectId : undefined,
+  );
   if (!prev.granted || !prev.latest) return null;
   const createdAt = afterLatest(input.now, prev.latest);
   const [row] = await db

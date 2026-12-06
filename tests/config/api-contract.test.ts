@@ -42,6 +42,7 @@ const BASELINE: Record<number, Record<string, string[]>> = {
 const STATUS_SOURCES: Record<string, string[]> = {
   "/api/health": ["src/http/health.ts"],
   "/api/webhooks/socialapi/{connectionId}": ["src/inbox/webhook.ts"],
+  "/api/webhooks/telegram": ["src/tasks/telegram.ts"],
 };
 
 type Ops = Map<string, Set<string>>;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { requireWorkspace } from "@/src/server/runtime";
+import { can } from "@/src/auth/permissions";
 
 export default async function WorkspaceLayout({
   children,
@@ -41,6 +42,11 @@ export default async function WorkspaceLayout({
         <Link href={`${base}/connections`} className="text-primary underline">
           Kết nối
         </Link>
+        {can(workspace.role, "tasks.manage") && (
+          <Link href={`${base}/tasks`} className="text-primary underline">
+            Giao việc
+          </Link>
+        )}
       </nav>
       {children}
     </div>

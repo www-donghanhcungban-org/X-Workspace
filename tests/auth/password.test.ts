@@ -5,8 +5,18 @@ import { describe, expect, it } from "vitest";
 
 import { hashPassword, verifyPassword } from "@/src/auth/password";
 
+// F-008/ADR-0011: các vị trí này không lưu/kiểm mật khẩu người dùng. Hermes băm
+// scope endpoint + bearer key ngẫu nhiên + runtime ID; service băm nonce 32 byte
+// ngẫu nhiên/nội dung task; Telegram băm payload và hai vế so secret cùng độ dài.
+// Ghim từng file và số lời gọi để thêm điểm tạo hash mới vẫn buộc được rà riêng.
+const TASK_DIGEST_CALLS = {
+  "src/tasks/hermes.ts": 1,
+  "src/tasks/service.ts": 1,
+  "src/tasks/telegram.ts": 3,
+} as const;
+
 describe("không băm mật khẩu bằng hàm băm nhanh (BE-AUTH-001)", () => {
-  it("src/ không dùng md5/sha1/sha256 để băm", () => {
+  it("src/ chỉ dùng hàm băm nhanh tại các vị trí nội dung/giao thức đã rà", () => {
     const files = execFileSync("git", ["ls-files", "src"], {
       encoding: "utf-8",
     })
@@ -18,7 +28,9 @@ describe("không băm mật khẩu bằng hàm băm nhanh (BE-AUTH-001)", () => 
     const CONTENT_ADDRESSING = /^src\/(evidence\/|actions\/text-hash\.ts$)/;
     const hits = files.filter(
       (f) =>
-        !CONTENT_ADDRESSING.test(f) && FAST_HASH.test(readFileSync(f, "utf-8")),
+        !CONTENT_ADDRESSING.test(f) &&
+        !Object.hasOwn(TASK_DIGEST_CALLS, f) &&
+        FAST_HASH.test(readFileSync(f, "utf-8")),
     );
     expect(hits).toEqual([]);
   });
@@ -36,6 +48,20 @@ describe("không băm mật khẩu bằng hàm băm nhanh (BE-AUTH-001)", () => 
       const code = readFileSync(f, "utf-8");
       expect(code, f).not.toMatch(/createHash\(\s*["'](md5|sha-?1)["']/i);
       expect(code, f).not.toMatch(/password|passwd|secret|credential|token/i);
+    }
+  });
+
+  it("ngoại lệ giao việc chỉ có năm điểm tạo SHA-256 đã rà", () => {
+    for (const [file, count] of Object.entries(TASK_DIGEST_CALLS)) {
+      const code = readFileSync(file, "utf-8");
+      const algorithms = [
+        ...code.matchAll(/\bcreateHash\(\s*["']([^"']+)["']/g),
+      ].map((match) => match[1]);
+      expect(algorithms, file).toEqual(Array(count).fill("sha256"));
+      expect(code.match(/\bcreateHash\(/g), file).toHaveLength(count);
+      expect(code, file).not.toMatch(
+        /\b(hashPassword|verifyPassword|passwd)\b/,
+      );
     }
   });
 });

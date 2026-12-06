@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne, notInArray, or } from "drizzle-orm";
 
 import { recordAudit } from "../audit/record";
 import { ConflictError, ForbiddenError } from "../auth/errors";
@@ -6,6 +6,7 @@ import type { Db } from "../auth/members";
 import { verifyPassword } from "../auth/password";
 import {
   account,
+  agentTasks,
   auditEvents,
   consents,
   evidenceBlobs,
@@ -150,7 +151,8 @@ export function createAccountRightsService({
 
     /**
      * Xoá tài khoản: kiểm mật khẩu → từ chối nếu bạn là owner duy nhất của workspace còn người khác (phải chuyển quyền
-     * hoặc gỡ họ trước) → xoá workspace chỉ có mình bạn (cascade mọi dữ liệu) → gỡ khỏi workspace còn lại → xoá bản ghi
+     * hoặc gỡ họ trước) → giữ ledger nếu còn task agent đang chạy/chưa rõ → xoá workspace chỉ có mình bạn
+     * (cascade mọi dữ liệu) → gỡ khỏi workspace còn lại → xoá bản ghi
      * đồng ý, phiên, đăng nhập, người dùng → dọn blob mồ côi. Một giao dịch cho phần CSDL.
      */
     async deleteAccount(input: {
@@ -249,6 +251,35 @@ export function createAccountRightsService({
           }
           leave.push(m.workspaceId);
         }
+
+        // Dùng cùng khóa workspace với TaskService: admission mới trong các workspace đang rời/xoá phải đợi.
+        // Actor có thể đã bị gỡ khỏi workspace trong lúc run còn sống, nên kiểm task của user trên toàn DB;
+        // workspace solo còn có thể chứa run của một thành viên cũ. Không mất mapping khi runtime chưa kết thúc.
+        const [unfinishedTask] = await tx
+          .select({ id: agentTasks.id })
+          .from(agentTasks)
+          .where(
+            and(
+              notInArray(agentTasks.state, [
+                "completed",
+                "failed",
+                "cancelled",
+                "blocked",
+              ]),
+              or(
+                eq(agentTasks.actorId, input.userId),
+                solo.length > 0
+                  ? inArray(agentTasks.workspaceId, solo)
+                  : undefined,
+              ),
+            ),
+          )
+          .limit(1);
+        if (unfinishedTask)
+          throw new ConflictError(
+            "agent_tasks_active",
+            "Còn công việc agent đang chạy hoặc chưa rõ kết quả. Hãy yêu cầu dừng và đối soát các lần chạy trước khi xoá tài khoản để giữ mã việc và bằng chứng.",
+          );
 
         // Dấu vết trước khi xoá (sổ audit không có khoá ngoại tới workspace nên còn lại sau xoá).
         for (const w of solo)

@@ -13,6 +13,7 @@ import {
   workspaces,
 } from "@/src/db/schema";
 import { createTestDb, MIGRATIONS, readDownSql } from "../db/helpers";
+import { JOURNAL, journalWhens, TAGS } from "../db/migration-fixtures";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let a: string;
@@ -253,9 +254,22 @@ describe("lưu trữ phạm vi cửa hàng", () => {
   });
 
   it("[F-007/AC-08] lùi và áp lại giữ workspace, không giữ dữ liệu của migration", async () => {
-    await t.client.exec(readDownSql("0028_retail_scope"));
+    // Lùi từ HEAD để schema và sổ migrator cùng mốc khi có migration mới hơn.
+    const index = TAGS.indexOf("0028_retail_scope");
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(await journalWhens(t.client)).toEqual(
+      JOURNAL.map((entry) => entry.when),
+    );
+    for (const tag of TAGS.slice(index).reverse())
+      await t.client.exec(readDownSql(tag));
+    expect(await journalWhens(t.client)).toEqual(
+      JOURNAL.slice(0, index).map((entry) => entry.when),
+    );
     expect(await t.db.select().from(workspaces)).toHaveLength(2);
     await migrate(t.db, { migrationsFolder: MIGRATIONS });
+    expect(await journalWhens(t.client)).toEqual(
+      JOURNAL.map((entry) => entry.when),
+    );
     expect(await t.db.select().from(retailRegions)).toHaveLength(0);
     expect(await t.db.select().from(retailStores)).toHaveLength(0);
   });

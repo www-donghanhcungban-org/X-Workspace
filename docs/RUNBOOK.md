@@ -79,7 +79,7 @@ APP_VERSION=<phiên-bản-trước> docker compose up -d --build
 
 Phần **ứng dụng** (image/tag cũ, `docker compose up` bản trước) **chưa diễn tập** trên môi trường thật (phiên phát triển không có Docker; chờ đích deploy T-541). Diễn tập trước lần chạy thật đầu tiên và sau mỗi thay đổi cách deploy.
 
-Phần **CSDL** đã diễn tập ngày 2026-11-24 (PGlite, migrator thật, dữ liệu tổng hợp ở mọi bảng): lùi các migration mới hơn mốc v1.0.0 (`drizzle/applied.sha256`; hiện là `drizzle/0021_consents.down.sql` rồi `drizzle/0020_audit_events.down.sql`) → sổ `drizzle.__drizzle_migrations` khớp, schema trùng bản dựng từ đầu tới mốc, dữ liệu bảng cũ còn nguyên, migrator tiến lại được. Chạy lại:
+Phần **CSDL** đã diễn tập ngày 2026-11-24 (PGlite, migrator thật, dữ liệu tổng hợp ở mọi bảng): lùi các migration mới hơn mốc v1.0.0 (`drizzle/applied.sha256`; tại lần diễn tập đó là `drizzle/0021_consents.down.sql` rồi `drizzle/0020_audit_events.down.sql`) → sổ `drizzle.__drizzle_migrations` khớp, schema trùng bản dựng từ đầu tới mốc, dữ liệu bảng cũ còn nguyên, migrator tiến lại được. Bộ diễn tập đọc journal tại HEAD để lùi cả các migration được thêm sau đó; danh sách lịch sử trên không phải danh sách lùi cho bản hiện tại. Chạy lại:
 
 ```bash
 npx vitest run tests/db/rollback-drill.test.ts
@@ -97,7 +97,9 @@ Lưu ý (phát hiện T-580, chờ quyết cách xử lý): lùi sâu hơn mốc
 docker compose run --rm app node scripts/migrate.mjs
 ```
 
-Lùi một migration (MẤT dữ liệu của bảng đó, backup trước): chạy file `.down.sql` tương ứng trong `drizzle/`, ví dụ lùi `0004_login_throttle`:
+Lùi migration (MẤT dữ liệu của bảng bị lùi, backup trước): đối chiếu `drizzle/meta/_journal.json` với sổ `drizzle.__drizzle_migrations`, chọn mốc cần giữ, rồi chạy các file `.down.sql` **từ mới nhất xuống mốc đó theo thứ tự ngược**. Sổ phải luôn là một tiền tố liên tục của journal. Không chạy riêng một migration ở giữa lịch sử: migrator chỉ xét mốc lớn nhất còn lại và sẽ bỏ qua khoảng trống khi áp lại. Trước khi lùi `0029_agent_tasks`, dừng/đối soát run ngoài theo [runbook Hermes](runbooks/hermes-telegram.md); không xoá mapping của task chưa rõ trạng thái.
+
+Ví dụ dưới đây chỉ hợp lệ khi `0004_login_throttle` đang là migration mới nhất còn áp dụng; nếu có migration mới hơn thì phải lùi chúng trước:
 
 ```bash
 docker compose exec -T db psql -U social -d social < drizzle/0004_login_throttle.down.sql

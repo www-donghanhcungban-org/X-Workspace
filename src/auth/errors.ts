@@ -46,7 +46,8 @@ export class ConflictError extends Error {
       | "draft_closed"
       | "draft_send_pending"
       | "action_not_cancellable"
-      | "action_not_unknown",
+      | "action_not_unknown"
+      | "agent_tasks_active",
     message: string,
   ) {
     super(message);

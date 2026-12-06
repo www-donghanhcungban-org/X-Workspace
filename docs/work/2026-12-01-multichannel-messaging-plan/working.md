@@ -10,6 +10,10 @@
 
 ## 1. Mục tiêu và quyết định
 
+> Bổ sung ngày 2026-12-06: [thiết kế phản hồi có kiểm chứng](../2026-12-06-reliable-messaging-agent/working.md) và [nghiên cứu mã](../../research/2026-12-06-reliable-messaging-agent.md) làm sâu MC-06/MC-07, chi tiết hóa MC-R1 (D-072, ADR-0010 đề xuất). Các lát RM ánh xạ vào MC/MOD, không thay roadmap này. Ưu tiên preview version, phạm vi nguồn theo người nhận, ngữ cảnh còn hiệu lực và receipt; chưa đổi scope hoặc bật connector/gửi thật.
+
+> [Giao việc cho Hermes qua Telegram/Zalo Bot](../2026-12-06-hermes-task-channels/working.md) (D-073/D-074, ADR-0011) là kênh điều khiển dành cho người đã liên kết và được cấp quyền; F-008 triển khai phần nền Telegram owner DM. Zalo Bot nhận tin gửi cho bot; chưa có runtime Zalo và không thay connector OA/MC-04 hoặc nghiên cứu inbox cá nhân MC-R1. Tin khách hàng trong inbox không tự trở thành lệnh thực thi.
+
 Đưa hội thoại thuộc các tài khoản được cấp quyền về một hộp thư; liên kết chúng với dự án, tìm kiếm và tạo bản tóm tắt có căn cứ; soạn phản hồi và thực thi qua sổ hành động hiện có. Dữ liệu được lưu theo chính sách của nguồn và workspace, với khả năng truy ngược đến tin nhắn gốc.
 
 1. **Mở rộng repo hiện tại.** Adapter nằm trong `src/providers/`; tái sử dụng Next.js, Postgres/Drizzle, pg-boss, auth, inbox, kho bằng chứng, AI và action ledger. Không mặc định tạo repo X-Zalo, Fastify gateway, Redis hay MinIO.

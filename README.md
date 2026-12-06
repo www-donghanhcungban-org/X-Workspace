@@ -33,25 +33,37 @@ Cổng đầy đủ: `npm run format:check && npm run lint && npm run type-check
 - [Kế hoạch nền X-Workspace](docs/work/2026-11-22-x-workspace-plan/working.md).
 - [Kế hoạch tích hợp tin nhắn Zalo, Facebook, TikTok và Shopee](docs/work/2026-12-01-multichannel-messaging-plan/working.md) — lộ trình adapter, quyền từng loại hộp thư, lịch sử, bản nháp AI và tiêu chí nghiệm thu; chưa triển khai các kết nối trực tiếp trong lát tài liệu này.
 - [Nguồn và giới hạn đã kiểm chứng ngày 2026-12-01](docs/research/2026-12-01-multichannel-messaging.md).
+- [Thiết kế trợ lý đọc và phản hồi tin nhắn có kiểm chứng](docs/work/2026-12-06-reliable-messaging-agent/working.md) — bổ sung MC-06/MC-07 và MOD-01: nguồn theo người nhận, duyệt đúng phiên bản, kiểm trước gửi và đối soát; Zalo cá nhân qua browser chỉ là nhánh nghiên cứu.
+- [Nghiên cứu mã và nguồn ngày 2026-12-06](docs/research/2026-12-06-reliable-messaging-agent.md), [ADR-0010 đề xuất](docs/adr/0010-reliable-message-replies.md) — chưa triển khai AI soạn/gửi hoặc browser connector.
+- [Nền giao việc cho Hermes qua Telegram](docs/specs/F-008-hermes-telegram-tasks.md) — đã có binding owner DM, task/run bền, Runs API, xem trạng thái/yêu cầu dừng và trang kết quả; tắt mặc định, một workspace/runtime chuyên dụng. [Cấu hình và thử bot](docs/runbooks/hermes-telegram.md).
+- [Kế hoạch Hermes và Zalo Bot](docs/work/2026-12-06-hermes-task-channels/working.md), [nghiên cứu tích hợp](docs/research/2026-12-06-hermes-task-channels.md), [ADR-0011](docs/adr/0011-hermes-task-channels.md) — Zalo, approval bridge và quyền tool theo task còn các lát sau; chưa nghiệm thu trên bot/runtime thật.
 
 ## Cấu hình
 
 Cấu hình bằng biến môi trường, kiểm lúc khởi động (thiếu/sai thì dừng, mã thoát 1, chỉ nêu tên biến, không in giá trị):
 
-| Biến                             | Ý nghĩa                                                                                 |
-| -------------------------------- | --------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                   | Chuỗi kết nối PostgreSQL                                                                |
-| `BETTER_AUTH_SECRET`             | Bí mật phiên đăng nhập, ≥ 32 ký tự                                                      |
-| `BETTER_AUTH_URL`                | URL công khai của app                                                                   |
-| `APP_SECRET_KEY`                 | Khoá mã hoá khoá nhà cung cấp, base64 của 32 byte                                       |
-| `NODE_ENV`, `SOCIALAPI_BASE_URL` | Tuỳ chọn, có giá trị mặc định; URL phải là https                                        |
-| `RUN_WORKERS`                    | `true` (mặc định) bật worker nền trong tiến trình                                       |
-| `OUTBOUND_LIVE`                  | `false` (mặc định): khoá hệ thống cho gửi tin thật; còn cần owner bật từng workspace    |
-| `BLOB_DIR`                       | Thư mục lưu bản gốc tài liệu theo hash (mặc định `./.data/blobs`; sao lưu cùng CSDL)    |
-| `AI_BASE_URL`                    | Điểm cuối AI tương thích OpenAI; trống = tắt AI (điểm cuối ngoài máy cần owner bật)     |
-| `AI_MODEL`, `AI_API_KEY`         | Tên mô hình và khoá API (bí mật) của điểm cuối AI; khoá có thể bỏ trống khi chạy cục bộ |
-| `CLIENT_IP_HEADER`               | Header do reverse proxy đặt chứa IP client                                              |
-| `AUTH_RATE_LIMIT_PER_MIN`        | Hạn mức đăng nhập mỗi IP mỗi phút (mặc định 10)                                         |
+| Biến                             | Ý nghĩa                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                   | Chuỗi kết nối PostgreSQL                                                                    |
+| `BETTER_AUTH_SECRET`             | Bí mật phiên đăng nhập, ≥ 32 ký tự                                                          |
+| `BETTER_AUTH_URL`                | URL công khai của app                                                                       |
+| `APP_SECRET_KEY`                 | Khoá mã hoá khoá nhà cung cấp, base64 của 32 byte                                           |
+| `NODE_ENV`, `SOCIALAPI_BASE_URL` | Tuỳ chọn, có giá trị mặc định; URL phải là https                                            |
+| `RUN_WORKERS`                    | `true` (mặc định) bật worker nền trong tiến trình                                           |
+| `OUTBOUND_LIVE`                  | `false` (mặc định): khoá gửi trả lời khách qua action ledger; còn cần owner bật workspace   |
+| `BLOB_DIR`                       | Thư mục lưu bản gốc tài liệu theo hash (mặc định `./.data/blobs`; sao lưu cùng CSDL)        |
+| `AI_BASE_URL`                    | Điểm cuối AI tương thích OpenAI; trống = tắt AI (điểm cuối ngoài máy cần owner bật)         |
+| `AI_MODEL`, `AI_API_KEY`         | Tên mô hình và khoá API (bí mật) của điểm cuối AI; khoá có thể bỏ trống khi chạy cục bộ     |
+| `CLIENT_IP_HEADER`               | Header do reverse proxy đặt chứa IP client                                                  |
+| `AUTH_RATE_LIMIT_PER_MIN`        | Hạn mức đăng nhập mỗi IP mỗi phút (mặc định 10)                                             |
+| `AGENT_TASKS_ENABLED`            | `false` (mặc định); bật kênh giao việc Hermes + Telegram khi đã cấu hình đầy đủ             |
+| `HERMES_WORKSPACE_ID`            | UUID workspace duy nhất được phép giao việc; giữ lại khi tắt kênh để đọc lịch sử            |
+| `HERMES_BASE_URL`                | URL API của runtime Hermes chuyên dụng; HTTPS ngoài loopback                                |
+| `HERMES_API_KEY`                 | Bearer key của runtime, tối thiểu 32 ký tự; chỉ ở server                                    |
+| `HERMES_RUNTIME_ID`              | Nhãn deployment/profile/version để phát hiện thay đổi runtime; không chứng nhận quyền tool  |
+| `TELEGRAM_BOT_ID`                | ID bot đã xác minh bằng getMe, khớp phần ID của token                                       |
+| `TELEGRAM_BOT_TOKEN`             | Token bot riêng do X-Workspace nhận webhook; không dùng đồng thời cho Hermes native gateway |
+| `TELEGRAM_WEBHOOK_SECRET`        | Secret ngẫu nhiên 32–256 ký tự cho header webhook Telegram                                  |
 
 Sao chép `.env.example` thành `.env`, điền các bí mật riêng trước khi chạy; không commit `.env`.
 

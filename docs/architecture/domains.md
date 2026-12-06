@@ -11,6 +11,7 @@ Mỗi thư mục cấp một của `src/` là một dòng `- \`<tên>\``dưới 
 - `conversations` — hội thoại, đồng bộ, độ phủ (F-003)
 - `posts` — bài đăng, hẹn giờ, idempotency (F-004)
 - `actions` — nháp, sổ hành động gửi tin, chính sách gửi (ADR-0006)
+- `tasks` — kênh giao việc Telegram, binding owner, task/run và thông báo có ledger; Hermes qua port riêng (F-008, ADR-0011)
 - `evidence` — kho bằng chứng theo băm (ADR-0004)
 - `format` — định dạng số/tiền/ngày giờ bằng Intl theo locale và hằng số đổi đơn vị tập trung
 - `knowledge` — dự án, bí danh, sổ quyết định, dòng thời gian (xw-4e)

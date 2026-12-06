@@ -1,6 +1,6 @@
 # Kiến trúc X-Workspace (C4 mức 1–2)
 
-Quyết định kiểu kiến trúc: [ADR-0007](adr/0007-modular-monolith.md) (một khối triển khai). Miền và thư mục: [architecture/domains.md](architecture/domains.md). Cập nhật: 2026-11-23.
+Quyết định kiểu kiến trúc: [ADR-0007](adr/0007-modular-monolith.md) (một khối triển khai). Miền và thư mục: [architecture/domains.md](architecture/domains.md). Bổ sung 2026-12-06: [F-008](specs/F-008-hermes-telegram-tasks.md) nối executor Hermes bên ngoài theo [ADR-0011](adr/0011-hermes-task-channels.md); control plane và PostgreSQL/pg-boss vẫn ở app.
 
 ## Mức 1 — Bối cảnh hệ thống
 
@@ -56,9 +56,12 @@ Route handler trong `app/api/` là **danh sách công khai đã duyệt**; mọi
 | `/api/health/live`                       | công khai, chỉ đọc, liveness: không gọi phụ thuộc (`{status:"ok"}`)   |
 | `/api/metrics`                           | Bearer `METRICS_TOKEN`; chưa đặt token thì 404 (đóng mặc định)        |
 | `/api/webhooks/socialapi/[connectionId]` | chữ ký HMAC-SHA256 trên thân thô + timestamp; secret theo kết nối     |
+| `/api/webhooks/telegram` | secret header Telegram kiểm thời gian hằng trước body; giới hạn 32 KiB/5 giây; binding owner DM ở dịch vụ; mặc định tắt |
 
 Trang và Server Action của `/app/*` luôn qua `requireUser`/`requireWorkspace` (`src/server/runtime.ts`).
 
 ## Quy tắc ranh giới (kiểm bằng test)
+
+F-008: `src/tasks` có TaskService/CommandEnvelope/AgentRuntimePort và outbox notification riêng theo mục đích. Telegram chỉ chuyển lệnh của owner đã ghép; Hermes API nhận session riêng cho mỗi task. Không dùng provider inbox hoặc ModelPort làm agent runtime. Việc tạo/claim task ghi trong Postgres trước HTTP; polling/cancel và lỗi notification không tạo lại admission. Một runtime chuyên dụng chỉ được cấu hình cho một workspace. Công cụ và memory ở phía Hermes chưa được X-Workspace cưỡng chế theo từng task; xem các mục blueprint mở lại theo D-074 và [runbook](runbooks/hermes-telegram.md).
 
 `tests/config/architecture.test.ts` giữ: `src/` không import `next`/`react` ngoài `src/server/` và `src/auth/client.ts`; hạ tầng (`pg`, `pg-boss`, `better-auth`) chỉ ở thư mục đã khai; tệp lõi thuần không import ORM/khung/mạng; không import `app/` từ `src/`; không vòng import; ngoài module chỉ import tệp cấp một hoặc `index.ts`. Chi tiết và đánh đổi: ADR-0007.
