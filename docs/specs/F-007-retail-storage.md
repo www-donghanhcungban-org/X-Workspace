@@ -84,6 +84,38 @@ Mã lưu trong DB gồm 1–64 ký tự ASCII chữ thường, chữ số hoặc
 
 Mọi thay đổi gán phạm vi, thành viên và vùng của cửa hàng phải dùng cùng khóa workspace; cổng này chưa tự bảo vệ các thao tác ghi ngoài hợp đồng đó.
 
+### AC-12 — Quyền quản lý phạm vi
+
+- Given owner hoặc admin đang là thành viên workspace
+- When yêu cầu gán hoặc thu hồi phạm vi vùng hay cửa hàng cho một thành viên
+- Then thay đổi được kiểm và thực hiện tại server trong giao dịch có khóa workspace.
+
+Thao tác gán, thay đổi thành viên và thay đổi trạng thái hoạt động của vùng/cửa hàng phải dùng cùng khóa workspace để không cấp mới cho tài nguyên đã ngừng hoạt động.
+
+### AC-13 — Gán không hợp lệ (ca lỗi)
+
+- Given người yêu cầu là member/người ngoài, thành viên đích không tồn tại hoặc tài nguyên ở workspace khác
+- When yêu cầu thay đổi phạm vi
+- Then từ chối, không thay đổi gán và không tiết lộ tài nguyên workspace khác.
+
+### AC-14 — Lặp thay đổi phạm vi
+
+- Given trạng thái gán hiện tại
+- When lặp yêu cầu gán đã có hoặc thu hồi gán không có
+- Then trạng thái không đổi và không sinh audit mới.
+
+### AC-15 — Audit và rollback
+
+- Given yêu cầu hợp lệ làm thay đổi gán
+- When ghi thay đổi
+- Then ghi audit cùng giao dịch với SHA-256 định danh người nhận và ID tài nguyên (D-096), không ghi tên hay nội dung nhạy cảm; lỗi audit hoặc lỗi giữa chừng làm rollback cả thay đổi.
+
+### AC-16 — Gỡ thành viên đồng thời
+
+- Given thành viên đang có gán phạm vi
+- When gỡ thành viên cạnh tranh với thay đổi gán
+- Then cả hai dùng cùng khóa workspace; sau khi gỡ không còn gán mồ côi và không thể cấp lại cho người không là thành viên.
+
 ## 3. Ca biên
 
 | Nhóm | Ca | Hành vi | AC |
@@ -100,9 +132,10 @@ Mọi thay đổi gán phạm vi, thành viên và vùng của cửa hàng phả
 ## 10. Câu hỏi mở
 
 - [x] Phạm vi thành viên mặc định và cách cấp quyền — Đã quyết: D-071.
+- [x] Dấu vết audit không phụ thuộc độ dài định danh người nhận — Đã quyết: D-096.
 
 Các chính sách route, đổi vùng và xử lý tác động đang chạy chưa thuộc phạm vi lát lưu trữ này.
 
 ## 12. Truy vết
 
-AC-01..08: `tests/retail/storage.test.ts`; AC-09..11: `tests/retail/scope.test.ts`, kiểm cạnh tranh trên PostgreSQL: `tests/retail/scope.pg.test.ts`. Cổng này chỉ dùng nội bộ, không phải route/UI và không bật module; nhánh đọc chỉ nhận bản ghi đã lọc, không nhận kết nối DB tổng quát. Các thao tác ghi phải chọn quyền quản lý và không thực hiện tác động mạng trong giao dịch.
+AC-01..08: `tests/retail/storage.test.ts`; AC-09..11: `tests/retail/scope.test.ts` và `tests/retail/scope.pg.test.ts`; AC-12..16: `tests/retail/grants.test.ts` và `tests/retail/grants.pg.test.ts`. Dịch vụ chỉ dùng nội bộ, chưa có route hoặc UI và không bật module bán lẻ; nhánh đọc chỉ nhận bản ghi đã lọc. Các thao tác ghi phải chọn quyền quản lý và không thực hiện tác động mạng trong giao dịch.

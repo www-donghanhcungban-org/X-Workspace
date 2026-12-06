@@ -484,3 +484,10 @@
 - Chọn: Triển khai nền owner DM cho một workspace/runtime chuyên dụng: pairing có xác nhận, task ledger bền, Runs API submit/status/stop và notification riêng; tắt mặc định, mở lại các miễn trừ agent của D-029
 - Lý do (tiêu chí chất lượng cuối): Chủ dự án đã xác nhận triển khai nền. Lát nhỏ có đường chạy thực và test fixture, không cần token thật để viết/test. Runs API không có allowlist tool per request, vì vậy không nhận định prompt/profile name là sandbox; giới hạn một workspace, owner, consent riêng, không nối dữ liệu inbox hay auto-approve. Task có tối đa một run; unknown không tự retry. Zalo Bot còn cần kiểm chứng contract và endpoint nên giữ spike. F-008/ADR-0011 ghi rõ phần foundation và phần agent policy còn mở.
 - Đường lùi: Tắt admission mới, yêu cầu dừng runtime đã biết rồi đối soát unknown trước rollback; migration down chỉ sau xuất ledger và xác nhận không còn run/effect đang bay. Giữ bot tokens ngoài repo.
+
+### D-096 · 2026-12-06T01:38:15+00:00 · Ghi dấu vết người nhận phạm vi khi định danh dài hơn giới hạn audit như thế nào?
+
+- Phương án: (1) Ghi SHA-256 định danh làm targetId có tiền tố, cùng loại và ID tài nguyên; không ghi tên hoặc nội dung · (2) Ghi định danh gốc và chấp nhận cắt ngắn tại 128 ký tự
+- Chọn: Ghi SHA-256 định danh làm targetId có tiền tố, cùng loại và ID tài nguyên; không ghi tên hoặc nội dung
+- Lý do (tiêu chí chất lượng cuối): Dấu vết ổn định không phụ thuộc độ dài đầu vào và tránh cắt nhầm người nhận; vẫn đối chiếu bằng cách băm định danh nội bộ đã biết
+- Đường lùi: Giữ định dạng nhật ký cũ; thay cách ghi trong dịch vụ tương lai mà không sửa các sự kiện đã ghi
