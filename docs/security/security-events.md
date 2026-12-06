@@ -30,6 +30,8 @@ Mỗi dòng: `who` (`actor_id`), `what` (`action`), `target` (`target_type`, `ta
 | `workspace.outbound_changed`        | owner bật/tắt gửi tin và hạn mức giờ     |
 | `feature.enabled`                   | bật cờ module trong workspace            |
 | `feature.disabled`                  | tắt cờ module trong workspace            |
+| `retail.scope_granted`             | cấp phạm vi cửa hàng hoặc vùng           |
+| `retail.scope_revoked`             | thu hồi phạm vi cửa hàng hoặc vùng       |
 | `member.added`                      | thêm thành viên                          |
 | `member.role_changed`               | đổi vai trò                              |
 | `member.removed`                    | xoá thành viên hoặc tự rời               |

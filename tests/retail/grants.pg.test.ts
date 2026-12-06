@@ -1,0 +1,175 @@
+import { randomBytes } from "node:crypto";
+
+import { and, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { getRole, removeMember } from "@/src/auth/members";
+import { NotFoundError, ValidationError } from "@/src/auth/errors";
+import * as schema from "@/src/db/schema";
+import {
+  members,
+  retailStoreGrants,
+  retailStores,
+  workspaces,
+} from "@/src/db/schema";
+import type { Db } from "@/src/db/types";
+import { setRetailGrant } from "@/src/retail/grants";
+import { MIGRATIONS } from "../db/helpers";
+
+const adminUrl = process.env.TEST_DATABASE_URL;
+const realDb = adminUrl ? describe : describe.skip;
+
+// CI cấp Postgres thật: PGlite không chạy hai transaction độc lập để chứng minh race.
+realDb("gỡ thành viên cạnh tranh cấp phạm vi", () => {
+  const dbName = `xw_retail_grants_${randomBytes(4).toString("hex")}`;
+  let pool: pg.Pool;
+  let db: Db;
+  beforeAll(async () => {
+    const admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`create database ${dbName}`);
+    await admin.end();
+    const url = new URL(adminUrl!);
+    url.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: url.toString(), max: 10 });
+    const real = drizzle(pool, { schema });
+    await migrate(real, { migrationsFolder: MIGRATIONS });
+    db = real as unknown as Db;
+  });
+  afterAll(async () => {
+    await pool.end();
+    const admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`drop database if exists ${dbName} with (force)`);
+    await admin.end();
+  });
+
+  it("[F-007/AC-16] không có gán mồ côi sau gỡ, kể cả cấp song song", async () => {
+    for (let i = 0; i < 10; i++) {
+      const [workspace] = await db
+        .insert(workspaces)
+        .values({ name: `W${i}` })
+        .returning();
+      const workspaceId = workspace!.id;
+      await db.insert(members).values([
+        { workspaceId, userId: "owner", role: "owner" },
+        { workspaceId, userId: "member", role: "member" },
+      ]);
+      const [store] = await db
+        .insert(retailStores)
+        .values({ workspaceId, code: "shop", name: "Shop" })
+        .returning();
+      const [grant, removal] = await Promise.allSettled([
+        setRetailGrant(db, {
+          workspaceId,
+          actorId: "owner",
+          userId: "member",
+          kind: "store",
+          targetId: store!.id,
+          enabled: true,
+        }),
+        removeMember(db, {
+          workspaceId,
+          actorId: "owner",
+          targetUserId: "member",
+        }),
+      ]);
+      expect(removal.status, `lượt ${i}`).toBe("fulfilled");
+      if (grant.status === "rejected")
+        expect(grant.reason).toBeInstanceOf(NotFoundError);
+      expect(await getRole(db, workspaceId, "member")).toBeNull();
+      expect(
+        await db
+          .select()
+          .from(retailStoreGrants)
+          .where(
+            and(
+              eq(retailStoreGrants.workspaceId, workspaceId),
+              eq(retailStoreGrants.userId, "member"),
+            ),
+          ),
+      ).toEqual([]);
+      await expect(
+        setRetailGrant(db, {
+          workspaceId,
+          actorId: "owner",
+          userId: "member",
+          kind: "store",
+          targetId: store!.id,
+          enabled: true,
+        }),
+      ).rejects.toThrow();
+    }
+  }, 15_000);
+
+  it("[F-007/AC-12] ngừng cửa hàng có khóa trước thì cấp mới chờ và bị từ chối", async () => {
+    const [workspace] = await db
+      .insert(workspaces)
+      .values({ name: "Inactive" })
+      .returning();
+    const workspaceId = workspace!.id;
+    await db.insert(members).values([
+      { workspaceId, userId: "owner", role: "owner" },
+      { workspaceId, userId: "member", role: "member" },
+    ]);
+    const [store] = await db
+      .insert(retailStores)
+      .values({ workspaceId, code: "shop", name: "Shop" })
+      .returning();
+    const client = await pool.connect();
+    let committed = false;
+    try {
+      await client.query("begin");
+      await client.query(
+        "select id from workspaces where id=$1 for no key update",
+        [workspaceId],
+      );
+      const pid = (
+        await client.query<{ pid: number }>("select pg_backend_pid() as pid")
+      ).rows[0]!.pid;
+      await client.query("update retail_stores set active=false where id=$1", [
+        store!.id,
+      ]);
+      const grant = setRetailGrant(db, {
+        workspaceId,
+        actorId: "owner",
+        userId: "member",
+        kind: "store",
+        targetId: store!.id,
+        enabled: true,
+      });
+      const denied = expect(grant).rejects.toBeInstanceOf(ValidationError);
+      let blocked = false;
+      try {
+        for (let i = 0; i < 100; i++) {
+          const result = await pool.query<{ n: number }>(
+            "select count(*)::int as n from pg_stat_activity where $1 = any(pg_blocking_pids(pid))",
+            [pid],
+          );
+          if (result.rows[0]!.n > 0) {
+            blocked = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+        expect(blocked).toBe(true);
+      } finally {
+        await client.query("commit");
+        committed = true;
+      }
+      await denied;
+      expect(
+        await db
+          .select()
+          .from(retailStoreGrants)
+          .where(eq(retailStoreGrants.workspaceId, workspaceId)),
+      ).toEqual([]);
+    } finally {
+      if (!committed) await client.query("rollback");
+      client.release();
+    }
+  }, 15_000);
+});
