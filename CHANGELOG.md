@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.3.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.2.0...v1.3.0) (2026-12-06)
+
+
+### Features
+
+* **retail:** quản lý cấp phạm vi cửa hàng ([#95](https://github.com/www-donghanhcungban-org/X-Workspace/issues/95)) ([4e888f6](https://github.com/www-donghanhcungban-org/X-Workspace/commit/4e888f6c8a7b3bdc4a1c8df8fa5dae3225daf263))
+
 ## [1.2.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.1.0...v1.2.0) (2026-12-06)
 
 
