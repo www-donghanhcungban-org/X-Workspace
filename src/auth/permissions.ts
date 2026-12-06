@@ -6,6 +6,8 @@ export const ACTIONS = [
   "posts.publish",
   "connections.manage",
   "modules.manage",
+  "retail.store_read",
+  "retail.scope_manage",
   "members.invite",
   "members.remove",
   "members.changeRole",
@@ -35,6 +37,7 @@ const MEMBER: readonly Action[] = [
   "posts.publish",
   "evidence.read",
   "projects.read",
+  "retail.store_read",
 ];
 const ADMIN: readonly Action[] = [
   ...MEMBER,
@@ -44,6 +47,7 @@ const ADMIN: readonly Action[] = [
   "actions.resolve",
   "connections.manage",
   "modules.manage",
+  "retail.scope_manage",
   "members.invite",
   "members.remove",
 ];

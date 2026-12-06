@@ -451,8 +451,8 @@ describe("api5-bfla: chức năng vượt vai trò", () => {
   it("api5-bfla ma trận quyền: mỗi hành động đúng vai trò, người ngoài không có gì", () => {
     const expected: Record<Role | "none", number> = {
       none: 0,
-      member: 5,
-      admin: 13,
+      member: 6,
+      admin: 15,
       owner: ACTIONS.length,
     };
     for (const role of ["none", "member", "admin", "owner"] as const) {
@@ -461,6 +461,12 @@ describe("api5-bfla: chức năng vượt vai trò", () => {
       );
       expect(allowed.length, role).toBe(expected[role]);
     }
+    // Đọc cửa hàng còn cần kiểm phạm vi; chỉ admin/owner được quản lý gán.
+    for (const role of ["member", "admin", "owner"] as const)
+      expect(can(role, "retail.store_read")).toBe(true);
+    expect(can("member", "retail.scope_manage")).toBe(false);
+    expect(can("admin", "retail.scope_manage")).toBe(true);
+    expect(can("owner", "retail.scope_manage")).toBe(true);
     // các hành động nhạy cảm CHỈ dành cho owner
     for (const a of [
       "workspace.delete",

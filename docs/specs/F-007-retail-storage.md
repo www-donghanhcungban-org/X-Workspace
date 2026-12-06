@@ -64,6 +64,26 @@ Mã lưu trong DB gồm 1–64 ký tự ASCII chữ thường, chữ số hoặc
 - When áp migration, lùi và áp lại
 - Then dữ liệu bảng cũ giữ nguyên; danh mục được tạo sau migration mất khi lùi và không được coi là đã khôi phục.
 
+### AC-09 — Kiểm phạm vi cửa hàng ở server
+
+- Given thành viên có phạm vi cửa hàng trực tiếp hoặc phạm vi vùng chứa cửa hàng
+- When chạy thao tác đọc nội bộ qua cổng phạm vi
+- Then chỉ cửa hàng được gán mới truy cập được; owner/admin truy cập mọi cửa hàng trong workspace của mình.
+
+### AC-10 — Từ chối ngoài phạm vi (ca lỗi)
+
+- Given người ngoài, thành viên không có gán hoặc ID cửa hàng thuộc workspace khác
+- When chạy thao tác qua cổng phạm vi
+- Then bị từ chối và hàm thao tác không được gọi; member không được dùng cổng quản lý.
+
+### AC-11 — Thu hồi và chuyển vùng
+
+- Given phạm vi đã được gán và sau đó bị thu hồi, thành viên bị gỡ hoặc cửa hàng chuyển vùng
+- When chạy thao tác mới qua cổng phạm vi
+- Then kết quả dựa trên trạng thái hiện tại; kiểm và trả bản ghi được phép hoặc thao tác quản lý DB cùng giao dịch có khóa workspace, không trao quyền cũ.
+
+Mọi thay đổi gán phạm vi, thành viên và vùng của cửa hàng phải dùng cùng khóa workspace; cổng này chưa tự bảo vệ các thao tác ghi ngoài hợp đồng đó.
+
 ## 3. Ca biên
 
 | Nhóm | Ca | Hành vi | AC |
@@ -85,4 +105,4 @@ Các chính sách route, đổi vùng và xử lý tác động đang chạy ch�
 
 ## 12. Truy vết
 
-AC-01..08: `tests/retail/storage.test.ts`. Spec không coi các kiểm lưu trữ là bằng chứng nghiệm thu quyền dịch vụ hay UI.
+AC-01..08: `tests/retail/storage.test.ts`; AC-09..11: `tests/retail/scope.test.ts`, kiểm cạnh tranh trên PostgreSQL: `tests/retail/scope.pg.test.ts`. Cổng này chỉ dùng nội bộ, không phải route/UI và không bật module; nhánh đọc chỉ nhận bản ghi đã lọc, không nhận kết nối DB tổng quát. Các thao tác ghi phải chọn quyền quản lý và không thực hiện tác động mạng trong giao dịch.

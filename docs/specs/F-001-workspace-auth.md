@@ -58,7 +58,7 @@ Là chủ cửa hàng hoặc thành viên nhóm marketing, tôi muốn đăng k�
 
 - Given vai trò `owner` > `admin` > `member` và người ngoài (`null`)
 - When kiểm một hành động bằng `can(role, action)`
-- Then member chỉ đọc/trả lời hộp thư, đăng bài, đọc kho bằng chứng; admin thêm quản lý kết nối và thành viên; chỉ owner đổi vai trò, xoá workspace, đổi cấu hình; người ngoài không làm được gì
+- Then member chỉ đọc/trả lời hộp thư, đăng bài, đọc kho bằng chứng và cửa hàng được cấp phạm vi; admin thêm quản lý kết nối, thành viên và phạm vi cửa hàng; chỉ owner đổi vai trò, xoá workspace, đổi cấu hình; người ngoài không làm được gì
 
 ### AC-07 — Luôn còn ít nhất một owner, kể cả song song
 
