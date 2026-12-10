@@ -38,8 +38,10 @@ describe("phiên bản công cụ ghim và build không giấu lỗi", () => {
     expect(major).toBeLessThan(hi!);
     expect(pkg.packageManager).toMatch(/^npm@\d+\.\d+\.\d+$/);
     expect(
-      tracked.filter((f) =>
-        /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f),
+      tracked.filter(
+        (f) =>
+          !f.startsWith(".xtemplates/framework/templates/packs/") &&
+          /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f),
       ),
     ).toEqual(["package-lock.json"]);
     expect(xt).toMatch(/^setup: "npm ci"/m);

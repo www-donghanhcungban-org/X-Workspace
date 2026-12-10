@@ -76,6 +76,8 @@ __pycache__/
 .hermes/
 
 # Công cụ quy trình: trạng thái autopilot cục bộ, settings cá nhân
+# Lịch sử chạy gate cục bộ do xt_history.py sinh; không đưa vào commit.
+.xt-history/
 .autopilot/
 # Sổ sinh bởi install.py/xt.py upgrade — không committed (ADR-0003, D-009)
 .xtemplates/manifest.json

@@ -207,9 +207,13 @@ describe("điều kiện Không áp dụng của MUST ở BLUEPRINT.md (T-510)",
 
   it("ARC-STYLE-006: một khối triển khai duy nhất (không workspaces, một Dockerfile)", () => {
     expect(pkg.workspaces).toBeUndefined();
-    expect(tracked.filter((f) => /(^|\/)Dockerfile[^/]*$/.test(f))).toEqual([
-      "Dockerfile",
-    ]);
+    expect(
+      tracked.filter(
+        (f) =>
+          !f.startsWith(".xtemplates/framework/templates/") &&
+          /(^|\/)Dockerfile[^/]*$/.test(f),
+      ),
+    ).toEqual(["Dockerfile"]);
   });
 
   it("QA-PERF-008: sản phẩm là ứng dụng, không phải thư viện/CLI phát hành", () => {

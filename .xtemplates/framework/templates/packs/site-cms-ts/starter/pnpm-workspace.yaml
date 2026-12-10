@@ -1,0 +1,10 @@
+# Ngoại lệ quét phụ thuộc (BASE-DEP-004): mỗi GHSA thêm vào ignoreGhsas phải ghi lý do, người duyệt và hạn trong PR.
+# Không dùng để hạ ngưỡng `--audit-level`. Danh sách rỗng là trạng thái bình thường; gỡ ngoại lệ ngay khi có bản vá.
+auditConfig:
+  ignoreGhsas: []
+
+# Astro/SVGO và css-select vẫn yêu cầu v7; dùng bản vá 8.1.0 cho hai nhánh.
+# Bỏ override khi các gói cha hỗ trợ bản đã vá.
+overrides:
+  "svgo@4.1.0>css-what": 8.1.0
+  "css-select@6.0.0>css-what": 8.1.0

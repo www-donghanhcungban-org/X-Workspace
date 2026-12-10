@@ -2,11 +2,21 @@
 
 ## Đang làm
 
+### Tích hợp X-Templates — 2026-12-10 (chưa hoàn tất)
+
+- Nhánh `work/xtemplates-update-20261210`, nền `main` `c0a0b5f`; chi tiết và bằng chứng ở [bàn giao](docs/work/2026-12-10-xt-integration/handover.md), ADR-0012 đề xuất. Tích hợp nguồn upstream sau 3.39.0, giữ review các vùng quan trọng; chưa commit/merge.
+- Blueprint mới mở 93 MUST; 25 mục thay đổi/mất ghi chú đã giữ bằng chứng cũ để rà. Chưa nghiệm thu bot/runtime thật. `gate-fast` đạt; review độc lập và CI còn chờ.
+
+### Sửa cảnh báo Edge khi build — 2026-12-10 (nhánh riêng, chưa merge)
+
+- Worktree `/workspace/scratch/xw-edge`, nhánh `work/fix-edge-startup-20261210` trên `main` `c0a0b5f`. `register` chỉ nạp module khởi động Node khi `NEXT_RUNTIME=nodejs`; thêm test Edge không nạp module Node.
+- Kiểm: 5 ca `tests/config/instrumentation-edge.test.ts` và `tests/config/startup.test.ts` đạt; `npm run build` đạt, không còn 17 cảnh báo Node API ở Edge so với build nền. Chưa chạy cổng đầy đủ, chưa commit/PR.
+
 ### Nền giao việc Hermes + Telegram — 2026-12-06
 
 - Chủ dự án đã chọn triển khai nền ngay sau nghiên cứu. Nhánh `feat/hermes-telegram-foundation-2026-12-06`, nền `main` @ `25ee146457973b382b51da645686ce759e264c4d`. [F-008](docs/specs/F-008-hermes-telegram-tasks.md), [ADR-0011](docs/adr/0011-hermes-task-channels.md), **D-073/D-074**, [runbook](docs/runbooks/hermes-telegram.md).
 - Đã thêm mã: Telegram webhook xác thực trước body; owner DM pairing có xác nhận/consent; năm bảng và migration 0029; task admission một lần, poll/cancel, unknown không replay; Hermes Runs adapter; outbox thông báo; worker pg-boss; UI Giao việc; helper getMe/setWebhook. Không thay ModelPort hỏi đáp.
-- Bản nền tắt mặc định, một workspace/runtime chuyên dụng. Chưa có Zalo runtime, group/file, amendment/rerun/steer, approval bridge hoặc tool broker per task. Runs API không có allowlist tool theo request; không coi profile name/prompt là sandbox. Các yêu cầu agent dựa vào D-029 được mở lại, chưa tick đạt.
+- Tắt mặc định, một workspace/runtime; chưa có Zalo, group/file, amendment, approval bridge hay tool broker. Runs API không có allowlist tool theo request; profile/prompt không phải sandbox. Các yêu cầu agent liên quan D-029 chưa đạt.
 - Rà chéo đã sửa stop retry cùng run, fairness khi có unknown, consent theo actor, revoke đúng binding, lỗi DB không lộ SQL/params, body deadline và giữ mapping khi xoá tài khoản còn task. Các suite transport/service/storage/flow/UI có bằng chứng riêng; kết quả cổng cuối và CI ghi ở PR. Chưa chạy bot/Hermes thật.
 
 ### Nghiên cứu đọc và trả lời tin nhắn

@@ -351,7 +351,9 @@ def confirmed_after(core: Core, base: Path, env: str, digest: str) -> dt.datetim
     slot = ledger["envs"].get(env, {})
     if slot.get("unknown") is not False or (slot.get("current") or {}).get("served_digest") != digest:
         raise ValueError
-    event: Doc = next((item for item in reversed(ledger["events"]) if item["env"] == env), {})
+    # Sự kiện `kind: canary` (SPEC-l4-canary §2.6) là chuyển trạng thái, không phải biên nhận chạy deploy.
+    receipts = (item for item in reversed(ledger["events"]) if item.get("kind") != "canary")
+    event: Doc = next((item for item in receipts if item["env"] == env), {})
     when = core._deploy_utc(event.get("finished"))
     if event.get("result") not in {"deployed", "rolled_back"} or event.get("served_digest") != digest or not when:
         raise ValueError
