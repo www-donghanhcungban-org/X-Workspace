@@ -12,3 +12,5 @@
 Nguồn cập nhật mới nhất: `3ec92e3757b93940f2e6e6e6e501bc089ff660b2`; commit `dfaba2d5` bổ sung bảo vệ guard cho số học shell con và tên hàm nạp ghép từ hằng. Các tài liệu kế hoạch nội bộ upstream không thay thế kế hoạch của X-Workspace.
 
 Sau ghép blueprint, 25 yêu cầu đổi nội dung hoặc mất ghi chú được mở lại kèm bằng chứng cũ; `progress-check` xác nhận BASE-DOC-008, còn 93 MUST mở. Cập nhật threat model TM-33 cho guard và review vùng quan trọng. Bản vá guard `dfaba2d5` có 13 ca upstream đạt; 9 ca chính sách/guard được giữ trong CI của dự án. Bộ cấu hình chạy lại đạt 417 ca, bỏ qua 1 ca. `gate-fast` đạt: 163 tệp đạt, 5 tệp bỏ qua; 2.133 ca đạt, 12 ca bỏ qua và 1 ca lỗi dự kiến. Sau cổng đã trả các tệp EXPLAIN sinh ngẫu nhiên về bản trước và gitignore sổ `.xt-history/` cục bộ.
+
+CI PR #101: job E2E thất bại trước test do runner ubuntu-26.04 image 20261207.23.1 chỉ cập nhật nguồn Microsoft, thiếu các gói font Playwright; thử ghim riêng job E2E sang ubuntu-24.04 và giữ nguyên `--with-deps` cùng toàn bộ suite. Cần CI mới xác nhận.

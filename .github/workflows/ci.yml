@@ -290,7 +290,9 @@ jobs:
   # `npx playwright test --shard=${XT_SHARD:-1/1}`) → mỗi shard một phần; `whole` → shard 1 chạy cả suite.
   e2e:
     name: e2e ${{ matrix.shard }}/${{ strategy.job-total }}
-    runs-on: ubuntu-latest
+    # Image ubuntu-26.04 20261207.23.1 thiếu nguồn gói Ubuntu; Playwright --with-deps thất bại trước test.
+    # Ghim 24.04 để vẫn cài đủ dependency và chạy nguyên suite E2E (CI run 48599437935).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false # shard khác vẫn chạy hết để thấy mọi chỗ đỏ; kết quả gộp của job vẫn là `failure`
