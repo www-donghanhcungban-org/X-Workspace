@@ -75,6 +75,11 @@ jobs:
         env:
           FRAMEWORK_PYTHON: ${{ steps.framework-python.outputs.python-path }}
         run: printf 'XT_FRAMEWORK_PYTHON=%s\n' "$FRAMEWORK_PYTHON" >> "$GITHUB_ENV"
+      # Review quan trọng phải được kiểm bằng máy ở mọi PR. Một shard đủ vì test không phụ thuộc CSDL.
+      - name: Kiểm chính sách review vùng quan trọng
+        if: matrix.shard == 1
+        run: |
+          "$XT_FRAMEWORK_PYTHON" -m unittest discover -s .xtemplates/tests -p 'test_important_review.py'
       # D-096: `dev-task.sh gate-par` bỏ qua (`skip`, xanh) task để rỗng → `quality` xanh mà không chạy gì. Bước này đỏ (mọi
       # `delivery_phase`) tới khi xt.yaml khai lệnh thật cho `lint` và `test`; typecheck/build rỗng vẫn được. Đặt trước
       # `setup` để đỏ sớm, không tốn thời gian cài phụ thuộc.
@@ -285,7 +290,9 @@ jobs:
   # `npx playwright test --shard=${XT_SHARD:-1/1}`) → mỗi shard một phần; `whole` → shard 1 chạy cả suite.
   e2e:
     name: e2e ${{ matrix.shard }}/${{ strategy.job-total }}
-    runs-on: ubuntu-latest
+    # Image ubuntu-26.04 20261207.23.1 thiếu nguồn gói Ubuntu; Playwright --with-deps thất bại trước test.
+    # Ghim 24.04 để vẫn cài đủ dependency và chạy nguyên suite E2E (CI run 48599437935).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false # shard khác vẫn chạy hết để thấy mọi chỗ đỏ; kết quả gộp của job vẫn là `failure`

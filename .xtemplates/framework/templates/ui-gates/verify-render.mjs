@@ -26,7 +26,7 @@ function options(args) {
       widths: { type: 'string', default: '320,280' },
       themes: { type: 'string', default: 'light' },
       limit: { type: 'string', default: '60' },
-      tags: { type: 'string', default: 'wcag2a,wcag2aa,wcag21aa,wcag22aa' },
+      tags: { type: 'string', default: 'wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa' },
       exceptions: { type: 'string' },
       strict: { type: 'boolean' },
     },

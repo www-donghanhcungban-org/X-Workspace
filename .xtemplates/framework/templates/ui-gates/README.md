@@ -1,7 +1,7 @@
 ---
 title: Mẫu cổng render UI (Playwright + axe)
 kind: template
-updated: 2026-11-25
+updated: 2026-12-07
 ---
 
 # Mẫu cổng render UI
@@ -29,7 +29,7 @@ node scripts/verify-render.mjs http://localhost:3000/ http://localhost:3000/logi
 | `--widths 320,280` | Danh sách viewport bổ sung, tính bằng CSS px. Luôn có 1280 × 800. Tất cả viewport cao 800 px. |
 | `--themes light,dark` | Mặc định `light`. Mô phỏng `prefers-color-scheme` của trình duyệt cho từng theme. |
 | `--limit 60` | Đo tối đa 60 điều khiển nhìn thấy trong mỗi viewport và theme. Điều khiển nằm ngoài giới hạn được báo `UNMEASURED`. |
-| `--tags …` | `wcag2a,wcag2aa,wcag21aa,wcag22aa`. |
+| `--tags …` | `wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa`. Truyền cờ này thay toàn bộ bộ tag mặc định, không cộng thêm. |
 | `--strict` | Bật ở cổng phát hành để `UNMEASURED` chưa có ngoại lệ làm đỏ. |
 | `--exceptions <file.json>` | Đọc ngoại lệ hữu hạn cho các phép đo chưa thực hiện được. |
 

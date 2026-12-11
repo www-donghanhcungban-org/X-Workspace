@@ -72,4 +72,10 @@ def bind_release_document(core: Any, base: Path, doc: Any) -> Doc:
         prior = by_id.get(now["id"], {})
         if (prior.get("result"), prior.get("level")) != (now["result"], now["level"]):
             raise ValueError(f"Hàng {now['id']} đã đổi sau khi ghi báo cáo; chạy lại release-check")
-    return {key: doc[key] for key in ("head", "fails", "human", "verdict")}
+    return {
+        **{key: doc[key] for key in ("head", "fails", "human", "verdict")},
+        "reported_tree": tree["result"],
+        # Thiếu perf không chứng minh PASS; một số caller chỉ kiểm report tối thiểu.
+        "reported_perf": by_id.get("perf", {}).get("result"),
+        "reported_subject": {key: subject[key] for key in ("head", "content", "digest")},
+    }

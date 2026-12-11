@@ -45,7 +45,7 @@
 #          Actions in `::error::` nêu khoá cần điền và ví dụ theo stack. typecheck/build rỗng vẫn được (không bắt buộc).
 #   setup = cài toolchain/phụ thuộc cho job CI (mẫu `framework/templates/ci.yml`): chạy khoá `setup` (vd `npm ci`). Chỉ
 #          lệnh khai báo, không tự dò; vắng/rỗng → log "không khai setup", exit 0; guard cấm lệnh → exit 126.
-#   CI mẫu (ADR-0039 — 3 job `gate` · `e2e` · `quality`; mọi lệnh vẫn là khoá của xt.yaml, qua guard):
+#   CI mẫu (ADR-0039, ADR-0123 — `gate` · `coverage` · `e2e` · `quality`; mọi lệnh vẫn là khoá của xt.yaml, qua guard):
 #   test-mode = in `shard` khi khai đủ lệnh thật `test_list` · `test_unit` · `test_combine`, không thì `whole` (cho CI tự
 #          tách test thành job shard + job gộp coverage; mẫu không dùng — ngưỡng coverage nằm trong `test` của `gate`).
 #   e2e-mode = in `off` (`e2e` rỗng/no-op), `shard` (lệnh `e2e` dùng $XT_SHARD) hoặc `whole` (chỉ shard 1 chạy cả suite).
@@ -67,6 +67,11 @@ YAML="$ROOT/xt.yaml"
 FRAMEWORK_PYTHON="${XT_FRAMEWORK_PYTHON:-python3}"
 
 log() { printf '[dev-task] %s\n' "$*" >&2; }
+HIST_PHASE=""
+phase() { # $1=tên pha → nhớ cho sổ lịch sử (cột phase) và ghi vào tệp công cụ đo chỉ định (XT_PHASE_FILE); vắng/lỗi ghi → bỏ qua
+  HIST_PHASE="$1"
+  [ -z "${XT_PHASE_FILE:-}" ] || printf '%s' "$1" >"$XT_PHASE_FILE" 2>/dev/null || true
+}
 py_floor_ok() { # $1=trình thông dịch → 0 khi là CPython ≥ 3.13 (ADR-0094)
   "$1" -c 'import sys; raise SystemExit(not (sys.implementation.name == "cpython" and sys.version_info[:2] >= (3, 13)))' 2>/dev/null
 }
@@ -85,18 +90,27 @@ if [ -z "$TASK" ]; then
   exit 2
 fi
 
-# Các tác vụ nặng ở máy dev chạy lại script dưới khay CPU dùng chung (T-5082, ADR-0112).
-# `xt_cpu_share.py run` cấp XT_JOBS, ghim nhân và đặt nice; XT_CPU_HEAD=1 ưu tiên PR đầu hàng.
-# Không bọc khi: đã ở trong khay (XT_CPU_SHARE_ID), XT_CPU_SHARE=off, đang ở CI (biến `CI`; XT_CPU_SHARE=on bật lại),
-# vắng mô-đun hay python không chạy được nó (chạy như cũ). `run` trả đúng mã thoát của script.
-CPU_SHARE="$(dirname "$0")/xt_cpu_share.py"
-cpu_share_wrap() { # $@=đối số của script → exec lại trong khay, hoặc trả về để chạy như cũ
-  [ -z "${XT_CPU_SHARE_ID:-}" ] && [ "${XT_CPU_SHARE:-}" != off ] && [ -f "$CPU_SHARE" ] || return 0
-  [ "$("$FRAMEWORK_PYTHON" -I "$CPU_SHARE" probe 2>/dev/null)" = xt-cpu-share-ok ] || return 0
-  exec "$FRAMEWORK_PYTHON" -I "$CPU_SHARE" run -- bash "$0" "$@"
+# Sổ lịch sử chạy (T-5251, D-710): gate/gate-fast/test/test-weights nối một dòng vào sổ cục bộ (gitignore) khi thoát.
+# Fail-open: vắng mô-đun/python hỏng/lỗi ghi đều bỏ qua và không đổi mã thoát; XT_HISTORY=off hoặc ở CI thì không ghi.
+HISTORY="$(dirname "$0")/xt_history.py"
+history_record() { # $1=mã thoát. `times` chạy ở shell chính (trong $(…) là subshell, ra 0): chuyển hướng ra tệp tạm
+  [ -f "$HISTORY" ] || return 0
+  local f cpu=""
+  if f="$(mktemp 2>/dev/null)"; then
+    times >"$f" 2>/dev/null
+    cpu="$(sed -n 2p "$f" 2>/dev/null)"
+    rm -f "$f"
+  fi
+  XT_HISTORY_FILE="${XT_HISTORY_FILE:-$ROOT/.xt-history/runs.jsonl}" \
+    "$FRAMEWORK_PYTHON" -I "$HISTORY" record --task "$TASK" --exit-code "$1" --start "$HIST_T0" \
+    --cpu-times "$cpu" --phase "${HIST_PHASE:-$TASK}" >/dev/null 2>&1 || true
 }
-case "$TASK" in gate|gate-fast|gate-par|test|test-shard|test-combine|test-weights|lint|typecheck|build|e2e) cpu_share_wrap "$@" ;; esac
-
+case "$TASK" in gate|gate-fast|test|test-weights)
+  if [ "${XT_HISTORY:-}" != off ] && [ -z "${CI:-}" ]; then
+    HIST_T0="$(date +%s.%N 2>/dev/null || date +%s)"
+    trap 'history_record "$?"' EXIT
+  fi ;;
+esac
 # --- 1) Lệnh KHAI BÁO (escape hatch cho mọi dự án đặc thù) --------------------
 yaml_has() { [ -f "$YAML" ] && grep -Eq "^$1:" "$YAML"; }
 strip_comment() { # bỏ comment YAML: `#` ở đầu giá trị hoặc sau khoảng trắng, ngoài nháy (AUD-HAR-025)
@@ -153,14 +167,8 @@ node_has_script() {
 }
 
 ncpu() { nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2; }
-cpu_share_jobs() { # phần của khay CPU (`xt_cpu_share.py jobs`, T-5082); khay tắt/vắng/hỏng hay in lạ → `auto`
-  local j=""
-  [ "${XT_CPU_SHARE:-}" != off ] && [ -f "$CPU_SHARE" ] &&
-    j="$("$FRAMEWORK_PYTHON" -I "$CPU_SHARE" jobs --fallback auto 2>/dev/null)"
-  if [[ "$j" =~ ^[1-9][0-9]{0,5}$ ]]; then printf '%s' "$j"; else printf 'auto'; fi
-}
-test_jobs() { # số tiến trình pytest-xdist: XT_JOBS nguyên dương (trần 4×số nhân), rác → `auto`, không đặt → phần của
-  # khay CPU (`auto` khi khay tắt/vắng); log khi DT_HINT=1
+test_jobs() { # số tiến trình pytest-xdist: XT_JOBS nguyên dương (trần 4×số nhân), rác hoặc không đặt → `auto`;
+  # log khi DT_HINT=1
   local j="${XT_JOBS:-}" cap
   cap=$(( $(ncpu) * 4 ))
   if [[ "$j" =~ ^[1-9][0-9]{0,5}$ ]]; then
@@ -174,7 +182,7 @@ test_jobs() { # số tiến trình pytest-xdist: XT_JOBS nguyên dương (trần
     [ "${DT_HINT:-}" = 1 ] && log "XT_JOBS='$j' không phải số nguyên dương — dùng mặc định (auto)"
     printf 'auto'; return 0
   fi
-  cpu_share_jobs
+  printf 'auto'
 }
 pytest_xdist_off() { # 0 = tắt xdist có chủ ý: PYTEST_DISABLE_PLUGIN_AUTOLOAD, PYTEST_ADDOPTS hoặc cấu hình pytest ở ROOT có `no:xdist`
   [ -n "${PYTEST_DISABLE_PLUGIN_AUTOLOAD:-}" ] && return 0
@@ -346,6 +354,7 @@ guard_ok_all() { # $@=lệnh -> 126 nếu guard cấm lệnh nào, 0 nếu đư�
 }
 guard_turn() { # $@=task -> 0 nếu mọi lệnh phân giải được của lượt được chạy; 126 (kèm log) nếu guard cấm/runtime sai
   local t c; local -a cmds=()
+  phase guard
   for t in "$@"; do c="$(resolve "$t")"; [ -n "$c" ] && cmds+=("$c"); done
   [ "${#cmds[@]}" -gt 0 ] || return 0
   guard_ok_all "${cmds[@]}" && return 0 # gọi thẳng, không ống: GUARDED_CMDS phải đặt ở shell này, không phải subshell
@@ -381,10 +390,12 @@ run_counted() { # $@=lệnh như sau `bash -o pipefail -c` → exit của lệnh
 
 RAN=0
 run_task() { # $1=task -> chạy; 0 nếu ok hoặc no-op, khác 0 nếu lệnh fail hoặc no-op trong autopilot
-  local cmd; cmd="$(DT_HINT=1 resolve "$1")" # gợi ý của lệnh tự dò in ở lần phân giải này (guard_turn không in)
+  local cmd
+  cmd="$(DT_HINT=1 resolve "$1")" # gợi ý của lệnh tự dò in ở lần phân giải này (guard_turn không in)
   if loop_noop "$1" "$cmd"; then return 3; fi
   if [ -z "$cmd" ]; then log "skip: chưa cấu hình/dò được '$1'"; return 0; fi
   RAN=$((RAN + 1))
+  phase "$1"
   log "run [$1]: $cmd"
   guard_cached "$cmd" || guard_ok "$cmd" || return 126
   # pipefail cho chính lệnh khai báo: `set -o pipefail` ở trên không truyền vào `bash -c` mới, nên
@@ -431,36 +442,24 @@ gate_report() { # $1=rc $2=tên cổng → log kết quả, exit rc
 
 # --- gate-par: nhóm độc lập của `gate` chạy nền cùng lúc (D-128) ------------------------------------------------------
 gate_par() { # → exit qua gate_report (rc = exit code nhóm đỏ đầu tiên theo thứ tự nhóm); 126 nếu guard cấm lệnh nào
-  local floor="" d i grc rc=0 ran=0 n; local -a groups=() pids=() statuses=()
+  local floor="" d i grc rc=0 ran=0 n; local -a groups=() pids=()
   [ -n "$(declared_cmd test_floor)" ] && floor=" test_floor"
   # shellcheck disable=SC2086 # $floor rỗng hoặc một tên task
   guard_turn build typecheck lint test $floor || exit 126
   groups=("typecheck" "lint" "build test$floor")
-  local budget="${XT_JOBS:-}" managed=0
-  if [ -n "${XT_CPU_SHARE_ID:-}" ] && [[ "$budget" =~ ^[1-9][0-9]{0,5}$ ]]; then managed=1; fi
   d="$(mktemp -d)" || exit 2
   trap 'kill "${pids[@]}" 2>/dev/null; rm -rf -- "$d"' INT TERM
   for i in "${!groups[@]}"; do
     (
-      if [ "$managed" -eq 1 ] && [ "$budget" -ge 3 ]; then
-        if [ "$i" -eq 2 ]; then export XT_JOBS=$((budget - 2)); else export XT_JOBS=1; fi
-      fi
       RAN=0; grc=0
       for t in ${groups[$i]}; do run_task "$t" || { grc=$?; log "nhóm ĐỎ ở '$t' (exit $grc) → dừng nhóm"; break; }; done
       echo "$RAN" > "$d/$i.ran"
       exit "$grc"
     ) > "$d/$i.log" 2>&1 &
     pids+=("$!")
-    if [ "$managed" -eq 1 ] && [ "$budget" -lt 3 ]; then
-      wait "${pids[$i]}"; statuses[i]=$?
-    fi
   done
   for i in "${!groups[@]}"; do
-    if [ -n "${statuses[i]:-}" ]; then
-      grc="${statuses[i]}"
-    else
-      wait "${pids[$i]}"; grc=$?
-    fi
+    wait "${pids[$i]}"; grc=$?
     log "── nhóm [${groups[$i]// / → }] exit $grc ──"
     cat -- "$d/$i.log" >&2
     n="$(cat -- "$d/$i.ran" 2>/dev/null)"; ran=$((ran + ${n:-0}))
@@ -474,12 +473,8 @@ gate_par() { # → exit qua gate_report (rc = exit code nhóm đỏ đầu tiên
 }
 
 # --- test-shard / test-combine: chia bộ test cho job CI song song, gộp coverage ----------
-shard_jobs() {
-  if [ -n "${XT_CPU_SHARE_ID:-}" ] && [[ "${XT_JOBS:-}" =~ ^[1-9][0-9]{0,5}$ ]]; then
-    printf '%s' "$XT_JOBS"
-  else
-    ncpu
-  fi
+shard_jobs() { # số tiến trình của test-shard: XT_JOBS nguyên dương do người dùng đặt, không thì số nhân
+  if [[ "${XT_JOBS:-}" =~ ^[1-9][0-9]{0,5}$ ]]; then printf '%s' "$XT_JOBS"; else ncpu; fi
 }
 shard_decl() { # $1=khoá → lệnh khai báo (in ra); thiếu → log, 1
   local c; c="$(declared_cmd "$1")"
@@ -781,7 +776,7 @@ case "$TASK" in
     else guard_turn format_check lint typecheck "$FT"; fi || exit 126
     for t in format_check lint typecheck "$FT"; do
       if [ "$t" = test-all ]; then
-        RAN=$((RAN + 1)); log "run [test-all]: mọi lớp test qua test_list/test_unit, không coverage (XT_GATE_ALL_TESTS=1)"
+        RAN=$((RAN + 1)); phase test-all; log "run [test-all]: mọi lớp test qua test_list/test_unit, không coverage (XT_GATE_ALL_TESTS=1)"
         ( unset XT_GATE_ALL_TESTS; test_shard 1 1 ) # không rò cờ vào test con: test của chính gate-fast đọc cờ này
       else
         run_task "$t"
