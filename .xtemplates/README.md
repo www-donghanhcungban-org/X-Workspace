@@ -16,6 +16,6 @@ Lấy phần thay đổi về cổng commit và mở PR nháp, trần reviewer, 
 khay CPU. Bộ cài, công cụ đóng gói bản phân phối khung, metadata quản lý bản cài và cấu hình upstream
 nằm ngoài phạm vi đồng bộ theo ADR-0003. Quyết định D-053 ghi phạm vi và đường lùi.
 
-## Bản tích hợp thử nghiệm tiếp theo
+## Đồng bộ xw-4 (đang review)
 
-Ứng viên lấy delta từ `943ba624ae67c02af171ca84cedc4b6144f806c9` tới `3ec92e3757b93940f2e6e6e6e501bc089ff660b2` trên nhánh main X-Templates (chưa phải release). Giữ cơ chế tiếp quản và các ngoại lệ review của X-Workspace; xem ADR-0012 và PROGRESS.md. Chưa cập nhật nhãn VERSION trước khi hoàn tất kiểm thử và review.
+Ứng viên lấy delta từ `943ba624ae67c02af171ca84cedc4b6144f806c9` tới `89a9127f5295dc57ae9061bc9f132aa319211f8a` trên nhánh main X-Templates (chưa phải release). Giữ cơ chế tiếp quản và các ngoại lệ review của X-Workspace; xem ADR-0012 và PROGRESS.md. Nhãn xw-4 xác định ứng viên của dự án; PR vẫn cần CI và review độc lập trước merge.

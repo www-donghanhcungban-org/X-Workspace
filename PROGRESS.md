@@ -4,13 +4,13 @@
 
 ### Tích hợp X-Templates — 2026-12-10 (chưa hoàn tất)
 
-- Nhánh `work/xtemplates-update-20261210`, nền `main` `c0a0b5f`; chi tiết và bằng chứng ở [bàn giao](docs/work/2026-12-10-xt-integration/handover.md), ADR-0012 đề xuất. Tích hợp nguồn upstream sau 3.39.0, giữ review các vùng quan trọng; chưa commit/merge.
-- Blueprint mới mở 93 MUST; 25 mục thay đổi/mất ghi chú đã giữ bằng chứng cũ để rà. Chưa nghiệm thu bot/runtime thật. `gate-fast` đạt; review độc lập và CI còn chờ.
+- Nhánh `work/xtemplates-update-20261210`, nền `main` `c0a0b5f`; chi tiết và bằng chứng ở [bàn giao](docs/work/2026-12-10-xt-integration/handover.md), ADR-0012 đề xuất. Tích hợp nguồn upstream sau 3.39.0, giữ review các vùng quan trọng; PR nháp #101 đã mở, chưa merge.
+- Blueprint mới mở 93 MUST; 25 mục thay đổi/mất ghi chú đã giữ bằng chứng cũ để rà. Chưa nghiệm thu bot/runtime thật. `gate-fast` và CI đạt ở head trước; upstream 89a9127f cần kiểm lại và review độc lập.
 
 ### Sửa cảnh báo Edge khi build — 2026-12-10 (nhánh riêng, chưa merge)
 
 - Worktree `/workspace/scratch/xw-edge`, nhánh `work/fix-edge-startup-20261210` trên `main` `c0a0b5f`. `register` chỉ nạp module khởi động Node khi `NEXT_RUNTIME=nodejs`; thêm test Edge không nạp module Node.
-- Kiểm: 5 ca `tests/config/instrumentation-edge.test.ts` và `tests/config/startup.test.ts` đạt; `npm run build` đạt, không còn 17 cảnh báo Node API ở Edge so với build nền. Chưa chạy cổng đầy đủ, chưa commit/PR.
+- Test Edge và startup đạt; build không còn 17 cảnh báo Node API. Cổng đầy đủ đạt; commit cục bộ `a5864c7`, chờ PR tích hợp.
 
 ### Nền giao việc Hermes + Telegram — 2026-12-06
 
@@ -43,4 +43,4 @@
 - Commit nền nghiên cứu: `25ee146457973b382b51da645686ce759e264c4d`; SHA triển khai và bằng chứng cổng gắn với head của PR nền Hermes + Telegram.
 - Lệnh kiểm trước commit/push: `bash .xtemplates/scripts/dev-task.sh gate-fast`, Python 3.15 trên PATH. Kiểm build và contrast cho UI; các test PostgreSQL thật cần TEST_DATABASE_URL, không coi skip local là pass. Kết quả chính xác ghi ở PR.
 - Chưa xác minh: nghiệm thu runtime/bot thật; credential chưa cấu hình, chưa gửi Telegram/Zalo. Không tự đọc toàn bộ inbox cá nhân, không claim trả lời đúng 100%, không có auto-approve tool. Tắt AGENT_TASKS_ENABLED không tự dừng Hermes; dừng/đối soát trước bảo trì hay migration down.
-- [Bản bàn giao trước nghiên cứu tại commit nền](https://github.com/www-donghanhcungban-org/X-Workspace/blob/25ee146457973b382b51da645686ce759e264c4d/PROGRESS.md) giữ đầy đủ lịch sử harden và giới hạn môi trường cũ. Giữ bản hiện tại gọn theo giới hạn SessionStart.
+- [Bàn giao cũ](https://github.com/www-donghanhcungban-org/X-Workspace/blob/25ee146457973b382b51da645686ce759e264c4d/PROGRESS.md) giữ lịch sử harden và giới hạn môi trường.

@@ -3077,26 +3077,18 @@ def tree_hash(
     return h.hexdigest(), bool(diff or names)
 
 
-def _verify_gates(base: Path, tasks: List[Dict[str, Any]], timeout: int, run_all: bool) -> List[Dict[str, Any]]:
+def _verify_gates(base: Path, tasks: List[Dict[str, Any]], timeout: int, run_all: bool, jobs: int = 1) -> List[Any]:
     """Gate của task `[x]`, một lần mỗi lệnh: chạy lại khi `run_all` hoặc evidence v2 của MỘT task dùng lệnh đó không còn
-    khớp (`evidence_stale`); mọi task cùng lệnh đều khớp → giữ (`kept`, exit 0 của evidence) — AUTO-02, T-1513."""
+    khớp (`evidence_stale`); mọi task cùng lệnh đều khớp → giữ (`kept`, exit 0 của evidence) — AUTO-02, T-1513. Các nhóm
+    chạy cùng lúc trên `jobs` luồng, kết quả và dòng in theo thứ tự nhóm (`xt_verify_pool`, T-5335)."""
+    from xt_verify_pool import verify_groups
+
     why = {t["id"]: "--all" if run_all else evidence_stale(t, base) for t in tasks}
     groups: Dict[Tuple[bool, str], List[Dict[str, Any]]] = {}
     for t in tasks:
         groups.setdefault(_gate_command_key(t["gate"]), []).append(t)
-    results: List[Dict[str, Any]] = []
-    for group in groups.values():
-        t = group[0]
-        reason = next((why[task["id"]] for task in group if why[task["id"]]), "")
-        if not reason:
-            results.append({"task": t["id"], "gate": t["gate"], "exit_code": 0, "kept": True, "output_tail": ""})
-            print(f"[xt] verify {t['id']}: giữ — evidence v2 khớp lệnh, phạm vi, yêu cầu, digest file")
-            continue
-        code, out = run_gate_shell(t["gate"], base, timeout)
-        tail = redact_tail(out, 20)
-        results.append({"task": t["id"], "gate": t["gate"], "exit_code": code, "rerun": reason, "output_tail": tail})
-        print(f"[xt] verify {t['id']}: exit {code} ({reason})")
-    return results
+    run, tail = (lambda gate: run_gate_shell(gate, base, timeout)), (lambda out: redact_tail(out, 20))
+    return verify_groups(list(groups.values()), why, run, tail, jobs)
 
 
 def loop_verify(base: Optional[Path] = None, run_all: bool = False) -> int:
@@ -3105,14 +3097,16 @@ def loop_verify(base: Optional[Path] = None, run_all: bool = False) -> int:
     `.autopilot/verified.json` kèm dấu vân tay cây. Stop hook chỉ nhận `done` khi file này xanh, khớp cây và
     `mode == "all"` (verify một phần chỉ dùng giữa vòng — D-084): bắt cả
     bằng chứng sửa tay lẫn task sau làm hỏng Gate của task trước."""
+    from xt_verify_pool import verify_jobs
+
     base = base or project_dir()
-    if (timeout := _record_timeout()) is None:
+    if (timeout := _record_timeout()) is None or (jobs := verify_jobs()) is None:
         return 2
     st = read_state(base) or {}
     plan = base / st.get("plan", "docs/autopilot/PLAN.md")
     tasks = [t for t in parse_plan(plan) if t["state"] == "x" and t["gate"]] if plan.exists() else []
     before = tree_fingerprint(base)
-    results = _verify_gates(base, tasks, timeout, run_all)
+    results = _verify_gates(base, tasks, timeout, run_all, jobs)
     checks = _verify_blueprint(base, st, timeout)
     floor = gate_floor_issues(base)
     for issue in floor:

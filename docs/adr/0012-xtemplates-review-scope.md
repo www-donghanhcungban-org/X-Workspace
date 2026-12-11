@@ -8,7 +8,7 @@ date: 2026-12-10
 
 ## Bối cảnh
 
-X-Workspace tiếp quản công cụ theo ADR-0003. Theo yêu cầu của chủ dự án, lấy thay đổi từ X-Templates sau 3.39.0 đến commit `3ec92e3757b93940f2e6e6e6e501bc089ff660b2`, bao gồm D-780/D-781: không review mọi PR, vẫn review thay đổi đặc biệt quan trọng. Đây là commit trên `main` upstream, không phải bản phát hành mới.
+X-Workspace tiếp quản công cụ theo ADR-0003. Theo yêu cầu của chủ dự án, lấy thay đổi từ X-Templates sau 3.39.0 đến commit `89a9127f5295dc57ae9061bc9f132aa319211f8a`, bao gồm D-780/D-781: không review mọi PR, vẫn review thay đổi đặc biệt quan trọng. Đây là commit trên `main` upstream, không phải bản phát hành mới.
 
 ## Các phương án đã cân nhắc
 

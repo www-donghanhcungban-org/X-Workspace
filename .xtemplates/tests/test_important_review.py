@@ -82,6 +82,20 @@ class GuardRegressionTest(unittest.TestCase):
                     self.assertEqual(result['decision'], 'deny')
                     self.assertEqual(guard.decide(result).code, guard.BUDGET)
 
+    def test_tainted_match_and_array_scope_are_blocked(self):
+        sys.path.insert(0, str(ROOT / ".claude" / "hooks"))
+        import guard
+        commands = (
+            '[[ "$(cat f)" =~ .* ]]; (( BASH_REMATCH ))',
+            'read -r x < f; (declare -A m); m=(["x"]=1)',
+        )
+        with patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": str(ROOT), "XT_GUARD_PHASE": "harden", "XT_GUARD_POLICY": "strict"}):
+            for command in commands:
+                with self.subTest(command=command):
+                    result = guard.bash_decision(command, str(ROOT), str(ROOT))
+                    self.assertEqual(result["decision"], "deny")
+                    self.assertEqual(guard.decide(result).code, guard.BUDGET)
+
     def test_concatenated_loader_name_still_hits_guard(self):
         sys.path.insert(0, str(ROOT / ".claude" / "hooks"))
         import guard
@@ -91,12 +105,35 @@ class GuardRegressionTest(unittest.TestCase):
             self.assertEqual(guard.apply_policy(raw)["decision"], "deny")
             self.assertEqual(guard.decide(raw).code, "STAGE_APPROVE")
 
+    def test_dynamic_git_hook_config_is_blocked(self):
+        sys.path.insert(0, str(ROOT / '.claude' / 'hooks'))
+        import guard
+        with patch.dict(os.environ, {'CLAUDE_PROJECT_DIR': str(ROOT), 'XT_GUARD_PHASE': 'harden', 'XT_GUARD_POLICY': 'strict'}):
+            result = guard.bash_decision('git -c core.hooksPat?=h commit -m x', str(ROOT), str(ROOT))
+            self.assertEqual(guard.decide(result).code, 'HOOK_BYPASS')
+            self.assertNotEqual(guard.bash_decision('git -c core.pager=cat log', str(ROOT), str(ROOT))['decision'], 'deny')
+
     def test_constant_child_arithmetic_remains_allowed(self):
         sys.path.insert(0, str(ROOT / '.claude' / 'hooks'))
         import guard
         with patch.dict(os.environ, {'CLAUDE_PROJECT_DIR': str(ROOT), 'XT_GUARD_PHASE': 'harden', 'XT_GUARD_POLICY': 'strict'}):
             result = guard.bash_decision("export x=5; bash -c '(( x ))'", str(ROOT), str(ROOT))
             self.assertNotEqual(result['decision'], 'deny')
+
+class VerifyPoolTest(unittest.TestCase):
+    def test_parallel_gates_keep_order_and_propagate_failure(self):
+        import threading
+        from xt_verify_pool import verify_groups
+
+        rendezvous = threading.Barrier(2, timeout=5)
+        groups = [[{"id": "T-1", "gate": "first"}], [{"id": "T-2", "gate": "second"}]]
+
+        def run(gate):
+            rendezvous.wait()
+            return (1 if gate == "first" else 0, gate)
+
+        rows = verify_groups(groups, {"T-1": "stale", "T-2": "stale"}, run, lambda text: text, 2)
+        self.assertEqual([(r["task"], r["exit_code"]) for r in rows], [("T-1", 1), ("T-2", 0)])
 
 if __name__ == "__main__":
     unittest.main()
