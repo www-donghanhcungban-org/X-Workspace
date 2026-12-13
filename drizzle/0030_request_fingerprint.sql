@@ -1,0 +1,2 @@
+ALTER TABLE "action_ledger" ADD COLUMN "request_fingerprint" text;--> statement-breakpoint
+ALTER TABLE "action_ledger" ADD CONSTRAINT "action_ledger_fingerprint_check" CHECK ("action_ledger"."request_fingerprint" is null or "action_ledger"."request_fingerprint" ~ '^[0-9a-f]{64}$');

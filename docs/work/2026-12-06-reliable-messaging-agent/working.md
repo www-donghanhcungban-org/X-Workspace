@@ -270,3 +270,8 @@ Theo dõi sync lag/gap, capability expiry, stale approvals, tỷ lệ bị chặ
 ## 11. Hoàn thành việc bổ sung ý tưởng
 
 Lát tài liệu hoàn thành khi nghiên cứu ghi nền và mức bằng chứng; thiết kế có AC/backlog nối MC/MOD; ADR đề xuất và D-072 rõ ranh giới; README, kế hoạch nền, kế hoạch đa kênh/module, PROGRESS và CHANGELOG có liên kết; diff được review và cổng repo được báo trung thực; commit lên nhánh/PR để xem được. Điều này không nghiệm thu browser/native connector hay cấp quyền gửi tin thật.
+
+## 12. Trạng thái triển khai
+
+- **RM-01 (2026-12-13):** `requestSend` đòi `expectedDraftVersion` (phiên bản người duyệt đã thấy); lệch → `draft_version_mismatch`, không gọi nhà cung cấp (AC-RM-01). Khoá idempotency gắn dấu vân tay `request_fingerprint` (draft, phiên bản, hội thoại, băm văn bản): cùng khoá khác nội dung → `idempotency_conflict` (AC-RM-10). Kiểm chính sách + đếm hạn mức giờ + ghi sổ chạy trong một giao dịch có khoá tư vấn theo workspace (AC-RM-11). Migration `0030_request_fingerprint` có đường lùi. Test: `tests/actions/request-send.test.ts`.
+- **Chưa xác minh:** hành vi khoá tư vấn dưới đồng thời thật trên PostgreSQL (test dùng PGlite, tuần tự hoá một kết nối). Chạy lại `request-send` với `TEST_DATABASE_URL` trước khi coi AC-RM-11 là đã chứng minh.

@@ -35,6 +35,8 @@
 - `docs/xtemplates-feedback/FB-007..011.md` xuất hiện ở vài worktree (tự gom bởi `xt.py feedback add/collect`) —
   giữ nguyên, không gửi ra ngoài, gộp khi commit nhánh tương ứng.
 
+- **2026-12-13:** PR #105 (đồng bộ X-Templates v3.40.0) đã MERGED; `guard.py` vẫn bản 3.39.0 — người chép từ tag v3.40.0 (xem `.xtemplates/README.md`). RM-01 (xác nhận phiên bản + dấu vân tay idempotency + admission nguyên tử, migration 0030) đang ở PR nháp riêng; khoá tư vấn chưa kiểm trên PostgreSQL thật. #101 (phiên khác, review chặn) và #98 (check bắt buộc không chạy) cần người.
+
 ## Tiếp theo
 
 1. Lần lượt rà, chạy gate đầy đủ (PostgreSQL thử), commit rồi mở PR nháp cho từng worktree "còn giá trị thật" ở

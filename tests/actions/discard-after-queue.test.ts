@@ -18,7 +18,12 @@ afterEach(async () => {
 
 const M = () => ({ actorId: "member", workspaceId: e.ws });
 const request = (draftId: string, key = "k1") =>
-  e.actions.requestSend({ ...M(), draftId, idempotencyKey: key });
+  e.actions.requestSend({
+    expectedDraftVersion: 1,
+    ...M(),
+    draftId,
+    idempotencyKey: key,
+  });
 const discard = (draftId: string, actorId = "member") =>
   e.drafts.discard({ actorId, workspaceId: e.ws, draftId });
 

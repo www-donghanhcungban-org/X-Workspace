@@ -123,6 +123,7 @@ export default async function ConversationPage({
                 workspaceId={workspaceId}
                 conversationId={conversationId}
                 draftId={open.id}
+                draftVersion={open.currentVersion}
                 idempotencyKey={idempotencyKey}
               />
               <DiscardButton

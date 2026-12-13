@@ -167,6 +167,7 @@ describe("một cuộc trò chuyện", () => {
       text: "Dạ còn hàng ạ",
     });
     const a = await e.actions.requestSend({
+      expectedDraftVersion: 2,
       ...M(),
       draftId: d,
       idempotencyKey: "k",
