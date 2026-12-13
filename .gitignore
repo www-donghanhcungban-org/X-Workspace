@@ -75,8 +75,9 @@ __pycache__/
 .ai-telemetry/
 .hermes/
 
-# Công cụ quy trình: trạng thái autopilot cục bộ, settings cá nhân
+# Công cụ quy trình: trạng thái autopilot cục bộ, sổ chạy cục bộ (xt_history), settings cá nhân
 .autopilot/
+.xt-history/
 # Sổ sinh bởi install.py/xt.py upgrade — không committed (ADR-0003, D-009)
 .xtemplates/manifest.json
 .xtemplates/harness.sha256.json

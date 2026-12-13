@@ -498,3 +498,10 @@
 - Chọn: Đồng bộ ba phía theo diff v3.39.0→v3.40.0 vào fork đã tiếp quản: scripts, framework, hook nhỏ, agent, skill hiện có; bỏ skill miền mới, gói pack, bộ cài; guard.py (1,4 MB, 112 chỗ đổi) chờ người áp bằng lệnh có sẵn
 - Lý do (tiêu chí chất lượng cuối): ADR-0003/D-053: công cụ thuộc dự án, hợp nhất ba phía giữ vá riêng (bind_release_document tách mô-đun, chốt --pr-json, DESIGN: không ghi tên model vào commit). Guard chặn ghi hook qua Bash và Edit không khả thi cho guard.py nên không áp hàng rào lỏng hơn; phần còn lại đã áp và doctor/ci-check/check-links xanh. Skill ui-* và pack site-cms-ts không nằm trong bộ skill dự án nên chưa nhận.
 - Đường lùi: Revert PR đồng bộ; khôi phục nhãn .xtemplates/VERSION xw-3 3.39.0; xt.yaml và sổ nghiệm thu giữ nguyên.
+
+### D-098 · 2026-12-13T12:25:05+00:00 · Dự án giữ hành vi mặc định mới của khung 3.40 về người merge và tuyến reviewer như thế nào?
+
+- Phương án: (1) Nhận mặc định upstream: merge_actor steward (pr-steward.yml merge, phiên chỉ chờ) và reviewer-alt opus/xhigh nhận clean với mọi người viết; không khai thêm khoá trong xt.yaml · (2) Khai merge_actor: session để phiên tự merge, giữ reviewer-alt cũ
+- Chọn: Nhận mặc định upstream: merge_actor steward (pr-steward.yml merge, phiên chỉ chờ) và reviewer-alt opus/xhigh nhận clean với mọi người viết; không khai thêm khoá trong xt.yaml
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mặc định steward chặt hơn session theo thứ tự human > steward > session của khung; đổi khoá HARD_GATED đòi người merge nên không tự khai. Quan sát #102 được merge tự động sau CI xanh. Đã cập nhật CLAUDE.md/AGENTS.md cho khớp agent reviewer-alt xhigh. Trigger pr-steward.yml của dự án chỉ nghe workflow CI nên PR có thể chờ lượt cron 10 phút; đồng bộ trigger là việc riêng.
+- Đường lùi: Đặt merge_actor: session trong xt.yaml qua PR có người merge, và khôi phục effort high của reviewer-alt
