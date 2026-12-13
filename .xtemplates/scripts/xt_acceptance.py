@@ -208,6 +208,58 @@ def _validate_manifest(row: dict[str, Any]) -> None:
             raise ValueError(f"Sổ {LEDGER} có danh tính testcase sai")
 
 
+def _validate_events(doc: dict[str, Any], ids: set[str], core: ModuleType) -> None:
+    """Sự kiện amend phải chứng minh có khoá trước và đủ dữ liệu để không đếm lịch sử giả."""
+    seen_locks: set[str] = set()
+    seen_decisions: set[tuple[str, str]] = set()
+    lock_decisions: dict[str, object] = {}
+    latest: dict[str, dict[str, Any]] = {}
+    for event in doc["events"]:
+        rid = event["lock"]
+        if event["event"] == "lock":
+            if rid in seen_locks:
+                raise ValueError(f"Sổ {LEDGER} trùng sự kiện khoá")
+            seen_locks.add(rid)
+            lock_decisions[rid] = event.get("decision")
+            latest[rid] = event
+            continue
+        if rid not in seen_locks:
+            raise ValueError(f"Sổ {LEDGER} có amend trước sự kiện khoá")
+        decision, reviewer, why, previous = (
+            event.get("decision"),
+            event.get("reviewer"),
+            event.get("why"),
+            event.get("previous"),
+        )
+        if (
+            not isinstance(decision, str)
+            or re.fullmatch(r"D-\d{3,}", decision) is None
+            or not isinstance(reviewer, str)
+            or not reviewer.strip()
+            or event.get("by") != reviewer
+            or not isinstance(why, str)
+            or not why.strip()
+            or not isinstance(previous, dict)
+            or previous.get("id") != rid
+            or previous.get("locked_at") != latest[rid].get("at")
+            or not isinstance(previous.get("author"), str)
+            or reviewer == previous["author"]
+            or not isinstance(event.get("at"), str)
+            or not core._parse_iso(event["at"])
+        ):
+            raise ValueError(f"Sổ {LEDGER} có amend thiếu quyết định, người rà hoặc bản trước")
+        key = (rid, decision)
+        if key in seen_decisions or decision == lock_decisions[rid]:
+            raise ValueError(f"Sổ {LEDGER} dùng lại quyết định amend")
+        seen_decisions.add(key)
+        latest[rid] = event
+    if seen_locks != ids:
+        raise ValueError(f"Sổ {LEDGER} thiếu sự kiện khoá")
+    for row in doc["locks"]:
+        if latest[row["id"]].get("at") != row["locked_at"]:
+            raise ValueError(f"Sổ {LEDGER} thiếu sự kiện amend cuối cùng")
+
+
 def _validate_records(doc: dict[str, Any], core: ModuleType) -> None:
     ids: set[str] = set()
     specs: set[str] = set()
@@ -273,8 +325,7 @@ def _validate_records(doc: dict[str, Any], core: ModuleType) -> None:
         for e in doc["events"]
     ):
         raise ValueError(f"Sổ {LEDGER} có sự kiện sai")
-    if {e["lock"] for e in doc["events"] if e["event"] == "lock"} != ids:
-        raise ValueError(f"Sổ {LEDGER} thiếu sự kiện khoá")
+    _validate_events(doc, ids, core)
 
 
 def required_specs(core: ModuleType, base: Path) -> set[str]:

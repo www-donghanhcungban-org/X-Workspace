@@ -60,7 +60,7 @@ from types import SimpleNamespace
 sys.path.insert(0, '.xtemplates/scripts')
 import xt_release_ops as ops
 subject = {'head': 'abc', 'content': 'content', 'digest': 'digest'}
-rows = [{'id': key, 'level': 'BLOCKER', 'result': 'PASS'} for key in ('tree', 'stage', 'verify', 'deploy')]
+rows = [{'id': key, 'level': 'BLOCKER', 'result': 'PASS'} for key in ('tree', 'stage', 'verify', 'deploy', 'perf')]
 core = SimpleNamespace(
     RELEASE_SCHEMAS={'test'}, RELEASE_ROWS=[r['id'] for r in rows], RELEASE_RUN_KEYS=[],
     _deploy_utc=lambda _: 1, _release_artifacts=lambda _: (None, {}),

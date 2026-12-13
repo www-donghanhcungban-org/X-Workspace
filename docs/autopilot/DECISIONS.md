@@ -491,3 +491,10 @@
 - Chọn: Ghi SHA-256 định danh làm targetId có tiền tố, cùng loại và ID tài nguyên; không ghi tên hoặc nội dung
 - Lý do (tiêu chí chất lượng cuối): Dấu vết ổn định không phụ thuộc độ dài đầu vào và tránh cắt nhầm người nhận; vẫn đối chiếu bằng cách băm định danh nội bộ đã biết
 - Đường lùi: Giữ định dạng nhật ký cũ; thay cách ghi trong dịch vụ tương lai mà không sửa các sự kiện đã ghi
+
+### D-097 · 2026-12-13T07:57:07+00:00 · Đưa X-Templates v3.40.0 (mới nhất, 2026-12-11) vào X-Workspace bằng cách nào và phạm vi nào?
+
+- Phương án: (1) Đồng bộ ba phía theo diff v3.39.0→v3.40.0 vào fork đã tiếp quản: scripts, framework, hook nhỏ, agent, skill hiện có; bỏ skill miền mới, gói pack, bộ cài; guard.py (1,4 MB, 112 chỗ đổi) chờ người áp bằng lệnh có sẵn · (2) Chạy install.py ghi đè bản cài upstream · (3) Giữ 3.39.0, không đồng bộ
+- Chọn: Đồng bộ ba phía theo diff v3.39.0→v3.40.0 vào fork đã tiếp quản: scripts, framework, hook nhỏ, agent, skill hiện có; bỏ skill miền mới, gói pack, bộ cài; guard.py (1,4 MB, 112 chỗ đổi) chờ người áp bằng lệnh có sẵn
+- Lý do (tiêu chí chất lượng cuối): ADR-0003/D-053: công cụ thuộc dự án, hợp nhất ba phía giữ vá riêng (bind_release_document tách mô-đun, chốt --pr-json, DESIGN: không ghi tên model vào commit). Guard chặn ghi hook qua Bash và Edit không khả thi cho guard.py nên không áp hàng rào lỏng hơn; phần còn lại đã áp và doctor/ci-check/check-links xanh. Skill ui-* và pack site-cms-ts không nằm trong bộ skill dự án nên chưa nhận.
+- Đường lùi: Revert PR đồng bộ; khôi phục nhãn .xtemplates/VERSION xw-3 3.39.0; xt.yaml và sổ nghiệm thu giữ nguyên.

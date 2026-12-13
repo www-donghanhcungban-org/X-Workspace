@@ -1,12 +1,12 @@
 ---
 title: Mẫu so sánh phương án thiết kế
 kind: template
-updated: 2026-11-25
+updated: 2026-12-07
 ---
 
 # Mẫu DESIGN-OPTIONS.md
 
-> Người thiết kế dùng mẫu ở G4. So sánh 2–3 cách thực hiện cùng tác vụ trong [brief](DESIGN-BRIEF.md), bằng wireframe, prototype hoặc mô tả đủ để đi hết luồng. Đối chiếu tiêu chí thành công trên cùng thiết bị và dữ liệu dài/rỗng.
+> Người thiết kế hoặc agent dùng ở G4 khi tạo hướng mới hoặc còn lựa chọn ảnh hưởng trải nghiệm. So sánh 2–3 cách thực hiện cùng tác vụ trong [brief](DESIGN-BRIEF.md), bằng phác thảo hoặc mô tả đủ để đi hết luồng; chỉ dựng phương án được chọn. Mở rộng hệ có sẵn hoặc sửa nhỏ có thể ghi lý do giữ pattern ngay trong task, không tạo vòng chọn lại thiết kế. Đối chiếu trên cùng thiết bị và dữ liệu dài/rỗng.
 
 ```markdown
 # DESIGN-OPTIONS — <tên tính năng>

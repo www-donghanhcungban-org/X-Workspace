@@ -9,6 +9,8 @@ updated: 2026-10-14
 > Thư viện yêu cầu có ID cho mọi phần mềm. Đọc [`00-method/`](00-method/README.md) trước, rồi ghép blueprint cho dự án
 > bằng `xt.py compose` (xem [`00-method/composition.md`](00-method/composition.md)).
 
+Chọn skill theo đầu ra trong [catalog toàn khung](skill-catalog.md); thiết kế/frontend/UX xem [catalog riêng](06-design-ux/skill-catalog.md).
+
 | # | Mảng | Trả lời câu hỏi | Ghép vào blueprint |
 |---|---|---|---|
 | 00 | [Phương pháp](00-method/README.md) | Khung vận hành thế nào? | — |
