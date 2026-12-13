@@ -1,0 +1,10 @@
+# Kiểm thử khóa đăng nhập dưới tải
+
+- Nhánh `fix/auth-lockout-timing-test` dựa trên `origin/main` c0a0b5f2, tách khỏi nhánh proxy.
+- Gate nhánh proxy `/tmp/xw-proxy-prefetch-gate-20261212.log` đỏ 1 test: yêu cầu cuối của 20 lần thử được kỳ vọng 429 nhưng nhận 401; cả ca cho hai email mất gần 20 giây. Khóa đầu sau lần sai thứ năm chỉ có một giây, nên thời gian chạy là một nguyên nhân có thể, chưa được chứng minh từ log đơn lẻ.
+- Test sửa kiểm số lần sai và độ dài khóa đúng một giây tại DB, sau đó cố định khóa trong tương lai để kiểm hai danh tính có cùng phản hồi cho 15 yêu cầu còn lại. Các test `tests/auth/throttle.test.ts` vẫn kiểm ngưỡng, thời gian thực và chặn đồng thời; chưa thay đổi mã hoặc cấu hình bảo mật.
+- `npm ci` exit 0 (báo 4 moderate); `python3 .xtemplates/scripts/xt_cpu_share.py run -- npx vitest run tests/auth-integration/auth.test.ts tests/auth/throttle.test.ts` exit 0, 30 test đạt. ESLint tệp sửa và `npm run type-check` exit 0. PR #98 đang ở đầu FIFO.
+
+- Gate `TEST_DATABASE_URL=<PostgreSQL thử> .xtemplates/scripts/dev-task.sh gate-fast` đã **đỏ**, exit 1, log `/tmp/xw-auth-lockout-gate-20261212.log`: `tests/tasks/actions.test.ts` báo 1 lỗi và `tests/db/rollback-drill.test.ts` báo 5 test skipped do lỗi ở mức suite. Đã dừng sớm tiến trình Vitest sau khi thấy các lỗi và tải CPU rất cao, vì vậy lượt này không hoàn thành toàn bộ suite và chưa có chi tiết lỗi cuối; không coi là gate đạt. Container thử đã dọn. Kiểm lại hai tệp độc lập exit 0, 14 test đạt, log `/tmp/xw-auth-gate-failure-focus-20261212.log`; chưa xác định nguyên nhân lỗi lượt gate, cần chạy lại gate nguyên vẹn và không suy lỗi do tải chỉ từ lượt kiểm tập trung.
+
+- Gate chạy lại với `TEST_DATABASE_URL` trỏ PostgreSQL tổng hợp và `XT_JOBS=2`: exit 0, 168 tệp, 2.144 test đạt, 1 lỗi dự kiến, 1 bỏ qua; log `/tmp/xw-auth-lockout-gate-retry-20261212.log`. Không bỏ test hay đổi ngưỡng. Hai tệp `docs/db/explain` thay đổi do test và không thuộc lát này; giữ nguyên, không stage. Gate cục bộ không thay thế CI/review trên PR.
