@@ -1,7 +1,7 @@
 ---
 title: Mẫu tài liệu
 kind: index
-updated: 2026-11-26
+updated: 2026-12-07
 ---
 
 # Mẫu tài liệu
@@ -21,13 +21,15 @@ updated: 2026-11-26
 | [`DESIGN-REVIEW.md`](DESIGN-REVIEW.md) | Bản thiết kế trình khách: link, phiên bản, màn hình × Desktop/Mobile | Cuối G4 · `UX-DS-023`, `stage design-submit` |
 | [`DESIGN-BRIEF.md`](DESIGN-BRIEF.md) | Người dùng, tác vụ, thiết bị, dữ liệu dài/rỗng và tiêu chí thành công | G4 · trước khi dựng phương án |
 | [`DESIGN-OPTIONS.md`](DESIGN-OPTIONS.md) | So sánh 2–3 phương án cho cùng tác vụ và ghi lý do chọn | G4 · trước khi dựng prototype |
+| [`DESIGN-QUALITY-REVIEW.md`](DESIGN-QUALITY-REVIEW.md) | Rubric theo brief, ảnh/luồng/a11y và phạm vi đã kiểm; ghi trong task hoặc tệp riêng khi cần | G4–G7 · hỗ trợ `ui-design`/`ui-verify`, không tạo cổng mới |
 | [`TASK-TRIAL.md`](TASK-TRIAL.md) | Biên bản thử tác vụ với số người hoàn thành, thời gian, lỗi thao tác và trợ giúp | G4–G7 · khi thử với người dùng |
 | [`PLAN.md`](PLAN.md) | `docs/autopilot/PLAN.md` — task `T-NNN` ≤1 ngày có `Gate:` máy kiểm (đúng regex `xt.py`), điểm dừng bắt buộc, ngân sách 4 con số, hạn thật | G4–G6 · `xt.py loop init/status`; `PM-PLAN-*` |
-| [`PROGRESS.md`](PROGRESS.md) | `PROGRESS.md` — ≤ 8 KB, 4 mục (Đang làm / Tiếp theo / Quyết định / Bàn giao phiên + SHA tổ tiên HEAD) | Mọi phiên · hook SessionStart; `LOOP-HARNESS-004`/`005` |
+| [`PROGRESS.md`](PROGRESS.md) | `PROGRESS.md` — ≤ 8 800 ký tự, 4 mục (Đang làm / Tiếp theo / Quyết định / Bàn giao phiên + SHA tổ tiên HEAD) | Mọi phiên · hook SessionStart; `LOOP-HARNESS-004`/`005` |
 | [`SPEC.md`](SPEC.md) | `docs/specs/SPEC-<slug>.md` — user story, scenario `S-NNN` Given/When/Then, 8 nhóm ca biên, dữ liệu, lỗi, DoR/DoD, truy vết | G3 · cổng G3; `PM-SPEC-*` |
 | [`ADR.md`](ADR.md) | `docs/adr/NNNN-<slug>.md` — MADR 4.0.0 + hai cột Status / Implementation status; không sửa ADR cũ | G2, G4 · `/adr`; `ARC-ADR-*` |
 | [`THREAT-MODEL.md`](THREAT-MODEL.md) | `docs/THREAT-MODEL.md` — tài sản, ranh giới tin cậy, luồng dữ liệu, bảng STRIDE theo luồng → mức → biện pháp → bằng chứng | G4 · cổng G4, GO/NO-GO; `SEC-TM-*` |
 | [`RUNBOOK.md`](RUNBOOK.md) | `RUNBOOK.md` — lệnh chép-chạy (deploy/rollback/restore/xoay secret), cảnh báo → playbook, việc định kỳ, liên hệ & leo thang, mức hỗ trợ | G5–G8 · cổng G8; `PM-HANDOVER-003` |
+| [`RUNBOOK-AUTO-MODE.md`](RUNBOOK-AUTO-MODE.md) | Tài liệu **cho người** (không phải chỉ dẫn agent): chủ dự án cấu hình Auto ở settings người dùng/managed — `autoMode.environment`, xem cấu hình hiệu lực và lần bị chặn, `denyInsteadOfPrompting`, `disableAutoMode`, phiên cloud | khi dùng Claude Code ở Auto · D-723 |
 | [`POST-MORTEM.md`](POST-MORTEM.md) | `docs/ops/POST-MORTEM-<ngày>-<slug>.md` — không đổ lỗi, dòng thời gian từ nguồn máy, 5 whys, hành động có chủ + hạn, hàng rào mới | G8 · sau SEV1/SEV2; `OPS-IR-*` |
 | [`DPIA.md`](DPIA.md) | `docs/DPIA.md` — hồ sơ đánh giá tác động xử lý dữ liệu cá nhân theo Luật 91/2025/QH15 + NĐ 356/2025/NĐ-CP (Điều 19–20) và GDPR Art. 35/WP248 | G2–G4 · `PM-RISK-007`, GO/NO-GO; `CMP-*` |
 | [`AUDIT-STATUS.md`](AUDIT-STATUS.md) | `docs/ops/AUDIT-STATUS.md` — sổ audit máy đọc: 13 nhóm (trạng thái + SHA quét), bảng phát hiện `AUD-<MÃ>-NNN` có mức, bằng chứng, Gate | G0 brownfield, G7, định kỳ · `xt.py audit check [--strict]`; [`audit.md`](../00-method/audit.md) |

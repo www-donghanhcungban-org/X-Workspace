@@ -15,3 +15,22 @@ commit `943ba624ae67c02af171ca84cedc4b6144f806c9`, xác minh attestation bằng 
 Lấy phần thay đổi về cổng commit và mở PR nháp, trần reviewer, sổ lát, chờ việc nền, phân tích ký hiệu và
 khay CPU. Bộ cài, công cụ đóng gói bản phân phối khung, metadata quản lý bản cài và cấu hình upstream
 nằm ngoài phạm vi đồng bộ theo ADR-0003. Quyết định D-053 ghi phạm vi và đường lùi.
+
+## Đồng bộ xw-3 (lần 2: v3.40.0)
+
+Nguồn: [X-Templates v3.40.0](https://github.com/www-donghanhcungban-org/X-Templates/releases/tag/v3.40.0),
+commit `b2184c9d2b934884ab6fd9d1660bb47ac3a67b46` (2026-12-11), hợp nhất ba phía với gốc v3.39.0 (`943ba624`). Chưa chạy
+`xt.py release-verify` (attestation chưa xác minh). Quyết định D-097.
+
+- Đã nhận: `scripts/` (mô-đun mới `xt_slots`, `xt_verify_pool`, `xt_progress`, `xt_cost_ingest`, `xt_merge_actor`, …;
+  `xt_cpu_share`, `xt_resource_policy`, `xt_resource_registry` bị upstream thay bằng `xt_slots`/`xt_resource_baseline`),
+  `framework/`, hook nhỏ (`session-start`, `subagent-*`, `permission-denied`, `post-tool-failure`, `pre-compact`) kèm đăng ký
+  trong `settings.json`, agent và skill dự án đang dùng.
+- Giữ vá riêng của dự án: `xt_release_binding.py` (tách khỏi `xt_flow.py`), chốt `--pr-json` ở `pr next`, mã AC
+  `F-NNN/AC-NN` ở `xt_acceptance.py`, `xt.yaml` và bộ cổng npm.
+- Chưa nhận: skill miền mới (`ui-*`, `ux-*`, …, nhắc tới trong `/ui-design`), gói `site-cms-ts`, `xt_pack.py`, `xt_eng/`,
+  bộ cài, workflow upstream.
+- **Còn treo: `.claude/hooks/guard.py` vẫn là bản v3.39.0** (1,4 MB, 112 chỗ đổi gồm các bản vá hàng rào T-5291…T-5337).
+  Guard chặn ghi tệp hook qua Bash và Edit không khả thi ở cỡ này, nên người chạy một lệnh ngoài phiên agent: chép
+  `.claude/hooks/guard.py` từ tag `v3.40.0` của X-Templates (sha256 `f43ba544ce20a34ee19412c655a7bda842a856c1258d936c95dc497912cd6f4c`);
+  bản hiện tại trùng v3.39.0 nên chép đè là đúng. Sau đó chạy `bash .xtemplates/scripts/dev-task.sh gate-fast`.
