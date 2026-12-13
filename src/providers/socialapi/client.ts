@@ -27,6 +27,12 @@ export interface SocialApiClientOptions {
   sleep?: (ms: number) => Promise<void>;
   /** Số lần thử lại tối đa khi 429 có Retry-After. */
   maxRetries?: number;
+  /**
+   * Số lần thử lại tối đa cho POST (gửi tin: có tác động ra ngoài). Chặt hơn GET: chính sách retry 429 của SocialAPI
+   * cho POST chưa xác minh (chưa xác minh), nên mặc định chỉ thử lại một lần và chỉ khi API nói rõ Retry-After. Một
+   * lượt claim ở sổ hành động có thể ứng với 1 + giá trị này request mạng (AC-RM-12) — đừng suy số request từ `attempts`.
+   */
+  maxPostRetries?: number;
   /** Trần thời gian chờ mỗi lần thử lại. */
   maxWaitMs?: number;
   /** Timeout cho MỖI lần gọi (kết nối + đọc body); mặc định 15 giây. */
@@ -88,6 +94,7 @@ export function createSocialApiClient(
   const base = opts.baseUrl ?? SOCIALAPI_BASE_URL;
   const sleep = opts.sleep ?? defaultSleep;
   const maxRetries = opts.maxRetries ?? 2;
+  const maxPostRetries = Math.min(opts.maxPostRetries ?? 1, maxRetries);
   const maxWaitMs = opts.maxWaitMs ?? 30_000;
   const timeoutMs = opts.timeoutMs ?? 15_000;
 
@@ -113,6 +120,7 @@ export function createSocialApiClient(
         "client.invalid_path",
       );
 
+    const retryLimit = method === "POST" ? maxPostRetries : maxRetries;
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       const signal = AbortSignal.timeout(timeoutMs);
@@ -151,7 +159,7 @@ export function createSocialApiClient(
         if (
           res.status === 429 &&
           err.retryAfter !== undefined &&
-          attempt < maxRetries
+          attempt < retryLimit
         ) {
           await sleep(Math.min(secondsToMs(err.retryAfter), maxWaitMs));
           continue;
