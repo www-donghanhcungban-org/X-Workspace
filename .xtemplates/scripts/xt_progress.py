@@ -29,9 +29,7 @@ from typing import Any
 
 if __name__ == "__main__":
     sys.dont_write_bytecode = True
-    sys.path.insert(
-        0, str(Path(__file__).resolve().parent)
-    )  # `xt`, `xt_cost_ingest` cạnh tệp này
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # `xt`, `xt_cost_ingest` cạnh tệp này
 
 import xt
 import xt_cost_ingest as ingest
@@ -45,27 +43,14 @@ SIGNALS = ("repeat", "same_failure", "reread", "stall")
 # Ngưỡng bật (≥), chọn từ `scan` trên 846 lần chạy thật 2026-12-11 (SPEC §2.12): đỉnh ở 657 lần chạy kết thúc xanh là
 # repeat 16 (main, một lần chạy; subagent ≤ 4), same_failure 1, reread 0, stall 87 → dương giả 1/657 (chờ ở main).
 # `same_failure` = `max_same_failure` mặc định của `loop record` (LOOP-ORCH-014).
-THRESHOLDS = {
-    "repeat": 5,
-    "same_failure": xt.MAX_SAME_FAILURE,
-    "reread": 2,
-    "stall": 90,
-}
-TAIL_BYTES = (
-    4 * 1024 * 1024
-)  # hook lỗi chỉ đọc đuôi transcript: tín hiệu là chuỗi liên tiếp, cục bộ
-STOP_BYTES = (
-    16 * 1024 * 1024
-)  # SubagentStop có trần 10 s chung với AUTO-02: đọc có trần
-DROP_ARGS = frozenset(
-    ("description", "timeout", "run_in_background")
-)  # không đổi việc lời gọi làm
+THRESHOLDS = {"repeat": 5, "same_failure": xt.MAX_SAME_FAILURE, "reread": 2, "stall": 90}
+TAIL_BYTES = 4 * 1024 * 1024  # hook lỗi chỉ đọc đuôi transcript: tín hiệu là chuỗi liên tiếp, cục bộ
+STOP_BYTES = 16 * 1024 * 1024  # SubagentStop có trần 10 s chung với AUTO-02: đọc có trần
+DROP_ARGS = frozenset(("description", "timeout", "run_in_background"))  # không đổi việc lời gọi làm
 # Lời gọi CHỜ (việc nền đang chạy, thời gian trôi): không tính lặp/đứng, và coi như thế giới có thể đã đổi — số đo
 # 2026-12-11: mọi chuỗi lặp dài ở lần chạy xanh là chờ Gate nền (`sleep`, `until`, `tail -f/--pid`, đọc tệp output tạm).
 WAIT_TOOLS = frozenset(("BashOutput", "TaskOutput", "ReadNotifications", "Monitor"))
-WAIT_RE = re.compile(
-    r"\b(?:sleep|wait|until|watch)\b|\btail\b[^|;&]*\s(?:-[fF]|--follow|--pid)\b"
-)
+WAIT_RE = re.compile(r"\b(?:sleep|wait|until|watch)\b|\btail\b[^|;&]*\s(?:-[fF]|--follow|--pid)\b")
 TEMP_DIRS = tuple(dict.fromkeys(("/tmp/", tempfile.gettempdir().rstrip("/") + "/")))
 HINTS = {
     "repeat": "cùng lời gọi tool cho cùng kết quả {n} lần liên tiếp, không sửa tệp nào ở giữa",
@@ -113,11 +98,7 @@ def _text(content: object) -> str:
     if isinstance(content, str):
         return content
     items = content if isinstance(content, list) else []
-    return "\n".join(
-        b["text"]
-        for b in items
-        if isinstance(b, dict) and isinstance(b.get("text"), str)
-    )
+    return "\n".join(b["text"] for b in items if isinstance(b, dict) and isinstance(b.get("text"), str))
 
 
 def _norm_args(name: str, args: Doc) -> str:
@@ -134,11 +115,7 @@ def make_call(name: object, inp: object, error: bool, text: str) -> Call:
     tool = ingest._tool(name)
     args = inp if isinstance(inp, dict) else {}
     cmd = args.get("command")
-    gate = (
-        tool == "Bash"
-        and isinstance(cmd, str)
-        and bool(xt.TRIAGE_LOCAL_GATE_RE.search(cmd))
-    )
+    gate = tool == "Bash" and isinstance(cmd, str) and bool(xt.TRIAGE_LOCAL_GATE_RE.search(cmd))
     raw = args.get("file_path", args.get("notebook_path"))
     path = raw if isinstance(raw, str) else None
     body = xt.EXIT_CODE_LINE_RE.sub("", text)
@@ -155,9 +132,7 @@ def make_call(name: object, inp: object, error: bool, text: str) -> Call:
     )
 
 
-def tail_lines(
-    path: Path, limit: int | None, cap: int = ingest.LINE_CAP
-) -> Iterator[bytes]:
+def tail_lines(path: Path, limit: int | None, cap: int = ingest.LINE_CAP) -> Iterator[bytes]:
     """Dòng của `path` (chỉ `limit` byte cuối, bỏ dòng dở đầu; None = cả tệp); dòng dài hơn `cap` bỏ. Không phải tệp
     thường (FIFO, thư mục) → không đọc."""
     if not path.is_file():
@@ -185,9 +160,7 @@ def _record(raw: bytes) -> list[Any]:
         return []
     msg = rec.get("message") if isinstance(rec, dict) else None
     content = msg.get("content") if isinstance(msg, dict) else None
-    return (
-        [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
-    )
+    return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
 
 
 def parse(lines: Iterable[bytes]) -> tuple[list[Call], set[str]]:
@@ -200,12 +173,8 @@ def parse(lines: Iterable[bytes]) -> tuple[list[Call], set[str]]:
             if block.get("type") == "tool_use" and isinstance(bid, str):
                 uses.setdefault(bid, (block.get("name"), block.get("input")))
             elif block.get("type") == "tool_result" and isinstance(rid, str):
-                results.setdefault(
-                    rid, (block.get("is_error") is True, _text(block.get("content")))
-                )
-    calls = [
-        make_call(*use, *results[bid]) for bid, use in uses.items() if bid in results
-    ]
+                results.setdefault(rid, (block.get("is_error") is True, _text(block.get("content"))))
+    calls = [make_call(*use, *results[bid]) for bid, use in uses.items() if bid in results]
     return calls, set(results).intersection(uses)
 
 
@@ -218,39 +187,23 @@ class Tracker:
     world: int = 0  # sửa tệp + lời gọi chờ: thế giới có thể đã đổi (so lặp)
     since_change: int = 0
     changed: bool = False
-    last: dict[str, tuple[str, int, int]] = dataclasses.field(
-        default_factory=dict
-    )  # key → (kết quả, epoch, chuỗi)
-    fails: dict[str, tuple[str | None, int, int]] = dataclasses.field(
-        default_factory=dict
-    )  # key → (chữ ký, epoch, n)
-    outcome: dict[str, str | None] = dataclasses.field(
-        default_factory=dict
-    )  # lệnh kiểm → None (xanh) | chữ ký
-    reads: ingest.Run = dataclasses.field(
-        default_factory=lambda: ingest.Run("", "", "", frozenset(), False)
-    )
+    last: dict[str, tuple[str, int, int]] = dataclasses.field(default_factory=dict)  # key → (kết quả, epoch, chuỗi)
+    fails: dict[str, tuple[str | None, int, int]] = dataclasses.field(default_factory=dict)  # key → (chữ ký, epoch, n)
+    outcome: dict[str, str | None] = dataclasses.field(default_factory=dict)  # lệnh kiểm → None (xanh) | chữ ký
+    reads: ingest.Run = dataclasses.field(default_factory=lambda: ingest.Run("", "", "", frozenset(), False))
     rereads: Counter[str] = dataclasses.field(default_factory=Counter)
-    now: dict[str, int] = dataclasses.field(
-        default_factory=lambda: dict.fromkeys(SIGNALS, 0)
-    )
-    peak: dict[str, int] = dataclasses.field(
-        default_factory=lambda: dict.fromkeys(SIGNALS, 0)
-    )
+    now: dict[str, int] = dataclasses.field(default_factory=lambda: dict.fromkeys(SIGNALS, 0))
+    peak: dict[str, int] = dataclasses.field(default_factory=lambda: dict.fromkeys(SIGNALS, 0))
 
     def feed(self, call: Call) -> None:
         self.calls += 1
-        if (
-            call.wait
-        ):  # chờ việc nền: không lặp, không đứng; lần gọi sau có thể thấy kết quả khác
+        if call.wait:  # chờ việc nền: không lặp, không đứng; lần gọi sau có thể thấy kết quả khác
             self.world += 1
             self.reads.bash_n += 1 if call.tool == "Bash" else 0
             self.now["repeat"] = 0
         else:
             prev = self.last.get(call.key)
-            streak = (
-                prev[2] + 1 if prev and prev[:2] == (call.result, self.world) else 1
-            )
+            streak = prev[2] + 1 if prev and prev[:2] == (call.result, self.world) else 1
             self.last[call.key] = (call.result, self.world, streak)
             self.now["repeat"] = streak
             if call.gate:
@@ -271,9 +224,7 @@ class Tracker:
             self.fails[call.key] = (call.sig, self.epoch, count)
         else:
             self.fails.pop(call.key, None)
-        self.now["same_failure"] = max(
-            (n for _, _, n in self.fails.values()), default=0
-        )
+        self.now["same_failure"] = max((n for _, _, n in self.fails.values()), default=0)
 
     def _read(self, call: Call) -> None:
         if call.tool == "Bash":
@@ -283,18 +234,13 @@ class Tracker:
         elif call.tool in ingest.EDIT_TOOLS and not call.error:
             self.reads.read_state.pop(call.path, None)
             self.rereads.pop(call.path, None)
-        elif (
-            call.tool == "Read"
-            and ingest.read_kind(self.reads, call.path, call.window) == "repeat"
-        ):
+        elif call.tool == "Read" and ingest.read_kind(self.reads, call.path, call.window) == "repeat":
             self.rereads[call.path] += 1
         self.now["reread"] = max(self.rereads.values(), default=0)
 
     def _stall(self, call: Call) -> None:
         edited = call.tool in ingest.EDIT_TOOLS and not call.error
-        moved = call.gate and (
-            call.key not in self.outcome or self.outcome[call.key] != call.sig
-        )
+        moved = call.gate and (call.key not in self.outcome or self.outcome[call.key] != call.sig)
         if call.gate:
             self.outcome[call.key] = call.sig
         if edited or moved:
@@ -336,11 +282,7 @@ def advice(values: dict[str, int], names: list[str]) -> str:
 def transcript_of(d: Doc) -> Path | None:
     """Transcript của đúng agent sinh sự kiện: `agent_transcript_path`; có `agent_id` thì tệp subagent cạnh transcript
     phiên (`<phiên>/subagents/agent-<id>.jsonl`); còn lại transcript phiên."""
-    own, main, agent = (
-        d.get("agent_transcript_path"),
-        d.get("transcript_path"),
-        d.get("agent_id"),
-    )
+    own, main, agent = d.get("agent_transcript_path"), d.get("transcript_path"), d.get("agent_id")
     if isinstance(own, str) and own:
         return Path(own)
     if not isinstance(main, str) or not main:
@@ -351,21 +293,15 @@ def transcript_of(d: Doc) -> Path | None:
 
 
 def _payload_call(d: Doc) -> Call:
-    text = "\n".join(
-        s for v in (d.get("tool_response"), d.get("error")) for s in xt._hook_strings(v)
-    )
+    text = "\n".join(s for v in (d.get("tool_response"), d.get("error")) for s in xt._hook_strings(v))
     return make_call(d.get("tool_name"), d.get("tool_input"), True, text)
 
 
 def _task(base: Path, d: Doc, path: Path) -> str | None:
     """Lát của lần chạy: mã task trong mô tả giao việc (meta của subagent) rồi trong thư mục làm việc; đúng một task có
     trong PLAN → `<PLAN>/<task đầu lát>`; không rõ → None (không ghi sổ)."""
-    meta = ingest.read_meta(
-        path.with_name(path.name.removesuffix(".jsonl") + ".meta.json")
-    )
-    tasks = ingest.task_ids(meta.get("description")) or ingest.workdir_tasks(
-        {"cwd": d.get("cwd")}
-    )
+    meta = ingest.read_meta(path.with_name(path.name.removesuffix(".jsonl") + ".meta.json"))
+    tasks = ingest.task_ids(meta.get("description")) or ingest.workdir_tasks({"cwd": d.get("cwd")})
     index = ingest.plan_index(base) if len(tasks) == 1 else {}
     task = next(iter(tasks)) if len(tasks) == 1 else ""
     return xt.slice_of(index[task], task) if task in index else None
@@ -380,9 +316,7 @@ def event(hook: str, current: str, d: Doc, t: Tracker, values: dict[str, int]) -
     return {
         "hook": hook,
         "mode": current,
-        "role": ingest._label(str(role).split(":")[-1], ingest.ROLE_RE)
-        if role
-        else "main",
+        "role": ingest._label(str(role).split(":")[-1], ingest.ROLE_RE) if role else "main",
         "calls": t.calls,
         "values": dict(values),
         "fired": fired(values),
@@ -396,9 +330,7 @@ def on_hook(hook: str, d: Doc, base: Path, current: str, prior: str = "") -> str
     path = transcript_of(d)
     if current == "off" or path is None:
         return ""
-    calls, seen = parse(
-        tail_lines(path, TAIL_BYTES if hook == "failure" else STOP_BYTES)
-    )
+    calls, seen = parse(tail_lines(path, TAIL_BYTES if hook == "failure" else STOP_BYTES))
     if hook == "failure" and d.get("tool_use_id") not in seen:
         calls.append(_payload_call(d))
     t = track(calls)
@@ -407,14 +339,8 @@ def on_hook(hook: str, d: Doc, base: Path, current: str, prior: str = "") -> str
     sid = _task(base, d, path) if t.calls and (names or hook == "stop") else None
     if sid:
         ref = run_code(d) + (f":{t.calls}" if hook == "failure" else "")
-        xt.slice_append(
-            base, sid, "progress", SOURCE, ref, event(hook, current, d, t, values)
-        )
-    return (
-        merge(prior, advice(values, names))
-        if hook == "failure" and current == "warn" and names
-        else ""
-    )
+        xt.slice_append(base, sid, "progress", SOURCE, ref, event(hook, current, d, t, values))
+    return merge(prior, advice(values, names)) if hook == "failure" and current == "warn" and names else ""
 
 
 def merge(prior: str, text: str) -> str:
@@ -427,19 +353,11 @@ def merge(prior: str, text: str) -> str:
     ctx = out.get("additionalContext") if isinstance(out, dict) else None
     ctx = f"{ctx}\n{text}" if isinstance(ctx, str) and ctx else text
     return json.dumps(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PostToolUseFailure",
-                "additionalContext": ctx,
-            }
-        },
-        ensure_ascii=False,
+        {"hookSpecificOutput": {"hookEventName": "PostToolUseFailure", "additionalContext": ctx}}, ensure_ascii=False
     )
 
 
-def hook_main(
-    hook: str, base: Path, stdin: str, env: Mapping[str, str] = os.environ
-) -> str:
+def hook_main(hook: str, base: Path, stdin: str, env: Mapping[str, str] = os.environ) -> str:
     """Fail-open: payload rác, lỗi đọc/ghi → chuỗi rỗng (hook giữ output cũ)."""
     try:
         d = json.loads(stdin or "{}")
@@ -473,10 +391,7 @@ def scan(root: Path) -> Doc:
             peaks.setdefault(f"{run.scope}.{_cls(calls)}", []).append(track(calls).peak)
     out: Doc = {"thresholds": dict(THRESHOLDS)}
     for group, rows in sorted(peaks.items()):
-        out[group] = {
-            "runs": len(rows),
-            "fired_runs": sum(bool(fired(r)) for r in rows),
-        }
+        out[group] = {"runs": len(rows), "fired_runs": sum(bool(fired(r)) for r in rows)}
         for name in SIGNALS:
             col = [r[name] for r in rows]
             out[group][name] = {
@@ -490,23 +405,14 @@ def scan(root: Path) -> Doc:
 
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
-        prog="xt_progress.py", description=__doc__.splitlines()[0]
-    )
+    p = argparse.ArgumentParser(prog="xt_progress.py", description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)
-    h = sub.add_parser(
-        "hook",
-        help="đọc payload hook ở stdin (PostToolUseFailure: failure, SubagentStop: stop)",
-    )
+    h = sub.add_parser("hook", help="đọc payload hook ở stdin (PostToolUseFailure: failure, SubagentStop: stop)")
     h.add_argument("event", choices=("failure", "stop"))
     h.add_argument("--project", default=".", help="gốc dự án (sổ lát, PLAN)")
-    s = sub.add_parser(
-        "scan", help="số đo chọn ngưỡng trên thư mục transcript của host"
-    )
+    s = sub.add_parser("scan", help="số đo chọn ngưỡng trên thư mục transcript của host")
     s.add_argument("--project", default=".", help="gốc dự án (suy thư mục transcript)")
-    s.add_argument(
-        "--transcripts", help="thư mục transcript (mặc định suy từ --project)"
-    )
+    s.add_argument("--transcripts", help="thư mục transcript (mặc định suy từ --project)")
     return p
 
 
@@ -514,20 +420,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     base = Path(args.project).resolve()
     if args.command == "hook":
-        out = hook_main(
-            args.event, base, sys.stdin.read() if not sys.stdin.isatty() else ""
-        )
+        out = hook_main(args.event, base, sys.stdin.read() if not sys.stdin.isatty() else "")
         if out:
             print(out)
         return 0
-    root = (
-        Path(args.transcripts) if args.transcripts else ingest.default_transcripts(base)
-    )
+    root = Path(args.transcripts) if args.transcripts else ingest.default_transcripts(base)
     if not root.is_dir():
-        print(
-            "✗ không thấy thư mục transcript của host (khai --transcripts)",
-            file=sys.stderr,
-        )
+        print("✗ không thấy thư mục transcript của host (khai --transcripts)", file=sys.stderr)
         return 2
     print(json.dumps(scan(root), ensure_ascii=False, sort_keys=True, indent=1))
     return 0

@@ -59,30 +59,14 @@ def metric(item: Any) -> tuple[Doc, list[str]]:
         if not 0 < pct <= 100:
             raise FieldError("percentile nằm trong (0,100]")
         info["percentile"] = pct
-    vals = {
-        k.removeprefix("value_"): number(v)
-        for k, v in item.items()
-        if k.startswith("value_")
-    }
-    caps = {
-        k.removeprefix("budget_"): number(v)
-        for k, v in item.items()
-        if k.startswith("budget_")
-    }
-    if (
-        not vals
-        or caps.keys() - vals.keys()
-        or any(not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", u) for u in vals)
-    ):
+    vals = {k.removeprefix("value_"): number(v) for k, v in item.items() if k.startswith("value_")}
+    caps = {k.removeprefix("budget_"): number(v) for k, v in item.items() if k.startswith("budget_")}
+    if not vals or caps.keys() - vals.keys() or any(not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", u) for u in vals):
         raise FieldError("thiếu value_<đơn vị> hoặc budget khác đơn vị")
     info.update({"value_" + k: v for k, v in vals.items()})
     info.update({"budget_" + k: v for k, v in caps.items()})
     name = info["name"] + (f" p{info['percentile']:g}" if "percentile" in info else "")
-    return info, [
-        f"{name} {vals[k]:g} > {limit:g} {k}"
-        for k, limit in caps.items()
-        if vals[k] > limit
-    ]
+    return info, [f"{name} {vals[k]:g} > {limit:g} {k}" for k, limit in caps.items() if vals[k] > limit]
 
 
 def normalize(data: Any) -> tuple[Doc, list[str]]:
@@ -94,9 +78,7 @@ def normalize(data: Any) -> tuple[Doc, list[str]]:
     start = timestamp(data["window"].get("from"))
     end = timestamp(data["window"].get("to"))
     now = dt.datetime.now(dt.timezone.utc)
-    if not start < end <= exported <= now or min(end, exported) < now - dt.timedelta(
-        days=30
-    ):
+    if not start < end <= exported <= now or min(end, exported) < now - dt.timedelta(days=30):
         raise FieldError("cửa sổ sai thứ tự, trong tương lai hoặc quá 30 ngày")
     rows = data.get("metrics")
     if not isinstance(rows, list) or not 1 <= len(rows) <= 1024:
@@ -144,25 +126,14 @@ def from_ops(core: ModuleType, base: Path, data: Doc) -> Doc:
     if p95 == 0 or pct > 100:
         raise FieldError("ngưỡng SLO không hợp lệ")
     return {
-        "observation": {
-            k: data[k] for k in ("env", "digest", "requests", "errors", "p95_ms")
-        },
+        "observation": {k: data[k] for k in ("env", "digest", "requests", "errors", "p95_ms")},
         "source": data.get("source"),
         "exported_by": data.get("exported_by", "field-export"),
         "exported_at": win["exported_at"],
         "window": {"from": win["started"], "to": win["finished"]},
         "metrics": [
-            {
-                "name": "latency",
-                "percentile": 95,
-                "value_ms": metrics["p95_ms"],
-                "budget_ms": p95,
-            },
-            {
-                "name": "error_rate",
-                "value_pct": metrics["error_pct"],
-                "budget_pct": pct,
-            },
+            {"name": "latency", "percentile": 95, "value_ms": metrics["p95_ms"], "budget_ms": p95},
+            {"name": "error_rate", "value_pct": metrics["error_pct"], "budget_pct": pct},
         ],
     }
 
@@ -179,20 +150,12 @@ def field_check(core: ModuleType, args: argparse.Namespace) -> int:
         print("FIELD không hợp lệ:", exc, file=sys.stderr)
         return 2
     except (OSError, ValueError, TypeError, KeyError, OverflowError, core.DeployError):
-        print(
-            "FIELD không hợp lệ: kiểm file, cấu hình ngân sách và receipt.",
-            file=sys.stderr,
-        )
+        print("FIELD không hợp lệ: kiểm file, cấu hình ngân sách và receipt.", file=sys.stderr)
         return 2
     if args.normalize:
         print(json.dumps(output, ensure_ascii=False))
     elif args.json:
-        print(
-            json.dumps(
-                {"verdict": "regression" if breaches else "pass", "breaches": breaches},
-                ensure_ascii=False,
-            )
-        )
+        print(json.dumps({"verdict": "regression" if breaches else "pass", "breaches": breaches}, ensure_ascii=False))
     else:
         print("\n".join(breaches) if breaches else "Đạt ngân sách đã khai.")
     return int(bool(breaches))
@@ -202,21 +165,10 @@ def default_commit(git: Callable[..., str]) -> str:
     remote = git("config", "--local", "--no-includes", "--get", "remote.origin.url")
     if remote:
         default = git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
-        refs = (
-            (default,)
-            if default
-            else ("refs/remotes/origin/main", "refs/remotes/origin/master")
-        )
+        refs = (default,) if default else ("refs/remotes/origin/main", "refs/remotes/origin/master")
     else:
         refs = ("refs/heads/main", "refs/heads/master")
-    return next(
-        (
-            sha
-            for ref in refs
-            if ref and (sha := git("rev-parse", "--verify", ref + "^{commit}"))
-        ),
-        "",
-    )
+    return next((sha for ref in refs if ref and (sha := git("rev-parse", "--verify", ref + "^{commit}"))), "")
 
 
 def field_blobs(rows: str) -> list[tuple[str, str, str]]:
@@ -225,14 +177,7 @@ def field_blobs(rows: str) -> list[tuple[str, str, str]]:
         meta, sep, path = item.partition("\t")
         match = FIELD_NAME.fullmatch(Path(path).name)
         bits = meta.split()
-        if (
-            sep
-            and match
-            and len(bits) == 4
-            and bits[0] == "100644"
-            and bits[3].isdigit()
-            and int(bits[3]) <= MAX
-        ):
+        if sep and match and len(bits) == 4 and bits[0] == "100644" and bits[3].isdigit() and int(bits[3]) <= MAX:
             candidates.append((match[1], bits[2], path))
     return candidates
 
@@ -277,11 +222,7 @@ def uncovered(core: ModuleType, base: Path, plan: str, path: str, doc: Doc) -> D
     for row in doc["metrics"]:
         _, alerts = metric(row)
         seen = any(
-            re.search(
-                r"(?<!\w)" + re.escape(row["name"]) + r"(?!\w)",
-                str(t.get("rest", "")).casefold(),
-                re.I,
-            )
+            re.search(r"(?<!\w)" + re.escape(row["name"]) + r"(?!\w)", str(t.get("rest", "")).casefold(), re.I)
             and (t["state"] != "x" or path in t.get("rest", ""))
             for t in tasks
         )
@@ -300,9 +241,7 @@ def checked_output(core: ModuleType, base: Path, raw: bytes) -> tuple[Doc, list[
             raise FieldError("thiếu window")
         data = {
             **data,
-            **{
-                k: obs.get(k) for k in ("env", "digest", "requests", "errors", "p95_ms")
-            },
+            **{k: obs.get(k) for k in ("env", "digest", "requests", "errors", "p95_ms")},
             "started": data["window"].get("from"),
             "finished": data["window"].get("to"),
         }
@@ -340,7 +279,7 @@ def export(core: ModuleType, args: argparse.Namespace) -> int:
             except (
                 subprocess.TimeoutExpired,
                 KeyboardInterrupt,
-            ):  # hết giờ hay Ctrl-C: nhóm riêng không nhận SIGINT của terminal → dừng cả nhóm, ném tiếp (CodeQL: không bắt BaseException)
+            ):  # hết giờ hay Ctrl-C (CodeQL: không bắt BaseException): nhóm riêng không nhận SIGINT của terminal → dừng cả nhóm, ném tiếp
                 core._stop_group(job)
                 raise
             if rc:
@@ -349,15 +288,7 @@ def export(core: ModuleType, args: argparse.Namespace) -> int:
             doc, _ = checked_output(core, base, out.read(MAX + 1))
         print(json.dumps(doc, ensure_ascii=False))
         return 0
-    except (
-        OSError,
-        ValueError,
-        TypeError,
-        KeyError,
-        OverflowError,
-        subprocess.TimeoutExpired,
-        core.DeployError,
-    ):
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, subprocess.TimeoutExpired, core.DeployError):
         print("field_export hỏng hoặc số liệu không hợp lệ.", file=sys.stderr)
         return 2
 
@@ -392,18 +323,12 @@ def test_exists(root: Path, ref: str, name: str) -> bool:
         return (
             len(sep) <= 2
             and sep[-1].startswith("test")
-            and any(
-                isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and n.name == sep[-1]
-                for n in nodes
-            )
+            and any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == sep[-1] for n in nodes)
         )
     # Consume comment and string tokens before declarations so examples cannot count.
     token = r"""//[^\n]*|/\*[\s\S]*?\*/|`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|"""
     if path.suffix in {".ts", ".tsx", ".js", ".mjs", ".jsx", ".cjs"}:
-        declaration = (
-            r"""(?m:^\s*(?:it|test)(?:\.concurrent)?\s*\(\s*(['"])([^'"\n]+)\1\s*,)"""
-        )
+        declaration = r"""(?m:^\s*(?:it|test)(?:\.concurrent)?\s*\(\s*(['"])([^'"\n]+)\1\s*,)"""
         return any(m[2] == name for m in re.finditer(token + declaration, text))
     if path.name.endswith("_test.go") and re.fullmatch(r"Test[A-Z0-9_]\w*", name):
         declaration = r"(?m:^func\s+(" + re.escape(name) + r")\s*\()"
@@ -424,9 +349,7 @@ def corrective_actions(text: str) -> list[tuple[int, str, str]]:
             continue
         cells = [x.strip() for x in line.strip().strip("|").split("|")]
         if kind < 0:
-            kind = next(
-                (i for i, c in enumerate(cells) if c.casefold().startswith("loại")), -1
-            )
+            kind = next((i for i, c in enumerate(cells) if c.casefold().startswith("loại")), -1)
             continue
         if not cells or all(re.fullmatch("[: -]*", c) for c in cells):
             continue
@@ -451,10 +374,7 @@ def incident(core: ModuleType, args: argparse.Namespace) -> int:
         if not file.is_relative_to(root) or file.stat().st_size > MAX:
             raise ValueError
         view = core._ShownView()
-        text = "\n".join(
-            view.shown(line) or ""
-            for line in file.read_text(encoding="utf-8-sig").splitlines()
-        )
+        text = "\n".join(view.shown(line) or "" for line in file.read_text(encoding="utf-8-sig").splitlines())
         errors = []
         for line, kind, row in corrective_actions(text):
             if kind not in ("phòng ngừa", "phòng tái diễn"):
@@ -466,20 +386,15 @@ def incident(core: ModuleType, args: argparse.Namespace) -> int:
                 and "<" not in reason[1]
                 and not re.fullmatch(r"\s*lý do\s*", reason[1], re.I)
             )
-            if not exempt and not any(
-                test_exists(root, m[1], m[2]) for m in TEST_REF.finditer(row)
-            ):
+            if not exempt and not any(test_exists(root, m[1], m[2]) for m in TEST_REF.finditer(row)):
                 errors.append(line)
         # SPEC-slice-ledger §2.3; qua `_slices()`: thiếu `xt_slice.py` chỉ cảnh báo, mã thoát giữ nguyên
-        core._slices().on_incident(
-            core, root, file.relative_to(root).as_posix(), text, args.introduced_by
-        )
+        core._slices().on_incident(core, root, file.relative_to(root).as_posix(), text, args.introduced_by)
         print(
             json.dumps({"missing_lines": errors}, ensure_ascii=False)
             if args.json
             else (
-                "Hành động phòng ngừa thiếu ca kiểm thử ở dòng "
-                + ", ".join(map(str, errors))
+                "Hành động phòng ngừa thiếu ca kiểm thử ở dòng " + ", ".join(map(str, errors))
                 if errors
                 else "Mọi hành động phòng ngừa đã có bằng chứng."
             )
