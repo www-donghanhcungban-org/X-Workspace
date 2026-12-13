@@ -117,6 +117,8 @@ export async function requestSendAction(
         actorId,
         workspaceId,
         draftId,
+        // Phiên bản người dùng đang xem (trường ẩn của form); thiếu/sai → NaN → ValidationError, không đoán bản hiện hành.
+        expectedDraftVersion: Number(field(formData, "expectedDraftVersion")),
         idempotencyKey: field(formData, "idempotencyKey"),
       });
       if (a.state === "blocked") return { error: blockLabel(a.blockedReason) };

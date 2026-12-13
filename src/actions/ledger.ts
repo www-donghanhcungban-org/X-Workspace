@@ -1,4 +1,4 @@
-import { textHashOf } from "./text-hash";
+import { requestFingerprintOf, textHashOf } from "./text-hash";
 import {
   and,
   asc,
@@ -155,8 +155,8 @@ export function createActionService(deps: ActionServiceDeps) {
     return row ?? null;
   }
 
-  async function lastIncomingAt(conversationId: string) {
-    const [r] = await db
+  async function lastIncomingAt(conversationId: string, q: Db = db) {
+    const [r] = await q
       .select({ at: max(messages.sentAt) })
       .from(messages)
       .where(
@@ -168,9 +168,9 @@ export function createActionService(deps: ActionServiceDeps) {
     return r?.at ?? null;
   }
 
-  async function sentLastHour(workspaceId: string) {
+  async function sentLastHour(workspaceId: string, q: Db = db) {
     const since = new Date(now().getTime() - 3_600_000);
-    const [r] = await db
+    const [r] = await q
       .select({ n: count() })
       .from(actionLedger)
       .where(
@@ -183,9 +183,13 @@ export function createActionService(deps: ActionServiceDeps) {
     return r?.n ?? 0;
   }
 
-  async function draftText(draftId: string | null, version: number) {
+  async function draftText(
+    draftId: string | null,
+    version: number,
+    q: Db = db,
+  ) {
     if (draftId === null) return null;
-    const [v] = await db
+    const [v] = await q
       .select({ text: draftVersions.text })
       .from(draftVersions)
       .where(
@@ -230,14 +234,20 @@ export function createActionService(deps: ActionServiceDeps) {
 
   const api = {
     /**
-     * Yêu cầu gửi phiên bản hiện tại của một nháp. Lũy đẳng theo `idempotencyKey`: cùng khoá → cùng hành động (kể cả sau
-     * khi đã gửi xong). Bị chính sách chặn thì VẪN ghi một dòng `blocked` kèm lý do (dấu vết). Chưa gọi nhà cung cấp:
-     * việc gửi do `dispatch` làm.
+     * Yêu cầu gửi một phiên bản của nháp: đúng phiên bản người duyệt ĐÃ XEM (`expectedDraftVersion`); nháp đã có bản mới
+     * hơn thì xung đột `draft_version_mismatch` và không xếp hàng bản chưa ai xem (RM-01, AC-RM-01). Lũy đẳng theo
+     * `idempotencyKey`: cùng khoá và cùng yêu cầu → cùng hành động (kể cả sau khi đã gửi xong); cùng khoá nhưng khác
+     * nháp/phiên bản/đích/nội dung là xung đột, ở cả nhánh tìm thấy trước lẫn nhánh thua cuộc đua (AC-RM-10). Kiểm hạn
+     * mức giờ và ghi dòng sổ nằm trong một giao dịch có khoá theo workspace nên hai yêu cầu song song không cùng lấy
+     * suất cuối (AC-RM-11). Bị chính sách chặn thì VẪN ghi một dòng `blocked` kèm lý do (dấu vết). Chưa gọi nhà cung
+     * cấp: việc gửi do `dispatch` làm.
      */
     async requestSend(input: {
       actorId: string;
       workspaceId: string;
       draftId: string;
+      /** Phiên bản nháp hiển thị cho người duyệt; server tự đọc phiên bản thật và so, không tin client. */
+      expectedDraftVersion: number;
       idempotencyKey: string;
     }): Promise<ActionView & { created: boolean }> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
@@ -247,6 +257,11 @@ export function createActionService(deps: ActionServiceDeps) {
         input.idempotencyKey.length > MAX_KEY
       )
         throw new ValidationError(`Khoá lũy đẳng phải dài 1-${MAX_KEY} ký tự`);
+      if (
+        !Number.isSafeInteger(input.expectedDraftVersion) ||
+        input.expectedDraftVersion < 1
+      )
+        throw new ValidationError("Thiếu phiên bản nháp người duyệt đã xem");
       if (!UUID.test(input.draftId)) throw new NotFoundError();
       const [draft] = await db
         .select()
@@ -259,29 +274,56 @@ export function createActionService(deps: ActionServiceDeps) {
         );
       if (!draft) throw new NotFoundError();
 
-      // Phát lại cùng khoá: trả hành động cũ (kể cả nháp đã sang `sent`). Khoá dùng cho nháp khác là xung đột.
-      const [prior] = await db
-        .select()
-        .from(actionLedger)
-        .where(
-          and(
-            eq(actionLedger.workspaceId, input.workspaceId),
-            eq(actionLedger.idempotencyKey, input.idempotencyKey),
-          ),
-        );
-      if (prior) {
-        if (prior.draftId !== draft.id)
+      // Dấu vân tay của điều người duyệt đã xem: phiên bản đã xem + băm nội dung của đúng phiên bản đó (không phải bản hiện hành).
+      const seenText = await draftText(draft.id, input.expectedDraftVersion);
+      const fingerprint =
+        seenText === null
+          ? null
+          : requestFingerprintOf({
+              draftId: draft.id,
+              version: input.expectedDraftVersion,
+              conversationId: draft.conversationId,
+              textHash: textHashOf(seenText),
+            });
+      /** Dòng có sẵn cùng khoá là phát lại chỉ khi cùng nháp và cùng yêu cầu; dòng cũ chưa có dấu vân tay so theo nháp. */
+      const replayOf = (row: typeof actionLedger.$inferSelect) => {
+        if (
+          row.draftId !== draft.id ||
+          (row.requestFingerprint !== null &&
+            row.requestFingerprint !== fingerprint)
+        )
           throw new ConflictError(
             "idempotency_conflict",
             "Khoá lũy đẳng đã dùng cho yêu cầu khác",
           );
-        return { ...view(prior), created: false };
-      }
+        return { ...view(row), created: false };
+      };
+      const byKey = async (q: Db) => {
+        const [row] = await q
+          .select()
+          .from(actionLedger)
+          .where(
+            and(
+              eq(actionLedger.workspaceId, input.workspaceId),
+              eq(actionLedger.idempotencyKey, input.idempotencyKey),
+            ),
+          );
+        return row;
+      };
+
+      // Phát lại cùng khoá: trả hành động cũ (kể cả nháp đã sang `sent`). Khoá dùng cho yêu cầu khác là xung đột.
+      const prior = await byKey(db);
+      if (prior) return replayOf(prior);
 
       if (draft.status !== "open")
         throw new ConflictError("draft_closed", "Bản nháp đã đóng");
-      const text = await draftText(draft.id, draft.currentVersion);
-      if (text === null) throw new NotFoundError();
+      if (draft.currentVersion !== input.expectedDraftVersion)
+        throw new ConflictError(
+          "draft_version_mismatch",
+          "Nháp đã được sửa sau khi bạn xem; hãy xem lại bản mới nhất",
+        );
+      if (seenText === null || fingerprint === null) throw new NotFoundError();
+      const text = seenText;
       const tgt = await target(draft.conversationId);
       if (!tgt) throw new NotFoundError();
       const [w] = await db
@@ -293,47 +335,55 @@ export function createActionService(deps: ActionServiceDeps) {
         .where(eq(workspaces.id, input.workspaceId));
       if (!w) throw new NotFoundError();
 
-      const verdict = evaluateSendPolicy({
-        live: live(),
-        workspace: { outboundEnabled: w.on, maxPerHour: w.max },
-        platform: tgt.platform as Platform,
-        lastIncomingAt: await lastIncomingAt(tgt.conversationId),
-        text,
-        sentLastHour: await sentLastHour(input.workspaceId),
-        now: now(),
-      });
-
-      const base = {
-        workspaceId: input.workspaceId,
-        draftId: draft.id,
-        draftVersion: draft.currentVersion,
-        conversationId: tgt.conversationId,
-        recipientRef: tgt.conversationRef,
-        textHash: textHashOf(text),
-        textBytes: Buffer.byteLength(text),
-        idempotencyKey: input.idempotencyKey,
-        createdBy: input.actorId,
-        // Một đồng hồ cho cả sổ: hạn mức giờ so `created_at` với giờ ứng dụng, không trộn với giờ của CSDL.
-        createdAt: now(),
-      };
       let inserted;
       try {
-        [inserted] = await db
-          .insert(actionLedger)
-          .values(
-            verdict.ok
-              ? { ...base, state: "queued" as const }
-              : {
-                  ...base,
-                  state: "blocked" as const,
-                  blockedReason: verdict.reason,
-                  finishedAt: now(),
-                },
-          )
-          .onConflictDoNothing({
-            target: [actionLedger.workspaceId, actionLedger.idempotencyKey],
-          })
-          .returning();
+        // Giao dịch ngắn, KHÔNG gọi mạng: khoá theo workspace rồi mới đếm hạn mức và ghi dòng sổ, nên hạn mức còn một suất
+        // thì hai yêu cầu song song chỉ một được xếp hàng (suất thứ hai thấy dòng của yêu cầu đầu và bị chặn `rate_limited`).
+        inserted = await db.transaction(async (tx) => {
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${"ledger:" + input.workspaceId}, 0))`,
+          );
+          const verdict = evaluateSendPolicy({
+            live: live(),
+            workspace: { outboundEnabled: w.on, maxPerHour: w.max },
+            platform: tgt.platform as Platform,
+            lastIncomingAt: await lastIncomingAt(tgt.conversationId, tx),
+            text,
+            sentLastHour: await sentLastHour(input.workspaceId, tx),
+            now: now(),
+          });
+          const base = {
+            workspaceId: input.workspaceId,
+            draftId: draft.id,
+            draftVersion: draft.currentVersion,
+            conversationId: tgt.conversationId,
+            recipientRef: tgt.conversationRef,
+            textHash: textHashOf(text),
+            textBytes: Buffer.byteLength(text),
+            idempotencyKey: input.idempotencyKey,
+            requestFingerprint: fingerprint,
+            createdBy: input.actorId,
+            // Một đồng hồ cho cả sổ: hạn mức giờ so `created_at` với giờ ứng dụng, không trộn với giờ của CSDL.
+            createdAt: now(),
+          };
+          const [row] = await tx
+            .insert(actionLedger)
+            .values(
+              verdict.ok
+                ? { ...base, state: "queued" as const }
+                : {
+                    ...base,
+                    state: "blocked" as const,
+                    blockedReason: verdict.reason,
+                    finishedAt: now(),
+                  },
+            )
+            .onConflictDoNothing({
+              target: [actionLedger.workspaceId, actionLedger.idempotencyKey],
+            })
+            .returning();
+          return row;
+        });
       } catch (e) {
         // Chỉ mục duy nhất từng phần: nháp này đã có hành động còn hiệu lực dưới một khoá khác.
         if ((e as { cause?: { code?: string } })?.cause?.code === "23505")
@@ -344,17 +394,8 @@ export function createActionService(deps: ActionServiceDeps) {
         throw e;
       }
       if (inserted) return { ...view(inserted), created: true };
-      // Thua cuộc đua cùng khoá: trả dòng đã được tạo.
-      const [again] = await db
-        .select()
-        .from(actionLedger)
-        .where(
-          and(
-            eq(actionLedger.workspaceId, input.workspaceId),
-            eq(actionLedger.idempotencyKey, input.idempotencyKey),
-          ),
-        );
-      return { ...view(again!), created: false };
+      // Thua cuộc đua cùng khoá: dòng đã được tạo chỉ là phát lại nếu cùng yêu cầu (cùng kiểm tra như nhánh trên).
+      return replayOf((await byKey(db))!);
     },
 
     /**

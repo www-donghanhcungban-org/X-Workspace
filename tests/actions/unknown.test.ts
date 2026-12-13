@@ -40,6 +40,7 @@ async function unknown(text = "Dạ còn ạ") {
   e.send.mockRejectedValueOnce(new SocialApiError("x", 0, "client.timeout"));
   const draftId = await e.draft(text);
   const a = await e.actions.requestSend({
+    expectedDraftVersion: 1,
     ...M(),
     draftId,
     idempotencyKey: `k-${crypto.randomUUID()}`,
@@ -184,6 +185,7 @@ describe("đối soát send_unknown", () => {
   it("chỉ đối soát hành động đang send_unknown", async () => {
     const d = await e.draft();
     const a = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId: d,
       idempotencyKey: "k",
@@ -243,6 +245,7 @@ describe("người quyết định send_unknown", () => {
     });
     expect(e.send).toHaveBeenCalledTimes(1);
     const again = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId,
       idempotencyKey: "k-moi",
@@ -302,6 +305,7 @@ describe("người quyết định send_unknown", () => {
 describe("huỷ", () => {
   const request = async (key = "k", actorId = "member") =>
     e.actions.requestSend({
+      expectedDraftVersion: 1,
       actorId,
       workspaceId: e.ws,
       draftId: await e.draft(),
@@ -390,6 +394,7 @@ describe("việc nền", () => {
       ids.push(
         (
           await e.actions.requestSend({
+            expectedDraftVersion: 1,
             ...M(),
             draftId: await e.draft(`tin ${i}`),
             idempotencyKey: `k${i}`,

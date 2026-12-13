@@ -51,6 +51,7 @@ async function stuck(text = "Dạ còn ạ") {
   e.send.mockImplementationOnce(() => new Promise(() => {}));
   const draftId = await e.draft(text);
   const a = await e.actions.requestSend({
+    expectedDraftVersion: 1,
     ...M(),
     draftId,
     idempotencyKey: `k-${text}`,
@@ -152,7 +153,12 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     await recover();
     // hành vi send_unknown hiện có: chưa quyết thì không yêu cầu gửi lại bằng khoá khác
     await expect(
-      e.actions.requestSend({ ...M(), draftId, idempotencyKey: "k-moi" }),
+      e.actions.requestSend({
+        expectedDraftVersion: 1,
+        ...M(),
+        draftId,
+        idempotencyKey: "k-moi",
+      }),
     ).rejects.toMatchObject({ reason: "idempotency_conflict" });
     await expect(
       e.actions.resolveUnknown({ ...M(), actionId: a.id, outcome: "not_sent" }),
@@ -167,6 +173,7 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     ).toMatchObject({ state: "failed", errorCode: "confirmed_not_sent" });
     await e.addMessage({ sentAt: e.state.now });
     const again = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId,
       idempotencyKey: "k-moi",
@@ -196,6 +203,7 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
 
   it("không đụng trạng thái khác: queued cũ, confirmed, failed, blocked, send_unknown sẵn có giữ nguyên; luồng thường gửi đúng một lần", async () => {
     const ok = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId: await e.draft("một"),
       idempotencyKey: "k1",
@@ -204,12 +212,14 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
       status: "sent",
     });
     const waiting = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId: await e.draft("hai"),
       idempotencyKey: "k2",
     });
     e.send.mockRejectedValueOnce(new SendRejectedError("http.400", "rejected"));
     const bad = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId: await e.draft("ba"),
       idempotencyKey: "k3",
@@ -217,6 +227,7 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     await e.actions.dispatch({ actionId: bad.id });
     e.send.mockRejectedValueOnce(new SocialApiError("x", 0, "client.timeout"));
     const unk = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId: await e.draft("bốn"),
       idempotencyKey: "k4",
@@ -224,6 +235,7 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     await e.actions.dispatch({ actionId: unk.id });
     e.state.live = false;
     const blk = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId: await e.draft("năm"),
       idempotencyKey: "k5",
@@ -265,6 +277,7 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
       return { messageIds: ["late"] };
     });
     const a = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId: await e.draft(),
       idempotencyKey: "k",
@@ -291,6 +304,7 @@ describe("lỗi CSDL trước khi gọi nhà cung cấp → failed (chắc chắ
       const { svc, seen } = worker({ select: (n) => n === k });
       const draftId = await e.draft();
       const a = await e.actions.requestSend({
+        expectedDraftVersion: 1,
         ...M(),
         draftId,
         idempotencyKey: "k1",
@@ -307,6 +321,7 @@ describe("lỗi CSDL trước khi gọi nhà cung cấp → failed (chắc chắ
       expect(e.send).not.toHaveBeenCalled();
       expect(await draftStatus(draftId)).toBe("open");
       const again = await e.actions.requestSend({
+        expectedDraftVersion: 1,
         ...M(),
         draftId,
         idempotencyKey: "k2",
@@ -321,6 +336,7 @@ describe("lỗi CSDL trước khi gọi nhà cung cấp → failed (chắc chắ
   it("CSDL sập hẳn sau khi nhận việc (đọc lẫn ghi kết quả đều lỗi): dòng kẹt dispatching, quá ngưỡng thì gỡ thành send_unknown; không gửi", async () => {
     const { svc } = worker({ select: () => true, update: (n) => n > 1 });
     const a = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId: await e.draft(),
       idempotencyKey: "k1",
@@ -348,6 +364,7 @@ describe("lỗi CSDL trước khi gọi nhà cung cấp → failed (chắc chắ
     });
     const draftId = await e.draft("Dạ còn ạ");
     const a = await e.actions.requestSend({
+      expectedDraftVersion: 1,
       ...M(),
       draftId,
       idempotencyKey: "k1",

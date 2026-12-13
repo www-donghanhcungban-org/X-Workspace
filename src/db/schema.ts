@@ -1080,6 +1080,11 @@ export const actionLedger = pgTable(
     textBytes: integer("text_bytes").notNull(),
     /** Khoá lũy đẳng do người gọi cấp: gửi lại cùng khoá không tạo hành động thứ hai. */
     idempotencyKey: text("idempotency_key").notNull(),
+    /**
+     * sha256 của yêu cầu (nháp, phiên bản người duyệt đã xem, hội thoại, băm nội dung): cùng khoá nhưng khác yêu cầu là
+     * xung đột (RM-01). Null ở dòng tạo trước migration 0030: so theo nháp như cũ.
+     */
+    requestFingerprint: text("request_fingerprint"),
     blockedReason: text("blocked_reason"),
     /** Mã ngắn an toàn của lỗi/kết quả đối soát. */
     errorCode: text("error_code"),
@@ -1108,6 +1113,10 @@ export const actionLedger = pgTable(
     ),
     check("action_ledger_attempts_check", sql`${t.attempts} between 0 and 1`),
     check("action_ledger_hash_check", sql`${t.textHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "action_ledger_fingerprint_check",
+      sql`${t.requestFingerprint} is null or ${t.requestFingerprint} ~ '^[0-9a-f]{64}$'`,
+    ),
     check(
       "action_ledger_code_check",
       sql`(${t.errorCode} is null or ${t.errorCode} ~ '^[A-Za-z0-9_.-]{1,64}$')
