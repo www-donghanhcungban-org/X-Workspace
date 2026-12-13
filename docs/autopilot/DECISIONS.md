@@ -333,8 +333,8 @@
 
 ### D-049 · 2026-11-30T04:54:59+00:00 · T-621: mẫu RISK_PATH_RES chung của khung có khớp đủ vùng nhạy cảm thật của X-Workspace không?
 
-- Phương án: (1) Giữ nguyên, không thêm merge_risk_paths (mẫu chung đã đủ) · (2) Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/*, src/evidence/*, src/inbox/webhook.ts + src/providers/*/webhook.ts
-- Chọn: Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/*, src/evidence/*, src/inbox/webhook.ts + src/providers/*/webhook.ts
+- Phương án: (1) Giữ nguyên, không thêm merge_risk_paths (mẫu chung đã đủ) · (2) Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/_, src/evidence/_, src/inbox/webhook.ts + src/providers/*/webhook.ts
+- Chọn: Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/_, src/evidence/_, src/inbox/webhook.ts + src/providers/*/webhook.ts
 - Lý do (tiêu chí chất lượng cuối): secret-box.ts (mã hoá khoá nhà cung cấp), evidence/* (blob nội dung tin nhắn thật — PII) và webhook.ts (xác thực chữ ký) không chứa chuỗi auth/crypt/signing/jwt nên lọt khỏi RISK_PATH_RES mặc định — đây là vùng nhạy cảm thật của dự án (lưu khoá thật + dữ liệu người dùng thật qua SocialAPI), phải vào làn chuẩn/ngoại lệ cứng
 - Đường lùi: Xoá giá trị merge_risk_paths trong xt.yaml, trả về rỗng
 
@@ -505,3 +505,10 @@
 - Chọn: Nhận mặc định upstream: merge_actor steward (pr-steward.yml merge, phiên chỉ chờ) và reviewer-alt opus/xhigh nhận clean với mọi người viết; không khai thêm khoá trong xt.yaml
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mặc định steward chặt hơn session theo thứ tự human > steward > session của khung; đổi khoá HARD_GATED đòi người merge nên không tự khai. Quan sát #102 được merge tự động sau CI xanh. Đã cập nhật CLAUDE.md/AGENTS.md cho khớp agent reviewer-alt xhigh. Trigger pr-steward.yml của dự án chỉ nghe workflow CI nên PR có thể chờ lượt cron 10 phút; đồng bộ trigger là việc riêng.
 - Đường lùi: Đặt merge_actor: session trong xt.yaml qua PR có người merge, và khôi phục effort high của reviewer-alt
+
+### D-123 · 2026-12-11T23:40:33+00:00 · Yêu cầu có header next-router-prefetch có được bỏ qua proxy bảo mật không?
+
+- Phương án: (1) Chạy proxy cho cả prefetch và mọi method của route không tĩnh, vẫn loại tài nguyên static · (2) Bỏ qua proxy nếu client tự gửi header prefetch và dựa vào CORS cùng lớp bảo vệ khác
+- Chọn: Chạy proxy cho cả prefetch và mọi method của route không tĩnh, vẫn loại tài nguyên static
+- Lý do (tiêu chí chất lượng cuối): Không để đầu vào do client kiểm soát vô hiệu hóa kiểm CSRF và header bảo mật; kiểm prefetch cùng luồng thật, chấp nhận thêm chi phí proxy
+- Đường lùi: Hoàn nguyên matcher và test sau khi có cơ chế bảo vệ tương đương cho mọi method và prefetch
