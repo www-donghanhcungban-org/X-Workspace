@@ -136,7 +136,11 @@ describe("đối soát send_unknown", () => {
         nextCursor: "p2",
       })
       .mockResolvedValueOnce({
-        items: [out("Dạ còn ạ", new Date(NOW.getTime() + 3_000))],
+        // Phải đọc tới biên cửa sổ (tin cũ hơn lúc gửi) mới biết tin khớp là duy nhất (AC-RM-14).
+        items: [
+          out("Dạ còn ạ", new Date(NOW.getTime() + 3_000)),
+          out("cũ", new Date(NOW.getTime() - 3 * H)),
+        ],
         nextCursor: "p3",
       });
     expect((await e.actions.reconcile({ actionId: a.id })).status).toBe(

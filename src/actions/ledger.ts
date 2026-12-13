@@ -1,6 +1,7 @@
 import { requestFingerprintOf, textHashOf } from "./text-hash";
 import {
   and,
+  arrayOverlaps,
   asc,
   count,
   desc,
@@ -11,6 +12,7 @@ import {
   isNull,
   lte,
   max,
+  ne,
   or,
   sql,
 } from "drizzle-orm";
@@ -584,6 +586,7 @@ export function createActionService(deps: ActionServiceDeps) {
       const threshold = a.dispatchedAt.getTime() - 60_000;
       try {
         let cursor: string | undefined;
+        const matches: (string | undefined)[] = [];
         for (let page = 0; page < 3; page++) {
           const res = await listMessages(provider, {
             platform: tgt.platform as Platform,
@@ -603,17 +606,44 @@ export function createActionService(deps: ActionServiceDeps) {
               m.direction === "outgoing" &&
               textHashOf(m.text) === a.textHash
             ) {
-              const done = await finish(a.id, ["send_unknown"], "confirmed", {
-                providerMessageIds: m.id ? [m.id] : [],
-                reconcileResult: "found",
-                reconciledAt: now(),
-              });
-              if (done) await markDraftSent(a.draftId);
-              return { status: "confirmed" };
+              matches.push(m.id);
             }
           }
           if (older || res.nextCursor === null) break;
           cursor = res.nextCursor;
+        }
+        // AC-RM-14: chỉ văn bản giống nhau chưa phải biên nhận. Nếu có nhiều tin khớp (tin thủ công cùng chữ, hoặc gửi
+        // lặp), hoặc tin khớp đã gắn với một action khác, thì không biết tin nào là của action này → giữ send_unknown
+        // để người quyết định, KHÔNG tự xác nhận.
+        const claimed = new Set<string>();
+        const ids = matches.filter((x): x is string => !!x);
+        if (ids.length > 0) {
+          const others = await db
+            .select({ ids: actionLedger.providerMessageIds })
+            .from(actionLedger)
+            .where(
+              and(
+                eq(actionLedger.workspaceId, a.workspaceId),
+                ne(actionLedger.id, a.id),
+                arrayOverlaps(actionLedger.providerMessageIds, ids),
+              ),
+            );
+          for (const o of others) for (const x of o.ids ?? []) claimed.add(x);
+        }
+        const free = matches.filter((x) => !(x && claimed.has(x)));
+        if (matches.length > 1 || (matches.length === 1 && free.length === 0)) {
+          await record("ambiguous");
+          return { status: "not_found" };
+        }
+        if (matches.length === 1) {
+          const m = matches[0];
+          const done = await finish(a.id, ["send_unknown"], "confirmed", {
+            providerMessageIds: m ? [m] : [],
+            reconcileResult: "found",
+            reconciledAt: now(),
+          });
+          if (done) await markDraftSent(a.draftId);
+          return { status: "confirmed" };
         }
       } catch {
         // Không đọc được: không kết luận gì; giữ send_unknown và thử lại lượt sau. Không ghi nội dung lỗi.
