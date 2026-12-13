@@ -512,3 +512,10 @@
 - Chọn: Chạy proxy cho cả prefetch và mọi method của route không tĩnh, vẫn loại tài nguyên static
 - Lý do (tiêu chí chất lượng cuối): Không để đầu vào do client kiểm soát vô hiệu hóa kiểm CSRF và header bảo mật; kiểm prefetch cùng luồng thật, chấp nhận thêm chi phí proxy
 - Đường lùi: Hoàn nguyên matcher và test sau khi có cơ chế bảo vệ tương đương cho mọi method và prefetch
+
+### D-124 · 2026-12-13T15:26:52+00:00 · Đối soát send_unknown có được tự xác nhận khi có nhiều tin gửi đi cùng chữ hoặc tin đã gắn action khác không?
+
+- Phương án: (1) Giữ cách cũ: xác nhận ở tin đầu tiên khớp chữ · (2) Chỉ xác nhận khi đúng một tin khớp và chưa gắn action nào; còn lại giữ send_unknown, ghi ambiguous, để người quyết
+- Chọn: Chỉ xác nhận khi đúng một tin khớp và chưa gắn action nào; còn lại giữ send_unknown, ghi ambiguous, để người quyết
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: văn bản giống nhau không phải biên nhận (AC-RM-14); nhầm tin thủ công thành tin của hệ thống làm khách thấy trạng thái sai và có thể bỏ sót tin chưa gửi. Giá phải trả là phải đọc tới biên cửa sổ (tối đa 3 trang) và vài ca cần người xác nhận; vẫn chưa phải biên nhận thật, phần correlation theo receipt còn lại của RM-03.
+- Đường lùi: Đưa vòng lặp đối soát về trả về tin khớp đầu tiên; xoá ambiguous khỏi UI; hoàn nguyên test reconcile-ambiguous

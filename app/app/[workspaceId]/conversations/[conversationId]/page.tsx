@@ -162,6 +162,8 @@ export default async function ConversationPage({
                     lại, tránh gửi trùng cho khách.
                     {a.reconcileResult === "not_found" &&
                       " Đã đối soát nhưng chưa thấy tin trong hội thoại."}
+                    {a.reconcileResult === "ambiguous" &&
+                      " Có nhiều tin cùng nội dung (hoặc tin đã gắn với thao tác khác) nên hệ thống không tự xác nhận; hãy kiểm trên nền tảng rồi chọn kết quả."}
                   </p>
                 )}
                 {canReply &&
