@@ -491,3 +491,10 @@
 - Chọn: Ghi SHA-256 định danh làm targetId có tiền tố, cùng loại và ID tài nguyên; không ghi tên hoặc nội dung
 - Lý do (tiêu chí chất lượng cuối): Dấu vết ổn định không phụ thuộc độ dài đầu vào và tránh cắt nhầm người nhận; vẫn đối chiếu bằng cách băm định danh nội bộ đã biết
 - Đường lùi: Giữ định dạng nhật ký cũ; thay cách ghi trong dịch vụ tương lai mà không sửa các sự kiện đã ghi
+
+### D-123 · 2026-12-11T23:40:33+00:00 · Yêu cầu có header next-router-prefetch có được bỏ qua proxy bảo mật không?
+
+- Phương án: (1) Chạy proxy cho cả prefetch và mọi method của route không tĩnh, vẫn loại tài nguyên static · (2) Bỏ qua proxy nếu client tự gửi header prefetch và dựa vào CORS cùng lớp bảo vệ khác
+- Chọn: Chạy proxy cho cả prefetch và mọi method của route không tĩnh, vẫn loại tài nguyên static
+- Lý do (tiêu chí chất lượng cuối): Không để đầu vào do client kiểm soát vô hiệu hóa kiểm CSRF và header bảo mật; kiểm prefetch cùng luồng thật, chấp nhận thêm chi phí proxy
+- Đường lùi: Hoàn nguyên matcher và test sau khi có cơ chế bảo vệ tương đương cho mọi method và prefetch
