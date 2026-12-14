@@ -139,7 +139,12 @@ describe("proxy (lớp 1): request đổi trạng thái từ trang khác bị 40
 describe("Next (lớp 2): kiểm Origin của Server Action không bị nới", () => {
   it("next.config không khai serverActions.allowedOrigins; Origin lạ không được Next chấp nhận", () => {
     const cfg = readFileSync("next.config.mjs", "utf-8");
-    expect(cfg).not.toMatch(/allowedOrigins|serverActions/);
+    expect(cfg).not.toMatch(/allowedOrigins/);
+    // `serverActions` chỉ được mang `bodySizeLimit` (nhập CSV, D-140); mọi khoá khác (nhất là allowedOrigins) là nới.
+    const sa = cfg.match(/serverActions:\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(sa.replace(/bodySizeLimit:\s*"6mb"/, "").replace(/[\s,]/g, "")).toBe(
+      "",
+    );
     for (const origin of [
       "evil.example",
       "app.example.com.evil.example",

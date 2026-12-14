@@ -12,6 +12,7 @@ import {
 } from "@/app/app/[workspaceId]/conversations/actions";
 import { setAiCloudAction } from "@/app/app/[workspaceId]/actions";
 import { setModuleAction } from "@/app/app/[workspaceId]/modules/actions";
+import { importRetailCsvAction } from "@/app/app/[workspaceId]/retail/import/actions";
 import { PROPOSAL_REJECTION_LABEL } from "@/src/ai/labels";
 import { ForbiddenError } from "@/src/auth/errors";
 import { addMember, changeRole } from "@/src/auth/members";
@@ -22,6 +23,9 @@ import {
   members,
   messages,
   providerConnections,
+  retailImportBatches,
+  retailSalesDaily,
+  retailStores,
   socialAccounts,
 } from "@/src/db/schema";
 
@@ -49,6 +53,21 @@ vi.mock("@/src/config/env", async (orig) => ({
 }));
 
 const initial = { message: null, error: false, runs: 0 };
+const importInitial = {
+  status: "idle" as const,
+  message: null,
+  errors: [],
+  errorCount: 0,
+  runs: 0,
+};
+const SALES_CSV =
+  "store_code,date,sku,quantity,revenue\nshop-v,2026-01-15,SKU-1,3,450000\n";
+const csvForm = (text: string, kind = "sales") => {
+  const f = new FormData();
+  f.set("kind", kind);
+  f.set("file", new File([text], "du-lieu.csv", { type: "text/csv" }));
+  return f;
+};
 const noState = { error: null };
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -144,7 +163,15 @@ async function snapshotV() {
     actorId: victim.id,
     workspaceId: wsV,
   });
-  return { conn, ds, ai };
+  const batches = await w.db
+    .select({ id: retailImportBatches.id })
+    .from(retailImportBatches)
+    .where(eq(retailImportBatches.workspaceId, wsV));
+  const sales = await w.db
+    .select({ id: retailSalesDaily.sku })
+    .from(retailSalesDaily)
+    .where(eq(retailSalesDaily.workspaceId, wsV));
+  return { conn, ds, ai, batches, sales };
 }
 
 const as = (u: { headers: Headers }) => {
@@ -161,6 +188,7 @@ describe("api1-bola qua Server Action: người ngoài nhắm workspace của ng
         discardDraftAction(ws, convV, draftV, initial),
         proposeDraftAction(ws, convV, initial),
         setModuleAction(ws, "retail.stores", true, initial),
+        importRetailCsvAction(ws, importInitial, csvForm(SALES_CSV)),
         setAiCloudAction(ws, noState as never, form({ enabled: "true" })),
         removeConnectionAction(ws, connV),
         setWebhookSecretAction(
@@ -323,6 +351,77 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
     expect(
       await setModuleAction(wsV, "retail.stores", false, initial),
     ).toMatchObject({ error: false, message: "Đã tắt module." });
+  });
+
+  it("nhập CSV bán lẻ: module tắt và member bị từ chối, không ghi gì; owner nhập được, nhập lại không trùng", async () => {
+    await w.db
+      .insert(retailStores)
+      .values({ workspaceId: wsV, code: "shop-v", name: "Shop V" });
+    as(victim);
+    await setModuleAction(wsV, "retail.stores", false, initial);
+    const before = await snapshotV();
+
+    // Module tắt: dịch vụ từ chối trước khi đọc tệp.
+    expect(
+      await importRetailCsvAction(wsV, importInitial, csvForm(SALES_CSV)),
+    ).toMatchObject({
+      status: "error",
+      message: "Module cửa hàng bán lẻ đang tắt. Bật ở mục Module rồi thử lại.",
+    });
+
+    await setModuleAction(wsV, "retail.stores", true, initial);
+    as(member);
+    expect(
+      await importRetailCsvAction(wsV, importInitial, csvForm(SALES_CSV)),
+    ).toMatchObject({
+      status: "error",
+      message: "Bạn không có quyền thực hiện thao tác này.",
+    });
+    expect(await snapshotV()).toEqual(before);
+
+    as(victim);
+    // Hình dạng form sai: loại lạ, thiếu tệp, tệp rỗng, quá cỡ — không chạm dịch vụ.
+    const bad = (f: FormData) => importRetailCsvAction(wsV, importInitial, f);
+    expect(await bad(csvForm(SALES_CSV, "orders"))).toMatchObject({
+      status: "error",
+      message: "Chọn loại dữ liệu cần nhập.",
+    });
+    expect(await bad(form({ kind: "sales" }))).toMatchObject({
+      status: "error",
+      message: "Chọn một tệp CSV có nội dung.",
+    });
+    expect(await bad(csvForm(""))).toMatchObject({
+      status: "error",
+      message: "Chọn một tệp CSV có nội dung.",
+    });
+    expect(await bad(csvForm("x".repeat(5 * 1024 * 1024 + 1)))).toMatchObject({
+      status: "error",
+      message: "Tệp quá lớn (tối đa 5 MB).",
+    });
+    expect(await snapshotV()).toEqual(before);
+
+    // Dòng sai (cửa hàng lạ) → cả tệp bị từ chối, nêu số dòng, không ghi gì.
+    const rejected = await bad(
+      csvForm(
+        "store_code,date,sku,quantity,revenue\nshop-ma,2026-01-15,SKU-1,3,450000\n",
+      ),
+    );
+    expect(rejected).toMatchObject({ status: "rejected", errorCount: 1 });
+    expect(rejected.errors[0]?.line).toBe(2);
+    expect(await snapshotV()).toEqual(before);
+
+    const ok = await bad(csvForm(SALES_CSV));
+    expect(ok).toMatchObject({
+      status: "imported",
+      message: "Đã nhập 1 dòng.",
+    });
+    const again = await bad(csvForm(SALES_CSV));
+    expect(again).toMatchObject({ status: "duplicate" });
+    const after = await snapshotV();
+    expect(after.batches).toHaveLength(1);
+    expect(after.sales).toHaveLength(1);
+
+    await setModuleAction(wsV, "retail.stores", false, initial);
   });
 
   it("đối chứng được phép: member lưu được nháp (inbox.reply), owner đổi được cấu hình AI", async () => {

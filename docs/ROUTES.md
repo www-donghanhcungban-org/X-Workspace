@@ -22,6 +22,7 @@ Mọi phản hồi động đi qua `proxy.ts`, nơi đặt `Cache-Control: priva
 | `/app/[workspaceId]/modules`                        | động   | Module theo workspace; owner/admin bật/tắt module tắt được.                  |
 | `/app/[workspaceId]/posts`                          | động   | Bài đăng và trạng thái theo workspace.                                       |
 | `/app/[workspaceId]/projects/[projectId]`           | động   | Trang dự án theo workspace.                                                  |
+| `/app/[workspaceId]/retail/import`                  | động   | Nhập CSV doanh số/tồn theo cửa hàng; owner/admin, khi module bán lẻ bật.     |
 | `/app/[workspaceId]/search`                         | động   | Tìm kiếm và hỏi đáp, kết quả lọc theo quyền.                                 |
 | `/app/[workspaceId]/tasks`                          | động   | Owner liên kết Telegram và xem task của chính mình trong workspace cấu hình. |
 | `/app/[workspaceId]/tasks/[taskId]`                 | động   | Kết quả text và yêu cầu dừng; kiểm workspace và actor ở server.              |

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { requireWorkspace } from "@/src/server/runtime";
+import { getContainer, requireWorkspace } from "@/src/server/runtime";
 import { can } from "@/src/auth/permissions";
 
 export default async function WorkspaceLayout({
@@ -12,7 +12,16 @@ export default async function WorkspaceLayout({
   params: Promise<{ workspaceId: string }>;
 }) {
   const { workspaceId } = await params;
-  const { workspace } = await requireWorkspace(workspaceId);
+  const { user, workspace } = await requireWorkspace(workspaceId);
+  // Mục nhập CSV chỉ hiện khi module bán lẻ bật và người xem được phép nhập (owner/admin).
+  const retailOpen =
+    can(workspace.role, "retail.scope_manage") &&
+    (
+      await getContainer().services.modules.read({
+        workspaceId,
+        actorId: user.id,
+      })
+    ).some((s) => s.id === "retail.stores" && s.enabled);
   const base = `/app/${workspace.id}`;
   return (
     <div className="flex flex-col gap-4">
@@ -45,6 +54,14 @@ export default async function WorkspaceLayout({
         <Link href={`${base}/modules`} className="text-primary underline">
           Module
         </Link>
+        {retailOpen && (
+          <Link
+            href={`${base}/retail/import`}
+            className="text-primary underline"
+          >
+            Nhập CSV bán lẻ
+          </Link>
+        )}
         {can(workspace.role, "tasks.manage") && (
           <Link href={`${base}/tasks`} className="text-primary underline">
             Giao việc

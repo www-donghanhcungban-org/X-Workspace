@@ -624,3 +624,17 @@
 - Chọn: Thêm cờ disableSafe theo từng module: chỉ retail.stores (mọi đường vào đều qua requireFeature) được bật/tắt; module lõi vẫn không tắt được
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: chỉ mở cho module có đủ cổng; không đụng lõi chưa có cổng route/job/tìm kiếm; owner có đường lùi (tắt lại); dữ liệu đã nhập giữ nguyên khi tắt
 - Đường lùi: Đặt lại implemented:false và bỏ disableSafe; bỏ trang settings/modules và trang nhập
+
+### D-140 · 2026-12-14T15:31:09+00:00 · Giao diện nhập CSV bán lẻ nhận tệp tới 5 MB: qua Server Action (nâng giới hạn thân) hay route handler riêng?
+
+- Phương án: (1) Server Action, nâng experimental.serverActions.bodySizeLimit lên 6mb; mẫu tải về là data: URI · (2) Route handler POST riêng có giới hạn 5 MB (thêm vào OpenAPI/CSRF/hợp đồng HTTP)
+- Chọn: Server Action, nâng experimental.serverActions.bodySizeLimit lên 6mb; mẫu tải về là data: URI
+- Lý do (tiêu chí chất lượng cuối): Cùng đường kiểm Origin/CSRF và requireWorkspace như mọi action khác; không thêm bề mặt HTTP công khai hay đổi OpenAPI. Giới hạn 6mb chỉ là trần thân của action (cũ 1 MB), dịch vụ vẫn kiểm 5 MB trên byte thật và quyền trước khi đọc.
+- Đường lùi: Đưa bodySizeLimit về mặc định và chuyển trang sang route handler riêng; dữ liệu đã nhập không đổi.
+
+### D-141 · 2026-12-14T15:46:44+00:00 · Nhập CSV cần ô chọn tệp, nhưng test BE-FILE-001 cấm mọi đường tải lên. Nới thế nào?
+
+- Phương án: (1) Miễn hẹp đúng hai tệp của trang nhập CSV kèm test riêng khoá điều kiện (một ô .csv, chặn cỡ trước khi đọc, không lưu tệp, không tải xuống) · (2) Bỏ tệp, dán nội dung CSV vào ô văn bản (giữ nguyên luật không tải lên) · (3) Giữ cấm tải lên, không làm giao diện nhập
+- Chọn: Miễn hẹp đúng hai tệp của trang nhập CSV kèm test riêng khoá điều kiện (một ô .csv, chặn cỡ trước khi đọc, không lưu tệp, không tải xuống)
+- Lý do (tiêu chí chất lượng cuối): Cách dán 5 MB / 20.000 dòng vào textarea không dùng được với chủ cửa hàng xuất từ Excel; nhập từ tệp là nhu cầu cốt lõi của F-009. Tệp chỉ đọc vào bộ nhớ, parse UTF-8 nghiêm ngặt, không lưu đĩa/blob nên các rủi ro BE-FILE (lưu, thực thi, đường dẫn) không phát sinh; miễn theo đúng mẫu xuất dữ liệu cá nhân đã có (có test khoá phạm vi). Tải mẫu qua data: URI/route bị bỏ để không mở thêm đường tải xuống (FE-SEC-002), mẫu hiển thị trong trang.
+- Đường lùi: Xoá hai tệp app/.../retail/import, bỏ miễn RETAIL_CSV_UPLOAD trong web-security.test.ts và đưa csrf-origin.test.ts về cấm serverActions.
