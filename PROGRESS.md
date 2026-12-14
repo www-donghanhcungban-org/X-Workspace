@@ -18,7 +18,7 @@
 
 ## Tiếp theo
 
-1. RM-05 còn lại: nguồn ngoài hội thoại (knowledge/evidence/chính sách) qua bộ lọc audience; gắn phiên bản nguồn/chính sách vào bản duyệt (revision đã bắt buộc, D-142); xác thực cam kết (giao hàng/hoàn tiền) ngoài từ khoá rủi ro cao. Rồi RM-07 (UI so bản/nguồn; quyết chặn hay cảnh báo với lý do needs-human), RM-08 (eval, fault injection).
+1. RM-05 còn lại: nguồn ngoài hội thoại (knowledge/evidence/chính sách) qua bộ lọc audience; gắn phiên bản nguồn/chính sách vào bản duyệt (revision đã bắt buộc, D-142); (xác thực cam kết: mới có lớp tất định đầu, D-143 `src/ai/commitments.ts`; độ phủ thật đo ở eval RM-08). Rồi RM-07 (UI so bản/nguồn; quyết chặn hay cảnh báo với lý do needs-human), RM-08 (eval, fault injection).
    1b. Nghi ngờ từ review #136 (chưa tái hiện, có từ trước): `ledger.ts` ~637 chạy `finish(confirmed)` rồi `markDraftSent` ở hai lệnh riêng — lệnh sau lỗi thì nháp còn mở dù hành động đã confirmed (trang hiện cả nút gửi). Cửa sổ so revision/ghi mốc tin đến (D-135) còn hẹp: nên đọc mốc TRƯỚC khi dựng ngữ cảnh. Hai yêu cầu cùng khoá song song có thể nhận `context_changed` thay vì hành động của yêu cầu kia (chỉ lời nhắn, không gửi trùng).
 2. Còn dở của RM-02/03/04: takeover (cần phân biệt tin gửi lại của chính mình với nhân viên), đọc `status` tin đi để nâng mức bằng chứng delivery, `dm.deleted` (chỉ Instagram, hình dạng payload chưa xác minh), biên nhận đối chiếu (id lúc gửi ≠ id lúc liệt kê).
 3. RET-04 Haravan (chỉ hàm HMAC), race xuất/xoá tài khoản: làm lại theo kế hoạch, kiểm `git log` so với `main` trước. RET-02 đã xong (CSV + giao diện).
@@ -26,11 +26,11 @@
 
 ## Quyết định
 
-- Sổ quyết định tới **D-142** (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-137 thuộc đợt RM, D-138..D-141 bán lẻ/module. Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
+- Sổ quyết định tới **D-143** (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-137 thuộc đợt RM, D-138..D-141 bán lẻ/module, D-142 revision bắt buộc, D-143 cam kết thương mại. Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
 
 ## Bàn giao phiên
 
-- Nền: `main` @ `5e1ba73` (sau #136). Lệnh kiểm trước khi tin trạng thái PR/CI: `git fetch origin main`, `gh pr list`; `xt.py pr next --pr <N>` hỏi bước kế cho từng PR.
+- Nền: `main` @ `63a3111` (sau #137). Lệnh kiểm trước khi tin trạng thái PR/CI: `git fetch origin main`, `gh pr list`; `xt.py pr next --pr <N>` hỏi bước kế cho từng PR.
 - Chưa xác minh: ngữ nghĩa 429 của `platform.*.rate_limit` khi gửi tin (`messaging.*` và `platform.*.throttled` đã rõ: không gửi, không tốn credit); hình dạng `content.media` của webhook và mọi mục ở mục 4 của tài liệu nghiên cứu SocialAPI; khoá tư vấn RM-01 mới kiểm trên PG 16 cục bộ/CI.
 - Test PG thật: `request-send.integration.test.ts` từng `HookTimeoutError` 30 giây một lần ở CI (chạy lại xanh) — nếu lặp thì nâng timeout hoặc chia hook, đừng chỉ chạy lại.
 - `docs/db/explain/*.txt` bị test sinh lại — không stage (`git checkout -- docs/db/explain`).

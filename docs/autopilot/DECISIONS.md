@@ -645,3 +645,10 @@
 - Chọn: Bắt buộc: thiếu hoặc sai dạng là ValidationError; nút gửi chỉ hiện khi dựng được ngữ cảnh
 - Lý do (tiêu chí chất lượng cuối): Chỉ một người gọi thật (Server Action) và nó luôn gửi trường này; tuỳ chọn nghĩa là mọi đường gọi tương lai (API, agent) có thể gửi mà không kiểm ngữ cảnh người duyệt đã xem — fail-open ở đúng chỗ an toàn của RM-05. Bắt buộc khoá bước đó lại và tsc liệt kê mọi chỗ gọi.
 - Đường lùi: Đưa trường về tuỳ chọn (?:) và khôi phục nhánh bỏ qua khi thiếu; không có dữ liệu cần lùi.
+
+### D-143 · 2026-12-14T18:58:32+00:00 · Xác thực cam kết thương mại (giao hàng/hoàn tiền/bảo hành/giảm giá/quà) trong nháp AI thế nào, khi chưa có nguồn chính sách ngoài hội thoại?
+
+- Phương án: (1) Chỉ dựa từ khoá rủi ro cao hiện có (giữ nguyên) · (2) Bộ nhóm cam kết tất định: nháp chỉ được nêu nhóm mà cửa hàng đã tự nói trong hội thoại, còn lại loại với lý do unsupported_commitment · (3) Đợi nguồn chính sách rồi mới làm
+- Chọn: Bộ nhóm cam kết tất định: nháp chỉ được nêu nhóm mà cửa hàng đã tự nói trong hội thoại, còn lại loại với lý do unsupported_commitment
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mô hình không có nguồn chính sách nên mọi cam kết mới đều là bịa; lời khách không cho phép cửa hàng cam kết. Khớp rộng chấp nhận loại nhầm (người tự soạn) hơn để lọt lời hứa bịa. Không phụ thuộc mô hình, không cần nguồn mới.
+- Đường lùi: Gỡ lời gọi unbackedCommitments và nhãn unsupported_commitment; không có dữ liệu cần lùi.

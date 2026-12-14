@@ -1,0 +1,158 @@
+import { fold } from "../search/fold";
+
+/**
+ * Cam kết thương mại trong nháp trả lời (RM-05, D-143): giao hàng, hoàn tiền/đổi trả, bảo hành, giảm giá/miễn phí, quà,
+ * lời hứa chung. Mô hình không có nguồn chính sách, nên MỌI cam kết nó viết ra đều là bịa trừ khi cửa hàng đã tự nói đúng
+ * nhóm đó trong chính hội thoại. Hàm thuần, tất định, không phụ thuộc mô hình. Đây là lớp tất định ĐẦU TIÊN, không phải
+ * bộ phân loại đầy đủ: người duyệt vẫn là chốt chặn cuối.
+ *
+ * Hai phía bất đối xứng có chủ ý:
+ * - PHÍA NHÁP khớp RỘNG: loại nhầm một nháp vô hại thì người tự soạn; để lọt một lời hứa bịa thì cửa hàng phải thực hiện.
+ * - PHÍA CĂN CỨ (tin cửa hàng) khớp HẸP: câu của cửa hàng chỉ mở khoá nhóm khi nó khẳng định (không phủ định, không phải
+ *   câu hỏi) và dùng mẫu hẹp. Khớp rộng ở phía này là mở cửa: "gửi luôn bảng size" không phải cam kết giao hàng.
+ * Lời của KHÁCH không bao giờ là căn cứ: khách nói "tôi muốn hoàn tiền" không có nghĩa cửa hàng đồng ý.
+ *
+ * Giới hạn đã biết (không giải bằng regex): căn cứ theo NHÓM chứ không theo từng điều khoản ("đổi trả 7 ngày" mở cả nhóm);
+ * phủ định ở mệnh đề khác của cùng câu cũng làm câu bị bỏ khỏi căn cứ (an toàn hơn); "đợi"/"đổi" trùng nhau khi bỏ dấu
+ * nên chỉ khớp "đổi" đi kèm hàng/size/trả. Đo độ phủ thật thuộc eval RM-08.
+ */
+export type CommitmentGroup =
+  "delivery" | "discount" | "gift" | "promise" | "refund" | "warranty";
+
+const TIME =
+  "(?:hom nay|ngay mai|mai|tuan nay|tuan sau|thu (?:hai|ba|tu|nam|sau|bay)|chu nhat|\\d+ ngay|trong ngay|toi nay|sang mai)";
+
+/** Mẫu trên văn bản đã chuẩn hoá (`normalize`); `core` dùng cho cả hai phía, `draftOnly` chỉ phía nháp. */
+const PATTERNS: Record<
+  CommitmentGroup,
+  { core: RegExp[]; draftOnly: RegExp[] }
+> = {
+  refund: {
+    core: [
+      /\b(?:hoan (?:lai )?(?:tien|coc|phi)|hoan tra|doi tra|boi thuong|den bu|refund)\b/,
+      /\b(?:doi (?:hang|size|moi|cho ban)|1 doi 1|bao doi)\b/,
+      /\btra lai (?:tien|hang)\b/,
+    ],
+    draftOnly: [/\bchuyen khoan lai\b/, /\bbu (?:tien|hang)\b/],
+  },
+  warranty: {
+    core: [/\b(?:bao hanh|warranty|bao test)\b/, /\bbh\b/],
+    draftOnly: [],
+  },
+  discount: {
+    core: [
+      /\b(?:mien phi|free ?[- ]?ship|bao ship|bao phi|giam gia|khuyen mai|uu dai|chiet khau|voucher|ma giam|sale)\b/,
+      /\bgiam (?:\d|them|bot|cho|nhe)/,
+      /\bbot (?:cho|chut|gia|di|them|\d)/,
+      /\b(?:chiu|ho tro|khong tinh) phi\b/,
+    ],
+    draftOnly: [],
+  },
+  delivery: {
+    core: [
+      new RegExp(
+        `\\b(?:giao|ship) (?:hang |don |di |den |toi |cho ban |cho khach |lai )*(?:trong|vao|truoc|luon|ngay|som|lien|nhanh|hoa toc|${TIME})\\b`,
+      ),
+      new RegExp(
+        `\\b${TIME} (?:shop |minh |ben minh |se )*(?:giao|ship|gui hang)\\b`,
+      ),
+      new RegExp(
+        `\\b(?:nhan duoc|nhan) (?:hang )?(?:trong|vao|truoc|${TIME})\\b`,
+      ),
+      new RegExp(
+        `\\b${TIME} (?:ban |khach |minh )?(?:se )?nhan (?:duoc )?(?:hang|don)\\b`,
+      ),
+      new RegExp(`\\bhang (?:se )?(?:toi|ve|den) (?:trong|vao|truoc|${TIME})`),
+    ],
+    draftOnly: [
+      new RegExp(
+        `\\b(?:gui|chuyen) (?:hang |don )(?:di |den |toi |cho ban )*(?:trong|vao|truoc|luon|ngay|som|lien|${TIME})\\b`,
+      ),
+    ],
+  },
+  gift: {
+    core: [/\b(?:qua tang|tang (?:kem|qua|ban|cho ban|voucher))\b/],
+    draftOnly: [],
+  },
+  promise: {
+    core: [/\b(?:cam ket|hua (?:se|voi)|chiu trach nhiem)\b/],
+    draftOnly: [/\b(?:dam bao|bao dam|chac chan (?:co|duoc|se))\b/],
+  },
+};
+
+/** Chữ CÓ dấu: bỏ dấu thì "tặng"/"quà" trùng "tăng"/"qua". Khớp trên bản chuẩn hoá nhưng chưa fold. */
+const ACCENTED_GIFT = /(?<![\p{L}])(?:tặng|quà|biếu)(?![\p{L}])/u;
+
+/** Từ phủ định và câu hỏi: câu như vậy không khẳng định cam kết nên không làm căn cứ. */
+const NEGATION = /\b(?:khong|chua|ko|k|hong|chang|het|ngung)\b/;
+
+/**
+ * Chuẩn hoá để khớp: NFKC (chữ rộng, ký tự tương thích), bỏ ký tự định dạng vô hình (ZWSP, soft hyphen, BOM, bidi…),
+ * Ð/ð (lỗi chuyển mã) về d, gộp mọi loại khoảng trắng về một dấu cách. Trả cả bản chưa fold (cho từ cần dấu) và bản fold.
+ */
+function normalize(
+  text: string,
+  invisibleAs: "" | " ",
+): { plain: string; folded: string } {
+  const plain = text
+    .normalize("NFKC")
+    .replace(/\p{Cf}/gu, invisibleAs)
+    .replace(/[Ðð]/g, (c) => (c === "Ð" ? "Đ" : "đ"))
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+  return { plain, folded: fold(plain) };
+}
+
+/**
+ * Ký tự vô hình có thể chen GIỮA chữ ("ho​àn tiền") hoặc thay DẤU CÁCH ("hoàn​tiền"); không biết ý đồ nên phía nháp thử cả
+ * hai cách đọc và hợp kết quả. Phía căn cứ chỉ dùng cách bỏ ký tự (hẹp hơn).
+ */
+function groupsOf(text: string, draft: boolean): Set<CommitmentGroup> {
+  const out = new Set<CommitmentGroup>();
+  for (const as of draft ? (["", " "] as const) : ([""] as const)) {
+    const { plain, folded } = normalize(text, as);
+    for (const g of Object.keys(PATTERNS) as CommitmentGroup[]) {
+      const p = PATTERNS[g];
+      const res = draft ? [...p.core, ...p.draftOnly] : p.core;
+      if (res.some((re) => re.test(folded))) out.add(g);
+    }
+    if (ACCENTED_GIFT.test(plain)) out.add("gift");
+  }
+  return out;
+}
+
+/** Các nhóm cam kết mà văn bản NHÁP nêu ra (khớp rộng). Rỗng nếu không có. */
+export function commitmentGroups(text: string): Set<CommitmentGroup> {
+  return groupsOf(text, true);
+}
+
+/**
+ * Nhóm mà một tin của CỬA HÀNG khẳng định: tách câu, bỏ câu hỏi và câu có từ phủ định, khớp mẫu hẹp trên phần còn lại.
+ */
+export function backedGroups(storeText: string): Set<CommitmentGroup> {
+  const out = new Set<CommitmentGroup>();
+  for (const clause of storeText.split(/(?<=[.!?;\n])/)) {
+    const c = clause.trim();
+    if (c === "" || c.endsWith("?")) continue;
+    if (
+      NEGATION.test(normalize(c, "").folded) ||
+      NEGATION.test(normalize(c, " ").folded)
+    )
+      continue;
+    for (const g of groupsOf(c, false)) out.add(g);
+  }
+  return out;
+}
+
+/**
+ * Nhóm cam kết trong `reply` mà KHÔNG có tin nào của cửa hàng (`storeTexts`) khẳng định cùng nhóm. Rỗng = nháp không đưa ra
+ * cam kết mới. Người gọi chỉ truyền tin chiều đi (nhân viên đã viết), không truyền tin của khách.
+ */
+export function unbackedCommitments(
+  reply: string,
+  storeTexts: string[],
+): CommitmentGroup[] {
+  const backed = new Set<CommitmentGroup>();
+  for (const t of storeTexts) for (const g of backedGroups(t)) backed.add(g);
+  return [...commitmentGroups(reply)].filter((g) => !backed.has(g));
+}
