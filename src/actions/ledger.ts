@@ -645,6 +645,8 @@ export function createActionService(deps: ActionServiceDeps) {
       const { provider, tgt, text } = ready;
 
       // ---- Từ đây mọi lỗi KHÔNG CHẮC (tin có thể đã đi) trừ khi nhà cung cấp từ chối chắc chắn. ----
+      // Mã tin nhà cung cấp đã trả: giữ lại để KHÔNG vứt bằng chứng "đã nhận" nếu bước ghi kết quả lỗi.
+      let acked: string[] | null = null;
       try {
         const r = await sendMessage(provider, {
           platform: tgt.platform as Platform,
@@ -652,10 +654,25 @@ export function createActionService(deps: ActionServiceDeps) {
           conversationId: tgt.conversationRef,
           text,
         });
-        await confirmAndClose(a.id, open, {
-          providerMessageIds: r.messageIds,
-          errorCode: null,
-        });
+        acked = r.messageIds;
+        const confirm = { providerMessageIds: r.messageIds, errorCode: null };
+        if (!(await confirmAndClose(a.id, open, confirm))) {
+          // Đua với `recoverStuck`: dòng đã bị gỡ sang `send_unknown` trong lúc đang gửi. Giữ nguyên `send_unknown` (đối
+          // soát/người quyết xác nhận sau, không đè trạng thái đã gỡ) nhưng nhà cung cấp VỪA nhận tin, nên ghi mã tin và
+          // ĐÓNG nháp cùng lúc: nháp còn mở sẽ cho gửi trùng nếu người chọn "chưa gửi".
+          await db.transaction(async (tx) => {
+            await tx
+              .update(actionLedger)
+              .set({ providerMessageIds: r.messageIds })
+              .where(
+                and(
+                  eq(actionLedger.id, a.id),
+                  eq(actionLedger.state, "send_unknown"),
+                ),
+              );
+            await markDraftSent(a.draftId, tx);
+          });
+        }
         return { status: "sent" };
       } catch (e) {
         // Lỗi của wrapper TRƯỚC khi chạm mạng: chắc chắn chưa gửi.
@@ -666,7 +683,15 @@ export function createActionService(deps: ActionServiceDeps) {
           return failed(safeCodeOf(e));
         }
         // Hết giờ, mất kết nối, 5xx, phản hồi đọc không được, lỗi lạ: KHÔNG gửi lại.
-        await finish(a.id, open, "send_unknown", { errorCode: safeCodeOf(e) });
+        // Nếu nhà cung cấp ĐÃ trả mã tin (lỗi nằm ở bước ghi kết quả), giữ mã để đối soát/người quyết biết tin đã được nhận.
+        await finish(
+          a.id,
+          open,
+          "send_unknown",
+          acked
+            ? { errorCode: "confirm_write_failed", providerMessageIds: acked }
+            : { errorCode: safeCodeOf(e) },
+        );
         return { status: "send_unknown" };
       }
     },

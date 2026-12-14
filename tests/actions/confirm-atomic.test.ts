@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createActionService } from "@/src/actions/ledger";
 import { actionLedger, drafts } from "@/src/db/schema";
 import type { ProviderMessage } from "@/src/providers/types";
 
-import { type Env, H, NOW, setup } from "./helpers";
+import { type Env, NOW, setup } from "./helpers";
 
 // RM-05 (nghi ngờ từ review #136): xác nhận hành động và đóng nháp phải là MỘT bước. Nếu ghi `confirmed` xong mà đóng nháp
 // lỗi thì nháp còn mở dù tin đã đi → giao diện hiện lại nút gửi và người có thể gửi trùng.
@@ -85,6 +85,11 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
     // Trạng thái nhất quán: hoặc (confirmed + nháp sent) hoặc (send_unknown + nháp open); không bao giờ (confirmed + open).
     expect((await row(a.id)).state).toBe("send_unknown");
     expect(await draftStatus(draftId)).toBe("open");
+    // Bằng chứng "nhà cung cấp đã nhận" không bị vứt: mã tin được giữ, kèm mã lỗi riêng.
+    expect(await row(a.id)).toMatchObject({
+      errorCode: "confirm_write_failed",
+      providerMessageIds: ["sapi-1"],
+    });
 
     // Đối soát thấy tin đã đi → xác nhận và đóng nháp cùng lúc; không gửi lại.
     armed.on = false;
@@ -105,7 +110,86 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
     expect((await row(a.id)).state).toBe("confirmed");
     expect(await draftStatus(draftId)).toBe("sent");
     expect(e.send).toHaveBeenCalledTimes(1);
-    void H;
+  });
+
+  /** Hành động `send_unknown` với nháp còn mở: gửi xong nhưng bước ghi kết quả lỗi. */
+  async function unknown() {
+    const armed = { on: true };
+    const svc = faulty(armed);
+    const { a, draftId } = await queued();
+    expect(await svc.dispatch({ actionId: a.id })).toEqual({
+      status: "send_unknown",
+    });
+    return { armed, svc, a, draftId };
+  }
+
+  it("đối soát tìm thấy tin nhưng đóng nháp lỗi → vẫn send_unknown và nháp mở (không nửa vời)", async () => {
+    const { svc, a, draftId } = await unknown(); // lỗi vẫn bật
+    e.list.mockResolvedValue({
+      items: [
+        {
+          id: "mid-found",
+          identityWeak: false,
+          providerMessageId: "u",
+          direction: "outgoing",
+          author: "Shop",
+          text: "Dạ còn ạ",
+          sentAt: new Date(NOW.getTime() + 1_000).toISOString(),
+        },
+      ],
+      nextCursor: null,
+    });
+    e.state.now = new Date(NOW.getTime() + 5 * MIN);
+    await svc.reconcile({ actionId: a.id });
+    expect((await row(a.id)).state).toBe("send_unknown");
+    expect(await draftStatus(draftId)).toBe("open");
+  });
+
+  it("người xác nhận tay 'đã gửi' nhưng đóng nháp lỗi → ném lỗi, hành động vẫn send_unknown và nháp mở", async () => {
+    const { svc, a, draftId } = await unknown();
+    await expect(
+      svc.resolveUnknown({
+        actorId: "admin",
+        workspaceId: e.ws,
+        actionId: a.id,
+        outcome: "sent",
+      }),
+    ).rejects.toThrow(/Connection terminated/);
+    expect((await row(a.id)).state).toBe("send_unknown");
+    expect(await draftStatus(draftId)).toBe("open");
+  });
+
+  it("đua với recoverStuck: dòng bị gỡ sang send_unknown lúc đang gửi, rồi nhà cung cấp trả lời → giữ send_unknown, lưu mã tin, ĐÓNG nháp", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    e.send.mockImplementationOnce(async () => {
+      await gate;
+      return { messageIds: ["sapi-1"] };
+    });
+    const { a, draftId } = await queued();
+    const running = e.actions.dispatch({ actionId: a.id });
+    await vi.waitFor(() => expect(e.send).toHaveBeenCalledTimes(1));
+    e.state.now = new Date(NOW.getTime() + 10 * MIN);
+    expect(await e.actions.recoverStuck({ olderThanMs: 10 * MIN })).toBe(1);
+    expect((await row(a.id)).state).toBe("send_unknown");
+    release();
+    expect(await running).toEqual({ status: "sent" });
+    expect(await row(a.id)).toMatchObject({
+      state: "send_unknown",
+      errorCode: "interrupted",
+      providerMessageIds: ["sapi-1"],
+    });
+    // Nháp đóng: không còn nút gửi, người không thể chọn "chưa gửi" rồi gửi trùng.
+    expect(await draftStatus(draftId)).toBe("sent");
+    const second = e.actions.requestSend({
+      expectedContextRevision: await e.rev(),
+      expectedDraftVersion: 1,
+      ...M(),
+      draftId,
+      idempotencyKey: "k-again",
+    });
+    await expect(second).rejects.toBeTruthy();
+    expect(e.send).toHaveBeenCalledTimes(1);
   });
 
   it("đường bình thường: confirmed và nháp sent cùng lúc", async () => {
