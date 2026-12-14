@@ -595,6 +595,9 @@ export function createActionService(deps: ActionServiceDeps) {
       try {
         let cursor: string | undefined;
         const matches: (string | undefined)[] = [];
+        // AC-RM-15: chỉ khi quét tới mốc thời gian gửi (hoặc hết danh sách) thì "không thấy" mới có nghĩa là đã xem đủ.
+        // Hết số trang cho phép mà còn trang sau = dữ liệu nguồn còn thiếu → `incomplete`, không nói như đã quét đủ.
+        let scannedToBoundary = false;
         for (let page = 0; page < 3; page++) {
           const res = await listMessages(provider, {
             platform: tgt.platform as Platform,
@@ -617,7 +620,10 @@ export function createActionService(deps: ActionServiceDeps) {
               matches.push(m.id);
             }
           }
-          if (older || res.nextCursor === null) break;
+          if (older || res.nextCursor === null) {
+            scannedToBoundary = true;
+            break;
+          }
           cursor = res.nextCursor;
         }
         // AC-RM-14: chỉ văn bản giống nhau chưa phải biên nhận. Nếu có nhiều tin khớp (tin thủ công cùng chữ, hoặc gửi
@@ -653,13 +659,15 @@ export function createActionService(deps: ActionServiceDeps) {
           if (done) await markDraftSent(a.draftId);
           return { status: "confirmed" };
         }
+        // Không có tin khớp: chỉ ghi `not_found` khi đã quét đủ tới mốc; còn thiếu dữ liệu thì `incomplete`. Cả hai đều
+        // GIỮ send_unknown — thiếu bằng chứng không phải bằng chứng "chưa gửi", nên không bao giờ mở đường gửi lại.
+        await record(scannedToBoundary ? "not_found" : "incomplete");
+        return { status: "not_found" };
       } catch {
         // Không đọc được: không kết luận gì; giữ send_unknown và thử lại lượt sau. Không ghi nội dung lỗi.
         await record("error");
         return { status: "error" };
       }
-      await record("not_found");
-      return { status: "not_found" };
     },
 
     /**
