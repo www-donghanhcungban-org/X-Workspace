@@ -561,3 +561,10 @@
 - Chọn: failed với mã module_disabled / target_changed
 - Lý do (tiêu chí chất lượng cuối): Tắt module và ánh xạ lệch tenant không tự hết theo thời gian như hạn mức; failed là trạng thái cuối buộc người yêu cầu xem lại, như D-127. require-feature yêu cầu job kiểm lại ngay trước tác động ra ngoài. Hội thoại, kết nối và action phải cùng workspace: chống gửi bằng khoá của tenant khác.
 - Đường lùi: Revert PR; không migration (error_code là text).
+
+### D-131 · 2026-12-14T06:05:18+00:00 · Phát hiện nháp cũ do khách nhắn thêm sau khi người duyệt bấm gửi (RM-02, AC-RM-03): so mốc nào và xử lý ra sao?
+
+- Phương án: (1) So messages.sent_at (giờ nền tảng) với created_at của action (giờ ứng dụng) · (2) Ghi lúc xếp hàng mốc max(messages.created_at) của tin đến (cùng đồng hồ CSDL), dispatch so lại; có tin mới thì failed context_changed · (3) Không kiểm, để UI nhắc
+- Chọn: Ghi lúc xếp hàng mốc max(messages.created_at) của tin đến (cùng đồng hồ CSDL), dispatch so lại; có tin mới thì failed context_changed
+- Lý do (tiêu chí chất lượng cuối): Giờ nền tảng lệch đồng hồ và có thể cũ hơn lúc hệ thống quan sát (tin trễ), trộn giờ ứng dụng với giờ CSDL gây sai lệch; mốc cùng đồng hồ CSDL chính xác theo nghĩa đã được hệ thống quan sát của AC-RM-03. failed (không blocked) vì người cần đọc tin mới rồi yêu cầu lại; thà không gửi (ADR-0006). Dòng cũ chưa có mốc thì không kiểm, không đổi hành vi. Chưa xử lý sửa/thu hồi tin và tin đi của nhân viên (takeover, AC-RM-04): schema chưa có revision và echo chưa phân biệt được.
+- Đường lùi: Revert PR; migration 0031 có đường lùi bỏ cột context_incoming_watermark.

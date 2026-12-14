@@ -198,6 +198,40 @@ export function createActionService(deps: ActionServiceDeps) {
     return r?.at ?? null;
   }
 
+  /** Mốc tin khách đến đã được hệ thống quan sát (đồng hồ CSDL của `messages.created_at`), không phải giờ nền tảng. */
+  async function incomingWatermark(conversationId: string, q: Db = db) {
+    const [r] = await q
+      .select({ at: max(messages.createdAt) })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.direction, "incoming"),
+        ),
+      );
+    return r?.at ?? null;
+  }
+
+  /** Có tin khách đến được quan sát SAU mốc đã ghi lúc xếp hàng không (AC-RM-03). Dòng cũ không có mốc → không kiểm. */
+  async function hasNewIncomingSince(
+    conversationId: string,
+    watermark: Date | null,
+  ) {
+    if (watermark === null) return false;
+    const [r] = await db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.direction, "incoming"),
+          gt(messages.createdAt, watermark),
+        ),
+      )
+      .limit(1);
+    return !!r;
+  }
+
   async function sentLastHour(workspaceId: string, q: Db = db) {
     const since = new Date(now().getTime() - 3_600_000);
     const [r] = await q
@@ -383,6 +417,10 @@ export function createActionService(deps: ActionServiceDeps) {
             now: now(),
           });
           const base = {
+            contextIncomingWatermark: await incomingWatermark(
+              tgt.conversationId,
+              tx,
+            ),
             workspaceId: input.workspaceId,
             draftId: draft.id,
             draftVersion: draft.currentVersion,
@@ -498,6 +536,14 @@ export function createActionService(deps: ActionServiceDeps) {
         // khi xếp hàng thì chặn tác động chưa phát sinh, không dùng quyền cũ.
         if (!can(await getRole(db, a.workspaceId, a.createdBy), "inbox.reply"))
           return failed("permission_revoked");
+        // AC-RM-03: khách nhắn thêm sau khi người duyệt bấm gửi → nháp đã cũ; không gửi, buộc xem lại tin mới (ADR-0006).
+        if (
+          await hasNewIncomingSince(
+            tgt.conversationId,
+            a.contextIncomingWatermark,
+          )
+        )
+          return failed("context_changed");
         // AC-RM-07: module hộp thư có thể đã bị tắt sau khi xếp hàng; kiểm từ CSDL ngay trước tác động ra ngoài.
         try {
           await requireFeature(db, {
