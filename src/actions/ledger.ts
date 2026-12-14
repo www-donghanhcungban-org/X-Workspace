@@ -462,6 +462,14 @@ export function createActionService(deps: ActionServiceDeps) {
         if (a.conversationId === null) return failed("conversation_missing");
         const tgt = await target(a.conversationId);
         if (!tgt) return failed("conversation_missing");
+        // AC-RM-08: đích lấy lại từ CSDL phải khớp đích đã chốt lúc yêu cầu (id hội thoại bên nhà cung cấp); lệch thì
+        // không gửi sang đích mới lấy được.
+        if (tgt.conversationRef !== a.recipientRef)
+          return failed("target_changed");
+        // AC-RM-07: quyền của người yêu cầu được kiểm lại ngay trước khi gửi; bị thu hồi (rời workspace, đổi vai) sau
+        // khi xếp hàng thì chặn tác động chưa phát sinh, không dùng quyền cũ.
+        if (!can(await getRole(db, a.workspaceId, a.createdBy), "inbox.reply"))
+          return failed("permission_revoked");
 
         // Kiểm lại chính sách lúc gửi (cờ workspace có thể đã tắt, cửa sổ có thể đã đóng). Hạn mức đã tính lúc xếp hàng.
         const verdict = evaluateSendPolicy({
