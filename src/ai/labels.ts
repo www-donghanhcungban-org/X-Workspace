@@ -31,6 +31,8 @@ export const PROPOSAL_REJECTION_LABEL: Record<ProposalRejection, string> = {
   invalid_output:
     "Mô hình trả về kết quả không hợp lệ nên bị loại, không có gợi ý.",
   refused: "Mô hình từ chối soạn gợi ý cho hội thoại này.",
+  unsupported_commitment:
+    "Gợi ý của mô hình có cam kết (giao hàng, hoàn tiền, bảo hành, giảm giá, quà tặng…) mà cửa hàng chưa nói trong hội thoại nên bị loại; hãy tự soạn trả lời.",
   unsupported_fact:
     "Gợi ý của mô hình có con số hoặc dữ kiện không có trong hội thoại nên bị loại; hãy tự soạn trả lời.",
 };

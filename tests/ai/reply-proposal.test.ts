@@ -262,6 +262,52 @@ describe("loại đầu ra không hợp lệ", () => {
   });
 });
 
+describe("cam kết thương mại", () => {
+  const reply = (text: string) =>
+    json({ reply: text, claims: [], missing: [] });
+
+  it("cam kết cửa hàng chưa nói (kể cả khi khách là người nhắc tới) bị loại", async () => {
+    for (const text of [
+      "Dạ shop hoàn tiền cho bạn ngay ạ.",
+      "Dạ shop giao hàng trong ngày mai nhé.",
+      "Shop cam kết hàng chính hãng ạ.",
+    ])
+      expect(
+        await run(
+          service(reply(text)).svc,
+          ctx([
+            ["incoming", "Cho mình hoàn tiền, giao hàng trong ngày mai nhé"],
+          ]),
+        ),
+        text,
+      ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
+
+  it("cửa hàng đã nói đúng nhóm trong hội thoại thì được nhắc lại", async () => {
+    const r = await run(
+      service(reply("Dạ đơn này vẫn được bảo hành như shop báo ạ.")).svc,
+      ctx([
+        ["incoming", "Mua áo"],
+        ["outgoing", "Sản phẩm bên mình có bảo hành nhé"],
+        ["incoming", "Vậy áo này còn bảo hành không?"],
+      ]),
+    );
+    expect(r.proposed).toBe(true);
+  });
+
+  it("nhóm khác nhóm shop đã nói vẫn bị loại", async () => {
+    expect(
+      await run(
+        service(reply("Dạ shop hoàn tiền ngay ạ.")).svc,
+        ctx([
+          ["outgoing", "Sản phẩm bên mình có bảo hành nhé"],
+          ["incoming", "Áo lỗi rồi"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
+});
+
 describe("độ phủ dữ kiện số", () => {
   it("con số bịa trong nháp bị loại KỂ CẢ khi mô hình bỏ nó khỏi claims", async () => {
     const { svc } = service(
@@ -330,6 +376,7 @@ describe("nhãn", () => {
         "insufficient",
         "invalid_output",
         "refused",
+        "unsupported_commitment",
         "unsupported_fact",
       ].sort(),
     );
