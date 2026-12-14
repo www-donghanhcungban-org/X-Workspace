@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { requestSendAction } from "@/app/app/[workspaceId]/conversations/actions";
+import {
+  proposeDraftAction,
+  requestSendAction,
+} from "@/app/app/[workspaceId]/conversations/actions";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 
 /**
@@ -15,6 +18,11 @@ vi.mock("@/src/server/runtime", () => ({
     services: {
       actions: {
         requestSend: async () => {
+          throw live.throws;
+        },
+      },
+      aiDrafts: {
+        proposeDraft: async () => {
           throw live.throws;
         },
       },
@@ -46,5 +54,16 @@ describe("requestSendAction khi module tắt", () => {
     await expect(requestSendAction("w", "c", "d", prev, form)).rejects.toThrow(
       "boom",
     );
+  });
+});
+
+describe("proposeDraftAction khi module tắt", () => {
+  it("FeatureDisabledError → cùng lời nhắn với nút gửi, không ném", async () => {
+    live.throws = new FeatureDisabledError();
+    expect(await proposeDraftAction("w", "c", prev)).toEqual({
+      message: "Hộp thư chưa được bật cho workspace này.",
+      error: true,
+      runs: 1,
+    });
   });
 });
