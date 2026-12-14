@@ -2,40 +2,32 @@
 
 ## Đang làm
 
-- **2026-12-14:** đã MERGED #105 (đồng bộ X-Templates v3.40.0), #106 (RM-01 + migration 0030, khoá tư vấn kiểm trên
-  PostgreSQL 16 thật), #107 (RM-03/AC-RM-14 đối soát không tự xác nhận khi mơ hồ, D-124), #108 (RM-03/AC-RM-12
-  `maxPostRetries`, D-125), #109 (CI chạy lại khi PR ready để đánh thức steward, D-126), #110 (RM-02/AC-RM-07/08 kiểm
-  đích và quyền ngay trước khi gửi, D-127). Còn của RM: RM-02 (quyền module/account, context revisions,
-  stale/takeover), RM-03 (biên nhận/correlation, mức bằng chứng delivery AC-RM-16), RM-04+. Kế hoạch:
-  `docs/work/2026-12-06-reliable-messaging-agent/working.md` §12.
-- **Cần người:** #98 (release, check bắt buộc không chạy — người merge hoặc cấp `XT_RELEASE_TOKEN`); #101 (xw-4 của
-  phiên khác: xung đột 17 file với #105, review chặn chưa có phát hiện — tác giả rebase lên main hoặc đóng);
-  `guard.py` vẫn bản 3.39.0 — chép từ tag v3.40.0 (xem `.xtemplates/README.md`). 68 MUST blueprint còn mở chủ yếu cần
-  hạ tầng/người (ruleset, RUM, RPO/RTO, CIS, a11y tay) hoặc F-008 thật.
-- **Cách làm PR:** `merge_actor: steward` — phiên không merge; PR ready thì CI chạy lại rồi steward merge qua
-  `workflow_run` (bằng chứng #109/#110). Guard chặn force-push: nối nhánh phiên với remote cũ bằng `git merge -s ours`.
-- **Mất theo container:** các worktree cục bộ cũ (RET-01..04, race tài khoản, Haravan HMAC/D-095, CSV RET-02) không còn
-  ở môi trường này và chưa vào git; chỉ `proxy-prefetch` (#104) và `auth-lockout` (#102) đã merge. Muốn làm lại thì
-  dựng từ kế hoạch ở `docs/work/2026-12-03-business-modules-plan/working.md` (CSV: spec `F-009`, migration sau `0030`).
+- **2026-12-14:** đã MERGED #105–#122 (không kể #111 chỉ là tài liệu này). Công cụ khung: v3.40.0 (#105, #112, #115). Nhắn tin tin cậy (kế hoạch `docs/work/2026-12-06-reliable-messaging-agent/working.md`, trạng thái ở §12):
+  - RM-01 (#106, migration 0030): `requestSend` đòi `expectedDraftVersion`, dấu vân tay yêu cầu, khoá tư vấn.
+  - RM-02: kiểm đích/quyền (#110), module và tenant (#116), đồng thời trên PG thật (#117), tin khách mới sau lúc duyệt (#118, migration 0031).
+  - RM-03: đối soát không tự xác nhận khi mơ hồ (#107), `maxPostRetries` (#108), `incomplete` thay `not_found` (#113), mức bằng chứng `evidence` (#114).
+  - RM-04: thử lại hội thoại cũ từng lỗi (#119), cờ tệp đính kèm `messages.attachment_type` (#121, migration 0032).
+  - RM-05 một phần (#122): `src/conversations/reply-context.ts` dựng ngữ cảnh chỉ từ hội thoại đích, chưa có nơi dùng.
+  - #120: nghiên cứu SocialAPI `docs/research/2026-12-14-socialapi-dm-capabilities.md` (dữ kiện, mức bằng chứng, danh sách chưa xác minh).
+- **Cần người:** #98 (release, check bắt buộc không chạy — người merge hoặc cấp `XT_RELEASE_TOKEN`); #101 (xw-4 của phiên khác, xung đột 17 file — tác giả rebase hoặc đóng); `guard.py` vẫn bản 3.39.0 — chép từ tag v3.40.0 (`.xtemplates/README.md`). 68 MUST blueprint còn mở chủ yếu cần hạ tầng/người; RM-09 (pilot), RM-10 (tự gửi), RM-R1 cần khoá/tài khoản thật.
+- **Cách làm PR:** `merge_actor: steward` — phiên không merge; PR ready thì CI chạy lại rồi steward merge. Mô tả PR phải có đủ `## Mục tiêu`, `## Bằng chứng`, `## Rủi ro và đường lùi` (`pr-policy`). Guard chặn force-push: nối nhánh phiên với remote cũ bằng `git merge -s ours`.
+- **Mất theo container:** worktree cũ (RET-01..04, race tài khoản, Haravan HMAC/D-095, CSV RET-02) không còn và chưa vào git; dựng lại từ `docs/work/2026-12-03-business-modules-plan/working.md` (CSV: spec `F-009`; migration kế tiếp sau `0032`).
 
 ## Tiếp theo
 
-1. Hoàn tất RM-02/RM-03 còn lại, rồi RM-04 (fair sync, checkpoint danh sách, coverage/media), mỗi lát một PR.
-2. RET-02 CSV, RET-04 Haravan (chỉ hàm HMAC; chưa dùng khoá/dữ liệu thật), race xuất/xoá tài khoản: làm lại theo kế
-   hoạch, kiểm `git log` so với `main` trước khi dựng.
-3. F-008: acceptance cần khoá bot thật (đang `loop defer`).
+1. RM-05 còn lại: nguồn ngoài hội thoại (knowledge/evidence/chính sách) qua bộ lọc audience; gắn `revision` của ngữ cảnh vào bản duyệt; xác thực dữ kiện. Rồi RM-06 (đề xuất trả lời qua gateway có guard), RM-07 (UI so bản/nguồn), RM-08 (eval, fault injection).
+2. Còn dở của RM-02/03/04: takeover (cần phân biệt tin gửi lại của chính mình với nhân viên), đọc `status` tin đi để nâng mức bằng chứng delivery, `dm.deleted` (chỉ Instagram, hình dạng payload chưa xác minh), biên nhận đối chiếu (id lúc gửi ≠ id lúc liệt kê).
+3. RET-02 CSV, RET-04 Haravan (chỉ hàm HMAC), race xuất/xoá tài khoản: làm lại theo kế hoạch, kiểm `git log` so với `main` trước.
+4. F-008: acceptance cần khoá bot thật (đang `loop defer`).
 
 ## Quyết định
 
-- Sổ quyết định tới **D-127** (số không tuần tự vì các nhánh dùng chung một kho số). Kiểm
-  `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
+- Sổ quyết định tới **D-134** (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-134 thuộc đợt RM. Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
 
 ## Bàn giao phiên
 
-- Nền: `main` @ `558778e` (sau #110). Lệnh kiểm trước khi tin trạng thái PR/CI: `git fetch origin main`, `gh pr list`.
-- Chưa xác minh: ngữ nghĩa 429 cho POST của SocialAPI (D-125 chọn mặc định chặt); khoá tư vấn RM-01 mới kiểm trên
-  PostgreSQL 16 cục bộ, chưa trên dịch vụ thật.
-- `xt.py pr next --pr <N>` hỏi hành động kế tiếp cho từng PR, không cần checkout.
+- Nền: `main` @ `05e5c6f` (sau #122). Lệnh kiểm trước khi tin trạng thái PR/CI: `git fetch origin main`, `gh pr list`; `xt.py pr next --pr <N>` hỏi bước kế cho từng PR.
+- Chưa xác minh: ngữ nghĩa 429 của `platform.*.rate_limit` khi gửi tin (`messaging.*` và `platform.*.throttled` đã rõ: không gửi, không tốn credit); hình dạng `content.media` của webhook và mọi mục ở mục 4 của tài liệu nghiên cứu SocialAPI; khoá tư vấn RM-01 mới kiểm trên PG 16 cục bộ/CI.
+- Test PG thật: `request-send.integration.test.ts` từng `HookTimeoutError` 30 giây một lần ở CI (chạy lại xanh) — nếu lặp thì nâng timeout hoặc chia hook, đừng chỉ chạy lại.
 - `docs/db/explain/*.txt` bị test sinh lại — không stage (`git checkout -- docs/db/explain`).
-- Cần người: #98, #101, `guard.py`; D-095 Haravan cần app/khoá thật; hạ tầng/tài khoản thật vẫn theo `loop defer`
-  D-033/D-045.
+- Cần người: #98, #101, `guard.py`; D-095 Haravan cần app/khoá thật; hạ tầng/tài khoản thật theo `loop defer` D-033/D-045.
