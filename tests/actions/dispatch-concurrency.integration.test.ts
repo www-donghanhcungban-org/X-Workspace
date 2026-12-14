@@ -39,6 +39,7 @@ d("dispatch song song trên Postgres thật", () => {
   let sendDelayMs = 0;
   let ws: string;
   let conv: string;
+  let account: string;
 
   beforeAll(async () => {
     const admin = new pg.Client({ connectionString: ADMIN_URL });
@@ -89,6 +90,7 @@ d("dispatch song song trên Postgres thật", () => {
       })
       .returning();
     conv = cv!.id;
+    account = a!.id;
     await db.insert(messages).values({
       workspaceId: ws,
       conversationId: conv,
@@ -163,6 +165,40 @@ d("dispatch song song trên Postgres thật", () => {
       .from(actionLedger)
       .where(eq(actionLedger.id, a.id));
     expect(row).toMatchObject({ state: "confirmed", attempts: 1 });
+  });
+
+  it("AC-RM-03 (độ chính xác micro giây): tin khách đã có lúc xếp hàng KHÔNG làm nháp cũ; chỉ tin đến SAU mốc mới chặn", async () => {
+    sendCalls = 0;
+    sendDelayMs = 0;
+    // Mốc ghi lúc xếp hàng phải bằng chính `created_at` (micro giây) của tin đã quan sát: không có tin mới → gửi được.
+    const ok = await queue("Còn hàng ạ", "k-stale-ok");
+    expect(await actions.dispatch({ actionId: ok.id })).toEqual({
+      status: "sent",
+    });
+    // Có tin khách đến SAU lúc xếp hàng → không gửi.
+    const stale = await queue("Dạ còn ạ", "k-stale-new");
+    await db.insert(messages).values({
+      workspaceId: ws,
+      conversationId: conv,
+      socialAccountId: account,
+      externalId: `late-${randomBytes(3).toString("hex")}`,
+      direction: "incoming",
+      author: "Lan",
+      text: "Cho mình hỏi thêm",
+      sentAt: new Date(NOW.getTime() - 1_000),
+    });
+    expect(await actions.dispatch({ actionId: stale.id })).toEqual({
+      status: "failed",
+    });
+    const [row] = await db
+      .select()
+      .from(actionLedger)
+      .where(eq(actionLedger.id, stale.id));
+    expect(row).toMatchObject({
+      state: "failed",
+      errorCode: "context_changed",
+    });
+    expect(sendCalls).toBe(1);
   });
 
   it("AC-RM-09: dispatch lại action đã confirmed (queue replay) không gửi thêm", async () => {

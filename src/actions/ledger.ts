@@ -9,6 +9,7 @@ import {
   gt,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lte,
   max,
@@ -198,6 +199,35 @@ export function createActionService(deps: ActionServiceDeps) {
     return r?.at ?? null;
   }
 
+  /**
+   * Mốc tin khách đến đã được hệ thống quan sát (đồng hồ CSDL của `messages.created_at`), không phải giờ nền tảng. Tính và
+   * ghi HOÀN TOÀN trong SQL: Postgres lưu micro giây còn `Date` của JS chỉ giữ mili giây, nên đi vòng qua `Date` làm mốc
+   * thấp hơn chính tin đã quan sát và mọi action sẽ bị coi là có tin mới (CI đã bắt lỗi này ở Postgres thật).
+   */
+  const incomingWatermarkSql = (conversationId: string) =>
+    sql<Date | null>`(select max(${messages.createdAt}) from ${messages} where ${messages.conversationId} = ${conversationId} and ${messages.direction} = 'incoming')`;
+
+  /**
+   * Có tin khách đến được quan sát SAU mốc đã ghi lúc xếp hàng không (AC-RM-03). So sánh trong SQL, cùng cột với lúc ghi
+   * (không qua `Date`, xem trên). Dòng cũ không có mốc → không kiểm.
+   */
+  async function hasNewIncomingSince(actionId: string, conversationId: string) {
+    const [r] = await db
+      .select({ id: messages.id })
+      .from(messages)
+      .innerJoin(actionLedger, eq(actionLedger.id, actionId))
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.direction, "incoming"),
+          isNotNull(actionLedger.contextIncomingWatermark),
+          gt(messages.createdAt, actionLedger.contextIncomingWatermark),
+        ),
+      )
+      .limit(1);
+    return !!r;
+  }
+
   async function sentLastHour(workspaceId: string, q: Db = db) {
     const since = new Date(now().getTime() - 3_600_000);
     const [r] = await q
@@ -383,6 +413,7 @@ export function createActionService(deps: ActionServiceDeps) {
             now: now(),
           });
           const base = {
+            contextIncomingWatermark: incomingWatermarkSql(tgt.conversationId),
             workspaceId: input.workspaceId,
             draftId: draft.id,
             draftVersion: draft.currentVersion,
@@ -498,6 +529,9 @@ export function createActionService(deps: ActionServiceDeps) {
         // khi xếp hàng thì chặn tác động chưa phát sinh, không dùng quyền cũ.
         if (!can(await getRole(db, a.workspaceId, a.createdBy), "inbox.reply"))
           return failed("permission_revoked");
+        // AC-RM-03: khách nhắn thêm sau khi người duyệt bấm gửi → nháp đã cũ; không gửi, buộc xem lại tin mới (ADR-0006).
+        if (await hasNewIncomingSince(a.id, tgt.conversationId))
+          return failed("context_changed");
         // AC-RM-07: module hộp thư có thể đã bị tắt sau khi xếp hàng; kiểm từ CSDL ngay trước tác động ra ngoài.
         try {
           await requireFeature(db, {

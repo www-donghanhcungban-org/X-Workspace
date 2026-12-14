@@ -1085,6 +1085,13 @@ export const actionLedger = pgTable(
      * xung đột (RM-01). Null ở dòng tạo trước migration 0030: so theo nháp như cũ.
      */
     requestFingerprint: text("request_fingerprint"),
+    /**
+     * Mốc "đã thấy tin khách đến tới đâu" lúc xếp hàng: `max(messages.created_at)` của tin đến trong hội thoại, cùng đồng
+     * hồ CSDL với cột `messages.created_at` nên so được (RM-02, AC-RM-03). Có tin đến muộn hơn mốc → nháp cũ.
+     */
+    contextIncomingWatermark: timestamp("context_incoming_watermark", {
+      withTimezone: true,
+    }),
     blockedReason: text("blocked_reason"),
     /** Mã ngắn an toàn của lỗi/kết quả đối soát. */
     errorCode: text("error_code"),
