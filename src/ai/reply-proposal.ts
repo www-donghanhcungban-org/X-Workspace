@@ -210,6 +210,9 @@ export function createReplyProposalService({
           return reject("invalid_output");
       const sourceTexts = picked.map((p) => p.text);
       if (!checkOutput(reply, sourceTexts)) return reject("invalid_output");
+      // Nháp tiếng Việt không có chữ Cyrillic/Hy Lạp: chữ trông giống Latin dùng để lách bộ lọc từ khoá (vd "о" Cyrillic).
+      if (/[\p{Script=Cyrillic}\p{Script=Greek}]/u.test(reply))
+        return reject("invalid_output");
       // Nháp không được chạm nhóm rủi ro cao (y tế, pháp lý, tài chính cá nhân…) dù khách không nhắc tới.
       const replyVerdict = checkInput(reply);
       if (!replyVerdict.ok) return reject("human_required");

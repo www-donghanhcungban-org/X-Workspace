@@ -289,10 +289,64 @@ describe("cam kết thương mại", () => {
       ctx([
         ["incoming", "Mua áo"],
         ["outgoing", "Sản phẩm bên mình có bảo hành nhé"],
-        ["incoming", "Vậy áo này còn bảo hành không?"],
+        ["incoming", "Áo này sao vậy shop?"],
       ]),
     );
     expect(r.proposed).toBe(true);
+  });
+
+  it("cửa hàng nói NGƯỢC (không đổi trả) hoặc chỉ hỏi thì không mở khoá nháp hoàn tiền", async () => {
+    for (const store of [
+      "Hàng sale không đổi trả bạn nhé",
+      "Bạn muốn đổi trả hay giữ lại ạ?",
+    ])
+      expect(
+        await run(
+          service(reply("Dạ shop hoàn tiền cho bạn ạ.")).svc,
+          ctx([
+            ["outgoing", store],
+            ["incoming", "Áo lỗi thì sao shop?"],
+          ]),
+        ),
+        store,
+      ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
+
+  it("câu 'gửi luôn', 'chuyển trước', 'đảm bảo nghe máy' của cửa hàng không mở khoá giao hàng/lời hứa", async () => {
+    for (const [store, text] of [
+      [
+        "Mình gửi luôn bảng size cho bạn nhé",
+        "Dạ shop giao hàng trong hôm nay ạ.",
+      ],
+      ["Bạn chuyển trước giúp shop nhé", "Dạ shop giao hàng trong hôm nay ạ."],
+      [
+        "Bạn đảm bảo nghe máy giúp shop nhé",
+        "Dạ shop cam kết hàng chính hãng ạ.",
+      ],
+    ] as const)
+      expect(
+        await run(
+          service(reply(text)).svc,
+          ctx([
+            ["outgoing", store],
+            ["incoming", "Khi nào có hàng vậy shop?"],
+          ]),
+        ),
+        store,
+      ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
+
+  it("lách bằng ký tự vô hình hoặc chữ Cyrillic trông giống Latin không qua được", async () => {
+    expect(
+      await run(service(reply("Dạ shop hoàn tiền cho bạn ạ.")).svc, ask),
+    ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+    expect(
+      await run(service(reply("Dạ shop hoàn​tiền cho bạn ạ.")).svc, ask),
+    ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+    // "о" Cyrillic thay chữ o trong "hoàn"
+    expect(
+      await run(service(reply("Dạ shop hоàn tiền cho bạn ạ.")).svc, ask),
+    ).toMatchObject({ proposed: false, reason: "invalid_output" });
   });
 
   it("nhóm khác nhóm shop đã nói vẫn bị loại", async () => {

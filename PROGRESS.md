@@ -18,7 +18,7 @@
 
 ## Tiếp theo
 
-1. RM-05 còn lại: nguồn ngoài hội thoại (knowledge/evidence/chính sách) qua bộ lọc audience; gắn phiên bản nguồn/chính sách vào bản duyệt (revision đã bắt buộc, D-142); (xác thực cam kết giao hàng/hoàn tiền/bảo hành/giảm giá đã xong: D-143, `src/ai/commitments.ts`). Rồi RM-07 (UI so bản/nguồn; quyết chặn hay cảnh báo với lý do needs-human), RM-08 (eval, fault injection).
+1. RM-05 còn lại: nguồn ngoài hội thoại (knowledge/evidence/chính sách) qua bộ lọc audience; gắn phiên bản nguồn/chính sách vào bản duyệt (revision đã bắt buộc, D-142); (xác thực cam kết: mới có lớp tất định đầu, D-143 `src/ai/commitments.ts`; độ phủ thật đo ở eval RM-08). Rồi RM-07 (UI so bản/nguồn; quyết chặn hay cảnh báo với lý do needs-human), RM-08 (eval, fault injection).
    1b. Nghi ngờ từ review #136 (chưa tái hiện, có từ trước): `ledger.ts` ~637 chạy `finish(confirmed)` rồi `markDraftSent` ở hai lệnh riêng — lệnh sau lỗi thì nháp còn mở dù hành động đã confirmed (trang hiện cả nút gửi). Cửa sổ so revision/ghi mốc tin đến (D-135) còn hẹp: nên đọc mốc TRƯỚC khi dựng ngữ cảnh. Hai yêu cầu cùng khoá song song có thể nhận `context_changed` thay vì hành động của yêu cầu kia (chỉ lời nhắn, không gửi trùng).
 2. Còn dở của RM-02/03/04: takeover (cần phân biệt tin gửi lại của chính mình với nhân viên), đọc `status` tin đi để nâng mức bằng chứng delivery, `dm.deleted` (chỉ Instagram, hình dạng payload chưa xác minh), biên nhận đối chiếu (id lúc gửi ≠ id lúc liệt kê).
 3. RET-04 Haravan (chỉ hàm HMAC), race xuất/xoá tài khoản: làm lại theo kế hoạch, kiểm `git log` so với `main` trước. RET-02 đã xong (CSV + giao diện).
