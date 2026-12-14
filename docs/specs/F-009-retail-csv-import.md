@@ -90,14 +90,17 @@ Cho phép chủ workspace/quản trị nhập tệp CSV doanh số và tồn kho
 
 - [x] Lỗi một dòng thì nhập một phần hay từ chối cả tệp — Đã quyết: D-138.
 
-Chưa thuộc lát này: giao diện nhập, mẫu tải về, báo cáo, nhập tự động theo lịch, kết nối KiotViet/Haravan (RET-03/04).
+Giao diện nhập (D-140): trang `/app/[workspaceId]/retail/import` (Server Action `importRetailCsvAction`, nhận tệp qua `FormData`; trần thân action nâng lên 6 MB, dịch vụ vẫn giữ giới hạn 5 MB trên byte thật). Chỉ owner/admin thấy mục điều hướng và form, và chỉ khi module `retail.stores` bật; module tắt thì trang chỉ dẫn tới mục Module. Kết quả `imported`/`duplicate`/`rejected` hiện thành lời nhắn; `rejected` kèm bảng dòng–cột–lỗi (tối đa 100 dòng đầu, có tổng số lỗi). Mẫu CSV hiện thẳng trong trang để chép (không có đường tải xuống nào được thêm). Ô chọn tệp là đường tải lên duy nhất của ứng dụng, được miễn hẹp ở `tests/security/web-security.test.ts` với điều kiện khoá bằng test riêng (D-141).
+
+Chưa thuộc lát này: báo cáo, nhập tự động theo lịch, kết nối KiotViet/Haravan (RET-03/04).
 
 ## 12. Truy vết
 
-AC-01..07: `tests/retail/csv-import.test.ts` (bộ phân tích: `tests/retail/csv-parse.test.ts`); AC-08: `tests/retail/import-storage.test.ts`.
+AC-01..07: `tests/retail/csv-import.test.ts` (bộ phân tích: `tests/retail/csv-parse.test.ts`); AC-08: `tests/retail/import-storage.test.ts`. Giao diện: `tests/security/attack/bola-server-action.test.ts` (quyền, module tắt, hình dạng form, từ chối cả tệp, lũy đẳng) và `tests/retail/csv-template.test.ts` (tệp mẫu).
 
 ## Thay đổi
 
-| Ngày       | Thay đổi          |
-| ---------- | ----------------- |
-| 2026-12-14 | Tạo spec (D-138). |
+| Ngày       | Thay đổi                                  |
+| ---------- | ----------------------------------------- |
+| 2026-12-14 | Tạo spec (D-138).                         |
+| 2026-12-14 | Giao diện nhập và mẫu CSV (D-140, D-141). |
