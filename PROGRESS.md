@@ -26,7 +26,7 @@
 
 ## Quyết định
 
-- Sổ quyết định tới **D-144** (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-137 thuộc đợt RM, D-138..D-141 bán lẻ/module, D-142 revision bắt buộc, D-143 cam kết thương mại, D-144 xác nhận+đóng nháp một giao dịch. Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
+- Sổ quyết định tới **D-145** (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-137 thuộc đợt RM, D-138..D-141 bán lẻ/module, D-142 revision bắt buộc, D-143 cam kết thương mại, D-144 xác nhận+đóng nháp một giao dịch, D-145 cổng hợp đồng API (job `api-contract`). Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
 
 ## Bàn giao phiên
 

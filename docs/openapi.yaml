@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: X-Workspace HTTP API
-  version: 1.1.0
+  version: 1.1.1
   summary: Route handler HTTP của X-Workspace (không gồm Server Action).
   description: >-
     Hợp đồng máy đọc cho mọi route handler trong `app/**/route.ts`. Tóm tắt, quy tắc phiên bản, mô hình lỗi,
@@ -9,6 +9,9 @@ info:
     này với handler thật (thiếu hoặc thừa path/method là đỏ). Mọi phản hồi đi qua `proxy.ts`: header bảo mật, CSP
     và `Cache-Control: private, no-store` cho tiền tố `/api` và `/app`; POST/PUT/PATCH/DELETE cross-site (theo
     `Sec-Fetch-Site`, thiếu thì so `Origin` với `Host`, thiếu cả hai mà có cookie) bị chặn 403 trước khi tới handler.
+  contact:
+    name: X-Workspace (chính sách bảo mật và kênh báo lỗi)
+    url: https://github.com/www-donghanhcungban-org/X-Workspace/security/policy
   license:
     name: MIT
     identifier: MIT
@@ -59,6 +62,9 @@ paths:
       operationId: getHealthLive
       tags: [ops]
       summary: Liveness (không gọi phụ thuộc nào)
+      description: >-
+        Trả 200 khi tiến trình còn sống; không chạm CSDL hay dịch vụ ngoài, để bộ điều phối khởi động lại đúng lúc mà
+        không bị phụ thuộc lỗi làm khởi động lại oan.
       security: []
       responses:
         "200":
@@ -297,6 +303,9 @@ paths:
       operationId: getAuth
       tags: [auth]
       summary: Đường dẫn GET của Better Auth (ví dụ get-session)
+      description: >-
+        Catch-all do thư viện Better Auth xử lý (`app/api/auth/[...all]/route.ts`); đường dẫn con và hình dạng phản hồi
+        thuộc thư viện, không do hợp đồng này đặt.
       security: []
       responses:
         "200":

@@ -631,3 +631,42 @@ describe("API-CONTRACT.md (BE-API-008, STD-API-008)", () => {
     expect(listed).toEqual(actual);
   });
 });
+
+describe("cổng hợp đồng ở CI (BE-API-001, STD-API-008, STD-PROC-003, QA-INT-007)", () => {
+  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+  const job = ci.slice(
+    ci.indexOf("\n  api-contract:"),
+    ci.indexOf("\n  # Required check `quality`"),
+  );
+
+  it("job api-contract tồn tại, nằm trong quality.needs và lint bằng Spectral với luật chuẩn, cảnh báo cũng đỏ", () => {
+    expect(job).toMatch(/\n  api-contract:\n    name: api-contract/);
+    expect(ci).toMatch(/needs: \[gate, e2e, coverage, api-contract\]/);
+    expect(job).toMatch(
+      /spectral-cli@\$\{SPECTRAL_VERSION\}" lint docs\/openapi\.yaml --fail-severity warn/,
+    );
+    expect(readFileSync(".spectral.yaml", "utf8")).toMatch(
+      /^extends: \["spectral:oas"\]$/m,
+    );
+  });
+
+  it("phiên bản công cụ ghim cụ thể (không latest), cài đặt không chạy script", () => {
+    expect(job).toMatch(/SPECTRAL_VERSION: "\d+\.\d+\.\d+"/);
+    expect(job).toMatch(/OASDIFF_VERSION: "v\d+\.\d+\.\d+"/);
+    expect(job).toMatch(/NPM_CONFIG_IGNORE_SCRIPTS: "true"/);
+    expect(job).not.toMatch(/@latest/);
+    // `oasdiff` trên npm là tên giữ chỗ bảo mật: phải cài bằng Go, không bằng npm.
+    expect(job).not.toMatch(/npm (i|install)[^\n]*oasdiff/);
+    expect(job).toMatch(/go install "github\.com\/oasdiff\/oasdiff@/);
+  });
+
+  it("thay đổi phá vỡ: oasdiff so với nhánh đích; chỉ qua khi có nhãn `breaking` VÀ tăng major", () => {
+    expect(job).toMatch(/github\.event_name == 'pull_request'/);
+    expect(job).toMatch(/oasdiff"? breaking .* --fail-on ERR/);
+    expect(job).toMatch(/grep -q '"breaking"'/);
+    expect(job).toMatch(/"\$head_major" -gt "\$base_major"/);
+    // Dữ liệu từ sự kiện đi qua biến môi trường, không nội suy vào lệnh `run`.
+    const run = job.slice(job.indexOf("run: |"));
+    expect(run).not.toMatch(/\$\{\{/);
+  });
+});

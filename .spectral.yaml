@@ -1,0 +1,4 @@
+# Lint hợp đồng HTTP `docs/openapi.yaml` (BE-API-001). Chạy ở job `api-contract` của ci.yml:
+#   npx @stoplight/spectral-cli lint docs/openapi.yaml --fail-severity warn
+# Bộ luật chuẩn của Spectral cho OpenAPI; không nới luật nào để lách (nới phải đi PR riêng kèm lý do).
+extends: ["spectral:oas"]

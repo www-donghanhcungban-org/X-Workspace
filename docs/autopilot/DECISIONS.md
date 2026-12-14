@@ -659,3 +659,10 @@
 - Chọn: Gộp thành một giao dịch (confirmAndClose); lỗi thì rút lại và đi đường send_unknown/đối soát sẵn có
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: trạng thái nửa vời làm giao diện hiện lại nút gửi nên có thể gửi trùng; một giao dịch loại bỏ hẳn cửa sổ thay vì vá sau. Tin đã đi thật nên rút lại về send_unknown rồi đối soát xác nhận là hướng an toàn, không gửi lại.
 - Đường lùi: Trả confirmAndClose về hai lệnh finish + markDraftSent riêng; không có dữ liệu cần lùi.
+
+### D-145 · 2026-12-14T23:33:37+00:00 · Làm cổng hợp đồng API (lint + phát hiện thay đổi phá vỡ) bằng cách nào khi repo chưa có parser OpenAPI?
+
+- Phương án: (1) Tự viết bộ so sánh trong vitest · (2) Job CI độc lập: Spectral (npm, ghim) + oasdiff (go install, ghim), cho vào quality.needs · (3) Dùng oasdiff-action của bên thứ ba ghim SHA
+- Chọn: Job CI độc lập: Spectral (npm, ghim) + oasdiff (go install, ghim), cho vào quality.needs
+- Lý do (tiêu chí chất lượng cuối): Đúng và chuẩn: công cụ chuẩn ngành thay vì tự viết bộ so sánh dễ sót ca; oasdiff-action cần tra SHA ở repo ngoài phạm vi truy cập của phiên, còn go install kiểm checksum bằng sumdb và Go có sẵn trên runner. Gói npm oasdiff là tên giữ chỗ bảo mật nên không dùng. Spectral sửa luôn 3 cảnh báo thật của spec thay vì nới luật.
+- Đường lùi: Gỡ job api-contract và dòng needs; trả 3 test cấu hình về needs cũ; hợp đồng vẫn còn test BASELINE.

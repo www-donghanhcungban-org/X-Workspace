@@ -1,4 +1,4 @@
-# API-CONTRACT — X-Workspace HTTP · phiên bản API v1 · hợp đồng phiên bản 1.1.0 · 2026-12-06
+# API-CONTRACT — X-Workspace HTTP · phiên bản API v1 · hợp đồng phiên bản 1.1.1 · 2026-12-14
 
 > File máy đọc (nguồn sự thật): [`docs/openapi.yaml`](openapi.yaml) (OpenAPI 3.1.1). Kiểm: `npx vitest run tests/config/api-contract.test.ts` (so khớp path + method với `app/**/route.ts`, mã trạng thái trong mã, khung YAML, `$ref`, chặn thay đổi phá vỡ trong cùng major, bảng Server Action bên dưới).
 > Base URL: cùng origin với bản tự host, **không** có tiền tố `/v1` trong URL (phiên bản nằm ở `info.version` của OpenAPI và tiêu đề tệp này).
@@ -84,7 +84,7 @@ Lỗi không bắt ở `/app/account/export` và `/api/auth/*` rơi vào trang l
 - Phiên bản hợp đồng = `info.version` trong `docs/openapi.yaml` (SemVer 2.0.0), phải trùng phiên bản ở tiêu đề tệp này. Phiên bản API công khai = MAJOR (`v1`).
 - **Phá vỡ** (bắt buộc tăng MAJOR, footer `BREAKING CHANGE:` trong commit, nhãn PR `breaking`): bỏ endpoint hoặc method; bỏ mã trạng thái đã khai; bỏ/đổi kiểu trường phản hồi; thêm trường bắt buộc vào request; siết ràng buộc đầu vào; đổi mô hình lỗi (ví dụ sang RFC 9457); đổi cơ chế xác thực hoặc tên header chữ ký.
 - **Tương thích** (tăng MINOR/PATCH): thêm endpoint, thêm trường phản hồi tuỳ chọn, thêm mã trạng thái mới, nới ràng buộc, sửa mô tả.
-- Cưỡng chế: `tests/config/api-contract.test.ts` giữ danh sách cơ sở của major hiện tại (`BASELINE[1]`: thao tác + mã trạng thái). Bỏ một mục cơ sở mà không tăng major là đỏ; tăng major thì phải khai cơ sở mới. Test cũng đỏ khi handler và OpenAPI lệch nhau (thiếu hay thừa path/method, mã trạng thái trong mã chưa khai). So sánh schema trường-theo-trường (oasdiff) chưa có trong CI — §8.
+- Cưỡng chế: `tests/config/api-contract.test.ts` giữ danh sách cơ sở của major hiện tại (`BASELINE[1]`: thao tác + mã trạng thái). Bỏ một mục cơ sở mà không tăng major là đỏ; tăng major thì phải khai cơ sở mới. Test cũng đỏ khi handler và OpenAPI lệch nhau (thiếu hay thừa path/method, mã trạng thái trong mã chưa khai). So sánh schema trường-theo-trường do job `api-contract` của CI làm (D-145): ở PR, `oasdiff breaking` so với bản ở nhánh đích (`--fail-on ERR`); đỏ trừ khi PR có nhãn `breaking` VÀ `info.version` tăng major.
 - Ngừng hỗ trợ: báo bằng header `Deprecation` (RFC 9745) và `Sunset` (RFC 8594) ít nhất một bản phát hành MINOR trước khi bỏ ở MAJOR kế tiếp.
 
 ## 7. Sự kiện / webhook
@@ -143,12 +143,12 @@ Bốn task action lấy `actorId` từ phiên, không nhận người thực hi�
 ## 9. Kiểm & bằng chứng
 
 - Contract test: `npx vitest run tests/config/api-contract.test.ts` — so `docs/openapi.yaml` với `app/**/route.ts` hai chiều, mã trạng thái literal trong handler, khung YAML (không tab, khoá trùng, thụt lề, `$ref` trỏ được), `operationId` duy nhất, `security` khai từng thao tác, tham số path khai đủ, cơ sở major, bảng Server Action trên khớp `'use server'` thật.
-- Chưa có (§10): linter OpenAPI (`spectral lint`/`redocly lint`) và `oasdiff breaking` trong CI.
+- CI, job `api-contract` (nằm trong `quality.needs`): `spectral lint docs/openapi.yaml --fail-severity warn` với `.spectral.yaml` (`extends: spectral:oas`, không nới luật) và, ở PR, `oasdiff breaking` so với nhánh đích. Phiên bản ghim: Spectral 6.17.1 (2026-11-06), oasdiff v1.42.0 (2026-12-04, cài bằng `go install`; gói npm `oasdiff` là tên giữ chỗ bảo mật, không dùng). `tests/config/api-contract.test.ts` khoá cấu hình job (ghim phiên bản, quy tắc nhãn + major).
+- Thử cục bộ: `go install github.com/oasdiff/oasdiff@v1.42.0` rồi `oasdiff breaking <base.yaml> docs/openapi.yaml --fail-on ERR`; `npx @stoplight/spectral-cli@6.17.1 lint docs/openapi.yaml --fail-severity warn`.
 
 ## 10. Còn thiếu so với blueprint
 
-- `BE-API-001`/`STD-API-001`: chưa có linter OpenAPI trong CI; Kiểm của `STD-API-001` grep `openapi.yaml` ở gốc repo trong khi tệp ở `docs/openapi.yaml`.
-- `STD-API-008`/`QA-INT-007`/`STD-PROC-003`: chưa có job `oasdiff breaking` so base/head; test cơ sở ở §6 chỉ phủ mức thao tác + mã trạng thái.
+- `STD-API-001`: Kiểm grep `openapi.yaml` ở gốc repo trong khi tệp ở `docs/openapi.yaml` (linter và oasdiff đã có ở job `api-contract`, §9).
 - Rate limit HTTP theo IP cho route ngoài Better Auth (webhook, export) không có trong mã; hạn mức tạo task ở §1 không thay thế giới hạn HTTP.
 
 ## Thay đổi hợp đồng
@@ -157,3 +157,4 @@ Bốn task action lấy `actorId` từ phiên, không nhận người thực hi�
 | --------- | ---------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------- |
 | 1.0.0     | 2026-11-24 | tạo, mô tả hành vi hiện có của 6 route handler                                                                      | —                       |           |
 | 1.1.0     | 2026-12-06 | thêm webhook Telegram, secret/body cap/deadline và ACK; bổ sung bốn task Server Action, idempotency và hạn mức task | có; giữ baseline API v1 |           |
+| 1.1.1     | 2026-12-14 | thêm `contact` và mô tả cho hai thao tác (đạt luật Spectral `spectral:oas`); không đổi hành vi                      | có                      |           |

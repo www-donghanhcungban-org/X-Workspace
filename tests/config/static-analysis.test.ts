@@ -139,7 +139,7 @@ describe("lint, kiểu và test (QA-STATIC, QA-STRAT, BASE-DATA-003)", () => {
 
   it("QA-STRAT-002: `quality` (required check) phụ thuộc cả gate, e2e, coverage, đỏ khi một job con đỏ; không continue-on-error", () => {
     const quality = ci.slice(ci.indexOf("\n  quality:"));
-    expect(quality).toMatch(/needs: \[gate, e2e, coverage\]/);
+    expect(quality).toMatch(/needs: \[gate, e2e, coverage, api-contract\]/);
     expect(quality).toMatch(/always\(\)/);
     expect(read(".github/rulesets/main.json")).toMatch(/"context": "quality"/);
     expect(ci).not.toMatch(/continue-on-error:\s*true/);
