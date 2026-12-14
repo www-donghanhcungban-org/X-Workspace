@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { STATE_LABEL, blockLabel, errorLabel } from "@/src/actions/labels";
+import {
+  EVIDENCE_LABEL,
+  STATE_LABEL,
+  blockLabel,
+  errorLabel,
+} from "@/src/actions/labels";
 import { NotFoundError } from "@/src/auth/errors";
 import { can } from "@/src/auth/permissions";
 import { formatDateTime } from "@/src/format/intl";
@@ -154,6 +159,7 @@ export default async function ConversationPage({
                     {utc(a.createdAt)}
                   </time>
                 </div>
+                {a.evidence && <p>{EVIDENCE_LABEL[a.evidence]}</p>}
                 {a.state === "blocked" && <p>{blockLabel(a.blockedReason)}</p>}
                 {a.state === "failed" && <p>{errorLabel(a.errorCode)}</p>}
                 {a.state === "send_unknown" && (
