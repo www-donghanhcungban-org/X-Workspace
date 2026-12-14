@@ -481,6 +481,11 @@ export const messages = pgTable(
     direction: text("direction", { enum: MESSAGE_DIRECTIONS }).notNull(),
     author: text("author").notNull(),
     text: text("text").notNull(),
+    /**
+     * Loại tệp đính kèm nhà cung cấp báo (`attachment_type`), null = không có. Hệ thống KHÔNG đọc nội dung tệp:
+     * có giá trị nghĩa là tin có phần mà chữ ở `text` không phản ánh (AC-RM-19).
+     */
+    attachmentType: text("attachment_type"),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
     /** Lúc hệ thống ghi nhận tin (khác `sent_at`: lúc tin được gửi). */
     createdAt: createdAt(),

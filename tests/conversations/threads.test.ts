@@ -150,6 +150,17 @@ describe("một cuộc trò chuyện", () => {
     expect(empty.actions).toEqual([]);
   });
 
+  it("tin có tệp đính kèm mang attachmentType (kể cả tin không chữ); tin thường là null (AC-RM-19)", async () => {
+    const c = await conv("tep", at(0.5));
+    await addTo(c, { text: "", attachmentType: "image", sentAt: at(0.5) });
+    await addTo(c, { text: "Còn hàng?", sentAt: at(1) });
+    const t = await svc.get({ ...M(), conversationId: c });
+    expect(t.messages.map((m) => [m.text, m.attachmentType])).toEqual([
+      ["Còn hàng?", null],
+      ["", "image"],
+    ]);
+  });
+
   it("cắt theo trần: lấy tin MỚI NHẤT và báo truncated", async () => {
     const c = await conv("cat", at(1));
     for (let i = 0; i < 5; i++)

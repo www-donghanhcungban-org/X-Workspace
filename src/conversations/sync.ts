@@ -18,6 +18,7 @@ import type {
   ProviderMessage,
   SocialProvider,
 } from "../providers/types";
+import { normalizeAttachmentType } from "../providers/types";
 
 /** Trần mỗi lượt để một tài khoản/hội thoại quá nhiều tin không giữ job quá lâu; phần còn lại lượt sau làm tiếp. */
 export const SYNC_LIMITS = {
@@ -199,6 +200,7 @@ export function createConversationSync({
       direction: m.direction,
       author,
       text: clean(m.text),
+      attachmentType: normalizeAttachmentType(m.attachmentType),
       sentAt: new Date(ms),
     };
   }

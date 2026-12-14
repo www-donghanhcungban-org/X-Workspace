@@ -575,3 +575,10 @@
 - Chọn: Sau vòng danh sách, thử lại các hội thoại còn nợ (đã biết last_message_at mà syncedThrough null hoặc cũ hơn) chưa được lượt này thử, có trần 10 và báo more nếu còn
 - Lý do (tiêu chí chất lượng cuối): Giữ được tối ưu dừng sớm (không đọc lại hàng trăm hội thoại không đổi, chi phí và hạn mức nhà cung cấp), nhưng không bỏ rơi hội thoại nợ. Dùng cột sẵn có, không migration; trần giống backfill nên một hội thoại hỏng vĩnh viễn không làm cạn hạn mức, và báo more để coverage trung thực.
 - Đường lùi: Revert PR; không migration.
+
+### D-133 · 2026-12-14T07:40:28+00:00 · AC-RM-19: tin có tệp đính kèm mà app chưa đọc được thì hiển thị/lưu thế nào?
+
+- Phương án: (1) Chỉ lưu cờ attachment_type (cột mới, không tải tệp) và nhắc trên giao diện · (2) Tải tệp qua attachment_url/media endpoint để đọc nội dung · (3) Bỏ qua, như hiện tại
+- Chọn: Chỉ lưu cờ attachment_type (cột mới, không tải tệp) và nhắc trên giao diện
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: tin chỉ có tệp (text rỗng) hiện không phân biệt được với tin rỗng nên nháp dễ bị tin là đã hiểu đủ; tải tệp cần SSRF/giới hạn/hết hạn URL mà tài liệu chưa xác minh (docs/research/2026-12-14); cờ không mang URL nên không mở bề mặt mới.
+- Đường lùi: Migration 0032 có .down.sql bỏ cột; giao diện quay về không đánh dấu
