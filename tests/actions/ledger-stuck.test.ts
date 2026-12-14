@@ -70,13 +70,16 @@ async function stuck(text = "Dạ còn ạ") {
 function worker(fault: {
   select?: (n: number) => boolean;
   update?: (n: number) => boolean;
+  /** Bước xác nhận + đóng nháp chạy trong giao dịch (RM-05): mất kết nối cũng làm `transaction` lỗi. */
+  transaction?: (n: number) => boolean;
 }) {
-  const seen = { select: 0, update: 0, injected: 0 };
+  const seen = { select: 0, update: 0, transaction: 0, injected: 0 };
   const db = new Proxy(e.t.db, {
     get(target, prop, recv) {
       const v: unknown = Reflect.get(target, prop, recv);
       if (typeof v !== "function") return v;
-      if (prop !== "select" && prop !== "update") return v.bind(target);
+      if (prop !== "select" && prop !== "update" && prop !== "transaction")
+        return v.bind(target);
       return (...args: unknown[]) => {
         const n = ++seen[prop];
         if (fault[prop]?.(n)) {
@@ -369,7 +372,10 @@ describe("lỗi CSDL trước khi gọi nhà cung cấp → failed (chắc chắ
 
   it("nhà cung cấp ĐÃ nhận tin rồi CSDL lỗi khi ghi kết quả: kẹt dispatching → gỡ → đối soát thấy tin → confirmed", async () => {
     const fault = { on: false };
-    const { svc } = worker({ update: () => fault.on });
+    const { svc } = worker({
+      update: () => fault.on,
+      transaction: () => fault.on,
+    });
     e.send.mockImplementationOnce(async () => {
       fault.on = true; // CSDL rớt ngay sau khi nhà cung cấp trả 200
       return { messageIds: ["sapi-1"] };

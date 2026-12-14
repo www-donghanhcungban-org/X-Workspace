@@ -652,3 +652,10 @@
 - Chọn: Bộ nhóm cam kết tất định: nháp chỉ được nêu nhóm mà cửa hàng đã tự nói trong hội thoại, còn lại loại với lý do unsupported_commitment
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mô hình không có nguồn chính sách nên mọi cam kết mới đều là bịa; lời khách không cho phép cửa hàng cam kết. Khớp rộng chấp nhận loại nhầm (người tự soạn) hơn để lọt lời hứa bịa. Không phụ thuộc mô hình, không cần nguồn mới.
 - Đường lùi: Gỡ lời gọi unbackedCommitments và nhãn unsupported_commitment; không có dữ liệu cần lùi.
+
+### D-144 · 2026-12-14T20:10:57+00:00 · Xác nhận hành động gửi và đóng nháp (finish confirmed + markDraftSent) làm thế nào để không còn trạng thái confirmed mà nháp còn mở?
+
+- Phương án: (1) Giữ hai lệnh riêng, thêm job vá nháp mở dù hành động đã confirmed · (2) Gộp thành một giao dịch (confirmAndClose); lỗi thì rút lại và đi đường send_unknown/đối soát sẵn có
+- Chọn: Gộp thành một giao dịch (confirmAndClose); lỗi thì rút lại và đi đường send_unknown/đối soát sẵn có
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: trạng thái nửa vời làm giao diện hiện lại nút gửi nên có thể gửi trùng; một giao dịch loại bỏ hẳn cửa sổ thay vì vá sau. Tin đã đi thật nên rút lại về send_unknown rồi đối soát xác nhận là hướng an toàn, không gửi lại.
+- Đường lùi: Trả confirmAndClose về hai lệnh finish + markDraftSent riêng; không có dữ liệu cần lùi.
