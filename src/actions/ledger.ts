@@ -34,6 +34,7 @@ import {
 } from "../db/schema";
 import { getRole } from "../auth/members";
 import { can } from "../auth/permissions";
+import { createReplyContextBuilder } from "../conversations/reply-context";
 import {
   FeatureDisabledError,
   requireFeature,
@@ -160,6 +161,10 @@ function safeCodeOf(e: unknown): string {
 export function createActionService(deps: ActionServiceDeps) {
   const { db, box, resolveProvider, live } = deps;
   const now = deps.now ?? (() => new Date());
+  const replyContext = createReplyContextBuilder({
+    db,
+    moduleAvailabilityConfig: deps.moduleAvailabilityConfig,
+  });
 
   async function target(conversationId: string) {
     const [row] = await db
@@ -308,6 +313,14 @@ export function createActionService(deps: ActionServiceDeps) {
       draftId: string;
       /** Phiên bản nháp hiển thị cho người duyệt; server tự đọc phiên bản thật và so, không tin client. */
       expectedDraftVersion: number;
+      /**
+       * `revision` của ngữ cảnh phản hồi mà người duyệt đã thấy (RM-05). Có thì server dựng lại ngữ cảnh ngay trước khi
+       * xếp hàng và lệch → xung đột `context_changed` (khách nhắn thêm hay tin bị đổi sau khi người duyệt mở trang). Bỏ
+       * trống = không kiểm (người gọi cũ); giao diện luôn gửi. Còn một cửa sổ rất hẹp giữa lúc so và lúc ghi dòng sổ:
+       * tin đến TRONG khoảng đó không bị bắt (mốc tin đến lấy lúc ghi), chỉ tin đến SAU khi ghi dòng sổ mới bị
+       * `dispatch.precheck` bắt (AC-RM-03).
+       */
+      expectedContextRevision?: string;
       idempotencyKey: string;
     }): Promise<ActionView & { created: boolean }> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
@@ -322,6 +335,11 @@ export function createActionService(deps: ActionServiceDeps) {
         input.expectedDraftVersion < 1
       )
         throw new ValidationError("Thiếu phiên bản nháp người duyệt đã xem");
+      if (
+        input.expectedContextRevision !== undefined &&
+        !/^[0-9a-f]{64}$/.test(input.expectedContextRevision)
+      )
+        throw new ValidationError("Mã phiên bản ngữ cảnh không hợp lệ");
       if (!UUID.test(input.draftId)) throw new NotFoundError();
       const [draft] = await db
         .select()
@@ -394,6 +412,21 @@ export function createActionService(deps: ActionServiceDeps) {
         .from(workspaces)
         .where(eq(workspaces.id, input.workspaceId));
       if (!w) throw new NotFoundError();
+
+      if (input.expectedContextRevision !== undefined) {
+        // Dựng lại ngữ cảnh người duyệt đáng lẽ đã thấy (ngoài giao dịch, không giữ khoá trong lúc đọc); lệch = có thay đổi
+        // họ chưa xem, không xếp hàng.
+        const ctx = await replyContext.build({
+          actorId: input.actorId,
+          workspaceId: input.workspaceId,
+          conversationId: tgt.conversationId,
+        });
+        if (ctx.revision !== input.expectedContextRevision)
+          throw new ConflictError(
+            "context_changed",
+            "Hội thoại đã thay đổi sau khi bạn xem; hãy đọc lại",
+          );
+      }
 
       let inserted;
       try {

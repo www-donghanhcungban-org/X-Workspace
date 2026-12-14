@@ -69,6 +69,8 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
   draft_closed: "Nháp này đã đóng (đã gửi hoặc đã bỏ).",
   draft_version_mismatch:
     "Nháp đã được sửa sau khi bạn xem. Hãy xem lại bản mới nhất rồi yêu cầu gửi lại.",
+  context_changed:
+    "Hội thoại có thay đổi (tin mới hoặc tin bị đổi) sau khi bạn xem. Hãy đọc lại hội thoại rồi yêu cầu gửi lại.",
   draft_send_pending:
     "Nháp đang được gửi hoặc chưa rõ đã gửi hay chưa nên chưa bỏ được. Chờ kết quả hoặc nhờ quản trị xác nhận.",
   action_not_cancellable: "Hành động này không còn huỷ được.",
