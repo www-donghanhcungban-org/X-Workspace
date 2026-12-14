@@ -34,6 +34,10 @@ import {
 import { getRole } from "../auth/members";
 import { can } from "../auth/permissions";
 import {
+  FeatureDisabledError,
+  requireFeature,
+} from "../modules/require-feature";
+import {
   listMessages,
   parseIsoWithOffset,
   sendMessage,
@@ -136,6 +140,8 @@ export interface ActionServiceDeps {
   ) => SocialProvider | undefined;
   /** Cờ hệ thống `OUTBOUND_LIVE`, đọc mỗi lần để tắt giữa chừng có hiệu lực ngay. */
   live: () => boolean;
+  /** Cấu hình module khả dụng của hệ thống (như các service khác); bỏ trống = mặc định của registry. */
+  moduleAvailabilityConfig?: string;
   now?: () => Date;
 }
 
@@ -160,6 +166,7 @@ export function createActionService(deps: ActionServiceDeps) {
         conversationId: conversations.id,
         conversationRef: conversations.externalId,
         workspaceId: conversations.workspaceId,
+        connectionWorkspaceId: providerConnections.workspaceId,
         platform: socialAccounts.platform,
         accountRef: socialAccounts.externalId,
         provider: providerConnections.provider,
@@ -491,6 +498,25 @@ export function createActionService(deps: ActionServiceDeps) {
         // khi xếp hàng thì chặn tác động chưa phát sinh, không dùng quyền cũ.
         if (!can(await getRole(db, a.workspaceId, a.createdBy), "inbox.reply"))
           return failed("permission_revoked");
+        // AC-RM-07: module hộp thư có thể đã bị tắt sau khi xếp hàng; kiểm từ CSDL ngay trước tác động ra ngoài.
+        try {
+          await requireFeature(db, {
+            workspaceId: a.workspaceId,
+            id: "core.inbox",
+            availabilityConfig: deps.moduleAvailabilityConfig,
+          });
+        } catch (e) {
+          if (e instanceof FeatureDisabledError)
+            return failed("module_disabled");
+          throw e;
+        }
+        // AC-RM-05/08: hội thoại và kết nối nhà cung cấp (nơi giữ khoá) phải cùng workspace với action. Ánh xạ lệch
+        // tenant thì không gửi, dù id hội thoại bên nhà cung cấp vẫn khớp.
+        if (
+          tgt.workspaceId !== a.workspaceId ||
+          tgt.connectionWorkspaceId !== a.workspaceId
+        )
+          return failed("target_changed");
 
         // Kiểm lại chính sách lúc gửi (cờ workspace có thể đã tắt, cửa sổ có thể đã đóng). Hạn mức đã tính lúc xếp hàng.
         const verdict = evaluateSendPolicy({
