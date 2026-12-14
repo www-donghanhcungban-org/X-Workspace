@@ -272,8 +272,9 @@ export function createActionService(deps: ActionServiceDeps) {
     from: ActionState[],
     to: ActionState,
     extra: Partial<typeof actionLedger.$inferInsert> = {},
+    q: Db = db,
   ) {
-    const [row] = await db
+    const [row] = await q
       .update(actionLedger)
       .set({ state: to, finishedAt: now(), ...extra })
       .where(and(eq(actionLedger.id, id), inArray(actionLedger.state, from)))
@@ -289,12 +290,29 @@ export function createActionService(deps: ActionServiceDeps) {
     return d?.status ?? null;
   }
 
-  async function markDraftSent(draftId: string | null) {
+  async function markDraftSent(draftId: string | null, q: Db = db) {
     if (draftId === null) return;
-    await db
+    await q
       .update(drafts)
       .set({ status: "sent", updatedAt: now() })
       .where(and(eq(drafts.id, draftId), eq(drafts.status, "open")));
+  }
+
+  /**
+   * Xác nhận hành động VÀ đóng nháp trong MỘT giao dịch: không bao giờ có hành động `confirmed` mà nháp còn mở (giao diện
+   * sẽ hiện lại nút gửi và người có thể gửi trùng). Một trong hai lệnh lỗi thì cả hai rút lại; hành động giữ nguyên trạng
+   * thái cũ để đường `send_unknown`/đối soát xử lý tiếp. Trả `null` nếu hành động không còn ở `from` (đã có người kết thúc).
+   */
+  async function confirmAndClose(
+    id: string,
+    from: ActionState[],
+    extra: Partial<typeof actionLedger.$inferInsert>,
+  ) {
+    return db.transaction(async (tx) => {
+      const done = await finish(id, from, "confirmed", extra, tx);
+      if (done) await markDraftSent(done.draftId, tx);
+      return done;
+    });
   }
 
   const api = {
@@ -634,11 +652,10 @@ export function createActionService(deps: ActionServiceDeps) {
           conversationId: tgt.conversationRef,
           text,
         });
-        await finish(a.id, open, "confirmed", {
+        await confirmAndClose(a.id, open, {
           providerMessageIds: r.messageIds,
           errorCode: null,
         });
-        await markDraftSent(a.draftId);
         return { status: "sent" };
       } catch (e) {
         // Lỗi của wrapper TRƯỚC khi chạm mạng: chắc chắn chưa gửi.
@@ -765,12 +782,11 @@ export function createActionService(deps: ActionServiceDeps) {
         }
         if (matches.length === 1) {
           const m = matches[0];
-          const done = await finish(a.id, ["send_unknown"], "confirmed", {
+          await confirmAndClose(a.id, ["send_unknown"], {
             providerMessageIds: m ? [m] : [],
             reconcileResult: "found",
             reconciledAt: now(),
           });
-          if (done) await markDraftSent(a.draftId);
           return { status: "confirmed" };
         }
         // Không có tin khớp: chỉ ghi `not_found` khi đã quét đủ tới mốc; còn thiếu dữ liệu thì `incomplete`. Cả hai đều
@@ -813,20 +829,20 @@ export function createActionService(deps: ActionServiceDeps) {
           ),
         );
       if (!a) throw new NotFoundError();
-      const done = await finish(
-        a.id,
-        ["send_unknown"],
-        input.outcome === "sent" ? "confirmed" : "failed",
+      const done =
         input.outcome === "sent"
-          ? { resolvedBy: input.actorId }
-          : { resolvedBy: input.actorId, errorCode: "confirmed_not_sent" },
-      );
+          ? await confirmAndClose(a.id, ["send_unknown"], {
+              resolvedBy: input.actorId,
+            })
+          : await finish(a.id, ["send_unknown"], "failed", {
+              resolvedBy: input.actorId,
+              errorCode: "confirmed_not_sent",
+            });
       if (!done)
         throw new ConflictError(
           "action_not_unknown",
           "Hành động không ở trạng thái chưa rõ kết quả",
         );
-      if (input.outcome === "sent") await markDraftSent(done.draftId);
       return view(done);
     },
 

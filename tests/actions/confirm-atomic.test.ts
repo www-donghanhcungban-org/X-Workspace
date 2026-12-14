@@ -1,0 +1,118 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { createActionService } from "@/src/actions/ledger";
+import { actionLedger, drafts } from "@/src/db/schema";
+import type { ProviderMessage } from "@/src/providers/types";
+
+import { type Env, H, NOW, setup } from "./helpers";
+
+// RM-05 (nghi ngờ từ review #136): xác nhận hành động và đóng nháp phải là MỘT bước. Nếu ghi `confirmed` xong mà đóng nháp
+// lỗi thì nháp còn mở dù tin đã đi → giao diện hiện lại nút gửi và người có thể gửi trùng.
+let e: Env;
+beforeEach(async () => {
+  e = await setup();
+});
+afterEach(async () => {
+  await e.t.client.close();
+});
+
+const MIN = 60_000;
+const M = () => ({ actorId: "member", workspaceId: e.ws });
+
+async function row(id: string) {
+  const [r] = await e.t.db
+    .select()
+    .from(actionLedger)
+    .where(eq(actionLedger.id, id));
+  return r!;
+}
+async function draftStatus(id: string) {
+  const [d] = await e.t.db.select().from(drafts).where(eq(drafts.id, id));
+  return d!.status;
+}
+
+/** Bọc CSDL (cả giao dịch) để mọi `update` lên bảng `drafts` ném lỗi khi `armed.on`. */
+function faulty(armed: { on: boolean }) {
+  const wrap = <T extends object>(target: T): T =>
+    new Proxy(target, {
+      get(t, prop, recv) {
+        const v: unknown = Reflect.get(t, prop, recv);
+        if (typeof v !== "function") return v;
+        if (prop === "update")
+          return (table: unknown) => {
+            if (armed.on && table === drafts)
+              throw new Error("Connection terminated unexpectedly");
+            return Reflect.apply(v, t, [table]);
+          };
+        if (prop === "transaction")
+          return (cb: (tx: unknown) => unknown, ...rest: unknown[]) =>
+            Reflect.apply(v, t, [(tx: object) => cb(wrap(tx)), ...rest]);
+        return v.bind(t);
+      },
+    });
+  return createActionService({
+    db: wrap(e.t.db),
+    box: e.box,
+    resolveProvider: () => e.state.provider,
+    live: () => e.state.live,
+    now: () => e.state.now,
+  });
+}
+
+async function queued(text = "Dạ còn ạ") {
+  const draftId = await e.draft(text);
+  const a = await e.actions.requestSend({
+    expectedContextRevision: await e.rev(),
+    expectedDraftVersion: 1,
+    ...M(),
+    draftId,
+    idempotencyKey: `k-${text}`,
+  });
+  return { a, draftId };
+}
+
+describe("xác nhận hành động và đóng nháp là một bước", () => {
+  it("đóng nháp lỗi sau khi tin đã đi → KHÔNG có hành động confirmed mà nháp còn mở; chuyển send_unknown, rồi đối soát hoàn tất", async () => {
+    const armed = { on: true };
+    const svc = faulty(armed);
+    const { a, draftId } = await queued();
+
+    expect(await svc.dispatch({ actionId: a.id })).toEqual({
+      status: "send_unknown",
+    });
+    expect(e.send).toHaveBeenCalledTimes(1);
+    // Trạng thái nhất quán: hoặc (confirmed + nháp sent) hoặc (send_unknown + nháp open); không bao giờ (confirmed + open).
+    expect((await row(a.id)).state).toBe("send_unknown");
+    expect(await draftStatus(draftId)).toBe("open");
+
+    // Đối soát thấy tin đã đi → xác nhận và đóng nháp cùng lúc; không gửi lại.
+    armed.on = false;
+    const found: ProviderMessage = {
+      id: "mid-found",
+      identityWeak: false,
+      providerMessageId: "u",
+      direction: "outgoing",
+      author: "Shop",
+      text: "Dạ còn ạ",
+      sentAt: new Date(NOW.getTime() + 1_000).toISOString(),
+    };
+    e.list.mockResolvedValue({ items: [found], nextCursor: null });
+    e.state.now = new Date(NOW.getTime() + 5 * MIN);
+    expect(await svc.reconcile({ actionId: a.id })).toEqual({
+      status: "confirmed",
+    });
+    expect((await row(a.id)).state).toBe("confirmed");
+    expect(await draftStatus(draftId)).toBe("sent");
+    expect(e.send).toHaveBeenCalledTimes(1);
+    void H;
+  });
+
+  it("đường bình thường: confirmed và nháp sent cùng lúc", async () => {
+    const svc = faulty({ on: false });
+    const { a, draftId } = await queued();
+    expect(await svc.dispatch({ actionId: a.id })).toEqual({ status: "sent" });
+    expect((await row(a.id)).state).toBe("confirmed");
+    expect(await draftStatus(draftId)).toBe("sent");
+  });
+});
