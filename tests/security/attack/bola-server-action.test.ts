@@ -7,15 +7,19 @@ import {
 } from "@/app/app/[workspaceId]/connections/actions";
 import {
   discardDraftAction,
+  proposeDraftAction,
   saveDraftAction,
 } from "@/app/app/[workspaceId]/conversations/actions";
 import { setAiCloudAction } from "@/app/app/[workspaceId]/actions";
+import { PROPOSAL_REJECTION_LABEL } from "@/src/ai/labels";
 import { ForbiddenError } from "@/src/auth/errors";
 import { addMember, changeRole } from "@/src/auth/members";
 import {
   conversations,
+  draftVersions,
   drafts,
   members,
+  messages,
   providerConnections,
   socialAccounts,
 } from "@/src/db/schema";
@@ -154,6 +158,7 @@ describe("api1-bola qua Server Action: người ngoài nhắm workspace của ng
       const calls: Promise<unknown>[] = [
         saveDraftAction(ws, convV, initial, form({ text: "chèn" })),
         discardDraftAction(ws, convV, draftV, initial),
+        proposeDraftAction(ws, convV, initial),
         setAiCloudAction(ws, noState as never, form({ enabled: "true" })),
         removeConnectionAction(ws, connV),
         setWebhookSecretAction(
@@ -191,6 +196,17 @@ describe("api1-bola qua Server Action: người ngoài nhắm workspace của ng
     });
     // Không phân biệt "có thật nhưng không phải của anh" với "không tồn tại".
     expect(foreign).toEqual(ghost);
+    // Xin AI gợi ý nháp cho hội thoại của V từ workspace của mình: cùng lời "Không tìm thấy", và mô hình không bị gọi
+    // (không gửi tin của V ra ngoài, không tốn ngân sách).
+    const proposeForeign = await proposeDraftAction(wsX, convV, initial);
+    expect(proposeForeign).toMatchObject({
+      error: true,
+      message: "Không tìm thấy mục này.",
+    });
+    expect(proposeForeign).toEqual(
+      await proposeDraftAction(wsX, GHOST, initial),
+    );
+    expect(w.modelCalls).toEqual([]);
     expect(
       await saveDraftAction(
         wsX,
@@ -308,6 +324,62 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
         workspaceId: wsV,
       }),
     ).toEqual({ enabled: true });
+  });
+
+  it("đối chứng được phép: member xin AI gợi ý nháp → chưa có tin khách thì từ chối và không gọi mô hình; có tin khách thì tạo nháp source ai", async () => {
+    as(member);
+    const none = await proposeDraftAction(wsV, convV, initial);
+    expect(none).toEqual({
+      message: PROPOSAL_REJECTION_LABEL.ai_context_not_ready,
+      error: true,
+      runs: 1,
+    });
+    expect(w.modelCalls).toEqual([]);
+
+    const [conv] = await w.db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.id, convV));
+    await w.db.insert(messages).values({
+      workspaceId: wsV,
+      conversationId: convV,
+      socialAccountId: conv!.socialAccountId,
+      externalId: "m-khach-1",
+      direction: "incoming",
+      author: "Khách",
+      text: "Còn hàng không?",
+      sentAt: new Date(),
+    });
+    w.script(
+      JSON.stringify({
+        reply: "Dạ để shop kiểm tra rồi báo bạn nhé ạ.",
+        claims: [],
+        missing: ["Tồn kho"],
+      }),
+    );
+    const ok = await proposeDraftAction(wsV, convV, initial);
+    w.script(null);
+    expect(ok.error).toBe(false);
+    expect(ok.message).toContain("Do AI tạo");
+    expect(ok.message).toContain("Tồn kho");
+    expect(w.modelCalls).toHaveLength(1);
+    const aiDrafts = await w.db
+      .select({ conversationId: drafts.conversationId })
+      .from(drafts)
+      .innerJoin(draftVersions, eq(draftVersions.draftId, drafts.id))
+      .where(eq(draftVersions.source, "ai"));
+    expect(aiDrafts).toEqual([{ conversationId: convV }]);
+  });
+
+  it("mô hình lỗi → lời nhắn ngắn, không in mã lỗi hay nội dung lỗi lạ ra giao diện; không tạo nháp", async () => {
+    as(member);
+    const before = (await w.db.select().from(drafts)).length;
+    const r = await proposeDraftAction(wsV, convV, initial);
+    expect(r).toMatchObject({
+      error: true,
+      message: "Không gọi được mô hình AI. Thử lại sau.",
+    });
+    expect((await w.db.select().from(drafts)).length).toBe(before);
   });
 
   it("leo thang vai trò: member tự nâng mình, admin nâng người khác lên owner, người ngoài thêm mình → Forbidden", async () => {

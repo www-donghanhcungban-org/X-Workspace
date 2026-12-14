@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import {
   cancelActionAction,
   discardDraftAction,
+  proposeDraftAction,
   requestSendAction,
   resolveUnknownAction,
   saveDraftAction,
@@ -67,6 +68,28 @@ export function DraftEditor({
         </button>
         <Status state={state} />
       </div>
+    </form>
+  );
+}
+
+/** Xin AI gợi ý nháp: chỉ tạo nháp (người vẫn đọc, sửa, rồi mới yêu cầu gửi). */
+export function ProposeDraftButton({
+  workspaceId,
+  conversationId,
+}: {
+  workspaceId: string;
+  conversationId: string;
+}) {
+  const [state, action, pending] = useActionState(
+    proposeDraftAction.bind(null, workspaceId, conversationId),
+    initial,
+  );
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-3">
+      <button type="submit" disabled={pending} className={btn}>
+        {pending ? "AI đang soạn…" : "Nhờ AI gợi ý nháp"}
+      </button>
+      <Status state={state} />
     </form>
   );
 }

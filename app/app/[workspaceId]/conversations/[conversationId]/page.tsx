@@ -9,6 +9,7 @@ import {
   blockLabel,
   errorLabel,
 } from "@/src/actions/labels";
+import { AI_ANSWER_LABEL } from "@/src/ai/labels";
 import { NotFoundError } from "@/src/auth/errors";
 import {
   NEEDS_HUMAN_LABEL,
@@ -23,6 +24,7 @@ import {
   CancelButton,
   DiscardButton,
   DraftEditor,
+  ProposeDraftButton,
   ResolveButtons,
   SendButton,
 } from "./forms";
@@ -157,6 +159,18 @@ export default async function ConversationPage({
               Gửi tin đang tắt cho workspace này: bạn vẫn soạn và lưu nháp được,
               nhưng yêu cầu gửi sẽ bị chặn cho tới khi chủ workspace bật gửi và
               hệ thống cho phép gửi thật.
+            </p>
+          )}
+          {open === null && (
+            <ProposeDraftButton
+              workspaceId={workspaceId}
+              conversationId={conversationId}
+            />
+          )}
+          {open?.source === "ai" && (
+            <p className="text-sm text-muted-foreground">
+              {AI_ANSWER_LABEL}: nháp này do AI gợi ý, có thể sai. Hãy đối chiếu
+              với tin của khách rồi sửa trước khi yêu cầu gửi; AI không tự gửi.
             </p>
           )}
           <DraftEditor
