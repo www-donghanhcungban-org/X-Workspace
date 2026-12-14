@@ -30,7 +30,7 @@
 
 ## Bàn giao phiên
 
-- Nền: `main` @ `3bd1738` (sau #138). Lệnh kiểm trước khi tin trạng thái PR/CI: `git fetch origin main`, `gh pr list`; `xt.py pr next --pr <N>` hỏi bước kế cho từng PR.
+- Nền: `main` @ `ac3c3f5` (sau #139). Lệnh kiểm trước khi tin trạng thái PR/CI: `git fetch origin main`, `gh pr list`; `xt.py pr next --pr <N>` hỏi bước kế cho từng PR.
 - Chưa xác minh: ngữ nghĩa 429 của `platform.*.rate_limit` khi gửi tin (`messaging.*` và `platform.*.throttled` đã rõ: không gửi, không tốn credit); hình dạng `content.media` của webhook và mọi mục ở mục 4 của tài liệu nghiên cứu SocialAPI; khoá tư vấn RM-01 mới kiểm trên PG 16 cục bộ/CI.
 - Test PG thật: `request-send.integration.test.ts` từng `HookTimeoutError` 30 giây một lần ở CI (chạy lại xanh) — nếu lặp thì nâng timeout hoặc chia hook, đừng chỉ chạy lại.
 - `docs/db/explain/*.txt` bị test sinh lại — không stage (`git checkout -- docs/db/explain`).
