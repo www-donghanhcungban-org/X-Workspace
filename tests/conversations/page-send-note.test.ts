@@ -35,7 +35,8 @@ vi.mock("@/src/config/env", async (orig) => ({
 }));
 
 const NOTE = "chưa thể yêu cầu gửi";
-const SEND = "Yêu cầu gửi";
+// Khớp cả thẻ nút: "Yêu cầu gửi" còn là đầu câu báo mặc định của `blockLabel`, chuỗi con trần dễ khớp nhầm.
+const SEND = ">Yêu cầu gửi</button>";
 const DISCARD = "Bỏ nháp";
 
 let w: World;
@@ -45,7 +46,8 @@ let owner: { id: string; headers: Headers };
 async function scenario(opts: {
   inboxOff: boolean;
   draft: boolean;
-  liveAction?: boolean;
+  /** Trạng thái hành động chạy dở của nháp (nếu có). */
+  liveState?: "queued" | "dispatching" | "send_unknown" | "cancel_requested";
 }) {
   const ws = (
     await w.services.workspaces.create({
@@ -101,10 +103,10 @@ async function scenario(opts: {
     });
     draftId = d.id;
   }
-  if (opts.liveAction && draftId) {
+  if (opts.liveState && draftId) {
     await w.db.insert(actionLedger).values({
       workspaceId: ws,
-      state: "send_unknown",
+      state: opts.liveState,
       draftId,
       draftVersion: 1,
       conversationId: cv!.id,
@@ -166,12 +168,20 @@ describe("ghi chú khi không có nút gửi (D-142)", () => {
     expect(html).not.toContain(SEND);
   });
 
-  it("module tắt, nháp đang có hành động chạy dở: không hứa bỏ nháp (nút bị ẩn)", async () => {
-    const html = await render(
-      await scenario({ inboxOff: true, draft: true, liveAction: true }),
-    );
-    expect(html).not.toContain(NOTE);
-    expect(html).not.toContain(DISCARD);
-    expect(html).not.toContain(SEND);
-  });
+  it.each([
+    "queued",
+    "dispatching",
+    "send_unknown",
+    "cancel_requested",
+  ] as const)(
+    "module tắt, nháp có hành động %s: không hứa bỏ nháp (nút bị ẩn)",
+    async (liveState) => {
+      const html = await render(
+        await scenario({ inboxOff: true, draft: true, liveState }),
+      );
+      expect(html).not.toContain(NOTE);
+      expect(html).not.toContain(DISCARD);
+      expect(html).not.toContain(SEND);
+    },
+  );
 });
