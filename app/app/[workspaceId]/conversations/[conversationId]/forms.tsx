@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import {
   cancelActionAction,
   discardDraftAction,
+  proposeDraftAction,
   requestSendAction,
   resolveUnknownAction,
   saveDraftAction,
@@ -71,12 +72,35 @@ export function DraftEditor({
   );
 }
 
+/** Xin AI gợi ý nháp: chỉ tạo nháp (người vẫn đọc, sửa, rồi mới yêu cầu gửi). */
+export function ProposeDraftButton({
+  workspaceId,
+  conversationId,
+}: {
+  workspaceId: string;
+  conversationId: string;
+}) {
+  const [state, action, pending] = useActionState(
+    proposeDraftAction.bind(null, workspaceId, conversationId),
+    initial,
+  );
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-3">
+      <button type="submit" disabled={pending} className={btn}>
+        {pending ? "AI đang soạn…" : "Nhờ AI gợi ý nháp"}
+      </button>
+      <Status state={state} />
+    </form>
+  );
+}
+
 /** Gửi nháp: `idempotencyKey` sinh ở máy chủ khi dựng trang, nên bấm đúp cùng một trang không tạo hai hành động. */
 export function SendButton({
   workspaceId,
   conversationId,
   draftId,
   draftVersion,
+  contextRevision,
   idempotencyKey,
 }: {
   workspaceId: string;
@@ -84,6 +108,8 @@ export function SendButton({
   draftId: string;
   /** Phiên bản nháp đang hiển thị: server so với bản hiện hành, lệch thì bắt xem lại (không gửi bản chưa xem). */
   draftVersion: number;
+  /** `revision` của ngữ cảnh đang hiển thị (null = trang không dựng được): lệch lúc gửi thì bắt đọc lại. */
+  contextRevision: string | null;
   idempotencyKey: string;
 }) {
   const [state, action, pending] = useActionState(
@@ -93,6 +119,13 @@ export function SendButton({
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <input type="hidden" name="expectedDraftVersion" value={draftVersion} />
+      {contextRevision !== null && (
+        <input
+          type="hidden"
+          name="expectedContextRevision"
+          value={contextRevision}
+        />
+      )}
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <button type="submit" disabled={pending} className={btn}>
         {pending ? "Đang yêu cầu…" : "Yêu cầu gửi"}

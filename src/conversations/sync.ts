@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import type { Db } from "../auth/members";
 import {
@@ -18,6 +18,7 @@ import type {
   ProviderMessage,
   SocialProvider,
 } from "../providers/types";
+import { normalizeAttachmentType } from "../providers/types";
 
 /** Trần mỗi lượt để một tài khoản/hội thoại quá nhiều tin không giữ job quá lâu; phần còn lại lượt sau làm tiếp. */
 export const SYNC_LIMITS = {
@@ -199,6 +200,7 @@ export function createConversationSync({
       direction: m.direction,
       author,
       text: clean(m.text),
+      attachmentType: normalizeAttachmentType(m.attachmentType),
       sentAt: new Date(ms),
     };
   }
@@ -327,6 +329,52 @@ export function createConversationSync({
       .where(eq(conversations.id, conv.id));
   }
 
+  /**
+   * AC-RM-17: vòng danh sách dừng ở hội thoại đầu tiên "không có gì mới" (danh sách theo tin gần nhất trước), nên hội
+   * thoại CŨ HƠN từng lỗi ở lượt trước sẽ không bao giờ được chạm lại. Ở đây thử lại các hội thoại còn nợ — đã biết tin
+   * mới nhất (`last_message_at`) mà chưa đồng bộ tới đó — chưa được lượt này thử, có trần như `backfill`; còn nữa thì `more`.
+   */
+  async function retryOwed(
+    provider: SocialProvider,
+    account: ConversationSyncAccount,
+    attempted: ReadonlySet<string>,
+    out: ConversationSyncResult,
+  ) {
+    const owed = await db
+      .select()
+      .from(conversations)
+      .where(
+        and(
+          eq(conversations.socialAccountId, account.id),
+          isNotNull(conversations.lastMessageAt),
+          or(
+            isNull(conversations.syncedThrough),
+            sql`${conversations.syncedThrough} < ${conversations.lastMessageAt}`,
+          ),
+        ),
+      )
+      .orderBy(desc(conversations.lastMessageAt))
+      .limit(SYNC_LIMITS.backfillConversations + attempted.size + 1);
+    const todo = owed.filter((c) => !attempted.has(c.externalId));
+    if (todo.length > SYNC_LIMITS.backfillConversations) out.more = true;
+    for (const conv of todo.slice(0, SYNC_LIMITS.backfillConversations)) {
+      try {
+        await syncOne(
+          provider,
+          account,
+          conv,
+          conv.lastMessageAt?.getTime(),
+          out,
+        );
+      } catch (e) {
+        out.failed.push({
+          conversationId: conv.externalId,
+          code: errorCode(e),
+        });
+      }
+    }
+  }
+
   /** Đọc tiếp các khoảng lịch sử còn dở từ lượt trước. */
   async function backfill(
     provider: SocialProvider,
@@ -393,6 +441,7 @@ export function createConversationSync({
         failed: [],
         more: false,
       };
+      const attempted = new Set<string>();
       let cursor: string | undefined;
       pages: for (let page = 0; ; page++) {
         if (page >= SYNC_LIMITS.conversationPages) {
@@ -431,6 +480,7 @@ export function createConversationSync({
             lastMs <= conv.syncedThrough.getTime()
           )
             break pages;
+          attempted.add(c.id);
           try {
             await syncOne(provider, account, conv, lastMs, out);
           } catch (e) {
@@ -440,6 +490,7 @@ export function createConversationSync({
         if (res.nextCursor === null) break;
         cursor = res.nextCursor;
       }
+      await retryOwed(provider, account, attempted, out);
       await backfill(provider, account, out);
       if (evidence) {
         try {

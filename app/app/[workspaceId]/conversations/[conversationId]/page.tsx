@@ -3,8 +3,19 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { STATE_LABEL, blockLabel, errorLabel } from "@/src/actions/labels";
+import {
+  EVIDENCE_LABEL,
+  STATE_LABEL,
+  blockLabel,
+  errorLabel,
+} from "@/src/actions/labels";
+import { AI_ANSWER_LABEL } from "@/src/ai/labels";
 import { NotFoundError } from "@/src/auth/errors";
+import {
+  NEEDS_HUMAN_LABEL,
+  type ReplyContext,
+} from "@/src/conversations/reply-context";
+import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { can } from "@/src/auth/permissions";
 import { formatDateTime } from "@/src/format/intl";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
@@ -13,6 +24,7 @@ import {
   CancelButton,
   DiscardButton,
   DraftEditor,
+  ProposeDraftButton,
   ResolveButtons,
   SendButton,
 } from "./forms";
@@ -39,6 +51,19 @@ export default async function ConversationPage({
     actorId: user.id,
     workspaceId,
   });
+
+  // Ngữ cảnh chỉ để cảnh báo. Quyền và sự tồn tại hội thoại đã được kiểm ở `threads.get`; lỗi duy nhất chấp nhận được ở
+  // đây là module tắt (không có khối cảnh báo). Mọi lỗi khác ném tiếp, không nuốt.
+  let replyContext: ReplyContext | null = null;
+  try {
+    replyContext = await services.replyContext.build({
+      actorId: user.id,
+      workspaceId,
+      conversationId,
+    });
+  } catch (e) {
+    if (!(e instanceof FeatureDisabledError)) throw e;
+  }
 
   const canReply = can(workspace.role, "inbox.reply");
   const canResolve = can(workspace.role, "actions.resolve");
@@ -94,10 +119,35 @@ export default async function ConversationPage({
               </div>
               {/* Nội dung do bên ngoài gửi: văn bản thuần (React tự escape). */}
               <p className="mt-1 whitespace-pre-wrap break-words">{m.text}</p>
+              {m.attachmentType !== null && (
+                <p role="note" className="mt-1 text-sm text-muted-foreground">
+                  Tin này có tệp đính kèm ({m.attachmentType}); hệ thống chưa
+                  đọc nội dung tệp, hãy xem trực tiếp trên nền tảng trước khi
+                  trả lời.
+                </p>
+              )}
             </li>
           ))}
         </ol>
       )}
+
+      {canReply &&
+        replyContext !== null &&
+        replyContext.needsHuman.length > 0 && (
+          <section
+            aria-labelledby="needs-human-title"
+            className="rounded border border-border p-3"
+          >
+            <h2 id="needs-human-title" className="font-medium">
+              Cần xem trước khi trả lời
+            </h2>
+            <ul className="mt-1 list-disc pl-5 text-sm">
+              {replyContext.needsHuman.map((reason) => (
+                <li key={reason}>{NEEDS_HUMAN_LABEL[reason]}</li>
+              ))}
+            </ul>
+          </section>
+        )}
 
       {canReply && (
         <section aria-labelledby="reply-title" className="flex flex-col gap-3">
@@ -109,6 +159,18 @@ export default async function ConversationPage({
               Gửi tin đang tắt cho workspace này: bạn vẫn soạn và lưu nháp được,
               nhưng yêu cầu gửi sẽ bị chặn cho tới khi chủ workspace bật gửi và
               hệ thống cho phép gửi thật.
+            </p>
+          )}
+          {open === null && (
+            <ProposeDraftButton
+              workspaceId={workspaceId}
+              conversationId={conversationId}
+            />
+          )}
+          {open?.source === "ai" && (
+            <p className="text-sm text-muted-foreground">
+              {AI_ANSWER_LABEL}: nháp này do AI gợi ý, có thể sai. Hãy đối chiếu
+              với tin của khách rồi sửa trước khi yêu cầu gửi; AI không tự gửi.
             </p>
           )}
           <DraftEditor
@@ -124,6 +186,7 @@ export default async function ConversationPage({
                 conversationId={conversationId}
                 draftId={open.id}
                 draftVersion={open.currentVersion}
+                contextRevision={replyContext?.revision ?? null}
                 idempotencyKey={idempotencyKey}
               />
               <DiscardButton
@@ -154,6 +217,7 @@ export default async function ConversationPage({
                     {utc(a.createdAt)}
                   </time>
                 </div>
+                {a.evidence && <p>{EVIDENCE_LABEL[a.evidence]}</p>}
                 {a.state === "blocked" && <p>{blockLabel(a.blockedReason)}</p>}
                 {a.state === "failed" && <p>{errorLabel(a.errorCode)}</p>}
                 {a.state === "send_unknown" && (
@@ -162,6 +226,8 @@ export default async function ConversationPage({
                     lại, tránh gửi trùng cho khách.
                     {a.reconcileResult === "not_found" &&
                       " Đã đối soát nhưng chưa thấy tin trong hội thoại."}
+                    {a.reconcileResult === "incomplete" &&
+                      " Đã đối soát nhưng mới đọc được một phần lịch sử hội thoại nên chưa thể kết luận tin có đi hay không; hãy kiểm trên nền tảng rồi chọn kết quả."}
                     {a.reconcileResult === "ambiguous" &&
                       " Có nhiều tin cùng nội dung (hoặc tin đã gắn với thao tác khác) nên hệ thống không tự xác nhận; hãy kiểm trên nền tảng rồi chọn kết quả."}
                   </p>

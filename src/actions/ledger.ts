@@ -9,6 +9,7 @@ import {
   gt,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lte,
   max,
@@ -33,6 +34,11 @@ import {
 } from "../db/schema";
 import { getRole } from "../auth/members";
 import { can } from "../auth/permissions";
+import { createReplyContextBuilder } from "../conversations/reply-context";
+import {
+  FeatureDisabledError,
+  requireFeature,
+} from "../modules/require-feature";
 import {
   listMessages,
   parseIsoWithOffset,
@@ -76,7 +82,27 @@ export interface ActionView {
   dispatchedAt: Date | null;
   finishedAt: Date | null;
   reconcileResult: string | null;
+  /** Mức bằng chứng của một action `confirmed` (AC-RM-16); `null` ở mọi trạng thái khác. */
+  evidence: DeliveryEvidence | null;
 }
+
+/**
+ * Bằng chứng tin đã đi, từ yếu đến mạnh theo nguồn (không có mức "đã giao/đã đọc": hệ thống chưa nhận tín hiệu đó):
+ * - `provider_accepted`: phản hồi của lệnh gửi báo nhận, chưa có xác nhận giao/đọc;
+ * - `found_in_history`: đối soát thấy đúng một tin đi khớp trong lịch sử hội thoại;
+ * - `manual`: người quản trị tự kiểm trên nền tảng rồi xác nhận.
+ */
+export type DeliveryEvidence =
+  "provider_accepted" | "found_in_history" | "manual";
+
+const evidenceOf = (
+  r: typeof actionLedger.$inferSelect,
+): DeliveryEvidence | null => {
+  if (r.state !== "confirmed") return null;
+  if (r.resolvedBy) return "manual";
+  if (r.reconcileResult === "found") return "found_in_history";
+  return "provider_accepted";
+};
 
 export const view = (r: typeof actionLedger.$inferSelect): ActionView => ({
   id: r.id,
@@ -92,6 +118,7 @@ export const view = (r: typeof actionLedger.$inferSelect): ActionView => ({
   dispatchedAt: r.dispatchedAt,
   finishedAt: r.finishedAt,
   reconcileResult: r.reconcileResult,
+  evidence: evidenceOf(r),
 });
 
 export type DispatchStatus =
@@ -115,6 +142,8 @@ export interface ActionServiceDeps {
   ) => SocialProvider | undefined;
   /** Cờ hệ thống `OUTBOUND_LIVE`, đọc mỗi lần để tắt giữa chừng có hiệu lực ngay. */
   live: () => boolean;
+  /** Cấu hình module khả dụng của hệ thống (như các service khác); bỏ trống = mặc định của registry. */
+  moduleAvailabilityConfig?: string;
   now?: () => Date;
 }
 
@@ -132,6 +161,10 @@ function safeCodeOf(e: unknown): string {
 export function createActionService(deps: ActionServiceDeps) {
   const { db, box, resolveProvider, live } = deps;
   const now = deps.now ?? (() => new Date());
+  const replyContext = createReplyContextBuilder({
+    db,
+    moduleAvailabilityConfig: deps.moduleAvailabilityConfig,
+  });
 
   async function target(conversationId: string) {
     const [row] = await db
@@ -139,6 +172,7 @@ export function createActionService(deps: ActionServiceDeps) {
         conversationId: conversations.id,
         conversationRef: conversations.externalId,
         workspaceId: conversations.workspaceId,
+        connectionWorkspaceId: providerConnections.workspaceId,
         platform: socialAccounts.platform,
         accountRef: socialAccounts.externalId,
         provider: providerConnections.provider,
@@ -168,6 +202,35 @@ export function createActionService(deps: ActionServiceDeps) {
         ),
       );
     return r?.at ?? null;
+  }
+
+  /**
+   * Mốc tin khách đến đã được hệ thống quan sát (đồng hồ CSDL của `messages.created_at`), không phải giờ nền tảng. Tính và
+   * ghi HOÀN TOÀN trong SQL: Postgres lưu micro giây còn `Date` của JS chỉ giữ mili giây, nên đi vòng qua `Date` làm mốc
+   * thấp hơn chính tin đã quan sát và mọi action sẽ bị coi là có tin mới (CI đã bắt lỗi này ở Postgres thật).
+   */
+  const incomingWatermarkSql = (conversationId: string) =>
+    sql<Date | null>`(select max(${messages.createdAt}) from ${messages} where ${messages.conversationId} = ${conversationId} and ${messages.direction} = 'incoming')`;
+
+  /**
+   * Có tin khách đến được quan sát SAU mốc đã ghi lúc xếp hàng không (AC-RM-03). So sánh trong SQL, cùng cột với lúc ghi
+   * (không qua `Date`, xem trên). Dòng cũ không có mốc → không kiểm.
+   */
+  async function hasNewIncomingSince(actionId: string, conversationId: string) {
+    const [r] = await db
+      .select({ id: messages.id })
+      .from(messages)
+      .innerJoin(actionLedger, eq(actionLedger.id, actionId))
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.direction, "incoming"),
+          isNotNull(actionLedger.contextIncomingWatermark),
+          gt(messages.createdAt, actionLedger.contextIncomingWatermark),
+        ),
+      )
+      .limit(1);
+    return !!r;
   }
 
   async function sentLastHour(workspaceId: string, q: Db = db) {
@@ -250,6 +313,14 @@ export function createActionService(deps: ActionServiceDeps) {
       draftId: string;
       /** Phiên bản nháp hiển thị cho người duyệt; server tự đọc phiên bản thật và so, không tin client. */
       expectedDraftVersion: number;
+      /**
+       * `revision` của ngữ cảnh phản hồi mà người duyệt đã thấy (RM-05). Có thì server dựng lại ngữ cảnh ngay trước khi
+       * xếp hàng và lệch → xung đột `context_changed` (khách nhắn thêm hay tin bị đổi sau khi người duyệt mở trang). Bỏ
+       * trống = không kiểm (người gọi cũ); giao diện luôn gửi. Còn một cửa sổ rất hẹp giữa lúc so và lúc ghi dòng sổ:
+       * tin đến TRONG khoảng đó không bị bắt (mốc tin đến lấy lúc ghi), chỉ tin đến SAU khi ghi dòng sổ mới bị
+       * `dispatch.precheck` bắt (AC-RM-03).
+       */
+      expectedContextRevision?: string;
       idempotencyKey: string;
     }): Promise<ActionView & { created: boolean }> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
@@ -264,6 +335,11 @@ export function createActionService(deps: ActionServiceDeps) {
         input.expectedDraftVersion < 1
       )
         throw new ValidationError("Thiếu phiên bản nháp người duyệt đã xem");
+      if (
+        input.expectedContextRevision !== undefined &&
+        !/^[0-9a-f]{64}$/.test(input.expectedContextRevision)
+      )
+        throw new ValidationError("Mã phiên bản ngữ cảnh không hợp lệ");
       if (!UUID.test(input.draftId)) throw new NotFoundError();
       const [draft] = await db
         .select()
@@ -337,6 +413,21 @@ export function createActionService(deps: ActionServiceDeps) {
         .where(eq(workspaces.id, input.workspaceId));
       if (!w) throw new NotFoundError();
 
+      if (input.expectedContextRevision !== undefined) {
+        // Dựng lại ngữ cảnh người duyệt đáng lẽ đã thấy (ngoài giao dịch, không giữ khoá trong lúc đọc); lệch = có thay đổi
+        // họ chưa xem, không xếp hàng.
+        const ctx = await replyContext.build({
+          actorId: input.actorId,
+          workspaceId: input.workspaceId,
+          conversationId: tgt.conversationId,
+        });
+        if (ctx.revision !== input.expectedContextRevision)
+          throw new ConflictError(
+            "context_changed",
+            "Hội thoại đã thay đổi sau khi bạn xem; hãy đọc lại",
+          );
+      }
+
       let inserted;
       try {
         // Giao dịch ngắn, KHÔNG gọi mạng: khoá theo workspace rồi mới đếm hạn mức và ghi dòng sổ, nên hạn mức còn một suất
@@ -355,6 +446,7 @@ export function createActionService(deps: ActionServiceDeps) {
             now: now(),
           });
           const base = {
+            contextIncomingWatermark: incomingWatermarkSql(tgt.conversationId),
             workspaceId: input.workspaceId,
             draftId: draft.id,
             draftVersion: draft.currentVersion,
@@ -462,6 +554,36 @@ export function createActionService(deps: ActionServiceDeps) {
         if (a.conversationId === null) return failed("conversation_missing");
         const tgt = await target(a.conversationId);
         if (!tgt) return failed("conversation_missing");
+        // AC-RM-08: đích lấy lại từ CSDL phải khớp đích đã chốt lúc yêu cầu (id hội thoại bên nhà cung cấp); lệch thì
+        // không gửi sang đích mới lấy được.
+        if (tgt.conversationRef !== a.recipientRef)
+          return failed("target_changed");
+        // AC-RM-07: quyền của người yêu cầu được kiểm lại ngay trước khi gửi; bị thu hồi (rời workspace, đổi vai) sau
+        // khi xếp hàng thì chặn tác động chưa phát sinh, không dùng quyền cũ.
+        if (!can(await getRole(db, a.workspaceId, a.createdBy), "inbox.reply"))
+          return failed("permission_revoked");
+        // AC-RM-03: khách nhắn thêm sau khi người duyệt bấm gửi → nháp đã cũ; không gửi, buộc xem lại tin mới (ADR-0006).
+        if (await hasNewIncomingSince(a.id, tgt.conversationId))
+          return failed("context_changed");
+        // AC-RM-07: module hộp thư có thể đã bị tắt sau khi xếp hàng; kiểm từ CSDL ngay trước tác động ra ngoài.
+        try {
+          await requireFeature(db, {
+            workspaceId: a.workspaceId,
+            id: "core.inbox",
+            availabilityConfig: deps.moduleAvailabilityConfig,
+          });
+        } catch (e) {
+          if (e instanceof FeatureDisabledError)
+            return failed("module_disabled");
+          throw e;
+        }
+        // AC-RM-05/08: hội thoại và kết nối nhà cung cấp (nơi giữ khoá) phải cùng workspace với action. Ánh xạ lệch
+        // tenant thì không gửi, dù id hội thoại bên nhà cung cấp vẫn khớp.
+        if (
+          tgt.workspaceId !== a.workspaceId ||
+          tgt.connectionWorkspaceId !== a.workspaceId
+        )
+          return failed("target_changed");
 
         // Kiểm lại chính sách lúc gửi (cờ workspace có thể đã tắt, cửa sổ có thể đã đóng). Hạn mức đã tính lúc xếp hàng.
         const verdict = evaluateSendPolicy({
@@ -587,6 +709,9 @@ export function createActionService(deps: ActionServiceDeps) {
       try {
         let cursor: string | undefined;
         const matches: (string | undefined)[] = [];
+        // AC-RM-15: chỉ khi quét tới mốc thời gian gửi (hoặc hết danh sách) thì "không thấy" mới có nghĩa là đã xem đủ.
+        // Hết số trang cho phép mà còn trang sau = dữ liệu nguồn còn thiếu → `incomplete`, không nói như đã quét đủ.
+        let scannedToBoundary = false;
         for (let page = 0; page < 3; page++) {
           const res = await listMessages(provider, {
             platform: tgt.platform as Platform,
@@ -609,7 +734,10 @@ export function createActionService(deps: ActionServiceDeps) {
               matches.push(m.id);
             }
           }
-          if (older || res.nextCursor === null) break;
+          if (older || res.nextCursor === null) {
+            scannedToBoundary = true;
+            break;
+          }
           cursor = res.nextCursor;
         }
         // AC-RM-14: chỉ văn bản giống nhau chưa phải biên nhận. Nếu có nhiều tin khớp (tin thủ công cùng chữ, hoặc gửi
@@ -645,13 +773,15 @@ export function createActionService(deps: ActionServiceDeps) {
           if (done) await markDraftSent(a.draftId);
           return { status: "confirmed" };
         }
+        // Không có tin khớp: chỉ ghi `not_found` khi đã quét đủ tới mốc; còn thiếu dữ liệu thì `incomplete`. Cả hai đều
+        // GIỮ send_unknown — thiếu bằng chứng không phải bằng chứng "chưa gửi", nên không bao giờ mở đường gửi lại.
+        await record(scannedToBoundary ? "not_found" : "incomplete");
+        return { status: "not_found" };
       } catch {
         // Không đọc được: không kết luận gì; giữ send_unknown và thử lại lượt sau. Không ghi nội dung lỗi.
         await record("error");
         return { status: "error" };
       }
-      await record("not_found");
-      return { status: "not_found" };
     },
 
     /**

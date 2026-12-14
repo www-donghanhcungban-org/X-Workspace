@@ -10,12 +10,15 @@ import { createConnectionService } from "../connections/service";
 import { createDraftService } from "../actions/drafts";
 import { createActionService } from "../actions/ledger";
 import { createAnswerService } from "../ai/answer";
+import { createReplyProposalService } from "../ai/reply-proposal";
+import { createAiDraftService } from "../conversations/ai-draft";
 import { createAiGateway } from "../ai/gateway";
 import { createOpenAiCompatModel } from "../ai/openai-compat";
 import { defaultLogger } from "../log/process";
 import { metrics } from "../observability/metrics";
 import { createThreadService } from "../conversations/threads";
 import { createCoverageService } from "../conversations/coverage";
+import { createReplyContextBuilder } from "../conversations/reply-context";
 import { createFsBlobStore } from "../evidence/blob-store";
 import { createEvidenceService } from "../evidence/service";
 import { createInboxService } from "../inbox/service";
@@ -25,6 +28,7 @@ import { createPostService } from "../posts/service";
 import { createSearchService } from "../search/service";
 import { createAccountRightsService } from "../retention/account";
 import { createErasureService } from "../retention/erasure";
+import { createRetailImportService } from "../retail/csv-import";
 import { createRetentionService } from "../retention/service";
 import { createDemoProvider } from "../providers/demo";
 import { createRegistry } from "../providers/registry";
@@ -109,6 +113,9 @@ export function createContainer(cfg: Env) {
     appUrl: cfg.BETTER_AUTH_URL.replace(/\/+$/, ""),
   });
 
+  const replyContext = createReplyContextBuilder({ db });
+  const drafts = createDraftService({ db });
+
   const services = {
     workspaces: createWorkspaceService({ db }),
     accounts: createAccountService({ db, registry }),
@@ -123,11 +130,15 @@ export function createContainer(cfg: Env) {
     }),
     coverage,
     threads: createThreadService({ db }),
+    replyContext,
     retention: createRetentionService({ db, evidence }),
+    // F-009: nhập CSV doanh số/tồn. Module `retail.stores` chưa `implemented` nên mặc định bị chặn (FeatureDisabledError) cho
+    // tới khi có giao diện và module được mở; chưa có route nào gọi dịch vụ này.
+    retailImport: createRetailImportService({ db }),
     erasure: createErasureService({ db, evidence }),
     accountRights: createAccountRightsService({ db, evidence }),
     evidence,
-    drafts: createDraftService({ db }),
+    drafts,
     // `live` đọc mỗi lần gọi: cờ OUTBOUND_LIVE là khoá hệ thống, mặc định tắt.
     actions: createActionService({
       db,
@@ -138,6 +149,13 @@ export function createContainer(cfg: Env) {
     }),
     ai,
     answers: createAnswerService({ db, search, ai }),
+    // RM-06: gợi ý nháp trả lời; kết quả chỉ thành nháp `source: "ai"`, việc gửi vẫn qua `actions.requestSend`.
+    aiDrafts: createAiDraftService({
+      db,
+      replyContext,
+      proposals: createReplyProposalService({ ai }),
+      drafts,
+    }),
     search,
     knowledge: createKnowledgeService({ db, evidence }),
     webhooks: createWebhookIngest({ db, box, evidence }),

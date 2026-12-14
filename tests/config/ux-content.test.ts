@@ -143,8 +143,14 @@ describe("đơn vị trong tên và hằng số đổi tập trung (XC-UNITS-009
       "draft_version",
       "attempts",
       "failures",
+      // Đếm dòng/món hàng (F-009): số nguyên không đơn vị đo.
+      "row_count",
+      "quantity",
+      "on_hand",
     ]);
-    const unit = /_(bytes|days|hours|ms|s|percent|per_hour|per_day)$|^bytes_/;
+    // `vnd`: tiền là số nguyên đồng (không số thực), đơn vị nằm trong tên cột (F-009).
+    const unit =
+      /_(bytes|days|hours|ms|s|percent|per_hour|per_day|vnd)$|^bytes_/;
     const cols = [
       ...read("src/db/schema.ts").matchAll(
         /(?:integer|bigint|real|numeric)\("([a-z0-9_]+)"/g,

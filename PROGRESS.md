@@ -2,78 +2,33 @@
 
 ## Đang làm
 
-### Đối chiếu thực trạng — 2026-12-13
-
-- Phiên trước (các bàn giao `docs/work/2026-12-03-business-modules-plan/handover-account-2026-12-05.md` và
-  `docs/work/2026-12-01-multichannel-messaging-plan/handover-modules-2026-12-04.md`) đã cũ **hơn một tuần**: PR #89
-  đã MERGED từ lâu, hàng chục nhánh RET-01/02/03/04 mô tả trong đó đã một phần được merge qua PR #88, #93, #95; phần
-  còn lại vẫn là worktree cục bộ chưa merge. Không dùng các bản bàn giao đó làm chỉ thị hiện hành — chỉ đối chiếu
-  `git worktree list`, `gh pr list --state all` trực tiếp trước khi hành động, đúng như AGENTS.md yêu cầu.
-- `main` hiện tại: `c0a0b5f2` (sau PR #97 vá minimatch). PR mở trên `main` lúc kiểm: **#98** (release-please 1.3.1,
-  `defer-human` — tác giả `github-actions[bot]` không có quyền ghi, `pr-steward` đã tự xác định đúng, không phải
-  lỗi), **#100** (dependabot npm bump, đã sửa `THIRD_PARTY_NOTICES.md` lệch lockfile ở commit `444f5dee`, CI đang
-  chạy lại), **#101** (nâng X-Templates, draft, CLEAN, của phiên khác), **#102** (mới mở: `fix/auth-lockout-timing-test`
-  — ổn định test khóa đăng nhập theo DB thay vì wall-clock, gate cục bộ xanh 2.144 test, đang chờ CI qua
-  `merge-watch`). PR #99 (dependabot actions) đã review sạch và **MERGED** trong phiên này.
-- Có **hơn 100 worktree cục bộ** (`git worktree list`) từ các phiên trước, phần lớn là chuỗi RET-01 (quản lý cửa
-  hàng/vùng/kênh bán lẻ), RET-02 (nhập CSV doanh số/tồn/sell-out), RET-03 (KiotViet: hạn mức GET, Retry-After, parser
-  JSON lossless), RET-04 (Haravan: xác minh HMAC webhook), MOD-00 (bật/tắt module an toàn), SUP-01 (đối soát thất
-  thoát). Đa số các nhánh đó (hậu tố `-main-20261206`, `-after-grants-20261206`, …) đã **lỗi thời**: dựa trên `main`
-  cũ trước PR #93/#95, cần rebase lại hoặc bỏ nếu nội dung đã vào main qua đường khác.
-- Nhóm worktree **mới nhất và còn giá trị thật** (sửa 2026-12-12, dựa thẳng trên `main` hiện tại `c0a0b5f2`, **đã
-  stage nhưng CHƯA COMMIT** — không reset/dọn; mỗi cái có file `docs/work/2026-12-12-*.md` ghi lý do/bằng chứng,
-  đọc trước khi tiếp tục, đừng đoán):
-  - `../X-Workspace-auth-lockout-timing` — ĐÃ xong trong phiên này → PR #102.
-  - `../X-Workspace-proxy-prefetch-current` — bảo mật CSRF/prefetch proxy (`proxy.ts` + test + E2E), D-123.
-  - `../X-Workspace-account-export-race-current`, `../X-Workspace-account-race-current` — race xuất/xoá tài khoản
-    cạnh tranh với rời workspace (`src/auth/members.ts`, `src/retention/account.ts`, `src/workspaces/service.ts`).
-  - `../X-Workspace-haravan-hmac-current`, `../X-Workspace-haravan-tenant-current` — RET-04: hàm HMAC webhook
-    Haravan (`src/connectors/haravan/verify-webhook.ts`), D-095, chưa endpoint/kết nối thật.
-  - `../X-Workspace-retail-csv-parser-current`, `-storage-current`, `-integration-current`, `-secure-current` —
-    RET-02 CSV viết lại trên `main` hiện tại; đổi spec sang `F-009` (vì `main` đã dùng `F-008` cho Hermes).
-  - `../X-Workspace-instrumentation` — nền cũ hơn (`25ee1464`), chưa rebase lên `c0a0b5f2`.
-- `docs/xtemplates-feedback/FB-007..011.md` xuất hiện ở vài worktree (tự gom bởi `xt.py feedback add/collect`) —
-  giữ nguyên, không gửi ra ngoài, gộp khi commit nhánh tương ứng.
-
-- **2026-12-13:** PR #105 (đồng bộ X-Templates v3.40.0) đã MERGED; `guard.py` vẫn bản 3.39.0 — người chép từ tag v3.40.0 (xem `.xtemplates/README.md`). RM-01 (xác nhận phiên bản + dấu vân tay idempotency + admission nguyên tử, migration 0030) đang ở PR #106; khoá tư vấn đã kiểm trên PostgreSQL 16 thật (test tích hợp + kiểm đột biến). #101 (phiên khác, review chặn) và #98 (check bắt buộc không chạy) cần người.
+- **2026-12-14:** đã MERGED #105–#127 (không kể #111, #123 chỉ là tài liệu này). Công cụ khung: v3.40.0 (#105, #112, #115). Nhắn tin tin cậy (kế hoạch `docs/work/2026-12-06-reliable-messaging-agent/working.md`, trạng thái ở §12):
+  - RM-01 (#106, migration 0030): `requestSend` đòi `expectedDraftVersion`, dấu vân tay yêu cầu, khoá tư vấn.
+  - RM-02: kiểm đích/quyền (#110), module và tenant (#116), đồng thời trên PG thật (#117), tin khách mới sau lúc duyệt (#118, migration 0031).
+  - RM-03: đối soát không tự xác nhận khi mơ hồ (#107), `maxPostRetries` (#108), `incomplete` thay `not_found` (#113), mức bằng chứng `evidence` (#114).
+  - RM-04: thử lại hội thoại cũ từng lỗi (#119), cờ tệp đính kèm `messages.attachment_type` (#121, migration 0032).
+  - RM-05 một phần: `src/conversations/reply-context.ts` dựng ngữ cảnh chỉ từ hội thoại đích (#122); khối "Cần xem trước khi trả lời" (#124); `requestSend` nhận `expectedContextRevision`, lệch → `context_changed` (#125, D-135).
+  - RM-06 lõi (#126, D-136): `src/ai/reply-proposal.ts` + `src/conversations/ai-draft.ts` (`services.aiDrafts`) tạo nháp `source: "ai"`, kiểm nguồn/số liệu/rủi ro cao; test ranh giới đóng danh sách chỗ gọi mô hình. Nút "Nhờ AI gợi ý nháp" ở trang hội thoại (#127, D-137): chỉ hiện khi chưa có nháp mở.
+  - #120: nghiên cứu SocialAPI `docs/research/2026-12-14-socialapi-dm-capabilities.md` (dữ kiện, mức bằng chứng, danh sách chưa xác minh).
+- **Cần người:** #98 (release, check bắt buộc không chạy — người merge hoặc cấp `XT_RELEASE_TOKEN`); #101 (xw-4 của phiên khác, xung đột 17 file — tác giả rebase hoặc đóng); `guard.py` vẫn bản 3.39.0 — chép từ tag v3.40.0 (`.xtemplates/README.md`). 68 MUST blueprint còn mở chủ yếu cần hạ tầng/người; RM-09 (pilot), RM-10 (tự gửi), RM-R1 cần khoá/tài khoản thật.
+- **Cách làm PR:** `merge_actor: steward` — phiên không merge; PR ready thì CI chạy lại rồi steward merge. Mô tả PR phải có đủ `## Mục tiêu`, `## Bằng chứng`, `## Rủi ro và đường lùi` (`pr-policy`). Guard chặn force-push: nối nhánh phiên với remote cũ bằng `git merge -s ours`.
+- **Mất theo container:** worktree cũ (RET-01..04, race tài khoản, Haravan HMAC/D-095, CSV RET-02) không còn và chưa vào git; dựng lại từ `docs/work/2026-12-03-business-modules-plan/working.md` (CSV: spec `F-009`; migration kế tiếp sau `0032`).
 
 ## Tiếp theo
 
-1. Lần lượt rà, chạy gate đầy đủ (PostgreSQL thử), commit rồi mở PR nháp cho từng worktree "còn giá trị thật" ở
-   trên — **FIFO đúng thứ tự PR đang mở** (#98 cần người; #100/#101/#102 đang xử lý) trước khi mở PR tiếp theo.
-   Bắt đầu với `proxy-prefetch-current` (bảo mật, phạm vi hẹp) rồi đến `account-*-race-current` (cùng vùng
-   `src/auth`, `src/workspaces` — kiểm xung đột file giữa hai worktree này trước khi mở cả hai PR).
-2. RET-02 CSV (`retail-csv-*-current`): trước khi mở PR phải đổi spec sang `F-009` (vì `main` đã dùng `F-008` cho
-   Hermes), dựng lại migration/snapshot đúng sau `0029` hiện hành trên `main`, đối chiếu lại toàn bộ AC-09.. của
-   `docs/work/2026-12-03-business-modules-plan/working.md`.
-3. RET-04 Haravan: còn thiếu xác minh tenant/chống replay và endpoint thật trước khi tích hợp provider — chưa dùng
-   khóa/dữ liệu thật chưa ủy quyền.
-4. Rất nhiều worktree cũ (hậu tố `-main-20261206`, chuỗi UI catalog/channels/list/status/admin/edit/links/assign,
-   module-settings, retail-disable-ui*, retail-activation…) cần đối chiếu lại xem đã lạc hậu hay còn cần hồi sinh;
-   không giả định — kiểm `git log`/diff so với `main` hiện tại trước khi quyết định giữ hay bỏ. Việc này tốn nhiều
-   lượt, nên cân nhắc giao cho `coordinator` theo PLAN.md riêng (AGENTS.md §8) thay vì làm tay từng cái.
-5. Dọn khi chắc chắn không còn cần: các worktree trùng lặp/lỗi thời (có bản `-current-20261212` mới hơn thay thế)
-   — chỉ `git worktree remove` sau khi xác nhận nội dung đã merge hoặc bị bỏ có chủ đích, không xoá hàng loạt.
+1. RM-05 còn lại: nguồn ngoài hội thoại (knowledge/evidence/chính sách) qua bộ lọc audience; bắt buộc `expectedContextRevision` (hiện tuỳ chọn) và gắn phiên bản nguồn/chính sách; xác thực cam kết (giao hàng/hoàn tiền) ngoài từ khoá rủi ro cao. Rồi RM-07 (UI so bản/nguồn; quyết chặn hay cảnh báo với lý do needs-human), RM-08 (eval, fault injection).
+2. Còn dở của RM-02/03/04: takeover (cần phân biệt tin gửi lại của chính mình với nhân viên), đọc `status` tin đi để nâng mức bằng chứng delivery, `dm.deleted` (chỉ Instagram, hình dạng payload chưa xác minh), biên nhận đối chiếu (id lúc gửi ≠ id lúc liệt kê).
+3. RET-02 CSV, RET-04 Haravan (chỉ hàm HMAC), race xuất/xoá tài khoản: làm lại theo kế hoạch, kiểm `git log` so với `main` trước.
+4. F-008: acceptance cần khoá bot thật (đang `loop defer`).
 
 ## Quyết định
 
-- Sổ quyết định trên `main` thật ra đã tới **D-096** (không phải D-074 — D-075..D-095 bị bỏ qua vì các nhánh dùng
-  một kho số chung không tuần tự khi merge, không phải lỗi). Mỗi worktree ở mục "Đang làm" chỉ thêm đúng một quyết
-  định mới sau D-096 (D-117/D-118/D-123, đã kiểm không trùng số nhau) — mỗi PR mở riêng sẽ merge sạch. Kiểm lại
-  (`git show origin/main:docs/autopilot/DECISIONS.md | tail`) trước khi commit nhánh khác: các nhánh xa hơn (CSV,
-  KiotViet) có thể dùng số cao hơn trùng nhau, xem cảnh báo gốc ở handover-account-2026-12-05.md mục cuối.
+- Sổ quyết định tới **D-137** (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-137 thuộc đợt RM. Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
 
 ## Bàn giao phiên
 
-- Nền: `main` @ `c0a0b5f2` lúc viết file này (sau PR #97). Lệnh kiểm trước khi đọc bất kỳ trạng thái PR/CI nào:
-  `git fetch origin main` rồi `gh pr list --state all`, `git worktree list` — đừng tin số liệu cũ trong bàn giao cũ.
-- `xt.py pr next --pr <N>` nhận `--pr` độc lập với nhánh hiện tại (không cần checkout) — dùng để hỏi hành động kế
-  tiếp cho từng PR thay vì đoán.
-- PR #100: CI từng đỏ hai lượt do git fetch bị `non-fast-forward` (đua với PR #99 merge cùng lúc) — không phải lỗi
-  code, chỉ cần `gh run rerun --failed` sau khi main ngừng đổi dồn dập.
-- Nhiều `docs/db/explain/*.txt` dirty ở hầu hết worktree do chạy test — không stage, đây là quy ước đã có từ trước.
-- Chưa xác minh trong lượt này: nội dung thật của các worktree `-current-20261212` (chỉ đọc file `docs/work/2026-12-12-*.md`
-  đi kèm, chưa tự chạy lại toàn bộ gate của từng cái ngoài `proxy-prefetch-current`); CSV RET-02 chưa kiểm xung đột
-  migration với `0029` thật trên `main`; Haravan/KiotViet chưa có khoá/endpoint nhà cung cấp thật.
-- Cần người: PR #98 (release) chờ chủ dự án merge; D-095 Haravan cần xác minh app/khoá thật trước tích hợp provider;
-  mọi hạ tầng/tài khoản thật khác vẫn theo `loop defer` cũ ở D-033/D-045.
+- Nền: `main` @ `db8ffc1` (sau #127). Lệnh kiểm trước khi tin trạng thái PR/CI: `git fetch origin main`, `gh pr list`; `xt.py pr next --pr <N>` hỏi bước kế cho từng PR.
+- Chưa xác minh: ngữ nghĩa 429 của `platform.*.rate_limit` khi gửi tin (`messaging.*` và `platform.*.throttled` đã rõ: không gửi, không tốn credit); hình dạng `content.media` của webhook và mọi mục ở mục 4 của tài liệu nghiên cứu SocialAPI; khoá tư vấn RM-01 mới kiểm trên PG 16 cục bộ/CI.
+- Test PG thật: `request-send.integration.test.ts` từng `HookTimeoutError` 30 giây một lần ở CI (chạy lại xanh) — nếu lặp thì nâng timeout hoặc chia hook, đừng chỉ chạy lại.
+- `docs/db/explain/*.txt` bị test sinh lại — không stage (`git checkout -- docs/db/explain`).
+- Cần người: #98, #101, `guard.py`; D-095 Haravan cần app/khoá thật; hạ tầng/tài khoản thật theo `loop defer` D-033/D-045.

@@ -34,14 +34,34 @@ describe("AI hỏi đáp giữ ranh giới nhận/trả chữ khi thêm runtime 
     expect(a).not.toMatch(/tool_calls?|tool_choice|\btools\s*:|function_call/);
   });
 
-  it("ModelPort chỉ được hỏi đáp gọi và không nhận hay chạy hành động", () => {
+  // D-136 (RM-06): thêm đúng MỘT người gọi thứ hai, `reply-proposal.ts` (đề xuất nháp trả lời). Danh sách này vẫn là danh sách
+  // đóng: thêm người gọi khác phải sửa test này kèm lý do. Cả hai chỉ nhận chữ và trả chữ, không công cụ, không ghi CSDL,
+  // không biết sổ hành động; việc biến đề xuất thành nháp nằm ở `src/conversations/ai-draft.ts`, ngoài `src/ai`.
+  const MODEL_CALLERS = ["src/ai/answer.ts", "src/ai/reply-proposal.ts"];
+
+  it("ModelPort chỉ được hỏi đáp và đề xuất nháp gọi, không nhận hay chạy hành động", () => {
     const callers = code.filter((f) => /\.complete\(\{/.test(read(f)));
-    expect(callers).toEqual(["src/ai/answer.ts"]);
-    const answer = read("src/ai/answer.ts");
-    expect(answer).not.toMatch(
-      /actions\/|createActionService|requestSend|dispatch\(/,
+    expect(callers.sort()).toEqual(MODEL_CALLERS);
+    for (const f of MODEL_CALLERS) {
+      const src = read(f);
+      expect(src, f).not.toMatch(
+        /actions\/|createActionService|requestSend|dispatch\(|createDraftService|drafts\.(create|edit)/,
+      );
+      expect(src, f).not.toMatch(/\.(insert|update|delete)\(/);
+    }
+  });
+
+  it("đề xuất nháp không có đích: đầu ra mô hình không mang người nhận hay hội thoại", () => {
+    const src = read("src/ai/reply-proposal.ts");
+    const schema = /const Output = z\.object\(\{[\s\S]*?\n\}\);/.exec(src)![0];
+    expect(schema).not.toMatch(
+      /recipient|conversation|account|connection|target|send/i,
     );
-    expect(answer).not.toMatch(/\.(insert|update|delete)\(/);
+    // Việc ghi nháp từ kết quả AI chỉ ở lớp điều phối, và đích lấy từ ngữ cảnh server khoá.
+    const draftSvc = read("src/conversations/ai-draft.ts");
+    expect(draftSvc).toMatch(/source: "ai"/);
+    expect(draftSvc).toMatch(/context\.target\.conversationId/);
+    expect(draftSvc).not.toMatch(/requestSend|dispatch\(|sendMessage/);
   });
 
   it("không nhúng SDK tác tử hoặc cờ bỏ qua quyền trong tiến trình web", () => {
