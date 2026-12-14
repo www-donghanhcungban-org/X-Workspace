@@ -26,6 +26,7 @@ export const AUDIT_ACTIONS = [
   "feature.disabled",
   "retail.scope_granted",
   "retail.scope_revoked",
+  "retail.data_imported",
   "member.added",
   "member.role_changed",
   "member.removed",

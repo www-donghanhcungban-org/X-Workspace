@@ -7,6 +7,10 @@ import { createHash } from "node:crypto";
 export const textHashOf = (text: string) =>
   createHash("sha256").update(text.normalize("NFC").trim()).digest("hex");
 
+/** SHA-256 (hex) của byte gốc của một tệp tải lên (F-009: lũy đẳng nhập CSV). Băm nội dung, không phải băm mật khẩu. */
+export const fileSha256Of = (bytes: Uint8Array) =>
+  createHash("sha256").update(bytes).digest("hex");
+
 /**
  * Dấu vân tay nội dung của một dãy bản ghi (RM-05: revision ngữ cảnh phản hồi). Mỗi bản ghi mã hoá JSON một dòng nên ranh giới
  * trường không nhập nhằng. Đây là băm NỘI DUNG để phát hiện đổi, không phải băm mật khẩu hay khoá.
