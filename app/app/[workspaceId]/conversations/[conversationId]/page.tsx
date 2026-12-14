@@ -172,6 +172,7 @@ export default async function ConversationPage({
                 conversationId={conversationId}
                 draftId={open.id}
                 draftVersion={open.currentVersion}
+                contextRevision={replyContext?.revision ?? null}
                 idempotencyKey={idempotencyKey}
               />
               <DiscardButton

@@ -589,3 +589,10 @@
 - Chọn: Hàm server thuần CSDL trong src/conversations/reply-context.ts: chỉ tin của hội thoại đích, cờ needsHuman, revision băm; chưa gọi mô hình
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: audience phải cưỡng chế TRƯỚC retrieval và mô hình (working.md §3.4), nên làm thành hàm riêng test được bằng CSDL, không để mô hình tự giữ bí mật. Lát nhỏ, đảo ngược được; nguồn knowledge/evidence và khoá nguồn thêm ở lát sau khi có ACL phù hợp (RET-01 mới có storage).
 - Đường lùi: Xoá tệp mới; chưa có nơi nào gọi nó nên không ảnh hưởng hành vi hiện có
+
+### D-135 · 2026-12-14T10:06:55+00:00 · RM-05/RM-02: ràng buộc người duyệt với ngữ cảnh họ đã xem bằng cách nào?
+
+- Phương án: (1) requestSend nhận expectedContextRevision tuỳ chọn (băm ngữ cảnh), so lại ngay trước khi xếp hàng; lệch là ConflictError context_changed; giao diện luôn gửi · (2) Bắt buộc expectedContextRevision cho mọi người gọi · (3) Chỉ dựa vào mốc tin đến lúc xếp hàng như hiện nay
+- Chọn: requestSend nhận expectedContextRevision tuỳ chọn (băm ngữ cảnh), so lại ngay trước khi xếp hàng; lệch là ConflictError context_changed; giao diện luôn gửi
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mốc tin đến ghi LÚC XẾP HÀNG nên tin khách đến giữa lúc người duyệt mở trang và lúc bấm gửi vẫn lọt (bản trả lời cũ đi cho tình huống mới). So revision đóng lỗ hổng đó; để tuỳ chọn để không phá người gọi cũ và test hiện có, giao diện (đường thật) luôn gửi. Dựng ngữ cảnh ngoài giao dịch vì PGlite một kết nối bị treo và để không giữ khoá advisory khi đọc; còn cửa sổ hẹp đã ghi trong chú thích.
+- Đường lùi: Bỏ tham số tuỳ chọn và trường ẩn của form; hành vi quay về chỉ dựa mốc tin đến
