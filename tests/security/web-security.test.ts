@@ -20,6 +20,11 @@ function walk(dir: string): string[] {
 const code = (dir: string) => walk(dir).filter((f) => /\.(ts|tsx)$/.test(f));
 const appSrc = [...code("app"), ...code("src"), "proxy.ts"];
 const OWN_DATA_EXPORT = "app/app/account/export/route.ts";
+// Miễn hẹp thứ hai (D-141): đường tải LÊN duy nhất là nhập CSV bán lẻ; kiểm riêng ở "BE-FILE-001: miễn của nhập CSV".
+const RETAIL_CSV_UPLOAD = [
+  "app/app/[workspaceId]/retail/import/forms.tsx",
+  "app/app/[workspaceId]/retail/import/actions.ts",
+];
 
 describe("injection và DOM sink (SEC-WEB-001, SEC-WEB-004, FE-SEC-001)", () => {
   it("SEC-WEB-001: không SQL thô, không chạy lệnh hệ thống, không nối chuỗi vào câu SQL", () => {
@@ -183,6 +188,7 @@ describe("tệp và nội dung lưu (BE-FILE-001/003/004/005)", () => {
     for (const f of appSrc) {
       const t = read(f);
       if (
+        !RETAIL_CSV_UPLOAD.includes(f) &&
         /type=["']file["']|multipart\/form-data|formData\.get\([^)]*\)\s+as\s+File|instanceof File/.test(
           t,
         )
@@ -199,6 +205,26 @@ describe("tệp và nội dung lưu (BE-FILE-001/003/004/005)", () => {
         bad.push(`${f}: tải xuống`);
     }
     expect(bad).toEqual([]);
+  });
+
+  it("BE-FILE-001: miễn của nhập CSV bán lẻ chỉ cho đúng một ô tệp, chặn cỡ trước khi đọc, đọc vào bộ nhớ và không lưu tệp", () => {
+    const [form, action] = RETAIL_CSV_UPLOAD.map(read) as [string, string];
+    // Đúng một ô chọn tệp, chỉ nhận .csv; không có đường tải lên nào khác ngoài hai tệp này (kiểm ở test trên).
+    expect(form.match(/type=["']file["']/g)).toHaveLength(1);
+    expect(form).toMatch(/accept="\.csv,text\/csv"/);
+    // Action: quyền/module do dịch vụ kiểm trước khi đọc nội dung; cỡ chặn trước `arrayBuffer()`; không ghi đĩa/blob/trả tệp.
+    expect(action).toMatch(/file\.size > CSV_MAX_BYTES/);
+    expect(action.indexOf("CSV_MAX_BYTES")).toBeLessThan(
+      action.indexOf("arrayBuffer()"),
+    );
+    expect(action).not.toMatch(
+      /writeFile|createWriteStream|blobStore|BlobStore|\.put\(|Content-Disposition|file\.name/,
+    );
+    expect(read("src/retail/csv-import.ts")).not.toMatch(
+      /writeFile|createWriteStream|blobStore|BlobStore/,
+    );
+    // Trần thân Server Action chỉ nâng cho tệp này, không chạm allowedOrigins.
+    expect(read("next.config.mjs")).toMatch(/bodySizeLimit:\s*"6mb"/);
   });
 
   it("BE-FILE-005: miễn của xuất dữ liệu cá nhân chỉ cho JSON của chính người gọi, POST, không cache", () => {
