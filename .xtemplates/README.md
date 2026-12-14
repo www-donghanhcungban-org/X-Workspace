@@ -29,7 +29,12 @@ commit `b2184c9d2b934884ab6fd9d1660bb47ac3a67b46` (2026-12-11), hợp nhất ba 
 - Giữ vá riêng của dự án: `xt_release_binding.py` (tách khỏi `xt_flow.py`), chốt `--pr-json` ở `pr next`, mã AC
   `F-NNN/AC-NN` ở `xt_acceptance.py`, `xt.yaml` và bộ cổng npm.
 - Chưa nhận: skill miền mới (`ui-*`, `ux-*`, …, nhắc tới trong `/ui-design`), gói `site-cms-ts`, `xt_pack.py`, `xt_eng/`,
-  bộ cài, workflow upstream.
+  bộ cài, workflow upstream (trừ `pr-steward.yml`, xem dưới).
+- **Bổ sung sau rà soát (cùng v3.40.0, upstream chưa có bản phát hành mới hơn):** lần đầu sót ba chỗ, đã vá:
+  `.github/workflows/pr-steward.yml` lấy từ v3.40.0 (bộ lọc `issue_comment` đổi `xt-review v1` → `xt-review v`, nếu không
+  bình luận `xt-review v2` do `pr reviewed` ghi bị bỏ qua; danh sách `workflows:` giữ theo dự án, không có `pack-web-api`);
+  `framework/11-autonomous-loop/orchestration-and-subagents.md` (bản cũ ghi sai effort/lượt của `reviewer-alt`);
+  skill `autopilot` thêm câu `loop wait` (ADR-0120).
 - **Còn treo: `.claude/hooks/guard.py` vẫn là bản v3.39.0** (1,4 MB, 112 chỗ đổi gồm các bản vá hàng rào T-5291…T-5337).
   Guard chặn ghi tệp hook qua Bash và Edit không khả thi ở cỡ này, nên người chạy một lệnh ngoài phiên agent: chép
   `.claude/hooks/guard.py` từ tag `v3.40.0` của X-Templates (sha256 `f43ba544ce20a34ee19412c655a7bda842a856c1258d936c95dc497912cd6f4c`);
