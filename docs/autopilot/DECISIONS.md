@@ -617,3 +617,10 @@
 - Chọn: Từ chối cả tệp, báo lỗi theo dòng, không ghi băm
 - Lý do (tiêu chí chất lượng cuối): Cách hiểu chặt hơn (đúng và an toàn): nhập một phần làm báo cáo thiếu số mà không ai biết; sửa tệp rồi nhập lại rẻ vì tệp đã sửa có băm khác và ghi đè theo khoá
 - Đường lùi: Đổi service sang nhập phần hợp lệ và trả danh sách dòng bị bỏ; migration không đổi
+
+### D-139 · 2026-12-14T14:45:34+00:00 · Mở module retail.stores thế nào khi D-068 chặn tắt mọi module đã implemented?
+
+- Phương án: (1) Thêm cờ disableSafe theo từng module: chỉ retail.stores (mọi đường vào đều qua requireFeature) được bật/tắt; module lõi vẫn không tắt được · (2) Gỡ D-068 cho mọi module · (3) Giữ retail.stores chưa implemented, không có UI nhập CSV
+- Chọn: Thêm cờ disableSafe theo từng module: chỉ retail.stores (mọi đường vào đều qua requireFeature) được bật/tắt; module lõi vẫn không tắt được
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: chỉ mở cho module có đủ cổng; không đụng lõi chưa có cổng route/job/tìm kiếm; owner có đường lùi (tắt lại); dữ liệu đã nhập giữ nguyên khi tắt
+- Đường lùi: Đặt lại implemented:false và bỏ disableSafe; bỏ trang settings/modules và trang nhập

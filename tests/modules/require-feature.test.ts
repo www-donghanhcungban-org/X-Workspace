@@ -4,6 +4,7 @@ import {
   FeatureDisabledError,
   requireFeature,
 } from "../../src/modules/require-feature";
+import { MODULES } from "../../src/modules/registry";
 import { createTestDb } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -43,12 +44,31 @@ describe("kiểm module phía server", () => {
         id: "core.inbox",
       }),
     ).rejects.toBeInstanceOf(FeatureDisabledError);
+    // Sổ tiêm vào: `retail.stores` đã triển khai ở sổ thật (D-139) nên dùng bản đánh dấu chưa triển khai.
     await expect(
       requireFeature(t.db, {
         workspaceId: a,
         id: "retail.stores",
         availabilityConfig: "all",
+        registry: MODULES.map((m) =>
+          m.id === "retail.stores" ? { ...m, implemented: false } : m,
+        ),
       }),
+    ).rejects.toBeInstanceOf(FeatureDisabledError);
+  });
+  it("retail.stores: tắt mặc định, bật theo workspace thì qua", async () => {
+    await expect(
+      requireFeature(t.db, { workspaceId: a, id: "retail.stores" }),
+    ).rejects.toBeInstanceOf(FeatureDisabledError);
+    await t.db.insert(workspaceFeatures).values({
+      workspaceId: a,
+      featureKey: "retail.stores",
+      enabled: true,
+      updatedBy: "owner",
+    });
+    await requireFeature(t.db, { workspaceId: a, id: "retail.stores" });
+    await expect(
+      requireFeature(t.db, { workspaceId: b, id: "retail.stores" }),
     ).rejects.toBeInstanceOf(FeatureDisabledError);
   });
   it("không cho cờ workspace vượt cờ hệ thống", async () => {

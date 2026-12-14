@@ -6,6 +6,7 @@ import {
   workspaceFeatures,
   workspaces,
 } from "../../src/db/schema";
+import { MODULES } from "../../src/modules/registry";
 import { setModuleState } from "../../src/modules/state-writer";
 import { createTestDb } from "../db/helpers";
 
@@ -50,9 +51,37 @@ describe("ghi trạng thái module", () => {
     expect(await t.db.select().from(workspaceFeatures)).toEqual([]);
     expect(await t.db.select().from(auditEvents)).toEqual([]);
   });
-  it("không bật module chưa triển khai hoặc bị cấu hình hệ thống chặn", async () => {
+  it("retail.stores bật và tắt được (disableSafe, D-139); mỗi lần đổi có audit, lặp cùng giá trị không audit", async () => {
+    await setModuleState(t.db, args("admin", "retail.stores", true));
+    await setModuleState(t.db, args("admin", "retail.stores", true));
+    expect(
+      (await t.db.select().from(workspaceFeatures)).map((r) => [
+        r.featureKey,
+        r.enabled,
+      ]),
+    ).toEqual([["retail.stores", true]]);
+    await setModuleState(t.db, args("owner", "retail.stores", false));
+    expect(
+      (await t.db.select().from(workspaceFeatures)).map((r) => r.enabled),
+    ).toEqual([false]);
+    expect(
+      (await t.db.select().from(auditEvents)).map((r) => r.action),
+    ).toEqual(["feature.enabled", "feature.disabled"]);
+    // Thành viên thường vẫn không đổi được.
     await expect(
-      setModuleState(t.db, args("admin", "retail.stores")),
+      setModuleState(t.db, args("member", "retail.stores", true)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+  it("không bật module chưa triển khai hoặc bị cấu hình hệ thống chặn", async () => {
+    // Sổ tiêm vào: `retail.stores` đã triển khai ở sổ thật (D-139).
+    const unimplemented = MODULES.map((m) =>
+      m.id === "retail.stores" ? { ...m, implemented: false } : m,
+    );
+    await expect(
+      setModuleState(t.db, {
+        ...args("admin", "retail.stores"),
+        registry: unimplemented,
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(
       setModuleState(t.db, {

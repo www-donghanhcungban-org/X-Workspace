@@ -42,6 +42,9 @@ export default async function WorkspaceLayout({
         <Link href={`${base}/connections`} className="text-primary underline">
           Kết nối
         </Link>
+        <Link href={`${base}/modules`} className="text-primary underline">
+          Module
+        </Link>
         {can(workspace.role, "tasks.manage") && (
           <Link href={`${base}/tasks`} className="text-primary underline">
             Giao việc

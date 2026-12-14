@@ -6,7 +6,7 @@ import { ValidationError } from "../auth/errors";
 import { workspaceFeatures, workspaces } from "../db/schema";
 import type { Db } from "../db/types";
 import { isModuleEnabled, parseAvailableModules } from "./availability";
-import { MODULES } from "./registry";
+import { MODULES, type ModuleDefinition } from "./registry";
 
 /** Cấu hình availability phải do server cung cấp, không lấy trực tiếp từ yêu cầu. */
 export async function setModuleState(
@@ -17,8 +17,11 @@ export async function setModuleState(
     id: string;
     enabled: boolean;
     availabilityConfig?: string;
+    /** Chỉ để test tiêm sổ đăng ký khác; chạy thật luôn dùng `MODULES`. */
+    registry?: readonly ModuleDefinition[];
   },
 ): Promise<void> {
+  const registry = input.registry ?? MODULES;
   await db.transaction(async (tx) => {
     const scopedDb = tx as unknown as Db;
     await tx
@@ -32,15 +35,15 @@ export async function setModuleState(
       input.workspaceId,
       "modules.manage",
     );
-    const entry = MODULES.find((module) => module.id === input.id);
+    const entry = registry.find((module) => module.id === input.id);
     if (!entry || typeof input.enabled !== "boolean")
       throw new ValidationError("Module hoặc trạng thái không hợp lệ");
-    // Chưa có cổng route/job/search: không được ghi cờ tắt module đã triển khai.
-    if (!input.enabled && entry.implemented)
+    // Chưa có cổng route/job/search: không được ghi cờ tắt module đã triển khai, trừ module `disableSafe` (D-139).
+    if (!input.enabled && entry.implemented && !entry.disableSafe)
       throw new ValidationError("Module chưa hỗ trợ tắt an toàn");
     if (input.enabled && !entry.implemented)
       throw new ValidationError("Module chưa được triển khai");
-    const available = parseAvailableModules(input.availabilityConfig, MODULES);
+    const available = parseAvailableModules(input.availabilityConfig, registry);
     const rows = await tx
       .select({
         id: workspaceFeatures.featureKey,
@@ -54,7 +57,7 @@ export async function setModuleState(
     // Tính cả phụ thuộc và phát hiện các cờ không hợp lệ, kể cả thao tác tắt.
     const effective = isModuleEnabled({
       id: input.id,
-      registry: MODULES,
+      registry,
       available,
       workspaceFlags: flags,
     });
