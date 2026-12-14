@@ -519,3 +519,10 @@
 - Chọn: Chỉ xác nhận khi đúng một tin khớp và chưa gắn action nào; còn lại giữ send_unknown, ghi ambiguous, để người quyết
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: văn bản giống nhau không phải biên nhận (AC-RM-14); nhầm tin thủ công thành tin của hệ thống làm khách thấy trạng thái sai và có thể bỏ sót tin chưa gửi. Giá phải trả là phải đọc tới biên cửa sổ (tối đa 3 trang) và vài ca cần người xác nhận; vẫn chưa phải biên nhận thật, phần correlation theo receipt còn lại của RM-03.
 - Đường lùi: Đưa vòng lặp đối soát về trả về tin khớp đầu tiên; xoá ambiguous khỏi UI; hoàn nguyên test reconcile-ambiguous
+
+### D-125 · 2026-12-13T15:56:22+00:00 · POST gửi tin gặp 429 có Retry-After được thử lại mấy lần ở tầng HTTP khi chính sách của SocialAPI chưa xác minh?
+
+- Phương án: (1) Giữ như GET: tối đa 2 lần thử lại (tổng 3 request) · (2) Chặt hơn cho POST: tối đa 1 lần thử lại, chỉ khi có Retry-After, cấu hình riêng maxPostRetries · (3) Tắt hoàn toàn thử lại POST ở transport, trả 429 cho tầng sổ hành động
+- Chọn: Chặt hơn cho POST: tối đa 1 lần thử lại, chỉ khi có Retry-After, cấu hình riêng maxPostRetries
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: gửi tin có tác động ra ngoài và chưa xác minh được ngữ nghĩa 429 cho POST của nhà cung cấp, nên giảm số request lặp tới mức tối thiểu nhưng vẫn hấp thụ đợt nghẽn ngắn (RFC 6585: 429 là từ chối trước xử lý). Tắt hẳn làm người dùng phải gửi lại thủ công ở mọi đợt nghẽn thoáng qua. Số request thật = 1 + maxPostRetries, không suy từ attempts của sổ (AC-RM-12).
+- Đường lùi: Đặt maxPostRetries mặc định bằng maxRetries (hoặc 0 để tắt) trong client.ts; test post-retry.test.ts đổi theo
