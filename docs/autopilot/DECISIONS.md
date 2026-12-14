@@ -526,3 +526,10 @@
 - Chọn: Chặt hơn cho POST: tối đa 1 lần thử lại, chỉ khi có Retry-After, cấu hình riêng maxPostRetries
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: gửi tin có tác động ra ngoài và chưa xác minh được ngữ nghĩa 429 cho POST của nhà cung cấp, nên giảm số request lặp tới mức tối thiểu nhưng vẫn hấp thụ đợt nghẽn ngắn (RFC 6585: 429 là từ chối trước xử lý). Tắt hẳn làm người dùng phải gửi lại thủ công ở mọi đợt nghẽn thoáng qua. Số request thật = 1 + maxPostRetries, không suy từ attempts của sổ (AC-RM-12).
 - Đường lùi: Đặt maxPostRetries mặc định bằng maxRetries (hoặc 0 để tắt) trong client.ts; test post-retry.test.ts đổi theo
+
+### D-126 · 2026-12-14T01:42:22+00:00 · Làm sao để pr-steward xét ngay một PR nháp đã xong CI khi nó chuyển sang sẵn sàng, thay vì chờ cron có thể trễ hàng giờ?
+
+- Phương án: (1) Thêm ready_for_review vào trigger pull_request của CI: ready thì CI chạy lại, workflow_run đánh thức steward · (2) Thêm pull_request_target (ready_for_review) vào pr-steward kèm ngoại lệ ci-check-allow cho XT_STEWARD_TOKEN · (3) Giữ nguyên, chờ cron hoặc người bấm
+- Chọn: Thêm ready_for_review vào trigger pull_request của CI: ready thì CI chạy lại, workflow_run đánh thức steward
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: không thêm trigger pull_request* vào workflow có token quyền merge (WF-CI-023, chống đường tấn công qua PR); đơn giản, theo chuẩn, đảo ngược được. Giá phải trả: một lượt CI lặp khi ready (CI đã xanh ở cùng head) và độ trễ bằng thời gian CI; chấp nhận vì tránh nới cổng bảo mật.
+- Đường lùi: Bỏ ready_for_review khỏi types của pull_request trong .github/workflows/ci.yml

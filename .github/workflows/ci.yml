@@ -16,7 +16,14 @@ on:
   push: { branches: [main] }
   # Không `edited`: sửa tiêu đề/thân PR không đổi SHA mà chạy lại cả CI nặng (rồi `concurrency` huỷ run cũ). Kiểm tiêu đề PR
   # ở `pr-title.yml` (nghe `edited`, vài giây).
-  pull_request: { branches: [main], types: [opened, synchronize, reopened] }
+  # `ready_for_review`: PR nháp có CI xong trước khi chuyển sang sẵn sàng thì không có sự kiện nào đánh thức `pr-steward`
+  # (cron có thể bị GitHub trễ hàng giờ; D-126). Chạy CI lại ở lúc đó cho ra một `workflow_run` mới, steward xét lại ngay mà
+  # không cần thêm trigger `pull_request*` (WF-CI-023 cấm chạm secret trong workflow như vậy).
+  pull_request:
+    {
+      branches: [main],
+      types: [opened, synchronize, reopened, ready_for_review],
+    }
   # pr-steward merge bằng GITHUB_TOKEN (thiếu XT_STEWARD_TOKEN) không kích `push` → steward gọi dispatch trên nhánh đích
   # (biến XT_CI_WORKFLOW nếu file CI đổi tên). Run dispatch chạy đủ job như `push`; đừng lọc job theo `github.event_name`.
   workflow_dispatch: {}
