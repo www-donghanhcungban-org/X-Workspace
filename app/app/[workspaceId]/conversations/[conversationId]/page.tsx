@@ -10,6 +10,11 @@ import {
   errorLabel,
 } from "@/src/actions/labels";
 import { NotFoundError } from "@/src/auth/errors";
+import {
+  NEEDS_HUMAN_LABEL,
+  type ReplyContext,
+} from "@/src/conversations/reply-context";
+import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { can } from "@/src/auth/permissions";
 import { formatDateTime } from "@/src/format/intl";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
@@ -44,6 +49,19 @@ export default async function ConversationPage({
     actorId: user.id,
     workspaceId,
   });
+
+  // Ngữ cảnh chỉ để cảnh báo. Quyền và sự tồn tại hội thoại đã được kiểm ở `threads.get`; lỗi duy nhất chấp nhận được ở
+  // đây là module tắt (không có khối cảnh báo). Mọi lỗi khác ném tiếp, không nuốt.
+  let replyContext: ReplyContext | null = null;
+  try {
+    replyContext = await services.replyContext.build({
+      actorId: user.id,
+      workspaceId,
+      conversationId,
+    });
+  } catch (e) {
+    if (!(e instanceof FeatureDisabledError)) throw e;
+  }
 
   const canReply = can(workspace.role, "inbox.reply");
   const canResolve = can(workspace.role, "actions.resolve");
@@ -110,6 +128,24 @@ export default async function ConversationPage({
           ))}
         </ol>
       )}
+
+      {canReply &&
+        replyContext !== null &&
+        replyContext.needsHuman.length > 0 && (
+          <section
+            aria-labelledby="needs-human-title"
+            className="rounded border border-border p-3"
+          >
+            <h2 id="needs-human-title" className="font-medium">
+              Cần xem trước khi trả lời
+            </h2>
+            <ul className="mt-1 list-disc pl-5 text-sm">
+              {replyContext.needsHuman.map((reason) => (
+                <li key={reason}>{NEEDS_HUMAN_LABEL[reason]}</li>
+              ))}
+            </ul>
+          </section>
+        )}
 
       {canReply && (
         <section aria-labelledby="reply-title" className="flex flex-col gap-3">

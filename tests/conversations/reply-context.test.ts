@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ForbiddenError, NotFoundError } from "@/src/auth/errors";
-import { createReplyContextBuilder } from "@/src/conversations/reply-context";
+import {
+  NEEDS_HUMAN,
+  NEEDS_HUMAN_LABEL,
+  createReplyContextBuilder,
+} from "@/src/conversations/reply-context";
 import {
   conversations,
   members,
@@ -249,6 +253,16 @@ describe("cờ cần người", () => {
     expect((await build()).needsHuman).toEqual(["sync_failing"]);
     await e.t.db.update(sourceCheckpoints).set({ consecutiveFailures: 0 });
     expect((await build()).needsHuman).toEqual([]);
+  });
+});
+
+describe("nhãn hiển thị cho người duyệt", () => {
+  it("mỗi lý do cần người có đúng một nhãn không rỗng, không thừa nhãn", () => {
+    expect(Object.keys(NEEDS_HUMAN_LABEL).sort()).toEqual(
+      [...NEEDS_HUMAN].sort(),
+    );
+    for (const reason of NEEDS_HUMAN)
+      expect(NEEDS_HUMAN_LABEL[reason].trim()).not.toBe("");
   });
 });
 

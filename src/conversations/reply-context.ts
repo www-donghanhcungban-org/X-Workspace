@@ -28,6 +28,18 @@ export const NEEDS_HUMAN = [
 ] as const;
 export type NeedsHuman = (typeof NEEDS_HUMAN)[number];
 
+/** Chữ hiển thị cho người duyệt: nói rõ hệ thống KHÔNG biết gì, không giả vờ đã đủ ngữ cảnh. */
+export const NEEDS_HUMAN_LABEL: Record<NeedsHuman, string> = {
+  no_pending_incoming:
+    "Không có tin khách nào đang chờ trả lời (tin cuối là của bạn hoặc hội thoại chưa có tin).",
+  unread_attachment:
+    "Tin khách chưa trả lời có tệp đính kèm mà hệ thống chưa đọc; hãy xem trực tiếp trên nền tảng.",
+  history_incomplete:
+    "Lịch sử hội thoại chưa đầy đủ (còn phần cũ chưa lấy, hoặc chưa đồng bộ tới tin mới nhất).",
+  sync_failing:
+    "Đồng bộ tài khoản này đang lỗi, tin mới có thể chưa về; kiểm tra trên nền tảng trước khi trả lời.",
+};
+
 export interface ReplyContextMessage {
   id: string;
   direction: "incoming" | "outgoing";

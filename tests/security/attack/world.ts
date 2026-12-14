@@ -4,6 +4,7 @@ import { createAuth } from "@/src/auth/auth";
 import type { Db } from "@/src/auth/members";
 import { createDraftService } from "@/src/actions/drafts";
 import { createConnectionService } from "@/src/connections/service";
+import { createReplyContextBuilder } from "@/src/conversations/reply-context";
 import { createThreadService } from "@/src/conversations/threads";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
@@ -44,6 +45,7 @@ export async function createWorld(opts: { now?: () => number } = {}) {
     accounts: createAccountService({ db, registry }),
     connections: createConnectionService({ db, box, registry }),
     threads: createThreadService({ db }),
+    replyContext: createReplyContextBuilder({ db }),
     drafts: createDraftService({ db }),
     evidence,
     knowledge: createKnowledgeService({ db, evidence }),
