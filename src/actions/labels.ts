@@ -42,6 +42,8 @@ const ERROR_LABEL: Record<string, string> = {
     "Hội thoại nhận đã đổi sau khi yêu cầu gửi; tin chưa được gửi. Hãy mở lại hội thoại và yêu cầu gửi lại.",
   permission_revoked:
     "Người yêu cầu không còn quyền trả lời trong workspace; tin chưa được gửi.",
+  module_disabled:
+    "Module hộp thư đã bị tắt sau khi yêu cầu gửi; tin chưa được gửi. Bật lại module rồi yêu cầu gửi lại.",
   provider_declined: "Nhà cung cấp từ chối gửi tin.",
   window_closed: "Đã quá cửa sổ nhắn tin của nền tảng.",
   precheck_failed:

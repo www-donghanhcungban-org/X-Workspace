@@ -554,3 +554,10 @@
 - Chọn: Suy ra khi đọc từ resolved_by và reconcile_result, không migration
 - Lý do (tiêu chí chất lượng cuối): AC-RM-16 chỉ đòi UI không nói mạnh hơn bằng chứng thật. Ba nguồn xác nhận đã phân biệt được bằng cột có sẵn, nên tránh migration trên bảng sổ gửi tin; chưa có tín hiệu giao/đọc nên không có mức đó.
 - Đường lùi: Revert PR; không migration. Khi nhà cung cấp có webhook giao/đọc thì thêm cột và mức mới.
+
+### D-130 · 2026-12-14T05:22:32+00:00 · Kiểm lại module và ánh xạ tenant ngay trước khi gửi (RM-02, AC-RM-07/05): kết quả của module đã tắt hoặc kết nối lệch workspace là blocked hay failed?
+
+- Phương án: (1) blocked (có thể tự hết) · (2) failed với mã module_disabled / target_changed · (3) Không kiểm ở dispatch, chỉ kiểm lúc xếp hàng
+- Chọn: failed với mã module_disabled / target_changed
+- Lý do (tiêu chí chất lượng cuối): Tắt module và ánh xạ lệch tenant không tự hết theo thời gian như hạn mức; failed là trạng thái cuối buộc người yêu cầu xem lại, như D-127. require-feature yêu cầu job kiểm lại ngay trước tác động ra ngoài. Hội thoại, kết nối và action phải cùng workspace: chống gửi bằng khoá của tenant khác.
+- Đường lùi: Revert PR; không migration (error_code là text).
