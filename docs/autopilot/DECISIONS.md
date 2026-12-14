@@ -582,3 +582,10 @@
 - Chọn: Chỉ lưu cờ attachment_type (cột mới, không tải tệp) và nhắc trên giao diện
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: tin chỉ có tệp (text rỗng) hiện không phân biệt được với tin rỗng nên nháp dễ bị tin là đã hiểu đủ; tải tệp cần SSRF/giới hạn/hết hạn URL mà tài liệu chưa xác minh (docs/research/2026-12-14); cờ không mang URL nên không mở bề mặt mới.
 - Đường lùi: Migration 0032 có .down.sql bỏ cột; giao diện quay về không đánh dấu
+
+### D-134 · 2026-12-14T08:03:45+00:00 · RM-05: bộ dựng ngữ cảnh phản hồi (audience filter) đặt ở đâu và gồm gì ở lát đầu?
+
+- Phương án: (1) Hàm server thuần CSDL trong src/conversations/reply-context.ts: chỉ tin của hội thoại đích, cờ needsHuman, revision băm; chưa gọi mô hình · (2) Dựng luôn cả retrieval từ knowledge/evidence và prompt cho mô hình · (3) Để RM-06 tự dựng ngữ cảnh khi soạn
+- Chọn: Hàm server thuần CSDL trong src/conversations/reply-context.ts: chỉ tin của hội thoại đích, cờ needsHuman, revision băm; chưa gọi mô hình
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: audience phải cưỡng chế TRƯỚC retrieval và mô hình (working.md §3.4), nên làm thành hàm riêng test được bằng CSDL, không để mô hình tự giữ bí mật. Lát nhỏ, đảo ngược được; nguồn knowledge/evidence và khoá nguồn thêm ở lát sau khi có ACL phù hợp (RET-01 mới có storage).
+- Đường lùi: Xoá tệp mới; chưa có nơi nào gọi nó nên không ảnh hưởng hành vi hiện có
