@@ -47,7 +47,8 @@ Máy chia ba nhóm, không hỏi người: **máy chặn** (không đảo ngư�
 
 - **Trước commit:** hook/git hook (sàn chung) chạy `dev-task.sh gate-fast` theo `commit_gate`; tự review diff; conventional commit.
 - **Trước khi đẩy/mở PR:** `gate-fast`; cổng đầy đủ = CI (cắt bản/không CI: `gate`).
-- **PR đã mở:** `<XT> pr next --pr <N>` → làm đúng `do`; `merge-watch --pr <N>` chạy nền. Mặc định CI xanh không đòi review (ADR-0079); `pr-steward` làm thay khi hết phiên.
+- **Review:** `merge_review: optional` và `immediate_review: off` miễn review PR thường. Mã tiền, tài khoản và dữ liệu người dùng thật vẫn phải có review độc lập ở đúng head; `merge_risk_paths` và `merge_hard_reasons` cưỡng chế, kể cả đổi tên. Audit cuối pha vẫn bắt buộc.
+- **PR đã mở:** `<XT> pr next --pr <N>` → làm đúng `do`; `merge-watch --pr <N>` chạy nền. CI xanh không đòi review cho PR thường; vùng tiền, tài khoản và dữ liệu người dùng vẫn cần review ở head (ADR-0012); `pr-steward` làm thay khi hết phiên.
 - **Phát hành (G7):** `<XT> release-check` không NO-GO + `GO-NO-GO.md` không còn BLOCKER + chủ dự án đã quyết các đề xuất "Khi chạy thật". Pha harden = `/complete` (ADR-0046).
 
 ## 8. Skill và subagent (nhà: `11-autonomous-loop/orchestration-and-subagents.md`)

@@ -34,7 +34,7 @@ merge_review: optional
 # T-621/WF-REVIEW-007: mẫu chung (auth|crypt|signing|jwt…) không bắt được tên riêng của dự án — thêm ba vùng nhạy
 # cảm thật không khớp mẫu chung: mã hoá khoá nhà cung cấp lưu DB (secret-box.ts không chứa "crypt"), blob bằng chứng
 # thô (nội dung tin nhắn người dùng thật — PII, CMP-VN) và xác thực chữ ký webhook (tên file không chứa "auth").
-merge_risk_paths: "src/security/*,src/evidence/*,src/inbox/webhook.ts,src/providers/*/webhook.ts,src/retention/*,app/app/account/*,src/workspaces/consent.ts,src/audit/*,src/ai/redact.ts" # glob thêm vào đường dẫn nhạy cảm (ngoại lệ cứng), cách nhau dấu phẩy — 5 mục cuối thêm 2026-11-30 (AUD-CI-005): xoá/xuất dữ liệu người dùng, đồng ý, audit trail, che PII không khớp mẫu chung RISK_PATH_RES
+merge_risk_paths: "src/accounts/*,src/actions/*,src/ai/*,src/audit/*,src/auth/*,src/config/*,src/connections/*,src/connectors/*,src/conversations/*,src/db/*,src/evidence/*,src/http/*,src/inbox/*,src/jobs/*,src/knowledge/*,src/log/*,src/modules/*,src/observability/*,src/posts/*,src/providers/*,src/retail/*,src/retention/*,src/search/*,src/security/*,src/server/*,src/tasks/*,src/workspaces/*,app/app/*,app/api/auth/*,app/api/webhooks/*,drizzle/*" # Mã chạm tài khoản, tiền hoặc dữ liệu người dùng thật: review bắt buộc ở head.
 # merge_hard_exceptions: auto = máy merge PR chạm auth/tiền/PII khi CI xanh (mặc định từ 3.24.0 — ADR-0047, D-176 của repo khung) ·
 # human = người merge ngoại lệ cứng (ADR-0016). Dự án có tiền thật/dữ liệu người dùng thật: đặt human, hoặc ghi D-NNN/ADR
 # của dự án chấp nhận rủi ro khi giữ auto (LOOP-STOP-005). Thiếu khoá = human; PR đổi khoá luôn người merge
@@ -43,7 +43,9 @@ merge_queue: fifo
 merge_queue_stall_minutes: 120
 # delivery_phase xác định pha build hoặc harden. Review merge được cấu hình ở merge_review (ADR-0079).
 # Dù merge_review: optional, PR chạm hook, settings.json, workflow, ruleset hay xt.yaml vẫn cần một lượt review ở head
-# (ADR-0095). Tắt bằng dòng `immediate_review: off` (đọc từ nhánh đích; mặc định on) — thêm dòng đó khi dự án chấp nhận rủi ro.
+# Theo yêu cầu chủ dự án: PR thường không cần review sớm; hard/risk paths vẫn bắt buộc review ở head.
+# Khóa chỉ có hiệu lực khi đã commit ở nhánh đích (ADR-0095, X-Templates D-780/D-781).
+immediate_review: off
 delivery_phase: harden
 # max_rethink: 1              # trần `pr rethink` mỗi PR (ADR-0061): hết → `pr next` trả `split-or-close`; 0 = không trần; PR cắt bản miễn; lấy mức chặt hơn với nhánh đích
 # review_identity: ""         # khi review required, chỉ dấu của tài khoản này mở được merge (T-1508)
@@ -99,7 +101,6 @@ claude_min_version: "2.1.332" # doctor cảnh báo khi Claude Code thấp hơn (
 ai_attribution: "" # forbid = guard chặn commit/PR ghi tên model hay URL phiên AI (LOOP-HARNESS-027)
 pr_title_check: "" # off = không đòi tiêu đề PR `<type>(scope): mô tả` ≤ 100 ký tự
 harness_permissions: "" # own = install.py giữ quyền của dự án (không thêm allow/deny khung); lệnh hook khung theo dạng dự án đang dùng (có ${CLAUDE_PROJECT_DIR} → tuyệt đối, không → `bash .claude/hooks/x.sh`) — ADR-0073
-
 
 # Nâng khung theo tag đã có attestation. Canary lấy ngay, after-canary chờ đủ số ngày.
 # upgrade_wave: after-canary

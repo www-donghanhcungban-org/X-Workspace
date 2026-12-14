@@ -20,6 +20,8 @@ Yêu cầu thử MVP trước thì dừng ở bản dev. Nhận `--hours` (mặc
 
 ## Giai đoạn 1 — làm và thử MVP
 
+Có UI: dùng `/ui-design` trong cùng giai đoạn để chọn hướng theo brief, giữ hệ thiết kế đang có và dựng một luồng hoàn chỉnh; `/ui-verify` kiểm bản chạy trước khi trình. Sửa nhỏ giữ pattern hiện hữu. Không thêm mốc duyệt hoặc lượt reviewer ngoài chính sách dự án.
+
 Trong lúc viết mã, dùng lệnh dev và test liên quan của dự án. Gói `web-api-ts` mới có `pnpm dev` và `pnpm test:watch` khi đã đặt `DATABASE_URL` cho phát triển. Chạy preview có receipt khi chuẩn bị trình bản. Khi mở PR (nháp `--draft`; `gh pr ready` chỉ PR số nhỏ nhất, `LOOP-STOP-031`), điền mẫu PR của repo đích và chạy kiểm tra chính sách PR tại chỗ nếu dự án hỗ trợ.
 
 1. Viết SPEC cho một luồng theo ý tưởng, gồm thao tác, kết quả sau khi mở phiên mới và ca từ chối. Trước khi viết mã, giao SPEC và hợp đồng công khai cho `acceptance-author`. Đặt `acceptance_paths`, `acceptance`, `acceptance_report` và chạy `<XT> acceptance lock --spec <SPEC> --author acceptance-author`. Cổng phải đỏ với JUnit quy từng ca về file; dùng `--existing D-NNN` cho phần có sẵn đã ghi quyết định. Chạy `<XT> acceptance check --json`. Tác giả độc lập ghi đường dẫn SPEC/test/cấu hình chạy (mỗi dòng một đường dẫn) trong `docs/autopilot/ACCEPTANCE.paths` và đưa bộ này qua review. Chốt SHA đầy đủ từ ngoài PR triển khai. Chạy bộ đối chiếu từ **checkout khung riêng ghim ở bản đã duyệt**: `python3 <khung>/scripts/xt_acceptance.py check --base <SHA-mốc> --project <repo-sản-phẩm>`. PLAN còn phải chạy nghiệm thu nghiệp vụ, Gate dựng dev và trình duyệt. Dùng `/autopilot` làm UI/API/dữ liệu cho ý tưởng, ghi Gate và xử lý PR.

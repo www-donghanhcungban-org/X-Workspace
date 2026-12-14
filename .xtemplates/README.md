@@ -41,3 +41,11 @@ commit `b2184c9d2b934884ab6fd9d1660bb47ac3a67b46` (2026-12-11), hợp nhất ba 
   Guard chặn ghi tệp hook qua Bash và Edit không khả thi ở cỡ này, nên người chạy một lệnh ngoài phiên agent: chép
   `.claude/hooks/guard.py` từ tag `v3.40.0` của X-Templates (sha256 `f43ba544ce20a34ee19412c655a7bda842a856c1258d936c95dc497912cd6f4c`);
   bản hiện tại trùng v3.39.0 nên chép đè là đúng. Sau đó chạy `bash .xtemplates/scripts/dev-task.sh gate-fast`.
+
+## Đồng bộ xw-4 (hợp nhất vào xw-3 lần 2)
+
+PR #101 ban đầu đồng bộ từ commit `89a9127f` của X-Templates (tổ tiên của `v3.40.0`, đã xác minh). Khi hợp nhất với
+`main`, công cụ (`scripts/`, `dev-task.sh`, `settings.json`, skill `audit/autopilot/complete/ui-verify`) lấy theo
+`v3.40.0` của main; phần của #101 được giữ: các skill miền mới (`ui-*`, `ux-*`…), tài liệu khung, chính sách phạm vi
+review (ADR-0012, `merge_risk_paths` mở rộng và `immediate_review: off` trong `xt.yaml`), bước CI kiểm chính sách review
+và runner e2e ghim `ubuntu-24.04`. `guard.py` vẫn chờ người chép từ `v3.40.0` (xem trên).
