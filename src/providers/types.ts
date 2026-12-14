@@ -75,6 +75,20 @@ export interface ProviderMessage {
   text: string;
   /** ISO 8601 có múi giờ. */
   sentAt: string;
+  /**
+   * Loại tệp đính kèm nhà cung cấp báo; vắng/null = không có. Chỉ là cờ "tin có phần không phải chữ": app không tải
+   * hay đọc nội dung tệp (AC-RM-19).
+   */
+  attachmentType?: string | null;
+}
+
+const MAX_ATTACHMENT_TYPE = 64;
+
+/** Chuẩn hoá `attachmentType` từ nhà cung cấp trước khi lưu: rỗng/không phải chuỗi → null, cắt độ dài. */
+export function normalizeAttachmentType(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.normalize("NFC").trim().slice(0, MAX_ATTACHMENT_TYPE);
+  return t === "" ? null : t;
 }
 
 export interface ConversationQuery {

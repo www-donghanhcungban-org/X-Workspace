@@ -488,6 +488,28 @@ describe("dm.received theo hội thoại (cùng khoá với đồng bộ)", () =
     expect(items[0]!.text).toHaveLength(10_000);
   });
 
+  it("tin webhook có media lưu cờ attachmentType (không chữ vẫn được ghi); không media thì null (AC-RM-19)", async () => {
+    await call(
+      withConv({
+        content: { media: { type: "image", url: "https://cdn.example/x" } },
+      }),
+    );
+    await call(
+      withConv({
+        id: "sapi_dm_2",
+        platform_id: "mid.2",
+        content: { text: "Chào" },
+      }),
+    );
+    const { msgs } = await all();
+    expect(
+      msgs.map((m) => [m.externalId, m.text, m.attachmentType]).sort(),
+    ).toEqual([
+      ["mid.1", "", "image"],
+      ["mid.2", "Chào", null],
+    ]);
+  });
+
   it("webhook trước rồi đồng bộ: chỉ một tin, một mục [F-003/AC-02]", async () => {
     await call(withConv());
     const r = await syncOnce();

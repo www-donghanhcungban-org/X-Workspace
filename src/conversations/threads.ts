@@ -29,6 +29,8 @@ export interface ThreadMessage {
   direction: "incoming" | "outgoing";
   author: string;
   text: string;
+  /** Loại tệp đính kèm nhà cung cấp báo, null = không có. Nội dung tệp chưa được đọc (AC-RM-19). */
+  attachmentType: string | null;
   sentAt: Date;
 }
 
@@ -151,6 +153,7 @@ export function createThreadService({ db }: { db: Db }) {
           direction: messages.direction,
           author: messages.author,
           text: messages.text,
+          attachmentType: messages.attachmentType,
           sentAt: messages.sentAt,
         })
         .from(messages)

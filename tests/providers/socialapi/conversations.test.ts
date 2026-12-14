@@ -146,10 +146,42 @@ describe("SocialAPI: tin nhắn trong hội thoại", () => {
           author: "Lan",
           text: "Còn hàng không?",
           sentAt: "2026-11-22T09:00:00Z",
+          attachmentType: null,
         },
       ],
       nextCursor: null,
     });
+  });
+
+  it("attachment_type được chuyển thành cờ attachmentType; vắng, null hoặc rỗng → null (AC-RM-19)", async () => {
+    const page = await listMessages(
+      provider(
+        vi.fn(async () =>
+          json({
+            data: [
+              message({
+                platform_id: "m_img",
+                attachment_type: "image",
+                attachment_url: "https://cdn.example/x.jpg",
+                text: "",
+              }),
+              message({ platform_id: "m_nul", attachment_type: null }),
+              message({ platform_id: "m_empty", attachment_type: "" }),
+              message({ platform_id: "m_none" }),
+            ],
+          }),
+        ),
+      ),
+      { platform: "facebook", accountId: "acc_1", conversationId: "c" },
+    );
+    expect(page.items.map((m) => [m.id, m.attachmentType])).toEqual([
+      ["m_img", "image"],
+      ["m_nul", null],
+      ["m_empty", null],
+      ["m_none", null],
+    ]);
+    // Chỉ lấy loại, không mang URL tệp ra khỏi adapter: app không tải tệp.
+    expect(JSON.stringify(page)).not.toContain("cdn.example");
   });
 
   it("không có platform_id (Zalo) → dùng id nhà cung cấp, đánh dấu identityWeak", async () => {

@@ -21,7 +21,7 @@ import {
   parseWebhookEvent,
   verifyWebhookSignature,
 } from "../providers/socialapi";
-import { ValidationError } from "../providers/types";
+import { ValidationError, normalizeAttachmentType } from "../providers/types";
 import type { SecretBox } from "../security/secret-box";
 
 /** Webhook thật chỉ vài KB; trần này chặn kẻ gửi thân khổng lồ trước khi tốn CPU băm/giải mã. */
@@ -168,6 +168,7 @@ export function createWebhookIngest({
             direction: "incoming",
             author: event.item.author,
             text: m.text,
+            attachmentType: normalizeAttachmentType(m.attachmentType),
             sentAt: event.item.receivedAt,
           })
           .onConflictDoNothing({

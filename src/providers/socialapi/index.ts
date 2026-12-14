@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   UnsupportedError,
+  normalizeAttachmentType,
   type Capability,
   type InboxItem,
   type Platform,
@@ -105,6 +106,8 @@ const MessagePage = z.object({
         text: z.string().nullish(),
         sender_id: z.string().nullish(),
         sender_name: z.string().nullish(),
+        // Chỉ cần biết có hay không; giá trị cụ thể không được tài liệu liệt kê (đối chiếu 2026-12-14).
+        attachment_type: z.string().nullish(),
         created_at: z.string(),
       }),
     )
@@ -300,6 +303,7 @@ export function createSocialApiProvider(
           author: firstNonEmpty(m.sender_name, m.sender_id),
           text: m.text ?? "",
           sentAt: m.created_at,
+          attachmentType: normalizeAttachmentType(m.attachment_type),
         })),
         nextCursor: nextCursorOf(res),
       };

@@ -225,6 +225,13 @@
       "when": 1797228069106,
       "tag": "0031_context_watermark",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797233771833,
+      "tag": "0032_message_attachment_type",
+      "breakpoints": true
     }
   ]
 }

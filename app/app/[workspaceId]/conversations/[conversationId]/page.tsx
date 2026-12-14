@@ -99,6 +99,13 @@ export default async function ConversationPage({
               </div>
               {/* Nội dung do bên ngoài gửi: văn bản thuần (React tự escape). */}
               <p className="mt-1 whitespace-pre-wrap break-words">{m.text}</p>
+              {m.attachmentType !== null && (
+                <p role="note" className="mt-1 text-sm text-muted-foreground">
+                  Tin này có tệp đính kèm ({m.attachmentType}); hệ thống chưa
+                  đọc nội dung tệp, hãy xem trực tiếp trên nền tảng trước khi
+                  trả lời.
+                </p>
+              )}
             </li>
           ))}
         </ol>
