@@ -52,6 +52,7 @@ export const ID = {
   retailRegion: u(190),
   retailStore: u(191),
   retailChannel: u(192),
+  retailBatch: u(193),
   agentBinding: u(200),
   agentTask: u(201),
   agentReceipt: u(202),
@@ -89,6 +90,12 @@ INSERT INTO "retail_store_grants" ("workspace_id","user_id","store_id")
 VALUES ('${ID.ws1}','user-2','${ID.retailStore}');
 INSERT INTO "retail_region_grants" ("workspace_id","user_id","region_id")
 VALUES ('${ID.ws1}','user-2','${ID.retailRegion}');
+INSERT INTO "retail_import_batches" ("id","workspace_id","kind","file_sha256","size_bytes","row_count","created_by","created_at")
+VALUES ('${ID.retailBatch}','${ID.ws1}','sales','${hex("e")}',120,2,'user-1','${T1}');
+INSERT INTO "retail_sales_daily" ("workspace_id","store_id","day","sku","quantity","revenue_vnd","batch_id")
+VALUES ('${ID.ws1}','${ID.retailStore}','2026-11-20','SKU-1',3,150000,'${ID.retailBatch}');
+INSERT INTO "retail_stock_daily" ("workspace_id","store_id","day","sku","on_hand","batch_id")
+VALUES ('${ID.ws1}','${ID.retailStore}','2026-11-20','SKU-1',40,'${ID.retailBatch}');
 INSERT INTO "user" ("id","name","email","email_verified","image","created_at","updated_at")
 VALUES ('user-1','Lan','lan@example.test',true,null,'${T0}','${T0}'), ('user-2','Minh','minh@example.test',false,'https://example.test/a.png','${T0}','${T1}');
 INSERT INTO "session" ("id","expires_at","token","created_at","updated_at","ip_address","user_agent","user_id")

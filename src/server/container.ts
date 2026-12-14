@@ -28,6 +28,7 @@ import { createPostService } from "../posts/service";
 import { createSearchService } from "../search/service";
 import { createAccountRightsService } from "../retention/account";
 import { createErasureService } from "../retention/erasure";
+import { createRetailImportService } from "../retail/csv-import";
 import { createRetentionService } from "../retention/service";
 import { createDemoProvider } from "../providers/demo";
 import { createRegistry } from "../providers/registry";
@@ -131,6 +132,9 @@ export function createContainer(cfg: Env) {
     threads: createThreadService({ db }),
     replyContext,
     retention: createRetentionService({ db, evidence }),
+    // F-009: nhập CSV doanh số/tồn. Module `retail.stores` chưa `implemented` nên mặc định bị chặn (FeatureDisabledError) cho
+    // tới khi có giao diện và module được mở; chưa có route nào gọi dịch vụ này.
+    retailImport: createRetailImportService({ db }),
     erasure: createErasureService({ db, evidence }),
     accountRights: createAccountRightsService({ db, evidence }),
     evidence,

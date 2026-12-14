@@ -32,6 +32,7 @@ describe("createContainer", () => {
       "knowledge",
       "posts",
       "replyContext",
+      "retailImport",
       "retention",
       "search",
       "tasks",

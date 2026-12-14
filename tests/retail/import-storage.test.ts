@@ -1,0 +1,202 @@
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  members,
+  retailImportBatches,
+  retailSalesDaily,
+  retailStockDaily,
+  retailStores,
+  workspaces,
+} from "@/src/db/schema";
+import { createTestDb, MIGRATIONS, readDownSql } from "../db/helpers";
+import { JOURNAL, journalWhens, TAGS } from "../db/migration-fixtures";
+
+let t: Awaited<ReturnType<typeof createTestDb>>;
+let a: string;
+let b: string;
+let storeA: string;
+let storeB: string;
+let batchA: string;
+
+const SHA = "a".repeat(64);
+
+beforeEach(async () => {
+  t = await createTestDb();
+  const ws = await t.db
+    .insert(workspaces)
+    .values([{ name: "A" }, { name: "B" }])
+    .returning();
+  a = ws[0]!.id;
+  b = ws[1]!.id;
+  await t.db.insert(members).values([
+    { workspaceId: a, userId: "owner-a", role: "owner" },
+    { workspaceId: b, userId: "owner-b", role: "owner" },
+  ]);
+  const stores = await t.db
+    .insert(retailStores)
+    .values([
+      { workspaceId: a, code: "shop", name: "A" },
+      { workspaceId: b, code: "shop", name: "B" },
+    ])
+    .returning();
+  storeA = stores[0]!.id;
+  storeB = stores[1]!.id;
+  batchA = (
+    await t.db
+      .insert(retailImportBatches)
+      .values({
+        workspaceId: a,
+        kind: "sales",
+        fileSha256: SHA,
+        sizeBytes: 10,
+        rowCount: 1,
+        createdBy: "owner-a",
+      })
+      .returning()
+  )[0]!.id;
+});
+afterEach(async () => {
+  await t.client.close();
+});
+
+const sale = (over = {}) => ({
+  workspaceId: a,
+  storeId: storeA,
+  day: "2026-12-13",
+  sku: "S",
+  quantity: 1,
+  revenueVnd: 100,
+  batchId: batchA,
+  ...over,
+});
+
+describe("lưu trữ nhập CSV", () => {
+  it("[F-009/AC-08] lùi bỏ ba bảng, giữ workspace và cửa hàng; áp lại thì bảng rỗng", async () => {
+    await t.db.insert(retailSalesDaily).values(sale());
+    const index = TAGS.indexOf("0033_retail_csv_import");
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (const tag of TAGS.slice(index).reverse())
+      await t.client.exec(readDownSql(tag));
+    expect(await journalWhens(t.client)).toEqual(
+      JOURNAL.slice(0, index).map((entry) => entry.when),
+    );
+    expect(await t.db.select().from(workspaces)).toHaveLength(2);
+    expect(await t.db.select().from(retailStores)).toHaveLength(2);
+    await expect(t.db.select().from(retailSalesDaily)).rejects.toThrow();
+    await migrate(t.db, { migrationsFolder: MIGRATIONS });
+    expect(await t.db.select().from(retailSalesDaily)).toHaveLength(0);
+    expect(await t.db.select().from(retailStockDaily)).toHaveLength(0);
+    expect(await t.db.select().from(retailImportBatches)).toHaveLength(0);
+  });
+
+  it("lô duy nhất theo (workspace, loại, băm); băm sai định dạng hoặc loại lạ bị từ chối", async () => {
+    const batch = (over = {}) => ({
+      workspaceId: a,
+      kind: "sales",
+      fileSha256: SHA,
+      sizeBytes: 1,
+      rowCount: 1,
+      createdBy: "x",
+      ...over,
+    });
+    await expect(
+      t.db.insert(retailImportBatches).values(batch()),
+    ).rejects.toThrow();
+    await expect(
+      t.db.insert(retailImportBatches).values(batch({ kind: "stock" })),
+    ).resolves.toBeDefined();
+    await expect(
+      t.db.insert(retailImportBatches).values(batch({ workspaceId: b })),
+    ).resolves.toBeDefined();
+    for (const bad of [
+      batch({ fileSha256: "ABC" }),
+      batch({ fileSha256: "A".repeat(64) }),
+      batch({ kind: "inventory", fileSha256: "b".repeat(64) }),
+      batch({ rowCount: 0, fileSha256: "c".repeat(64) }),
+    ])
+      await expect(
+        t.db.insert(retailImportBatches).values(bad),
+      ).rejects.toThrow();
+  });
+
+  it("doanh số/tồn không ghi chéo workspace (cửa hàng hoặc lô của workspace khác)", async () => {
+    await expect(
+      t.db.insert(retailSalesDaily).values(sale({ storeId: storeB })),
+    ).rejects.toThrow();
+    await expect(
+      t.db
+        .insert(retailSalesDaily)
+        .values(sale({ workspaceId: b, storeId: storeB })),
+    ).rejects.toThrow(); // lô của A
+    await expect(
+      t.db.insert(retailStockDaily).values({
+        workspaceId: a,
+        storeId: storeB,
+        day: "2026-12-13",
+        sku: "S",
+        onHand: 1,
+        batchId: batchA,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("khoá chính (workspace, cửa hàng, ngày, sku) chặn trùng; tồn âm và sku quá dài bị từ chối", async () => {
+    await t.db.insert(retailSalesDaily).values(sale());
+    await expect(
+      t.db.insert(retailSalesDaily).values(sale()),
+    ).rejects.toThrow();
+    await expect(
+      t.db.insert(retailSalesDaily).values(sale({ sku: "x".repeat(65) })),
+    ).rejects.toThrow();
+    const stock = (over = {}) => ({
+      workspaceId: a,
+      storeId: storeA,
+      day: "2026-12-13",
+      sku: "S",
+      onHand: 0,
+      batchId: batchA,
+      ...over,
+    });
+    await expect(
+      t.db.insert(retailStockDaily).values(stock({ onHand: -1 })),
+    ).rejects.toThrow();
+    await expect(
+      t.db.insert(retailStockDaily).values(stock()),
+    ).resolves.toBeDefined();
+  });
+
+  it("xoá lô hoặc cửa hàng xoá theo dữ liệu gắn với nó; xoá workspace dọn sạch dữ liệu của nó", async () => {
+    await t.db.insert(retailSalesDaily).values(sale());
+    await t.db
+      .delete(retailImportBatches)
+      .where(eq(retailImportBatches.id, batchA));
+    expect(await t.db.select().from(retailSalesDaily)).toHaveLength(0);
+    const batch2 = (
+      await t.db
+        .insert(retailImportBatches)
+        .values({
+          workspaceId: a,
+          kind: "sales",
+          fileSha256: "d".repeat(64),
+          sizeBytes: 5,
+          rowCount: 1,
+          createdBy: "owner-a",
+        })
+        .returning()
+    )[0]!.id;
+    await t.db.insert(retailSalesDaily).values(sale({ batchId: batch2 }));
+    await t.db.delete(retailStores).where(eq(retailStores.id, storeA));
+    expect(await t.db.select().from(retailSalesDaily)).toHaveLength(0);
+    await t.db.insert(retailStores).values({
+      workspaceId: a,
+      code: "shop2",
+      name: "A2",
+    });
+    await t.db.delete(workspaces).where(eq(workspaces.id, a));
+    expect(await t.db.select().from(retailSalesDaily)).toHaveLength(0);
+    expect(await t.db.select().from(retailImportBatches)).toHaveLength(0);
+    expect(await t.db.select().from(retailStores)).toHaveLength(1);
+  });
+});

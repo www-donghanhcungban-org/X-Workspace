@@ -610,3 +610,10 @@
 - Chọn: Chỉ hiện khi chưa có nháp mở; tạo nháp mới source ai
 - Lý do (tiêu chí chất lượng cuối): Không ghi đè công sức người đang soạn và không đẻ nháp rời; người muốn gợi ý mới bỏ nháp rồi xin lại
 - Đường lùi: Xoá ProposeDraftButton và proposeDraftAction; service aiDrafts vẫn dùng được
+
+### D-138 · 2026-12-14T11:45:12+00:00 · Nhập CSV doanh số/tồn: một dòng lỗi thì nhập phần hợp lệ hay từ chối cả tệp?
+
+- Phương án: (1) Từ chối cả tệp, báo lỗi theo dòng, không ghi băm · (2) Nhập các dòng hợp lệ, bỏ dòng lỗi
+- Chọn: Từ chối cả tệp, báo lỗi theo dòng, không ghi băm
+- Lý do (tiêu chí chất lượng cuối): Cách hiểu chặt hơn (đúng và an toàn): nhập một phần làm báo cáo thiếu số mà không ai biết; sửa tệp rồi nhập lại rẻ vì tệp đã sửa có băm khác và ghi đè theo khoá
+- Đường lùi: Đổi service sang nhập phần hợp lệ và trả danh sách dòng bị bỏ; migration không đổi
