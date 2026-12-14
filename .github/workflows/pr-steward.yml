@@ -25,8 +25,9 @@ name: pr-steward
 # cho commit cập nhật nhánh do GITHUB_TOKEN tạo → thiếu XT_STEWARD_TOKEN thì steward chỉ báo nhánh tụt.
 #
 # Theo sự kiện (AUTO-05, T-1517): xét lại PR ngay khi check xong thay vì chờ lịch — `workflow_run` khi một workflow trong
-# `workflows:` chạy xong: mọi workflow tạo check trên PR (`CI` — job `quality`, `Secret scan`, `Dependency audit`,
-# `pack-web-api`, `CodeQL`, `pr-title` — merge-check coi check đỏ/chờ nào cũng chặn, AUD-HAR-717; check của GitHub
+# `workflows:` chạy xong: mọi workflow tạo check trên PR của repo này (`CI` — job `quality`, `Secret scan`,
+# `Dependency audit`, `CodeQL`, `pr-title`, `pr-policy`, `Dependency review`, `Link check`, `Lighthouse`, `Image scan`,
+# `Readme smoke`, `Runtime EOL`; thêm workflow mới có check trên PR thì thêm vào đây — merge-check coi check đỏ/chờ nào cũng chặn, AUD-HAR-717; check của GitHub
 # Actions; `check_suite` KHÔNG kích workflow cho check suite do Actions tạo — chống
 # đệ quy; stub `merge-gate` không mang thông tin nên không kích, D-122), `check_suite: completed` cho check của app ngoài
 # (CI bên thứ ba). Payload cho biết PR kích hoạt; chế độ mặc định xét mọi PR theo số PR tăng dần. Head, auto-merge, check luôn
@@ -42,7 +43,21 @@ on:
   check_suite:
     types: [completed]
   workflow_run: # zizmor: ignore[dangerous-triggers] — chỉ checkout nhánh mặc định, không chạy code PR, không tải artifact của run kích nó
-    workflows: [CI, Secret scan, Dependency audit, CodeQL, pr-title]
+    workflows:
+      [
+        CI,
+        Secret scan,
+        Dependency audit,
+        CodeQL,
+        pr-title,
+        pr-policy,
+        Dependency review,
+        Link check,
+        Lighthouse,
+        Image scan,
+        Readme smoke,
+        Runtime EOL,
+      ]
     types: [completed]
   workflow_dispatch:
     inputs:

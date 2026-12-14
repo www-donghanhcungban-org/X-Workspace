@@ -32,8 +32,10 @@ commit `b2184c9d2b934884ab6fd9d1660bb47ac3a67b46` (2026-12-11), hợp nhất ba 
   bộ cài, workflow upstream (trừ `pr-steward.yml`, xem dưới).
 - **Bổ sung sau rà soát (cùng v3.40.0, upstream chưa có bản phát hành mới hơn):** lần đầu sót ba chỗ, đã vá:
   `.github/workflows/pr-steward.yml` lấy từ v3.40.0 (bộ lọc `issue_comment` đổi `xt-review v1` → `xt-review v`, nếu không
-  bình luận `xt-review v2` do `pr reviewed` ghi bị bỏ qua; danh sách `workflows:` giữ theo dự án, không có `pack-web-api`);
-  `framework/11-autonomous-loop/orchestration-and-subagents.md` (bản cũ ghi sai effort/lượt của `reviewer-alt`);
+  bình luận `xt-review v2` do `pr reviewed` ghi bị bỏ qua; danh sách `workflows:` chỉnh theo dự án: bỏ `pack-web-api`, thêm 7 workflow có check trên PR mà upstream không có
+  để steward được đánh thức khi chúng xong);
+  `framework/11-autonomous-loop/orchestration-and-subagents.md` (bản cũ ghi sai effort/lượt của `reviewer-alt`; dòng
+  `effort` nay ghi `reviewer` high, `reviewer-alt` xhigh theo agent thật — upstream còn ghi high, đã phản hồi về khung);
   skill `autopilot` thêm câu `loop wait` (ADR-0120).
 - **Còn treo: `.claude/hooks/guard.py` vẫn là bản v3.39.0** (1,4 MB, 112 chỗ đổi gồm các bản vá hàng rào T-5291…T-5337).
   Guard chặn ghi tệp hook qua Bash và Edit không khả thi ở cỡ này, nên người chạy một lệnh ngoài phiên agent: chép
