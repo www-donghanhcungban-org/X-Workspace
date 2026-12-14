@@ -568,3 +568,10 @@
 - Chọn: Ghi lúc xếp hàng mốc max(messages.created_at) của tin đến (cùng đồng hồ CSDL), dispatch so lại; có tin mới thì failed context_changed
 - Lý do (tiêu chí chất lượng cuối): Giờ nền tảng lệch đồng hồ và có thể cũ hơn lúc hệ thống quan sát (tin trễ), trộn giờ ứng dụng với giờ CSDL gây sai lệch; mốc cùng đồng hồ CSDL chính xác theo nghĩa đã được hệ thống quan sát của AC-RM-03. failed (không blocked) vì người cần đọc tin mới rồi yêu cầu lại; thà không gửi (ADR-0006). Dòng cũ chưa có mốc thì không kiểm, không đổi hành vi. Chưa xử lý sửa/thu hồi tin và tin đi của nhân viên (takeover, AC-RM-04): schema chưa có revision và echo chưa phân biệt được.
 - Đường lùi: Revert PR; migration 0031 có đường lùi bỏ cột context_incoming_watermark.
+
+### D-132 · 2026-12-14T06:24:09+00:00 · Hội thoại cũ hơn từng lỗi đồng bộ bị bỏ rơi vì vòng danh sách dừng ở hội thoại đầu tiên không có gì mới (AC-RM-17): sửa bằng cách nào?
+
+- Phương án: (1) Bỏ điều kiện dừng sớm, luôn quét hết danh sách · (2) Sau vòng danh sách, thử lại các hội thoại còn nợ (đã biết last_message_at mà syncedThrough null hoặc cũ hơn) chưa được lượt này thử, có trần 10 và báo more nếu còn · (3) Thêm cột đánh dấu lỗi gần nhất (migration)
+- Chọn: Sau vòng danh sách, thử lại các hội thoại còn nợ (đã biết last_message_at mà syncedThrough null hoặc cũ hơn) chưa được lượt này thử, có trần 10 và báo more nếu còn
+- Lý do (tiêu chí chất lượng cuối): Giữ được tối ưu dừng sớm (không đọc lại hàng trăm hội thoại không đổi, chi phí và hạn mức nhà cung cấp), nhưng không bỏ rơi hội thoại nợ. Dùng cột sẵn có, không migration; trần giống backfill nên một hội thoại hỏng vĩnh viễn không làm cạn hạn mức, và báo more để coverage trung thực.
+- Đường lùi: Revert PR; không migration.
