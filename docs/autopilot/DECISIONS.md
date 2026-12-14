@@ -540,3 +540,10 @@
 - Chọn: failed kèm mã target_changed / permission_revoked (cuối cùng, người phải yêu cầu gửi lại)
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: đích đổi hoặc quyền bị thu hồi không tự hết nên không có gì để thử lại; failed là trạng thái cuối, buộc người xem lại hội thoại và yêu cầu mới (không gửi sang đích mới lấy được, không dùng quyền cũ). blocked dành cho chính sách có thể đổi theo thời gian (hạn mức, cửa sổ). Không cần migration vì error_code là text.
 - Đường lùi: Chuyển hai nhánh trong dispatch.precheck sang blocked() với BlockReason mới và nhãn tương ứng; hoàn nguyên dispatch-checks.test.ts
+
+### D-128 · 2026-12-14T04:26:10+00:00 · Đối soát send_unknown quét hết 3 trang mà chưa tới mốc thời gian gửi và không thấy tin: ghi not_found hay trạng thái riêng?
+
+- Phương án: (1) Giữ not_found như cũ (không phân biệt đã quét đủ hay chưa) · (2) Ghi incomplete khi chưa quét tới mốc, not_found chỉ khi đã quét đủ; cả hai giữ send_unknown · (3) Quét thêm trang cho tới mốc (không giới hạn 3 trang)
+- Chọn: Ghi incomplete khi chưa quét tới mốc, not_found chỉ khi đã quét đủ; cả hai giữ send_unknown
+- Lý do (tiêu chí chất lượng cuối): AC-RM-15: thiếu dữ liệu nguồn không được nói như đã xem đủ. Quét vô hạn trang tốn quota nhà cung cấp và có thể treo; giới hạn 3 trang giữ nguyên. Không đổi trạng thái hay cho gửi lại, chỉ làm kết quả và UI trung thực.
+- Đường lùi: Revert PR; reconcile_result là text nên không cần migration, giá trị incomplete cũ hiển thị như không có thông điệp riêng.
