@@ -16,6 +16,7 @@ import { defaultLogger } from "../log/process";
 import { metrics } from "../observability/metrics";
 import { createThreadService } from "../conversations/threads";
 import { createCoverageService } from "../conversations/coverage";
+import { createReplyContextBuilder } from "../conversations/reply-context";
 import { createFsBlobStore } from "../evidence/blob-store";
 import { createEvidenceService } from "../evidence/service";
 import { createInboxService } from "../inbox/service";
@@ -123,6 +124,7 @@ export function createContainer(cfg: Env) {
     }),
     coverage,
     threads: createThreadService({ db }),
+    replyContext: createReplyContextBuilder({ db }),
     retention: createRetentionService({ db, evidence }),
     erasure: createErasureService({ db, evidence }),
     accountRights: createAccountRightsService({ db, evidence }),
