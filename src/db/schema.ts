@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -304,6 +306,129 @@ export const retailRegionGrants = pgTable(
   ],
 );
 
+export const RETAIL_IMPORT_KINDS = ["sales", "stock"] as const;
+export type RetailImportKind = (typeof RETAIL_IMPORT_KINDS)[number];
+
+/** Lô nhập CSV (F-009). Duy nhất theo (workspace, loại, băm tệp) nên nhập lại đúng tệp là lũy đẳng, kể cả đồng thời. */
+export const retailImportBatches = pgTable(
+  "retail_import_batches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    /** SHA-256 (hex) của byte gốc của tệp. */
+    fileSha256: text("file_sha256").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    rowCount: integer("row_count").notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("retail_import_batches_workspace_id_id").on(t.workspaceId, t.id),
+    unique("retail_import_batches_file").on(
+      t.workspaceId,
+      t.kind,
+      t.fileSha256,
+    ),
+    check(
+      "retail_import_batches_kind_check",
+      sql`${t.kind} in (${inList(RETAIL_IMPORT_KINDS)})`,
+    ),
+    check(
+      "retail_import_batches_sha_check",
+      sql`${t.fileSha256} ~ '^[0-9a-f]{64}$'`,
+    ),
+    check(
+      "retail_import_batches_counts_check",
+      sql`${t.sizeBytes} > 0 and ${t.rowCount} > 0`,
+    ),
+  ],
+);
+
+/** Doanh số theo ngày/cửa hàng/sku. `revenue` là số nguyên đồng (không số thực). */
+export const retailSalesDaily = pgTable(
+  "retail_sales_daily",
+  {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    sku: text("sku").notNull(),
+    quantity: integer("quantity").notNull(),
+    revenueVnd: bigint("revenue_vnd", { mode: "number" }).notNull(),
+    batchId: uuid("batch_id").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "retail_sales_daily_pkey",
+      columns: [t.workspaceId, t.storeId, t.day, t.sku],
+    }),
+    index("retail_sales_daily_day_idx").on(t.workspaceId, t.day),
+    foreignKey({
+      columns: [t.workspaceId, t.storeId],
+      foreignColumns: [retailStores.workspaceId, retailStores.id],
+      name: "retail_sales_daily_store_fk",
+    }).onDelete("cascade"),
+    index("retail_sales_daily_batch_idx").on(t.workspaceId, t.batchId),
+    foreignKey({
+      columns: [t.workspaceId, t.batchId],
+      foreignColumns: [retailImportBatches.workspaceId, retailImportBatches.id],
+      name: "retail_sales_daily_batch_fk",
+    }).onDelete("cascade"),
+    check(
+      "retail_sales_daily_sku_check",
+      sql`length(${t.sku}) between 1 and 64`,
+    ),
+  ],
+);
+
+/** Tồn cuối ngày theo cửa hàng/sku. */
+export const retailStockDaily = pgTable(
+  "retail_stock_daily",
+  {
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    sku: text("sku").notNull(),
+    onHand: integer("on_hand").notNull(),
+    batchId: uuid("batch_id").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({
+      name: "retail_stock_daily_pkey",
+      columns: [t.workspaceId, t.storeId, t.day, t.sku],
+    }),
+    index("retail_stock_daily_day_idx").on(t.workspaceId, t.day),
+    foreignKey({
+      columns: [t.workspaceId, t.storeId],
+      foreignColumns: [retailStores.workspaceId, retailStores.id],
+      name: "retail_stock_daily_store_fk",
+    }).onDelete("cascade"),
+    index("retail_stock_daily_batch_idx").on(t.workspaceId, t.batchId),
+    foreignKey({
+      columns: [t.workspaceId, t.batchId],
+      foreignColumns: [retailImportBatches.workspaceId, retailImportBatches.id],
+      name: "retail_stock_daily_batch_fk",
+    }).onDelete("cascade"),
+    check(
+      "retail_stock_daily_sku_check",
+      sql`length(${t.sku}) between 1 and 64`,
+    ),
+    check("retail_stock_daily_on_hand_check", sql`${t.onHand} >= 0`),
+  ],
+);
+
 export const providerConnections = pgTable(
   "provider_connections",
   {
@@ -481,6 +606,11 @@ export const messages = pgTable(
     direction: text("direction", { enum: MESSAGE_DIRECTIONS }).notNull(),
     author: text("author").notNull(),
     text: text("text").notNull(),
+    /**
+     * Loại tệp đính kèm nhà cung cấp báo (`attachment_type`), null = không có. Hệ thống KHÔNG đọc nội dung tệp:
+     * có giá trị nghĩa là tin có phần mà chữ ở `text` không phản ánh (AC-RM-19).
+     */
+    attachmentType: text("attachment_type"),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
     /** Lúc hệ thống ghi nhận tin (khác `sent_at`: lúc tin được gửi). */
     createdAt: createdAt(),
@@ -1080,6 +1210,18 @@ export const actionLedger = pgTable(
     textBytes: integer("text_bytes").notNull(),
     /** Khoá lũy đẳng do người gọi cấp: gửi lại cùng khoá không tạo hành động thứ hai. */
     idempotencyKey: text("idempotency_key").notNull(),
+    /**
+     * sha256 của yêu cầu (nháp, phiên bản người duyệt đã xem, hội thoại, băm nội dung): cùng khoá nhưng khác yêu cầu là
+     * xung đột (RM-01). Null ở dòng tạo trước migration 0030: so theo nháp như cũ.
+     */
+    requestFingerprint: text("request_fingerprint"),
+    /**
+     * Mốc "đã thấy tin khách đến tới đâu" lúc xếp hàng: `max(messages.created_at)` của tin đến trong hội thoại, cùng đồng
+     * hồ CSDL với cột `messages.created_at` nên so được (RM-02, AC-RM-03). Có tin đến muộn hơn mốc → nháp cũ.
+     */
+    contextIncomingWatermark: timestamp("context_incoming_watermark", {
+      withTimezone: true,
+    }),
     blockedReason: text("blocked_reason"),
     /** Mã ngắn an toàn của lỗi/kết quả đối soát. */
     errorCode: text("error_code"),
@@ -1108,6 +1250,10 @@ export const actionLedger = pgTable(
     ),
     check("action_ledger_attempts_check", sql`${t.attempts} between 0 and 1`),
     check("action_ledger_hash_check", sql`${t.textHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "action_ledger_fingerprint_check",
+      sql`${t.requestFingerprint} is null or ${t.requestFingerprint} ~ '^[0-9a-f]{64}$'`,
+    ),
     check(
       "action_ledger_code_check",
       sql`(${t.errorCode} is null or ${t.errorCode} ~ '^[A-Za-z0-9_.-]{1,64}$')

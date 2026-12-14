@@ -1,6 +1,7 @@
 import { ConflictError, ForbiddenError, NotFoundError } from "../auth/errors";
 import type { ActionState } from "../db/schema";
 import { ValidationError } from "../providers/types";
+import type { DeliveryEvidence } from "./ledger";
 import type { BlockReason } from "./policy";
 
 /** Trạng thái hành động gửi, nói cho người dùng (đủ mọi giá trị: có test chống lệch). */
@@ -13,6 +14,14 @@ export const STATE_LABEL: Record<ActionState, string> = {
   failed: "Gửi không được",
   cancel_requested: "Đã yêu cầu huỷ (tin có thể đã đi)",
   cancelled: "Đã huỷ",
+};
+
+/** Mức bằng chứng tin đã đi (AC-RM-16): không hiện mạnh hơn thứ hệ thống thật sự có. */
+export const EVIDENCE_LABEL: Record<DeliveryEvidence, string> = {
+  provider_accepted:
+    "Nhà cung cấp đã nhận lệnh gửi; chưa có xác nhận đã giao hay đã đọc.",
+  found_in_history: "Đã thấy tin trong lịch sử hội thoại của nền tảng.",
+  manual: "Người quản trị đã tự kiểm trên nền tảng và xác nhận đã gửi.",
 };
 
 /** Vì sao một yêu cầu gửi bị chặn (mã của chính sách gửi). */
@@ -29,6 +38,14 @@ export const BLOCK_LABEL: Record<BlockReason, string> = {
 const ERROR_LABEL: Record<string, string> = {
   draft_changed: "Nội dung nháp đã đổi sau khi yêu cầu gửi.",
   confirmed_not_sent: "Người quản trị xác nhận tin chưa được gửi.",
+  target_changed:
+    "Hội thoại nhận đã đổi sau khi yêu cầu gửi; tin chưa được gửi. Hãy mở lại hội thoại và yêu cầu gửi lại.",
+  permission_revoked:
+    "Người yêu cầu không còn quyền trả lời trong workspace; tin chưa được gửi.",
+  context_changed:
+    "Khách đã nhắn thêm sau khi bạn bấm gửi nên nháp có thể đã cũ; tin chưa được gửi. Hãy đọc tin mới rồi yêu cầu gửi lại.",
+  module_disabled:
+    "Module hộp thư đã bị tắt sau khi yêu cầu gửi; tin chưa được gửi. Bật lại module rồi yêu cầu gửi lại.",
   provider_declined: "Nhà cung cấp từ chối gửi tin.",
   window_closed: "Đã quá cửa sổ nhắn tin của nền tảng.",
   precheck_failed:
@@ -50,6 +67,10 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
   alias_limit: "Dự án đã đạt số lượng bí danh tối đa.",
   version_conflict: "Nháp vừa được người khác sửa. Tải lại rồi sửa tiếp.",
   draft_closed: "Nháp này đã đóng (đã gửi hoặc đã bỏ).",
+  draft_version_mismatch:
+    "Nháp đã được sửa sau khi bạn xem. Hãy xem lại bản mới nhất rồi yêu cầu gửi lại.",
+  context_changed:
+    "Hội thoại có thay đổi (tin mới hoặc tin bị đổi) sau khi bạn xem. Hãy đọc lại hội thoại rồi yêu cầu gửi lại.",
   draft_send_pending:
     "Nháp đang được gửi hoặc chưa rõ đã gửi hay chưa nên chưa bỏ được. Chờ kết quả hoặc nhờ quản trị xác nhận.",
   action_not_cancellable: "Hành động này không còn huỷ được.",

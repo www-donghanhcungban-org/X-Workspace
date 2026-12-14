@@ -3,7 +3,7 @@ title: Điều phối: subagent, worktree, song song, không lồng
 kind: module
 prefix: LOOP-ORCH
 applies_to: [all]
-updated: 2026-12-05
+updated: 2026-12-11
 ---
 
 # Điều phối: subagent, worktree, song song, không lồng
@@ -102,14 +102,67 @@ cậy thư mục hoặc ngay ở `-p`; thread cloud trong Projects và phiên cl
 `goal` · `acceptance_criteria` (= Gate lệnh máy) · `files_in_scope` · `budget` (maxTurns, thời gian) · `depth` ·
 `granted_scopes` ⊆ phiên chính · `trust_level: untrusted` cho dữ liệu subagent mang về · `report_format` (đã làm ·
 lệnh + exit code · còn treo) · `context_reason` (1/2/3 theo [`AI-AGENTIC-011`](../13-ai-engineering/agentic-systems.md), hoặc
-`topo: parallel` cho `executor`; không có → tự làm (`topo: self`, `LOOP-ORCH-024`)) · `executor_tier` (mặc định/sâu + lý do theo 4 khía cạnh) · `escalation_condition` (mặc định: đỏ 2 lần →
+`topo: parallel` cho `executor`; không có → tự làm (`topo: self`, `LOOP-ORCH-024`)) · `executor_tier` (lý do có cấu trúc, §Phân tầng: đo và đề xuất) · `escalation_condition` (mặc định: đỏ 2 lần →
 tầng sâu; chạm bảo mật/toàn vẹn dữ liệu/đồng thời → tầng sâu ngay; cần quyết định phạm vi/kiến trúc → trả về phiên chính).
 Thiếu `acceptance_criteria` → không giao.
+
+**Prompt giao việc chỉ chở phần thay đổi theo task** (T-5505, CE-05), theo thứ tự cố định: (1) mã task + đường dẫn
+SPEC/PLAN (dẫn, không chép) · (2) Gate nguyên văn · (3) tệp trong phạm vi · (4) diff hoặc bằng chứng (đường dẫn evidence,
+40 dòng cuối khi chuyển cấp) · (5) giả thuyết đã loại · (6) lý do tách và chọn tầng (`context_reason`, `executor_tier`).
+Phần tĩnh — `budget` (`maxTurns`), `granted_scopes` (`tools`), `depth`, `trust_level`, `report_format`,
+`escalation_condition` — đã nằm ở frontmatter và thân `.claude/agents/<tên>.md`, là tiền tố ổn định được cache của mọi lần
+gọi agent đó: không chép lại vào prompt, không sửa thân agent giữa vòng (đổi là mất cache). Đo số ở CE-01 (§2.4) và bộ đọc
+`xt_cost_ingest report` (`reads`, `tool_output`): đọc lại trong cùng agent phần lớn là phân trang tệp lớn và đọc lại sau
+`Edit`, gần như không có đọc lặp cùng đoạn khi tệp chưa đổi (2026-12-11, transcript repo khung: 2 448 lần `Read` trong
+thư mục làm việc, đọc lại 39,6 % = phân trang 28,1 % + sau `Edit` 11,5 % + cùng đoạn sau lệnh Bash 1 lần + cùng đoạn không
+đổi 0) — chỉ dẫn ở `executor*.md` nhắm đúng hai chỗ đó.
+
+### Phân tầng: đo và đề xuất (T-5504, CE-04)
+
+`executor_tier` trong prompt giao việc ghi một dòng có cấu trúc, không văn xuôi:
+`tier: mech|default|deep · cause: declared|escalated|override · aspects: <lớp>[, <lớp>…]` — `declared` = `exec:` của
+PLAN, `escalated` = `loop status` trả `escalated: true`, `override` = phiên chính chọn khác PLAN (nêu khía cạnh); lớp
+lấy theo bộ phân loại dưới. Dòng này chỉ ghi lý do, không đổi verdict hay tầng `loop status` trả.
+
+Bộ phân loại tất định `python3 scripts/xt_eng/tier_report.py --project <checkout> [--json]` (chỉ đọc PLAN, sổ lát,
+`runs.jsonl` bằng bộ đọc có sẵn; **chế độ báo cáo**) xếp mỗi task vào lớp theo luật khớp đầu: `no_gate` (thiếu Gate →
+không giao) · `sensitive` (đường dẫn bí mật, xác thực, tiền, mật mã, dữ liệu người dùng — regex làn merge, bắt rộng) ·
+`protected` (cổng/CI, hook, guard, luật agent, schema) · `prior_red` (≥ 2 lần đỏ không phải tầng sâu) · `uncertain` (từ
+khoá của hàng tầng sâu: khảo sát, chưa rõ nguyên nhân, hàng đợi…) · `no_files` (không xét được, không so) · `wide`
+(≥ 8 tệp hay ≥ 4 thư mục mã — ngưỡng tự đặt) · `mech` · `plain`. Năm lớp đầu sau `no_gate` luôn đề xuất tầng sâu và
+**không bao giờ được đề xuất hạ**; lớp còn lại chỉ đề xuất tầng mặc định khi mỗi tầng ≥ 10 task có Gate (`LOOP-ORCH-020`)
+và mặc định xanh lần đầu không thấp hơn sâu quá 5 điểm (D-795) — đề xuất là chữ trong báo cáo, đổi chính sách cần ADR.
+
+Số đo 2026-12-11 (checkout chính, 659 task PLAN, 355 khoản chi sổ lát, 147 task có executor): lần chạy tầng sâu khai sẵn
+68 · chuyển cấp 0 · ghi đè 59. Theo lớp (giao → sâu; xanh lần đầu sâu | mặc định): `protected` 52 → 37 (71 %; 20/23 |
+6/6) · `plain` 40 → 24 (60 %; 9/9 | 5/5) · `no_files` 42 → 40 (toàn ghi đè; 32/32 | 2/2) · `wide` 10 → 8 (5/5 | 2/2) ·
+`sensitive` 2 → 0, `uncertain` 1 → 0. Bất đồng đề xuất × thực tế: 105 cặp, khớp 61, thực tế thấp hơn đề xuất 20 (việc
+protected/rộng chạy ở mặc định hay cơ học), cao hơn 24 (việc thường chạy ở sâu). **Chưa đủ dữ kiện** để đổi mặc định:
+không lớp nào có ≥ 10 task mặc định có Gate; xanh lần đầu đo ở lần `loop record` của phiên chính (gần như mọi task chỉ
+một lần, không thấy lần đỏ bên trong subagent) nên chạm trần ở cả hai tầng. Đo tiếp bằng CE-07 (D-795).
+
+### Trạng thái rollout các biến tối ưu chi phí (T-5511, CE-08, D-804)
+
+Chưa có lượt paired benchmark nào được chạy (T-5510 mới dựng bộ chạy, 0 USD đã tiêu; kết quả ở
+`docs/ops/COST-BENCH.md` của repo khung là "chưa chạy"), nên **không biến nào được nâng mặc định**: không số thì giữ
+hành vi cũ (`LOOP-ORCH-020`). Mỗi biến có công tắc lùi riêng, mặc định `maxTurns`, quyền, Gate, FIFO, D-780/D-781 và audit
+cuối pha không đổi, dự án đích không đổi hành vi khi chưa bật (D-610, không canary hay nâng hàng loạt khi chưa có chủ duyệt).
+
+| Biến | Trạng thái | Công tắc lùi |
+|---|---|---|
+| Tầng sâu theo bộ phân loại (T-5504) | chỉ báo cáo, không đổi tầng thực tế | không dùng `tier_report.py` |
+| Đọc lặp và tóm tắt log (T-5505) | chỉ dẫn trong `executor*.md`, đã có hiệu lực | hoàn tác hai quy tắc và mục Gói giao việc |
+| Tín hiệu tiến triển (T-5506) | `XT_PROGRESS_SIGNALS=observe` (chỉ ghi sổ); `warn` opt-in | `XT_PROGRESS_SIGNALS=off` |
+| Công cụ tất định (T-5507) | lệnh opt-in `xt_toil.py`, không nối vào luật hay skill | không gọi |
+
+Nâng một biến lên mặc định cần: số từ CE-07 trong trần đã duyệt (D-795), biến đạt tiêu chí §6 (chi phí giảm, Gate xanh lần
+đầu không giảm quá 5 điểm, không lỗi critical mới), rồi ADR. Lỗi critical hay mất bằng chứng thì tắt công tắc, quay về mặc
+định cũ, sửa và chạy lại Gate.
 
 ## Checklist
 
 - [ ] `LOOP-ORCH-001` **MUST** Chỉ phiên chính điều phối; subagent không gọi subagent (vòng lặp phát triển; sản phẩm agentic theo [`AI-AGENTIC-007`](../13-ai-engineering/agentic-systems.md)). → Kiểm: `.claude/agents/*.md` không có `Agent` trong `tools:` **hoặc** môi trường đặt `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`. · Nguồn: stored 23 §4.4; Claude Code env-vars
-- [ ] `LOOP-ORCH-002` **MUST@L** Mỗi lần giao việc có gói handoff tối thiểu: mục tiêu, tiêu chí chấp nhận là lệnh máy, file trong phạm vi, ngân sách, phạm vi quyền ⊆ phiên chính. → Kiểm: prompt giao việc chứa đủ 5 trường; thiếu Gate → từ chối giao. · Nguồn: `research/2026-10-13-ai-agent-research.md` §2.3
+- [ ] `LOOP-ORCH-002` **MUST@L** Mỗi lần giao việc có gói handoff tối thiểu: mục tiêu, tiêu chí chấp nhận là lệnh máy, file trong phạm vi, ngân sách, phạm vi quyền ⊆ phiên chính. → Kiểm: prompt giao việc chứa mục tiêu (task + SPEC), Gate và file trong phạm vi; ngân sách và quyền đọc từ frontmatter agent (`maxTurns`, `tools` — §Gói giao việc, T-5505), không chép lại; thiếu Gate → từ chối giao. · Nguồn: `research/2026-10-13-ai-agent-research.md` §2.3
 - [ ] `LOOP-ORCH-003` **MUST** Subagent không được cấp quyền/tool rộng hơn phiên chính và không tự nâng mức tin cậy T0–T4 của hành động. → Kiểm: `xt.py harness-check` exit 0 (lệnh tự viết `python3 -c` bị guard chặn); `tools:` của agent là tập con; hành động T3–T4 trong output subagent bị phiên chính đưa về điểm dừng (`xt.py loop block`). · Nguồn: [`stop-points-and-escalation.md`](stop-points-and-escalation.md)
 - [ ] `LOOP-ORCH-004` **MUST** Kết quả "xanh" do subagent khai chỉ được tick task sau khi phiên chính chạy lại Gate bằng `xt.py loop record`. → Kiểm: `.autopilot/evidence/T-xxx.json` tồn tại cho task đã tick; `loop status` không trả `verify`.
 - [ ] `LOOP-ORCH-005` **MUST@L** Reviewer có **năng lực cao hơn** người viết — agent năng lực cao nhất đã góp vào diff (kể cả `executor-deep` và phiên chính): model bậc cao hơn (Haiku < Sonnet < Opus < Fable), hoặc cùng họ với effort cao hơn (low < medium < high < xhigh < max); khác nhà cung cấp (máy không xếp hạng được) nhận như khác họ; **nới 2026-12-05** (ADR-0131, ADR-0132; D-732, D-733): reviewer ở trần `top-1` của nhà cung cấp (Opus, `gpt-6.2-sol`) effort `high` hoặc `xhigh` (ADR-0110) nhận clean với **mọi** người viết, kể cả phiên chính opus ≥ `high` hay bậc cao nhất — reviewer khai vượt trần vẫn bị từ chối, dưới trần vẫn phải cao hơn người viết; diff chỉ gồm commit của bot tin cậy (Dependabot — `--author-model dependabot[bot]`, máy kiểm trên GitHub tác giả PR và mọi commit không phải merge) thì reviewer chỉ cần có họ model rõ (AUD-XFEAT-039); chỉ có tool đọc + Bash kiểm, không sửa file; reviewer không kết luận được (diff bị cắt, hết ngân sách, thiếu file) trả INCONCLUSIVE, phiên chính ghi `pr reviewed --inconclusive` và giao reviewer khác — không ghi sạch. → Kiểm: `.claude/agents/reviewer.md` có `model:` bậc cao hơn `executor.md`, `reviewer-alt.md` cao hơn `executor-deep.md` (cùng họ thì `effort:` cao hơn), cả hai `tools:` không chứa `Edit`/`Write`; `pr reviewed --clean` với reviewer dưới trần không cao hơn người viết exit 2, với reviewer opus hay `gpt-6.2-sol` ở `high`/`xhigh` exit 0 dù người viết opus/`xhigh` hay Fable (D-161, ADR-0044 — thay "khác họ" của D-045; ADR-0131, ADR-0132).
@@ -159,12 +212,12 @@ Thiếu `acceptance_criteria` → không giao.
 | Bằng chứng task do subagent làm | `xt.py loop record --task T-xxx -- <Gate>` ở phiên chính | Trước khi tick `[x]` | `exit_code: 0` |
 | Giao nhau tập file giữa task song song | Script đọc `files:` trong PLAN, báo cặp giao nhau | Trước khi tách subagent | 0 cặp giao nhau |
 | Reviewer năng lực cao hơn, read-only | Kiểm frontmatter `model:`/`effort:`/`tools:` | `xt.py pr reviewed --clean` (từ chối reviewer không cao hơn); `tools:` do `harness-check`, `model:`/`effort:` do review rà | Bậc cao hơn `executor` (cùng họ: effort cao hơn); không `Edit/Write` |
-| Trần turn mỗi subagent | `maxTurns:` trong frontmatter agent | `.claude/agents/*.md` | Có giá trị; hai reviewer khai 80 lượt cho mỗi lần chạy, không phải số review mỗi PR |
+| Trần turn mỗi subagent | `maxTurns:` trong frontmatter agent | `.claude/agents/*.md` | Có giá trị (repo này: 40–160; hai reviewer 120 là trần một lần chạy, không phải số review mỗi PR) |
 | Tự làm / giao / bác | `xt.py loop stats --all --json` (`delegation_rate`, `self_done`, `first_pass_rate_*`; `tasks.<T>.executors`, `failed`) + `grep` trên `.autopilot/runs.jsonl` (`"executor": null`) — `LOOP-ORCH-017`, `LOOP-ORCH-020` | Báo cáo cuối lát/phiên | Có số, đúng đơn vị (task so với lần chạy); tăng số agent (đổi mặc định `self`, nới đợt) cần bảng so sánh + ADR (`LOOP-ORCH-024`) |
 
 ## Nguồn
 
-- Harness thật của repo: `.claude/agents/{researcher,executor,executor-deep,reviewer,reviewer-alt}.md` (`tools`, `model`, `maxTurns`; `executor-deep` khai effort `high`, `reviewer-alt` khai `max`, `reviewer` không ghim effort) và `AGENTS.md` §8. Đối chiếu frontmatter ở thời điểm giao việc.
+- Harness thật của repo: `.claude/agents/{researcher,executor,executor-deep,reviewer,reviewer-alt}.md` (`tools`, `model`, `maxTurns`; `effort` ở `executor-deep` (medium)/`reviewer` (high)/`reviewer-alt` (xhigh); không có `Agent` trong `tools`) và `AGENTS.md` §8 — đọc 2026-10-24.
 - Claude Code docs — subagents (`tools`, `disallowedTools`, `maxTurns`, `isolation: worktree`): <https://code.claude.com/docs/en/sub-agents> · env `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH` (mặc định 3, `1` = tắt lồng): <https://code.claude.com/docs/en/env-vars> — xác minh 2026-10-13 (`research/2026-10-13-claude-code-hooks-skills.md`); khối `env` phạm vi mọi file settings, giá trị là chuỗi, settings dự án áp sau khi tin cậy thư mục hoặc ở `-p`: <https://code.claude.com/docs/en/settings-reference> §env, settings §Settings in cloud sessions — đọc 2026-11-26.
 - Anthropic, *How we built our multi-agent research system* (ngữ cảnh tách biệt, chi phí ~15× token, chỉ cho việc rộng): <https://www.anthropic.com/engineering/multi-agent-research-system> — theo `research/2026-10-13-ai-agent-research.md` §2.3 [F].
 - `www-donghanhcungban-org/stored` mục 21 §6 (giới hạn song song, hợp đồng giao diện trước), mục 23 §4.3 (chọn worker 2 trục), §4.4 (subagent không lồng, điều phối = phiên chính), §4.5 (trần 5 đồng thời, mô hình nhánh A/B, thất bại 2× đổi cách, 3× hỏi người) — đọc 2026-10-13.

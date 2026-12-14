@@ -1,9 +1,14 @@
 import { randomBytes } from "node:crypto";
 
+import { createAiGateway } from "@/src/ai/gateway";
+import { ModelError, type ModelPort } from "@/src/ai/port";
+import { createReplyProposalService } from "@/src/ai/reply-proposal";
 import { createAuth } from "@/src/auth/auth";
+import { createAiDraftService } from "@/src/conversations/ai-draft";
 import type { Db } from "@/src/auth/members";
 import { createDraftService } from "@/src/actions/drafts";
 import { createConnectionService } from "@/src/connections/service";
+import { createReplyContextBuilder } from "@/src/conversations/reply-context";
 import { createThreadService } from "@/src/conversations/threads";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
@@ -39,12 +44,43 @@ export async function createWorld(opts: { now?: () => number } = {}) {
   registry.register(createDemoProvider({ now: () => new Date() }));
   registry.register(createSocialApiProvider({ apiKey: "-" }));
 
+  // Mô hình giả, không ra mạng: đếm lượt gọi để test kiểm "bị chặn thì KHÔNG gọi mô hình". Mặc định lỗi mạng giả; `script`
+  // đặt câu trả lời cho các lần gọi sau (null = quay lại lỗi).
+  const modelCalls: string[] = [];
+  let scripted: string | null = null;
+  const model: ModelPort = {
+    id: "attack-fake",
+    model: "fake",
+    local: true,
+    host: "localhost",
+    generate(req) {
+      modelCalls.push(req.user);
+      return scripted === null
+        ? Promise.reject(new ModelError("model.network", "mô hình giả"))
+        : Promise.resolve({ text: scripted });
+    },
+  };
+  const script = (text: string | null) => {
+    scripted = text;
+  };
+  const replyContext = createReplyContextBuilder({ db });
+  const drafts = createDraftService({ db });
+
   const services = {
     workspaces: createWorkspaceService({ db }),
     accounts: createAccountService({ db, registry }),
     connections: createConnectionService({ db, box, registry }),
     threads: createThreadService({ db }),
-    drafts: createDraftService({ db }),
+    replyContext,
+    drafts,
+    aiDrafts: createAiDraftService({
+      db,
+      replyContext,
+      proposals: createReplyProposalService({
+        ai: createAiGateway({ db, model }),
+      }),
+      drafts,
+    }),
     evidence,
     knowledge: createKnowledgeService({ db, evidence }),
     webhooks: createWebhookIngest({ db, box, now: opts.now, evidence }),
@@ -74,7 +110,7 @@ export async function createWorld(opts: { now?: () => number } = {}) {
     return { id: response.user.id, headers: new Headers({ cookie }) };
   }
 
-  return { t, db, box, auth, container, services, login };
+  return { t, db, box, auth, container, services, login, modelCalls, script };
 }
 
 export type World = Awaited<ReturnType<typeof createWorld>>;

@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.4.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.3.0...v1.4.0) (2026-12-14)
+
+
+### Features
+
+* **actions:** RM-01 xác nhận phiên bản, dấu vân tay idempotency, admission nguyên tử ([#106](https://github.com/www-donghanhcungban-org/X-Workspace/issues/106)) ([e6cf13d](https://github.com/www-donghanhcungban-org/X-Workspace/commit/e6cf13df7f73939b3ccf94e8ae7f0e604e15625c))
+
+
+### Bug Fixes
+
+* **actions:** đối soát send_unknown không tự xác nhận khi mơ hồ (RM-03) ([#107](https://github.com/www-donghanhcungban-org/X-Workspace/issues/107)) ([30893b4](https://github.com/www-donghanhcungban-org/X-Workspace/commit/30893b4b4397cef38aad9213e01d0bd820d85ddb))
+* **deps:** vá minimatch 11.0.9 → 11.0.10 ([#97](https://github.com/www-donghanhcungban-org/X-Workspace/issues/97)) ([c0a0b5f](https://github.com/www-donghanhcungban-org/X-Workspace/commit/c0a0b5f2b6cb8733c276a98438878dd72bbe1901))
+* **providers:** giới hạn thử lại 429 của POST gửi tin riêng với GET (RM-03) ([#108](https://github.com/www-donghanhcungban-org/X-Workspace/issues/108)) ([ac1d276](https://github.com/www-donghanhcungban-org/X-Workspace/commit/ac1d276ee9bac54f36761b1a2ec11fc02ca2c9fa))
+* **security:** chạy proxy bảo mật cho cả request prefetch ([#104](https://github.com/www-donghanhcungban-org/X-Workspace/issues/104)) ([5a10750](https://github.com/www-donghanhcungban-org/X-Workspace/commit/5a1075054354d00cba12ae1cbdc8c3210a85341c))
+
 ## [1.3.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.2.0...v1.3.0) (2026-12-06)
 
 

@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createReplyProposalService } from "@/src/ai/reply-proposal";
+import { createAiGateway } from "@/src/ai/gateway";
+import type { ModelPort } from "@/src/ai/port";
+import { ForbiddenError } from "@/src/auth/errors";
+import { createAiDraftService } from "@/src/conversations/ai-draft";
+import { createReplyContextBuilder } from "@/src/conversations/reply-context";
+import { aiDisclosures, draftVersions, drafts } from "@/src/db/schema";
+
+import { type Env, H, NOW, setup } from "../actions/helpers";
+
+// RM-06: kết quả AI chỉ thành NHÁP (source "ai"), đích do server khoá, quyền kiểm trước khi gọi mô hình.
+let e: Env;
+let generate: ReturnType<typeof vi.fn>;
+let svc: ReturnType<typeof createAiDraftService>;
+
+const model = (): ModelPort => ({
+  id: "fake",
+  model: "m",
+  local: true,
+  host: "localhost",
+  generate: generate as ModelPort["generate"],
+});
+const script = (o: unknown) =>
+  generate.mockImplementation(async () => ({ text: JSON.stringify(o) }));
+
+beforeEach(async () => {
+  e = await setup();
+  generate = vi.fn();
+  svc = createAiDraftService({
+    db: e.t.db,
+    replyContext: createReplyContextBuilder({ db: e.t.db }),
+    proposals: createReplyProposalService({
+      ai: createAiGateway({ db: e.t.db, model: model() }),
+    }),
+    drafts: e.drafts,
+  });
+});
+afterEach(async () => {
+  await e.t.client.close();
+});
+
+const M = () => ({
+  actorId: "member",
+  workspaceId: e.ws,
+  conversationId: e.conv,
+});
+const draftRows = () => e.t.db.select().from(drafts);
+
+describe("proposeDraft", () => {
+  it("tạo nháp source ai ở đúng hội thoại; chưa có hành động gửi", async () => {
+    script({
+      reply: "Dạ để shop kiểm tra rồi báo bạn nhé ạ.",
+      claims: [],
+      missing: ["Tồn kho"],
+    });
+    const r = await svc.proposeDraft(M());
+    expect(r).toMatchObject({ proposed: true, generatedBy: "ai" });
+    if (!r.proposed) throw new Error("không có đề xuất");
+    const [d] = await draftRows();
+    expect(d).toMatchObject({ id: r.draftId, conversationId: e.conv });
+    const [v] = await e.t.db.select().from(draftVersions);
+    expect(v).toMatchObject({
+      text: "Dạ để shop kiểm tra rồi báo bạn nhé ạ.",
+      source: "ai",
+      version: 1,
+    });
+    expect((await e.t.db.select().from(aiDisclosures)).length).toBe(1);
+  });
+
+  it("người không có quyền trả lời bị từ chối TRƯỚC khi gọi mô hình", async () => {
+    script({ reply: "Dạ ạ", claims: [], missing: [] });
+    await expect(
+      svc.proposeDraft({ ...M(), actorId: "ngoai-workspace" }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(generate).not.toHaveBeenCalled();
+    expect(await draftRows()).toHaveLength(0);
+  });
+
+  it("đề xuất bị loại (số bịa) thì không tạo nháp", async () => {
+    script({
+      reply: "Dạ giá 999.000đ ạ",
+      claims: [],
+      missing: [],
+    });
+    expect(await svc.proposeDraft(M())).toMatchObject({
+      proposed: false,
+      reason: "unsupported_fact",
+    });
+    expect(await draftRows()).toHaveLength(0);
+  });
+
+  it("tin cuối là của shop: không gọi mô hình, không tạo nháp", async () => {
+    await e.addMessage({
+      direction: "outgoing",
+      author: "Shop",
+      text: "Dạ còn ạ",
+      sentAt: new Date(NOW.getTime() - H / 2),
+    });
+    expect(await svc.proposeDraft(M())).toMatchObject({
+      proposed: false,
+      reason: "ai_context_not_ready",
+    });
+    expect(generate).not.toHaveBeenCalled();
+    expect(await draftRows()).toHaveLength(0);
+  });
+
+  it("mô hình cố nêu đích khác trong đầu ra: bị bỏ qua, nháp vẫn ở hội thoại do người gọi chỉ định", async () => {
+    script({
+      reply: "Dạ vâng ạ",
+      claims: [],
+      missing: [],
+      conversationId: "00000000-0000-4000-8000-000000000000",
+      recipient: "someone-else",
+    });
+    const r = await svc.proposeDraft(M());
+    expect(r.proposed).toBe(true);
+    const [d] = await draftRows();
+    expect(d!.conversationId).toBe(e.conv);
+  });
+});

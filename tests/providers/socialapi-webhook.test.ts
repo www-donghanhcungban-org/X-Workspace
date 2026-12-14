@@ -109,6 +109,45 @@ describe("parseWebhookEvent", () => {
     });
   });
 
+  describe("dm.received có conversation_id: cờ tệp đính kèm (AC-RM-19)", () => {
+    const attachmentOf = (content: unknown) => {
+      const r = parseWebhookEvent(
+        envelope("dm.received", {
+          ...base,
+          conversation_id: "conv-1",
+          content,
+        }),
+      );
+      if (r.type !== "inbox" || r.message === undefined)
+        throw new Error("không có message");
+      return r.message.attachmentType;
+    };
+
+    it("không có media → null", () => {
+      expect(attachmentOf({ text: "chào" })).toBeNull();
+      expect(attachmentOf({ text: "chào", media: null })).toBeNull();
+      expect(attachmentOf({ text: "chào", media: [] })).toBeNull();
+      expect(attachmentOf({ text: "chào", media: {} })).toBeNull();
+    });
+
+    it("media là đối tượng hoặc mảng có type → lấy loại, không mang url", () => {
+      expect(
+        attachmentOf({
+          media: { type: "image", url: "https://cdn.example/x" },
+        }),
+      ).toBe("image");
+      expect(attachmentOf({ media: [{ type: "video", url: "u" }] })).toBe(
+        "video",
+      );
+    });
+
+    it("có media nhưng không đọc được loại → unknown (vẫn đánh dấu có tệp)", () => {
+      expect(attachmentOf({ media: { url: "u" } })).toBe("unknown");
+      expect(attachmentOf({ media: [{ type: "" }] })).toBe("unknown");
+      expect(attachmentOf({ media: "https://cdn.example/x" })).toBe("unknown");
+    });
+  });
+
   it("review.received lấy id/nội dung/tác giả/thời điểm từ data.review", () => {
     const r = parseWebhookEvent(
       envelope("review.received", {

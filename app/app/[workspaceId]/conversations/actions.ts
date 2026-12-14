@@ -3,6 +3,12 @@
 import { revalidatePath } from "next/cache";
 
 import { blockLabel, describeActionError } from "@/src/actions/labels";
+import {
+  AI_ANSWER_LABEL,
+  PROPOSAL_REJECTION_LABEL,
+  describeAskError,
+} from "@/src/ai/labels";
+import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
 export interface FormState {
@@ -83,6 +89,42 @@ export async function saveDraftAction(
   );
 }
 
+/**
+ * Xin AI gợi ý nháp (RM-06). Chỉ TẠO nháp `source: "ai"`; không gửi gì. Lời từ chối của lớp đề xuất (thiếu căn cứ, số liệu lạ,
+ * chủ đề nhạy cảm…) là kết quả bình thường → hiện bằng lời, không phải lỗi hệ thống. Lỗi lạ ném lại, không in ra giao diện.
+ */
+export async function proposeDraftAction(
+  workspaceId: string,
+  conversationId: string,
+  prev: FormState,
+) {
+  return run(
+    workspaceId,
+    conversationId,
+    prev,
+    async ({ actorId, services }) => {
+      try {
+        const r = await services.aiDrafts.proposeDraft({
+          actorId,
+          workspaceId,
+          conversationId,
+        });
+        if (!r.proposed) return { error: PROPOSAL_REJECTION_LABEL[r.reason] };
+        const missing =
+          r.missing.length > 0
+            ? ` AI cho biết còn thiếu: ${r.missing.join("; ")}.`
+            : "";
+        return `Đã tạo nháp (${AI_ANSWER_LABEL}). Hãy đọc, kiểm lại và sửa trước khi yêu cầu gửi.${missing}`;
+      } catch (e) {
+        if (e instanceof FeatureDisabledError)
+          return { error: "Hộp thư chưa được bật cho workspace này." };
+        // Quyền/không thấy/AI tắt/mô hình lỗi → lời nhắn; lỗi lạ `describeAskError` ném tiếp.
+        return { error: describeAskError(e) };
+      }
+    },
+  );
+}
+
 export async function discardDraftAction(
   workspaceId: string,
   conversationId: string,
@@ -117,6 +159,11 @@ export async function requestSendAction(
         actorId,
         workspaceId,
         draftId,
+        // Phiên bản người dùng đang xem (trường ẩn của form); thiếu/sai → NaN → ValidationError, không đoán bản hiện hành.
+        expectedDraftVersion: Number(field(formData, "expectedDraftVersion")),
+        // Ngữ cảnh người dùng đã thấy; trang không dựng được ngữ cảnh (module tắt) thì không có trường này.
+        expectedContextRevision:
+          field(formData, "expectedContextRevision") || undefined,
         idempotencyKey: field(formData, "idempotencyKey"),
       });
       if (a.state === "blocked") return { error: blockLabel(a.blockedReason) };

@@ -617,13 +617,14 @@ def lead_time_hours(events: list[Doc]) -> tuple[Doc | None, str]:
     return (hours, "") if hours else (None, "no_events")
 
 
-# Loại có thể vắng ở lát hoàn toàn ổn (không có sự cố, không cần review) — không vào mẫu số `ratio` (D-694).
-OPTIONAL_SLICE_KINDS = ("review", "incident")
+# Loại có thể vắng ở lát hoàn toàn ổn (không có sự cố, không cần review, không tín hiệu tiến triển — T-5506) — không vào
+# mẫu số `ratio` (D-694).
+OPTIONAL_SLICE_KINDS = ("review", "incident", "progress")
 REQUIRED_SLICE_KINDS = tuple(k for k in xt.SLICE_KINDS if k not in OPTIONAL_SLICE_KINDS)
 
 
 def kind_coverage(events: list[Doc]) -> Doc:
-    """{lát: loại sự kiện có, loại thiếu (đủ 9 loại), tỷ lệ loại bắt buộc đã có} — SPEC-slice-ledger §2.4. Lát chưa có dòng
+    """{lát: loại sự kiện có, loại thiếu (đủ 10 loại), tỷ lệ loại bắt buộc đã có} — SPEC-slice-ledger §2.4. Lát chưa có dòng
     hợp lệ nào không hiện (sổ không biết lát đó)."""
     seen: dict[str, set[str]] = {}
     for ev in events:

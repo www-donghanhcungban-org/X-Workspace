@@ -65,6 +65,8 @@ export type WebhookEvent =
         participantId: string;
         /** Nguyên văn, không cắt. */
         text: string;
+        /** `content.media.type` nếu webhook mang tệp đính kèm; chỉ là cờ, app không tải tệp. */
+        attachmentType: string | null;
       };
     };
 
@@ -160,6 +162,23 @@ export function parseWebhookEvent(json: unknown): WebhookEvent {
           ? author.id.slice(0, MAX_ID)
           : item.author,
       text: clean(content.text, Number.MAX_SAFE_INTEGER),
+      attachmentType: mediaType(content.media),
     },
   };
+}
+
+/**
+ * `content.media` của dm.received (đối chiếu 2026-12-14 qua bản tóm tắt tài liệu: có `url` và `type`; hình dạng chính
+ * xác — một đối tượng hay mảng — chưa xác minh nên nhận cả hai). Có media mà không đọc được loại → "unknown", để tin
+ * vẫn được đánh dấu là có tệp. Không lấy `url`: app không tải tệp.
+ */
+function mediaType(media: unknown): string | null {
+  const first = Array.isArray(media) ? media[0] : media;
+  if (first === undefined || first === null || first === false) return null;
+  if (isRecord(first)) {
+    if (typeof first.type === "string" && first.type !== "")
+      return first.type.slice(0, MAX_ID);
+    return Object.keys(first).length === 0 ? null : "unknown";
+  }
+  return "unknown";
 }

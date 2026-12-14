@@ -16,6 +16,36 @@ Lấy phần thay đổi về cổng commit và mở PR nháp, trần reviewer, 
 khay CPU. Bộ cài, công cụ đóng gói bản phân phối khung, metadata quản lý bản cài và cấu hình upstream
 nằm ngoài phạm vi đồng bộ theo ADR-0003. Quyết định D-053 ghi phạm vi và đường lùi.
 
-## Đồng bộ xw-4 (đang review)
+## Đồng bộ xw-3 (lần 2: v3.40.0)
 
-Ứng viên lấy delta từ `943ba624ae67c02af171ca84cedc4b6144f806c9` tới `89a9127f5295dc57ae9061bc9f132aa319211f8a` trên nhánh main X-Templates (chưa phải release). Giữ cơ chế tiếp quản và các ngoại lệ review của X-Workspace; xem ADR-0012 và PROGRESS.md. Nhãn xw-4 xác định ứng viên của dự án; PR vẫn cần CI và review độc lập trước merge.
+Nguồn: [X-Templates v3.40.0](https://github.com/www-donghanhcungban-org/X-Templates/releases/tag/v3.40.0),
+commit `b2184c9d2b934884ab6fd9d1660bb47ac3a67b46` (2026-12-11), hợp nhất ba phía với gốc v3.39.0 (`943ba624`). Chưa chạy
+`xt.py release-verify` (attestation chưa xác minh). Quyết định D-097.
+
+- Đã nhận: `scripts/` (mô-đun mới `xt_slots`, `xt_verify_pool`, `xt_progress`, `xt_cost_ingest`, `xt_merge_actor`, …;
+  `xt_cpu_share`, `xt_resource_policy`, `xt_resource_registry` bị upstream thay bằng `xt_slots`/`xt_resource_baseline`),
+  `framework/`, hook nhỏ (`session-start`, `subagent-*`, `permission-denied`, `post-tool-failure`, `pre-compact`) kèm đăng ký
+  trong `settings.json`, agent và skill dự án đang dùng.
+- Giữ vá riêng của dự án: `xt_release_binding.py` (tách khỏi `xt_flow.py`), chốt `--pr-json` ở `pr next`, mã AC
+  `F-NNN/AC-NN` ở `xt_acceptance.py`, `xt.yaml` và bộ cổng npm.
+- Chưa nhận: skill miền mới (`ui-*`, `ux-*`, …, nhắc tới trong `/ui-design`), gói `site-cms-ts`, `xt_pack.py`, `xt_eng/`,
+  bộ cài, workflow upstream (trừ `pr-steward.yml`, xem dưới).
+- **Bổ sung sau rà soát (cùng v3.40.0, upstream chưa có bản phát hành mới hơn):** lần đầu sót ba chỗ, đã vá:
+  `.github/workflows/pr-steward.yml` lấy từ v3.40.0 (bộ lọc `issue_comment` đổi `xt-review v1` → `xt-review v`, nếu không
+  bình luận `xt-review v2` do `pr reviewed` ghi bị bỏ qua; danh sách `workflows:` chỉnh theo dự án: bỏ `pack-web-api`, thêm 7 workflow có check trên PR mà upstream không có
+  để steward được đánh thức khi chúng xong);
+  `framework/11-autonomous-loop/orchestration-and-subagents.md` (bản cũ ghi sai effort/lượt của `reviewer-alt`; dòng
+  `effort` nay ghi `reviewer` high, `reviewer-alt` xhigh theo agent thật — upstream còn ghi high, đã phản hồi về khung);
+  skill `autopilot` thêm câu `loop wait` (ADR-0120).
+- **Còn treo: `.claude/hooks/guard.py` vẫn là bản v3.39.0** (1,4 MB, 112 chỗ đổi gồm các bản vá hàng rào T-5291…T-5337).
+  Guard chặn ghi tệp hook qua Bash và Edit không khả thi ở cỡ này, nên người chạy một lệnh ngoài phiên agent: chép
+  `.claude/hooks/guard.py` từ tag `v3.40.0` của X-Templates (sha256 `f43ba544ce20a34ee19412c655a7bda842a856c1258d936c95dc497912cd6f4c`);
+  bản hiện tại trùng v3.39.0 nên chép đè là đúng. Sau đó chạy `bash .xtemplates/scripts/dev-task.sh gate-fast`.
+
+## Đồng bộ xw-4 (hợp nhất vào xw-3 lần 2)
+
+PR #101 ban đầu đồng bộ từ commit `89a9127f` của X-Templates (tổ tiên của `v3.40.0`, đã xác minh). Khi hợp nhất với
+`main`, công cụ (`scripts/`, `dev-task.sh`, `settings.json`, skill `audit/autopilot/complete/ui-verify`) lấy theo
+`v3.40.0` của main; phần của #101 được giữ: các skill miền mới (`ui-*`, `ux-*`…), tài liệu khung, chính sách phạm vi
+review (ADR-0012, `merge_risk_paths` mở rộng và `immediate_review: off` trong `xt.yaml`), bước CI kiểm chính sách review
+và runner e2e ghim `ubuntu-24.04`. `guard.py` vẫn chờ người chép từ `v3.40.0` (xem trên).

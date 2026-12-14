@@ -2,6 +2,7 @@ import { ForbiddenError, NotFoundError } from "../auth/errors";
 import type { EvidenceSource } from "../db/schema";
 import { ValidationError } from "../providers/types";
 import { AiDisabledError, AiNotAllowedError, ModelError } from "./port";
+import type { ProposalRejection } from "./reply-proposal";
 
 /** Lý do không trả lời được (`AnswerResult.reason`); đủ mọi giá trị, có test chống lệch. */
 export const UNANSWERED_LABEL = {
@@ -16,6 +17,23 @@ export const UNANSWERED_LABEL = {
     "Câu hỏi thuộc nhóm nhạy cảm (y tế, pháp lý, tài chính cá nhân, trẻ em, an toàn cá nhân): cần người xem xét, hệ thống không trả lời tự động.",
 } as const;
 export type UnansweredReason = keyof typeof UNANSWERED_LABEL;
+
+/** Lý do không có đề xuất nháp (`ReplyProposal.reason`); đủ mọi giá trị, có test chống lệch. */
+export const PROPOSAL_REJECTION_LABEL: Record<ProposalRejection, string> = {
+  ai_context_not_ready:
+    "Hội thoại chưa có tin khách nào đang chờ trả lời nên chưa gợi ý được.",
+  blocked_input:
+    "Tin của khách có nội dung không được xử lý tự động; hãy tự soạn trả lời.",
+  human_required:
+    "Nội dung thuộc nhóm nhạy cảm (y tế, pháp lý, tài chính cá nhân, trẻ em, an toàn cá nhân): cần người soạn, hệ thống không gợi ý tự động.",
+  insufficient:
+    "Hội thoại chưa đủ thông tin để gợi ý một trả lời chắc chắn; hãy tự soạn hoặc hỏi lại khách.",
+  invalid_output:
+    "Mô hình trả về kết quả không hợp lệ nên bị loại, không có gợi ý.",
+  refused: "Mô hình từ chối soạn gợi ý cho hội thoại này.",
+  unsupported_fact:
+    "Gợi ý của mô hình có con số hoặc dữ kiện không có trong hội thoại nên bị loại; hãy tự soạn trả lời.",
+};
 
 /** Thông báo đang dùng AI (UX-AI-001, CMP-AI-003): chữ nhìn thấy, hiện trước khi người dùng hỏi. */
 export const AI_DISCLOSURE =

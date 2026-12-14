@@ -23,31 +23,32 @@ Chưa có (ghi nhận, không phải lỗ hổng): đăng xuất, đổi mật k
 
 Mỗi dòng: `who` (`actor_id`), `what` (`action`), `target` (`target_type`, `target_id`), `when` (`created_at`, UTC), `where` (`source_ip`, `user_agent`, `request_id`), `result` (`outcome`), `reason`. Trigger CSDL `audit_events_append_only` từ chối UPDATE, DELETE và TRUNCATE với mọi vai trò. Thời hạn lưu: không xoá tự động (≥ 12 tháng theo NĐ 333/2026 — chưa xác minh điều khoản, xem `docs/compliance/`); xoá theo thời hạn chỉ qua job riêng có ghi nhận (chưa có job: dữ liệu giữ nguyên).
 
-| Hành động                           | Khi nào                                  |
-| ----------------------------------- | ---------------------------------------- |
-| `workspace.retention_changed`       | owner đổi thời hạn lưu tin               |
-| `workspace.ai_cloud_changed`        | owner bật/tắt gửi dữ liệu tới AI đám mây |
-| `workspace.outbound_changed`        | owner bật/tắt gửi tin và hạn mức giờ     |
-| `feature.enabled`                   | bật cờ module trong workspace            |
-| `feature.disabled`                  | tắt cờ module trong workspace            |
-| `retail.scope_granted`             | cấp phạm vi cửa hàng hoặc vùng           |
-| `retail.scope_revoked`             | thu hồi phạm vi cửa hàng hoặc vùng       |
-| `member.added`                      | thêm thành viên                          |
-| `member.role_changed`               | đổi vai trò                              |
-| `member.removed`                    | xoá thành viên hoặc tự rời               |
-| `connection.created`                | tạo kết nối nguồn dữ liệu                |
-| `connection.removed`                | xoá kết nối                              |
-| `connection.webhook_secret_changed` | đặt/xoá secret ký webhook                |
-| `account.added`                     | thêm tài khoản mạng xã hội               |
-| `account.removed`                   | xoá tài khoản                            |
-| `data.erased`                       | xoá hội thoại, bằng chứng hoặc dự án     |
-| `data.exported`                     | xuất dữ liệu dự án                       |
-| `task.binding_started` | owner tạo mã liên kết Telegram dùng một lần |
-| `task.binding_observed` | bot nhận mã hợp lệ và ghi sender/chat chờ xác nhận |
-| `task.binding_confirmed` | owner xác nhận danh tính và đồng ý giao việc |
-| `task.binding_revoked` | owner thu hồi liên kết và yêu cầu dừng công việc |
-| `task.created` | nhận lệnh mới có quyền và lưu task bền vững |
-| `task.cancel_requested` | người giao việc hoặc policy yêu cầu dừng |
-| `task.state_changed` | ghi chuyển trạng thái thực thi; không ghi prompt/kết quả |
+| Hành động                           | Khi nào                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------- |
+| `workspace.retention_changed`       | owner đổi thời hạn lưu tin                                                |
+| `workspace.ai_cloud_changed`        | owner bật/tắt gửi dữ liệu tới AI đám mây                                  |
+| `workspace.outbound_changed`        | owner bật/tắt gửi tin và hạn mức giờ                                      |
+| `feature.enabled`                   | bật cờ module trong workspace                                             |
+| `feature.disabled`                  | tắt cờ module trong workspace                                             |
+| `retail.scope_granted`              | cấp phạm vi cửa hàng hoặc vùng                                            |
+| `retail.scope_revoked`              | thu hồi phạm vi cửa hàng hoặc vùng                                        |
+| `retail.data_imported`              | nhập CSV doanh số/tồn (F-009): loại, số dòng, băm tệp; không ghi nội dung |
+| `member.added`                      | thêm thành viên                                                           |
+| `member.role_changed`               | đổi vai trò                                                               |
+| `member.removed`                    | xoá thành viên hoặc tự rời                                                |
+| `connection.created`                | tạo kết nối nguồn dữ liệu                                                 |
+| `connection.removed`                | xoá kết nối                                                               |
+| `connection.webhook_secret_changed` | đặt/xoá secret ký webhook                                                 |
+| `account.added`                     | thêm tài khoản mạng xã hội                                                |
+| `account.removed`                   | xoá tài khoản                                                             |
+| `data.erased`                       | xoá hội thoại, bằng chứng hoặc dự án                                      |
+| `data.exported`                     | xuất dữ liệu dự án                                                        |
+| `task.binding_started`              | owner tạo mã liên kết Telegram dùng một lần                               |
+| `task.binding_observed`             | bot nhận mã hợp lệ và ghi sender/chat chờ xác nhận                        |
+| `task.binding_confirmed`            | owner xác nhận danh tính và đồng ý giao việc                              |
+| `task.binding_revoked`              | owner thu hồi liên kết và yêu cầu dừng công việc                          |
+| `task.created`                      | nhận lệnh mới có quyền và lưu task bền vững                               |
+| `task.cancel_requested`             | người giao việc hoặc policy yêu cầu dừng                                  |
+| `task.state_changed`                | ghi chuyển trạng thái thực thi; không ghi prompt/kết quả                  |
 
 Đồng hồ: các sự kiện ghi bằng `now()` của Postgres và `Date` của Node đều UTC; đồng bộ NTP là việc của máy chủ triển khai (ngoài mã, xem RUNBOOK).

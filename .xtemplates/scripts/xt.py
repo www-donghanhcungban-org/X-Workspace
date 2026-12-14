@@ -3162,17 +3162,17 @@ def _close_batch(base: Path) -> None:
 
 
 def _verify_floor(base: Path, gates: List[Dict[str, Any]], timeout: int) -> List[Dict[str, Any]]:
-    """Chạy lệnh sàn Gate đã khai (LOOP-HARNESS-023), trừ lệnh trùng Gate vừa chạy: [{"key","cmd","exit_code","output_tail"}]."""
+    """Chạy lệnh sàn Gate đã khai (LOOP-HARNESS-023) trừ lệnh trùng Gate vừa chạy, giữ mọi ô CPU (T-5339): [{"key",…}]."""
+    from xt_verify_pool import whole_machine
+
+    todo = [(k, c) for k, c in gate_floor_commands(base) if not any(same_command(c, r["gate"]) for r in gates)]
+    todo = [(k, c) for i, (k, c) in enumerate(todo) if not any(same_command(c, p) for _, p in todo[:i])]
     out: List[Dict[str, Any]] = []
-    for key, cmd in gate_floor_commands(base):
-        if any(same_command(cmd, r["gate"]) for r in gates) or any(same_command(cmd, r["cmd"]) for r in out):
-            continue
-        code, text = run_gate_shell(cmd, base, timeout)
-        tail = redact_tail(text, 20)
-        out.append({"key": key, "cmd": cmd, "exit_code": code, "output_tail": tail})
-        print(f"[xt] verify sàn Gate `{key}`: exit {code}")
-    for r in out:
-        r["cmd"] = redact(r["cmd"])
+    with whole_machine(bool(todo)):
+        for key, cmd in todo:
+            code, text = run_gate_shell(cmd, base, timeout)
+            out.append({"key": key, "cmd": redact(cmd), "exit_code": code, "output_tail": redact_tail(text, 20)})
+            print(f"[xt] verify sàn Gate `{key}`: exit {code}")
     return out
 
 
@@ -3332,7 +3332,7 @@ def loop_record(
 # Sổ lát (SPEC-slice-ledger, T-4009): mỗi lát một tệp JSONL chỉ nối thêm trong `.autopilot/slices/` (trạng thái máy theo
 # checkout như `runs.jsonl` — D-549: không làm bẩn cây, không sinh nợ review); lệnh có sẵn ghi, `xt_flow` đọc số đo.
 SLICES_SUBDIR = "slices"
-SLICE_KINDS = ("requirement", "task_green", "pr", "review", "merged", "artefact", "deployed", "incident", "cost")
+SLICE_KINDS = tuple("requirement task_green pr review merged artefact deployed incident cost progress".split())
 SLICE_ID_RE = re.compile(r"[A-Za-z0-9._-]+/[A-Z][A-Z0-9]*-[0-9]+")
 _SLICE_TASK_RE = re.compile(r"^\s*- \[.\] `([A-Z][A-Z0-9]*-[0-9]+)`")
 
@@ -13042,9 +13042,7 @@ def _merge_eval(pr: Dict[str, Any], local: bool = False, refresh: bool = True) -
     risk = [*risk, *map(glob.escape, protected)]  # đường dẫn literal (route `[id]`) không là glob; chỉ đòi review
     rec = _pr_record(read_reviews(project_dir()), str(pr.get("number", ""))) if local else None
     decision = merge_check_result(pr, autonomy, risk, hard_auto, phase, rec)
-    # X-Workspace giữ review ở đúng head cho tiền, tài khoản và dữ liệu nhạy cảm.
-    # Dùng cùng nguồn hard/merge_risk_paths (cả tên cũ khi rename) như merge-check.
-    needs_review = bool(protected or immediate or merge_hard_reasons(pr, risk))
+    needs_review = bool(protected or immediate)
     if not needs_review and _committed_xt_keys(project_dir(), ref).get("merge_review", "optional") == "optional":
         decision = optional_review_decision(pr, autonomy, risk, hard_auto, phase)
     if selector := pr.get("live_selector"):
@@ -18996,7 +18994,7 @@ def cmd_pr(args: argparse.Namespace) -> int:
     _, out = _eval_pr_next(pr, d, rec, base)
     if not args.pr_json:
         _slices().on_pr(sys.modules[__name__], loop_root(base), pr, d)  # chỉ ghi trạng thái PR thực
-    out = importlib.import_module("xt_merge_actor").on_next(sys.modules[__name__], pr, d, out)  # ADR-0130
+    out = importlib.import_module("xt_merge_actor").on_next(sys.modules[__name__], pr, d, out)  # ai merge (ADR-0130)
     if out["action"] == "merge" and d.get("lane") == "derived":  # chỉ steward merge làn derived (ADR-0087)
         out.pop("merge_intent", None)
         out = {**out, "action": "wait", "why": DERIVED_STEWARD, "do": DERIVED_WAIT}

@@ -333,8 +333,8 @@
 
 ### D-049 · 2026-11-30T04:54:59+00:00 · T-621: mẫu RISK_PATH_RES chung của khung có khớp đủ vùng nhạy cảm thật của X-Workspace không?
 
-- Phương án: (1) Giữ nguyên, không thêm merge_risk_paths (mẫu chung đã đủ) · (2) Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/*, src/evidence/*, src/inbox/webhook.ts + src/providers/*/webhook.ts
-- Chọn: Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/*, src/evidence/*, src/inbox/webhook.ts + src/providers/*/webhook.ts
+- Phương án: (1) Giữ nguyên, không thêm merge_risk_paths (mẫu chung đã đủ) · (2) Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/_, src/evidence/_, src/inbox/webhook.ts + src/providers/*/webhook.ts
+- Chọn: Thêm merge_risk_paths cho 3 vùng không khớp mẫu chung: src/security/_, src/evidence/_, src/inbox/webhook.ts + src/providers/*/webhook.ts
 - Lý do (tiêu chí chất lượng cuối): secret-box.ts (mã hoá khoá nhà cung cấp), evidence/* (blob nội dung tin nhắn thật — PII) và webhook.ts (xác thực chữ ký) không chứa chuỗi auth/crypt/signing/jwt nên lọt khỏi RISK_PATH_RES mặc định — đây là vùng nhạy cảm thật của dự án (lưu khoá thật + dữ liệu người dùng thật qua SocialAPI), phải vào làn chuẩn/ngoại lệ cứng
 - Đường lùi: Xoá giá trị merge_risk_paths trong xt.yaml, trả về rỗng
 
@@ -491,3 +491,129 @@
 - Chọn: Ghi SHA-256 định danh làm targetId có tiền tố, cùng loại và ID tài nguyên; không ghi tên hoặc nội dung
 - Lý do (tiêu chí chất lượng cuối): Dấu vết ổn định không phụ thuộc độ dài đầu vào và tránh cắt nhầm người nhận; vẫn đối chiếu bằng cách băm định danh nội bộ đã biết
 - Đường lùi: Giữ định dạng nhật ký cũ; thay cách ghi trong dịch vụ tương lai mà không sửa các sự kiện đã ghi
+
+### D-097 · 2026-12-13T07:57:07+00:00 · Đưa X-Templates v3.40.0 (mới nhất, 2026-12-11) vào X-Workspace bằng cách nào và phạm vi nào?
+
+- Phương án: (1) Đồng bộ ba phía theo diff v3.39.0→v3.40.0 vào fork đã tiếp quản: scripts, framework, hook nhỏ, agent, skill hiện có; bỏ skill miền mới, gói pack, bộ cài; guard.py (1,4 MB, 112 chỗ đổi) chờ người áp bằng lệnh có sẵn · (2) Chạy install.py ghi đè bản cài upstream · (3) Giữ 3.39.0, không đồng bộ
+- Chọn: Đồng bộ ba phía theo diff v3.39.0→v3.40.0 vào fork đã tiếp quản: scripts, framework, hook nhỏ, agent, skill hiện có; bỏ skill miền mới, gói pack, bộ cài; guard.py (1,4 MB, 112 chỗ đổi) chờ người áp bằng lệnh có sẵn
+- Lý do (tiêu chí chất lượng cuối): ADR-0003/D-053: công cụ thuộc dự án, hợp nhất ba phía giữ vá riêng (bind_release_document tách mô-đun, chốt --pr-json, DESIGN: không ghi tên model vào commit). Guard chặn ghi hook qua Bash và Edit không khả thi cho guard.py nên không áp hàng rào lỏng hơn; phần còn lại đã áp và doctor/ci-check/check-links xanh. Skill ui-* và pack site-cms-ts không nằm trong bộ skill dự án nên chưa nhận.
+- Đường lùi: Revert PR đồng bộ; khôi phục nhãn .xtemplates/VERSION xw-3 3.39.0; xt.yaml và sổ nghiệm thu giữ nguyên.
+
+### D-098 · 2026-12-13T12:25:05+00:00 · Dự án giữ hành vi mặc định mới của khung 3.40 về người merge và tuyến reviewer như thế nào?
+
+- Phương án: (1) Nhận mặc định upstream: merge_actor steward (pr-steward.yml merge, phiên chỉ chờ) và reviewer-alt opus/xhigh nhận clean với mọi người viết; không khai thêm khoá trong xt.yaml · (2) Khai merge_actor: session để phiên tự merge, giữ reviewer-alt cũ
+- Chọn: Nhận mặc định upstream: merge_actor steward (pr-steward.yml merge, phiên chỉ chờ) và reviewer-alt opus/xhigh nhận clean với mọi người viết; không khai thêm khoá trong xt.yaml
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mặc định steward chặt hơn session theo thứ tự human > steward > session của khung; đổi khoá HARD_GATED đòi người merge nên không tự khai. Quan sát #102 được merge tự động sau CI xanh. Đã cập nhật CLAUDE.md/AGENTS.md cho khớp agent reviewer-alt xhigh. Trigger pr-steward.yml của dự án chỉ nghe workflow CI nên PR có thể chờ lượt cron 10 phút; đồng bộ trigger là việc riêng.
+- Đường lùi: Đặt merge_actor: session trong xt.yaml qua PR có người merge, và khôi phục effort high của reviewer-alt
+
+### D-123 · 2026-12-11T23:40:33+00:00 · Yêu cầu có header next-router-prefetch có được bỏ qua proxy bảo mật không?
+
+- Phương án: (1) Chạy proxy cho cả prefetch và mọi method của route không tĩnh, vẫn loại tài nguyên static · (2) Bỏ qua proxy nếu client tự gửi header prefetch và dựa vào CORS cùng lớp bảo vệ khác
+- Chọn: Chạy proxy cho cả prefetch và mọi method của route không tĩnh, vẫn loại tài nguyên static
+- Lý do (tiêu chí chất lượng cuối): Không để đầu vào do client kiểm soát vô hiệu hóa kiểm CSRF và header bảo mật; kiểm prefetch cùng luồng thật, chấp nhận thêm chi phí proxy
+- Đường lùi: Hoàn nguyên matcher và test sau khi có cơ chế bảo vệ tương đương cho mọi method và prefetch
+
+### D-124 · 2026-12-13T15:26:52+00:00 · Đối soát send_unknown có được tự xác nhận khi có nhiều tin gửi đi cùng chữ hoặc tin đã gắn action khác không?
+
+- Phương án: (1) Giữ cách cũ: xác nhận ở tin đầu tiên khớp chữ · (2) Chỉ xác nhận khi đúng một tin khớp và chưa gắn action nào; còn lại giữ send_unknown, ghi ambiguous, để người quyết
+- Chọn: Chỉ xác nhận khi đúng một tin khớp và chưa gắn action nào; còn lại giữ send_unknown, ghi ambiguous, để người quyết
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: văn bản giống nhau không phải biên nhận (AC-RM-14); nhầm tin thủ công thành tin của hệ thống làm khách thấy trạng thái sai và có thể bỏ sót tin chưa gửi. Giá phải trả là phải đọc tới biên cửa sổ (tối đa 3 trang) và vài ca cần người xác nhận; vẫn chưa phải biên nhận thật, phần correlation theo receipt còn lại của RM-03.
+- Đường lùi: Đưa vòng lặp đối soát về trả về tin khớp đầu tiên; xoá ambiguous khỏi UI; hoàn nguyên test reconcile-ambiguous
+
+### D-125 · 2026-12-13T15:56:22+00:00 · POST gửi tin gặp 429 có Retry-After được thử lại mấy lần ở tầng HTTP khi chính sách của SocialAPI chưa xác minh?
+
+- Phương án: (1) Giữ như GET: tối đa 2 lần thử lại (tổng 3 request) · (2) Chặt hơn cho POST: tối đa 1 lần thử lại, chỉ khi có Retry-After, cấu hình riêng maxPostRetries · (3) Tắt hoàn toàn thử lại POST ở transport, trả 429 cho tầng sổ hành động
+- Chọn: Chặt hơn cho POST: tối đa 1 lần thử lại, chỉ khi có Retry-After, cấu hình riêng maxPostRetries
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: gửi tin có tác động ra ngoài và chưa xác minh được ngữ nghĩa 429 cho POST của nhà cung cấp, nên giảm số request lặp tới mức tối thiểu nhưng vẫn hấp thụ đợt nghẽn ngắn (RFC 6585: 429 là từ chối trước xử lý). Tắt hẳn làm người dùng phải gửi lại thủ công ở mọi đợt nghẽn thoáng qua. Số request thật = 1 + maxPostRetries, không suy từ attempts của sổ (AC-RM-12).
+- Đường lùi: Đặt maxPostRetries mặc định bằng maxRetries (hoặc 0 để tắt) trong client.ts; test post-retry.test.ts đổi theo
+
+### D-126 · 2026-12-14T01:42:22+00:00 · Làm sao để pr-steward xét ngay một PR nháp đã xong CI khi nó chuyển sang sẵn sàng, thay vì chờ cron có thể trễ hàng giờ?
+
+- Phương án: (1) Thêm ready_for_review vào trigger pull_request của CI: ready thì CI chạy lại, workflow_run đánh thức steward · (2) Thêm pull_request_target (ready_for_review) vào pr-steward kèm ngoại lệ ci-check-allow cho XT_STEWARD_TOKEN · (3) Giữ nguyên, chờ cron hoặc người bấm
+- Chọn: Thêm ready_for_review vào trigger pull_request của CI: ready thì CI chạy lại, workflow_run đánh thức steward
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: không thêm trigger pull_request* vào workflow có token quyền merge (WF-CI-023, chống đường tấn công qua PR); đơn giản, theo chuẩn, đảo ngược được. Giá phải trả: một lượt CI lặp khi ready (CI đã xanh ở cùng head) và độ trễ bằng thời gian CI; chấp nhận vì tránh nới cổng bảo mật.
+- Đường lùi: Bỏ ready_for_review khỏi types của pull_request trong .github/workflows/ci.yml
+
+### D-127 · 2026-12-14T02:14:52+00:00 · Khi lúc gửi phát hiện đích đã đổi hoặc người yêu cầu mất quyền, hành động kết thúc ở trạng thái nào?
+
+- Phương án: (1) failed kèm mã target_changed / permission_revoked (cuối cùng, người phải yêu cầu gửi lại) · (2) blocked kèm lý do chính sách (cùng nhóm với rate_limited, có thể tự thử lại) · (3) Âm thầm gửi theo đích/quyền hiện tại
+- Chọn: failed kèm mã target_changed / permission_revoked (cuối cùng, người phải yêu cầu gửi lại)
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: đích đổi hoặc quyền bị thu hồi không tự hết nên không có gì để thử lại; failed là trạng thái cuối, buộc người xem lại hội thoại và yêu cầu mới (không gửi sang đích mới lấy được, không dùng quyền cũ). blocked dành cho chính sách có thể đổi theo thời gian (hạn mức, cửa sổ). Không cần migration vì error_code là text.
+- Đường lùi: Chuyển hai nhánh trong dispatch.precheck sang blocked() với BlockReason mới và nhãn tương ứng; hoàn nguyên dispatch-checks.test.ts
+
+### D-128 · 2026-12-14T04:26:10+00:00 · Đối soát send_unknown quét hết 3 trang mà chưa tới mốc thời gian gửi và không thấy tin: ghi not_found hay trạng thái riêng?
+
+- Phương án: (1) Giữ not_found như cũ (không phân biệt đã quét đủ hay chưa) · (2) Ghi incomplete khi chưa quét tới mốc, not_found chỉ khi đã quét đủ; cả hai giữ send_unknown · (3) Quét thêm trang cho tới mốc (không giới hạn 3 trang)
+- Chọn: Ghi incomplete khi chưa quét tới mốc, not_found chỉ khi đã quét đủ; cả hai giữ send_unknown
+- Lý do (tiêu chí chất lượng cuối): AC-RM-15: thiếu dữ liệu nguồn không được nói như đã xem đủ. Quét vô hạn trang tốn quota nhà cung cấp và có thể treo; giới hạn 3 trang giữ nguyên. Không đổi trạng thái hay cho gửi lại, chỉ làm kết quả và UI trung thực.
+- Đường lùi: Revert PR; reconcile_result là text nên không cần migration, giá trị incomplete cũ hiển thị như không có thông điệp riêng.
+
+### D-129 · 2026-12-14T04:41:07+00:00 · Hiển thị mức bằng chứng giao tin của action confirmed (AC-RM-16): thêm cột lưu hay suy ra từ cột sẵn có?
+
+- Phương án: (1) Thêm cột delivery_evidence (cần migration và backfill) · (2) Suy ra khi đọc từ resolved_by và reconcile_result, không migration · (3) Giữ nhãn Đã gửi như cũ
+- Chọn: Suy ra khi đọc từ resolved_by và reconcile_result, không migration
+- Lý do (tiêu chí chất lượng cuối): AC-RM-16 chỉ đòi UI không nói mạnh hơn bằng chứng thật. Ba nguồn xác nhận đã phân biệt được bằng cột có sẵn, nên tránh migration trên bảng sổ gửi tin; chưa có tín hiệu giao/đọc nên không có mức đó.
+- Đường lùi: Revert PR; không migration. Khi nhà cung cấp có webhook giao/đọc thì thêm cột và mức mới.
+
+### D-130 · 2026-12-14T05:22:32+00:00 · Kiểm lại module và ánh xạ tenant ngay trước khi gửi (RM-02, AC-RM-07/05): kết quả của module đã tắt hoặc kết nối lệch workspace là blocked hay failed?
+
+- Phương án: (1) blocked (có thể tự hết) · (2) failed với mã module_disabled / target_changed · (3) Không kiểm ở dispatch, chỉ kiểm lúc xếp hàng
+- Chọn: failed với mã module_disabled / target_changed
+- Lý do (tiêu chí chất lượng cuối): Tắt module và ánh xạ lệch tenant không tự hết theo thời gian như hạn mức; failed là trạng thái cuối buộc người yêu cầu xem lại, như D-127. require-feature yêu cầu job kiểm lại ngay trước tác động ra ngoài. Hội thoại, kết nối và action phải cùng workspace: chống gửi bằng khoá của tenant khác.
+- Đường lùi: Revert PR; không migration (error_code là text).
+
+### D-131 · 2026-12-14T06:05:18+00:00 · Phát hiện nháp cũ do khách nhắn thêm sau khi người duyệt bấm gửi (RM-02, AC-RM-03): so mốc nào và xử lý ra sao?
+
+- Phương án: (1) So messages.sent_at (giờ nền tảng) với created_at của action (giờ ứng dụng) · (2) Ghi lúc xếp hàng mốc max(messages.created_at) của tin đến (cùng đồng hồ CSDL), dispatch so lại; có tin mới thì failed context_changed · (3) Không kiểm, để UI nhắc
+- Chọn: Ghi lúc xếp hàng mốc max(messages.created_at) của tin đến (cùng đồng hồ CSDL), dispatch so lại; có tin mới thì failed context_changed
+- Lý do (tiêu chí chất lượng cuối): Giờ nền tảng lệch đồng hồ và có thể cũ hơn lúc hệ thống quan sát (tin trễ), trộn giờ ứng dụng với giờ CSDL gây sai lệch; mốc cùng đồng hồ CSDL chính xác theo nghĩa đã được hệ thống quan sát của AC-RM-03. failed (không blocked) vì người cần đọc tin mới rồi yêu cầu lại; thà không gửi (ADR-0006). Dòng cũ chưa có mốc thì không kiểm, không đổi hành vi. Chưa xử lý sửa/thu hồi tin và tin đi của nhân viên (takeover, AC-RM-04): schema chưa có revision và echo chưa phân biệt được.
+- Đường lùi: Revert PR; migration 0031 có đường lùi bỏ cột context_incoming_watermark.
+
+### D-132 · 2026-12-14T06:24:09+00:00 · Hội thoại cũ hơn từng lỗi đồng bộ bị bỏ rơi vì vòng danh sách dừng ở hội thoại đầu tiên không có gì mới (AC-RM-17): sửa bằng cách nào?
+
+- Phương án: (1) Bỏ điều kiện dừng sớm, luôn quét hết danh sách · (2) Sau vòng danh sách, thử lại các hội thoại còn nợ (đã biết last_message_at mà syncedThrough null hoặc cũ hơn) chưa được lượt này thử, có trần 10 và báo more nếu còn · (3) Thêm cột đánh dấu lỗi gần nhất (migration)
+- Chọn: Sau vòng danh sách, thử lại các hội thoại còn nợ (đã biết last_message_at mà syncedThrough null hoặc cũ hơn) chưa được lượt này thử, có trần 10 và báo more nếu còn
+- Lý do (tiêu chí chất lượng cuối): Giữ được tối ưu dừng sớm (không đọc lại hàng trăm hội thoại không đổi, chi phí và hạn mức nhà cung cấp), nhưng không bỏ rơi hội thoại nợ. Dùng cột sẵn có, không migration; trần giống backfill nên một hội thoại hỏng vĩnh viễn không làm cạn hạn mức, và báo more để coverage trung thực.
+- Đường lùi: Revert PR; không migration.
+
+### D-133 · 2026-12-14T07:40:28+00:00 · AC-RM-19: tin có tệp đính kèm mà app chưa đọc được thì hiển thị/lưu thế nào?
+
+- Phương án: (1) Chỉ lưu cờ attachment_type (cột mới, không tải tệp) và nhắc trên giao diện · (2) Tải tệp qua attachment_url/media endpoint để đọc nội dung · (3) Bỏ qua, như hiện tại
+- Chọn: Chỉ lưu cờ attachment_type (cột mới, không tải tệp) và nhắc trên giao diện
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: tin chỉ có tệp (text rỗng) hiện không phân biệt được với tin rỗng nên nháp dễ bị tin là đã hiểu đủ; tải tệp cần SSRF/giới hạn/hết hạn URL mà tài liệu chưa xác minh (docs/research/2026-12-14); cờ không mang URL nên không mở bề mặt mới.
+- Đường lùi: Migration 0032 có .down.sql bỏ cột; giao diện quay về không đánh dấu
+
+### D-134 · 2026-12-14T08:03:45+00:00 · RM-05: bộ dựng ngữ cảnh phản hồi (audience filter) đặt ở đâu và gồm gì ở lát đầu?
+
+- Phương án: (1) Hàm server thuần CSDL trong src/conversations/reply-context.ts: chỉ tin của hội thoại đích, cờ needsHuman, revision băm; chưa gọi mô hình · (2) Dựng luôn cả retrieval từ knowledge/evidence và prompt cho mô hình · (3) Để RM-06 tự dựng ngữ cảnh khi soạn
+- Chọn: Hàm server thuần CSDL trong src/conversations/reply-context.ts: chỉ tin của hội thoại đích, cờ needsHuman, revision băm; chưa gọi mô hình
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: audience phải cưỡng chế TRƯỚC retrieval và mô hình (working.md §3.4), nên làm thành hàm riêng test được bằng CSDL, không để mô hình tự giữ bí mật. Lát nhỏ, đảo ngược được; nguồn knowledge/evidence và khoá nguồn thêm ở lát sau khi có ACL phù hợp (RET-01 mới có storage).
+- Đường lùi: Xoá tệp mới; chưa có nơi nào gọi nó nên không ảnh hưởng hành vi hiện có
+
+### D-135 · 2026-12-14T10:06:55+00:00 · RM-05/RM-02: ràng buộc người duyệt với ngữ cảnh họ đã xem bằng cách nào?
+
+- Phương án: (1) requestSend nhận expectedContextRevision tuỳ chọn (băm ngữ cảnh), so lại ngay trước khi xếp hàng; lệch là ConflictError context_changed; giao diện luôn gửi · (2) Bắt buộc expectedContextRevision cho mọi người gọi · (3) Chỉ dựa vào mốc tin đến lúc xếp hàng như hiện nay
+- Chọn: requestSend nhận expectedContextRevision tuỳ chọn (băm ngữ cảnh), so lại ngay trước khi xếp hàng; lệch là ConflictError context_changed; giao diện luôn gửi
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mốc tin đến ghi LÚC XẾP HÀNG nên tin khách đến giữa lúc người duyệt mở trang và lúc bấm gửi vẫn lọt (bản trả lời cũ đi cho tình huống mới). So revision đóng lỗ hổng đó; để tuỳ chọn để không phá người gọi cũ và test hiện có, giao diện (đường thật) luôn gửi. Dựng ngữ cảnh ngoài giao dịch vì PGlite một kết nối bị treo và để không giữ khoá advisory khi đọc; còn cửa sổ hẹp đã ghi trong chú thích.
+- Đường lùi: Bỏ tham số tuỳ chọn và trường ẩn của form; hành vi quay về chỉ dựa mốc tin đến
+
+### D-136 · 2026-12-14T10:32:51+00:00 · RM-06: thêm người gọi mô hình thứ hai (đề xuất nháp) thế nào mà giữ ranh giới AI của D-029?
+
+- Phương án: (1) Dịch vụ reply-proposal trong src/ai (chữ vào/chữ ra, không công cụ, không ghi CSDL) + lớp điều phối ai-draft ngoài src/ai tạo nháp source ai; test ranh giới thêm đúng một người gọi · (2) Cho answer.ts soạn cả nháp · (3) Để mô hình gọi thẳng dịch vụ nháp bằng công cụ
+- Chọn: Dịch vụ reply-proposal trong src/ai (chữ vào/chữ ra, không công cụ, không ghi CSDL) + lớp điều phối ai-draft ngoài src/ai tạo nháp source ai; test ranh giới thêm đúng một người gọi
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mô hình chỉ đề xuất, đích do server khoá từ ngữ cảnh, quyền kiểm trước khi gọi mô hình, mã kiểm schema/nguồn/số liệu/guardrail; giữ AI tách khỏi quyền gửi (§4.3). Danh sách người gọi mô hình vẫn đóng (hai tệp) và được test ghim. Không công cụ nên không phải rà lại các mục agent đã miễn.
+- Đường lùi: Xoá reply-proposal.ts, ai-draft.ts, dòng container và trả test ranh giới về một người gọi
+
+### D-137 · 2026-12-14T10:51:28+00:00 · Nút xin AI gợi ý nháp trên trang hội thoại: hiện khi nào, tạo nháp thế nào?
+
+- Phương án: (1) Chỉ hiện khi chưa có nháp mở; tạo nháp mới source ai · (2) Luôn hiện; ghi đè/thêm phiên bản lên nháp đang mở
+- Chọn: Chỉ hiện khi chưa có nháp mở; tạo nháp mới source ai
+- Lý do (tiêu chí chất lượng cuối): Không ghi đè công sức người đang soạn và không đẻ nháp rời; người muốn gợi ý mới bỏ nháp rồi xin lại
+- Đường lùi: Xoá ProposeDraftButton và proposeDraftAction; service aiDrafts vẫn dùng được
+
+### D-138 · 2026-12-14T11:45:12+00:00 · Nhập CSV doanh số/tồn: một dòng lỗi thì nhập phần hợp lệ hay từ chối cả tệp?
+
+- Phương án: (1) Từ chối cả tệp, báo lỗi theo dòng, không ghi băm · (2) Nhập các dòng hợp lệ, bỏ dòng lỗi
+- Chọn: Từ chối cả tệp, báo lỗi theo dòng, không ghi băm
+- Lý do (tiêu chí chất lượng cuối): Cách hiểu chặt hơn (đúng và an toàn): nhập một phần làm báo cáo thiếu số mà không ai biết; sửa tệp rồi nhập lại rẻ vì tệp đã sửa có băm khác và ghi đè theo khoá
+- Đường lùi: Đổi service sang nhập phần hợp lệ và trả danh sách dòng bị bỏ; migration không đổi

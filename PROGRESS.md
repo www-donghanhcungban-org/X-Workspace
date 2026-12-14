@@ -2,45 +2,33 @@
 
 ## Đang làm
 
-### Tích hợp X-Templates — 2026-12-10 (chưa hoàn tất)
-
-- Nhánh `work/xtemplates-update-20261210`, nền `main` `c0a0b5f`; chi tiết và bằng chứng ở [bàn giao](docs/work/2026-12-10-xt-integration/handover.md), ADR-0012 đề xuất. Tích hợp nguồn upstream sau 3.39.0, giữ review các vùng quan trọng; PR nháp #101 đã mở, chưa merge.
-- Blueprint mới mở 93 MUST; 25 mục thay đổi/mất ghi chú đã giữ bằng chứng cũ để rà. Chưa nghiệm thu bot/runtime thật. `gate-fast` và CI đạt ở head trước; upstream 89a9127f cần kiểm lại và review độc lập.
-
-### Sửa cảnh báo Edge khi build — 2026-12-10 (nhánh riêng, chưa merge)
-
-- Worktree `/workspace/scratch/xw-edge`, nhánh `work/fix-edge-startup-20261210` trên `main` `c0a0b5f`. `register` chỉ nạp module khởi động Node khi `NEXT_RUNTIME=nodejs`; thêm test Edge không nạp module Node.
-- Test Edge và startup đạt; build không còn 17 cảnh báo Node API. Cổng đầy đủ đạt; commit cục bộ `a5864c7`, chờ PR tích hợp.
-
-### Nền giao việc Hermes + Telegram — 2026-12-06
-
-- Chủ dự án đã chọn triển khai nền ngay sau nghiên cứu. Nhánh `feat/hermes-telegram-foundation-2026-12-06`, nền `main` @ `25ee146457973b382b51da645686ce759e264c4d`. [F-008](docs/specs/F-008-hermes-telegram-tasks.md), [ADR-0011](docs/adr/0011-hermes-task-channels.md), **D-073/D-074**, [runbook](docs/runbooks/hermes-telegram.md).
-- Đã thêm mã: Telegram webhook xác thực trước body; owner DM pairing có xác nhận/consent; năm bảng và migration 0029; task admission một lần, poll/cancel, unknown không replay; Hermes Runs adapter; outbox thông báo; worker pg-boss; UI Giao việc; helper getMe/setWebhook. Không thay ModelPort hỏi đáp.
-- Tắt mặc định, một workspace/runtime; chưa có Zalo, group/file, amendment, approval bridge hay tool broker. Runs API không có allowlist tool theo request; profile/prompt không phải sandbox. Các yêu cầu agent liên quan D-029 chưa đạt.
-- Rà chéo đã sửa stop retry cùng run, fairness khi có unknown, consent theo actor, revoke đúng binding, lỗi DB không lộ SQL/params, body deadline và giữ mapping khi xoá tài khoản còn task. Các suite transport/service/storage/flow/UI có bằng chứng riêng; kết quả cổng cuối và CI ghi ở PR. Chưa chạy bot/Hermes thật.
-
-### Nghiên cứu đọc và trả lời tin nhắn
-
-- [Nghiên cứu mã](docs/research/2026-12-06-reliable-messaging-agent.md), [thiết kế RM và 24 AC](docs/work/2026-12-06-reliable-messaging-agent/working.md), [ADR-0010 đề xuất](docs/adr/0010-reliable-message-replies.md), **D-072**. Phát hiện version duyệt, audience nguồn, receipt/retry, fair sync và race vẫn là backlog, chưa sửa runtime trả lời khách trong F-008.
-- [Nghiên cứu Hermes/Zalo](docs/research/2026-12-06-hermes-task-channels.md), [kế hoạch HT](docs/work/2026-12-06-hermes-task-channels/working.md). Plugin Zalo cộng đồng chưa được chọn nguyên trạng; cần xác minh contract/endpoint/entitlement và lỗi ID/webhook/partial send trước token thật.
+- **2026-12-14:** đã MERGED #105–#127 (không kể #111, #123 chỉ là tài liệu này). Công cụ khung: v3.40.0 (#105, #112, #115). Nhắn tin tin cậy (kế hoạch `docs/work/2026-12-06-reliable-messaging-agent/working.md`, trạng thái ở §12):
+  - RM-01 (#106, migration 0030): `requestSend` đòi `expectedDraftVersion`, dấu vân tay yêu cầu, khoá tư vấn.
+  - RM-02: kiểm đích/quyền (#110), module và tenant (#116), đồng thời trên PG thật (#117), tin khách mới sau lúc duyệt (#118, migration 0031).
+  - RM-03: đối soát không tự xác nhận khi mơ hồ (#107), `maxPostRetries` (#108), `incomplete` thay `not_found` (#113), mức bằng chứng `evidence` (#114).
+  - RM-04: thử lại hội thoại cũ từng lỗi (#119), cờ tệp đính kèm `messages.attachment_type` (#121, migration 0032).
+  - RM-05 một phần: `src/conversations/reply-context.ts` dựng ngữ cảnh chỉ từ hội thoại đích (#122); khối "Cần xem trước khi trả lời" (#124); `requestSend` nhận `expectedContextRevision`, lệch → `context_changed` (#125, D-135).
+  - RM-06 lõi (#126, D-136): `src/ai/reply-proposal.ts` + `src/conversations/ai-draft.ts` (`services.aiDrafts`) tạo nháp `source: "ai"`, kiểm nguồn/số liệu/rủi ro cao; test ranh giới đóng danh sách chỗ gọi mô hình. Nút "Nhờ AI gợi ý nháp" ở trang hội thoại (#127, D-137): chỉ hiện khi chưa có nháp mở.
+  - #120: nghiên cứu SocialAPI `docs/research/2026-12-14-socialapi-dm-capabilities.md` (dữ kiện, mức bằng chứng, danh sách chưa xác minh).
+- **Cần người:** #98 (release, check bắt buộc không chạy — người merge hoặc cấp `XT_RELEASE_TOKEN`); #101 (xw-4 của phiên khác, xung đột 17 file — tác giả rebase hoặc đóng); `guard.py` vẫn bản 3.39.0 — chép từ tag v3.40.0 (`.xtemplates/README.md`). 68 MUST blueprint còn mở chủ yếu cần hạ tầng/người; RM-09 (pilot), RM-10 (tự gửi), RM-R1 cần khoá/tài khoản thật.
+- **Cách làm PR:** `merge_actor: steward` — phiên không merge; PR ready thì CI chạy lại rồi steward merge. Mô tả PR phải có đủ `## Mục tiêu`, `## Bằng chứng`, `## Rủi ro và đường lùi` (`pr-policy`). Guard chặn force-push: nối nhánh phiên với remote cũ bằng `git merge -s ours`.
+- **Mất theo container:** worktree cũ (RET-01..04, race tài khoản, Haravan HMAC/D-095, CSV RET-02) không còn và chưa vào git; dựng lại từ `docs/work/2026-12-03-business-modules-plan/working.md` (CSV: spec `F-009`; migration kế tiếp sau `0032`).
 
 ## Tiếp theo
 
-1. Nghiệm thu F-008 trên runtime/bot thử có quyền: cấu hình theo runbook, webhook, owner pairing, task/status/cancel, restart/timeout. Có key không tự chứng nhận tool scope hoặc policy production.
-2. HT: broker công cụ và resource grant, budget/model egress, approval có version/hash, retention ngoài runtime; hoàn tất các mục agent mở lại trước rollout quyền rộng. Zalo Bot qua HT-07 sau kiểm chứng; inbox Zalo cá nhân vẫn MC-R1.
-3. RM-00 rồi RM-01/03/04/08: spec và test tái hiện trên Postgres trước sửa hợp đồng duyệt/gửi/đối soát; RM-05/06/07 cho nguồn theo người nhận và AI nháp.
-4. [Đa kênh](docs/work/2026-12-01-multichannel-messaging-plan/working.md) và [module vận hành chuỗi](docs/work/2026-12-03-business-modules-plan/working.md) giữ roadmap. D-068 chưa cho tắt module hiện hữu; F-007/D-071 mới là storage cửa hàng/vùng.
-5. Harden cũ: [PLAN 2026-11-30](docs/autopilot/PLAN-harden-2026-11-30.md), T-614 còn một phần, XC-DX-006 còn nợ; tài khoản/hạ tầng/pháp lý thật theo D-033/D-045. Đối chiếu trạng thái hiện tại, không dùng PR chờ trong bản lịch sử làm chỉ thị.
+1. RM-05 còn lại: nguồn ngoài hội thoại (knowledge/evidence/chính sách) qua bộ lọc audience; bắt buộc `expectedContextRevision` (hiện tuỳ chọn) và gắn phiên bản nguồn/chính sách; xác thực cam kết (giao hàng/hoàn tiền) ngoài từ khoá rủi ro cao. Rồi RM-07 (UI so bản/nguồn; quyết chặn hay cảnh báo với lý do needs-human), RM-08 (eval, fault injection).
+2. Còn dở của RM-02/03/04: takeover (cần phân biệt tin gửi lại của chính mình với nhân viên), đọc `status` tin đi để nâng mức bằng chứng delivery, `dm.deleted` (chỉ Instagram, hình dạng payload chưa xác minh), biên nhận đối chiếu (id lúc gửi ≠ id lúc liệt kê).
+3. RET-02 CSV, RET-04 Haravan (chỉ hàm HMAC), race xuất/xoá tài khoản: làm lại theo kế hoạch, kiểm `git log` so với `main` trước.
+4. F-008: acceptance cần khoá bot thật (đang `loop defer`).
 
 ## Quyết định
 
-- [Sổ quyết định](docs/autopilot/DECISIONS.md): D-001…074. D-072 thêm thiết kế RM; D-073 chọn X-Workspace giữ task/quyền, Hermes thực thi; **D-074** ghi user chọn code nền F-008 và giới hạn được triển khai.
-- ADR-0010 vẫn proposed. ADR-0011 accepted, implementation partial; không sửa nội dung ADR-0006 đã chấp nhận. Giữ modular monolith và Postgres/pg-boss, runtime bên ngoài có ranh giới riêng.
-- D-029 vẫn giữ ModelPort Q&A chỉ sinh chữ; không còn miễn trừ agent cho toàn sản phẩm. Boundary tests Q&A được giữ và thêm tests hành vi task; không nới gate/coverage.
+- Sổ quyết định tới **D-137** (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-137 thuộc đợt RM. Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
 
 ## Bàn giao phiên
 
-- Commit nền nghiên cứu: `25ee146457973b382b51da645686ce759e264c4d`; SHA triển khai và bằng chứng cổng gắn với head của PR nền Hermes + Telegram.
-- Lệnh kiểm trước commit/push: `bash .xtemplates/scripts/dev-task.sh gate-fast`, Python 3.15 trên PATH. Kiểm build và contrast cho UI; các test PostgreSQL thật cần TEST_DATABASE_URL, không coi skip local là pass. Kết quả chính xác ghi ở PR.
-- Chưa xác minh: nghiệm thu runtime/bot thật; credential chưa cấu hình, chưa gửi Telegram/Zalo. Không tự đọc toàn bộ inbox cá nhân, không claim trả lời đúng 100%, không có auto-approve tool. Tắt AGENT_TASKS_ENABLED không tự dừng Hermes; dừng/đối soát trước bảo trì hay migration down.
-- [Bàn giao cũ](https://github.com/www-donghanhcungban-org/X-Workspace/blob/25ee146457973b382b51da645686ce759e264c4d/PROGRESS.md) giữ lịch sử harden và giới hạn môi trường.
+- Nền: `main` @ `db8ffc1` (sau #127). Lệnh kiểm trước khi tin trạng thái PR/CI: `git fetch origin main`, `gh pr list`; `xt.py pr next --pr <N>` hỏi bước kế cho từng PR.
+- Chưa xác minh: ngữ nghĩa 429 của `platform.*.rate_limit` khi gửi tin (`messaging.*` và `platform.*.throttled` đã rõ: không gửi, không tốn credit); hình dạng `content.media` của webhook và mọi mục ở mục 4 của tài liệu nghiên cứu SocialAPI; khoá tư vấn RM-01 mới kiểm trên PG 16 cục bộ/CI.
+- Test PG thật: `request-send.integration.test.ts` từng `HookTimeoutError` 30 giây một lần ở CI (chạy lại xanh) — nếu lặp thì nâng timeout hoặc chia hook, đừng chỉ chạy lại.
+- `docs/db/explain/*.txt` bị test sinh lại — không stage (`git checkout -- docs/db/explain`).
+- Cần người: #98, #101, `guard.py`; D-095 Haravan cần app/khoá thật; hạ tầng/tài khoản thật theo `loop defer` D-033/D-045.

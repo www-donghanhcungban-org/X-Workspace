@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createAuth } from "@/src/auth/auth";
@@ -221,7 +223,24 @@ describe("khoá đăng nhập theo tài khoản (BE-AUTH-003)", () => {
     await signUp();
     const run = async (email: string) => {
       const results = [];
-      for (let i = 0; i < 20; i++)
+      for (let i = 0; i < 5; i++)
+        results.push(await attempt(email, "sai-mat-khau-12345"));
+      // Kiểm đúng ngưỡng và hạn khóa ban đầu, rồi giữ cửa sổ mở khi máy CI chậm.
+      // Trước đây 15 yêu cầu kế tiếp có thể kéo dài quá khóa một giây.
+      const key = createHmac("sha256", SECRET).update(email).digest("hex");
+      const [state] = await t.db
+        .select()
+        .from(loginThrottle)
+        .where(eq(loginThrottle.keyHash, key));
+      expect(state?.failures).toBe(5);
+      expect(state!.lockedUntil!.getTime() - state!.updatedAt.getTime()).toBe(
+        1000,
+      );
+      await t.db
+        .update(loginThrottle)
+        .set({ lockedUntil: sql`now() + interval '5 minutes'` })
+        .where(eq(loginThrottle.keyHash, key));
+      for (let i = 5; i < 20; i++)
         results.push(await attempt(email, "sai-mat-khau-12345"));
       return results;
     };
@@ -230,6 +249,9 @@ describe("khoá đăng nhập theo tài khoản (BE-AUTH-003)", () => {
     expect(real.slice(0, 5).every((r) => r.status === 401)).toBe(true);
     for (const r of [real, fake]) {
       expect(r.at(-1)).toEqual({ status: 429, code: "TOO_MANY_ATTEMPTS" });
+      expect(r.slice(5).every((response) => response.status === 429)).toBe(
+        true,
+      );
     }
     // chuỗi trạng thái giống hệt nhau → không phân biệt được email nào tồn tại
     expect(real.map((r) => r.status)).toEqual(fake.map((r) => r.status));

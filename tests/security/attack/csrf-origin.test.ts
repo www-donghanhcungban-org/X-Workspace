@@ -23,6 +23,7 @@ import { createWorld, type World } from "./world";
  */
 const APP = "https://app.example.com";
 const SERVER_ACTION = `${APP}/app/2f1c7a4e-0000-4000-8000-000000000001/conversations/2f1c7a4e-0000-4000-8000-000000000002`;
+const CSV_UPLOAD = `${APP}/app/2f1c7a4e-0000-4000-8000-000000000001/retail/csv/upload`;
 
 function call(url: string, method: string, headers: Record<string, string>) {
   return proxy(
@@ -109,9 +110,29 @@ describe("proxy (lớp 1): request đổi trạng thái từ trang khác bị 40
     ])
       expect(matches(url), url).toBe(true);
     expect(matches(`${APP}/_next/static/chunk.js`)).toBe(false);
-    // Giới hạn: request mang header `next-router-prefetch` bỏ qua proxy. Trang khác không gắn được header tuỳ ý mà không
-    // qua preflight CORS (app không trả header CORS nào), và Server Action vẫn qua kiểm Origin của Next (lớp 2).
-    expect(matches(SERVER_ACTION, { "next-router-prefetch": "1" })).toBe(false);
+    // Header prefetch do client gửi không được bỏ qua lớp kiểm tra hoặc header bảo mật.
+    expect(matches(SERVER_ACTION, { "next-router-prefetch": "1" })).toBe(true);
+    const attemptedBypass = call(SERVER_ACTION, "POST", {
+      ...COOKIE,
+      ...ACTION,
+      "next-router-prefetch": "1",
+      origin: "https://evil.example",
+    });
+    expect(attemptedBypass.status).toBe(403);
+    expect(matches(CSV_UPLOAD, { "next-router-prefetch": "1" })).toBe(true);
+    expect(
+      call(CSV_UPLOAD, "POST", {
+        ...COOKIE,
+        "next-router-prefetch": "1",
+        origin: "https://evil.example",
+      }).status,
+    ).toBe(403);
+    const prefetch = call(`${APP}/app`, "GET", {
+      "next-router-prefetch": "1",
+    });
+    expect(prefetch.status).toBe(200);
+    expect(prefetch.headers.get("content-security-policy")).toContain("nonce-");
+    expect(prefetch.headers.get("cache-control")).toBe("private, no-store");
   });
 });
 
