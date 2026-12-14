@@ -76,7 +76,27 @@ export interface ActionView {
   dispatchedAt: Date | null;
   finishedAt: Date | null;
   reconcileResult: string | null;
+  /** Mức bằng chứng của một action `confirmed` (AC-RM-16); `null` ở mọi trạng thái khác. */
+  evidence: DeliveryEvidence | null;
 }
+
+/**
+ * Bằng chứng tin đã đi, từ yếu đến mạnh theo nguồn (không có mức "đã giao/đã đọc": hệ thống chưa nhận tín hiệu đó):
+ * - `provider_accepted`: phản hồi của lệnh gửi báo nhận, chưa có xác nhận giao/đọc;
+ * - `found_in_history`: đối soát thấy đúng một tin đi khớp trong lịch sử hội thoại;
+ * - `manual`: người quản trị tự kiểm trên nền tảng rồi xác nhận.
+ */
+export type DeliveryEvidence =
+  "provider_accepted" | "found_in_history" | "manual";
+
+const evidenceOf = (
+  r: typeof actionLedger.$inferSelect,
+): DeliveryEvidence | null => {
+  if (r.state !== "confirmed") return null;
+  if (r.resolvedBy) return "manual";
+  if (r.reconcileResult === "found") return "found_in_history";
+  return "provider_accepted";
+};
 
 export const view = (r: typeof actionLedger.$inferSelect): ActionView => ({
   id: r.id,
@@ -92,6 +112,7 @@ export const view = (r: typeof actionLedger.$inferSelect): ActionView => ({
   dispatchedAt: r.dispatchedAt,
   finishedAt: r.finishedAt,
   reconcileResult: r.reconcileResult,
+  evidence: evidenceOf(r),
 });
 
 export type DispatchStatus =

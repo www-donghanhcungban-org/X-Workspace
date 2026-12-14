@@ -547,3 +547,10 @@
 - Chọn: Ghi incomplete khi chưa quét tới mốc, not_found chỉ khi đã quét đủ; cả hai giữ send_unknown
 - Lý do (tiêu chí chất lượng cuối): AC-RM-15: thiếu dữ liệu nguồn không được nói như đã xem đủ. Quét vô hạn trang tốn quota nhà cung cấp và có thể treo; giới hạn 3 trang giữ nguyên. Không đổi trạng thái hay cho gửi lại, chỉ làm kết quả và UI trung thực.
 - Đường lùi: Revert PR; reconcile_result là text nên không cần migration, giá trị incomplete cũ hiển thị như không có thông điệp riêng.
+
+### D-129 · 2026-12-14T04:41:07+00:00 · Hiển thị mức bằng chứng giao tin của action confirmed (AC-RM-16): thêm cột lưu hay suy ra từ cột sẵn có?
+
+- Phương án: (1) Thêm cột delivery_evidence (cần migration và backfill) · (2) Suy ra khi đọc từ resolved_by và reconcile_result, không migration · (3) Giữ nhãn Đã gửi như cũ
+- Chọn: Suy ra khi đọc từ resolved_by và reconcile_result, không migration
+- Lý do (tiêu chí chất lượng cuối): AC-RM-16 chỉ đòi UI không nói mạnh hơn bằng chứng thật. Ba nguồn xác nhận đã phân biệt được bằng cột có sẵn, nên tránh migration trên bảng sổ gửi tin; chưa có tín hiệu giao/đọc nên không có mức đó.
+- Đường lùi: Revert PR; không migration. Khi nhà cung cấp có webhook giao/đọc thì thêm cột và mức mới.

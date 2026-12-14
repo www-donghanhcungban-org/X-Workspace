@@ -1,6 +1,7 @@
 import { ConflictError, ForbiddenError, NotFoundError } from "../auth/errors";
 import type { ActionState } from "../db/schema";
 import { ValidationError } from "../providers/types";
+import type { DeliveryEvidence } from "./ledger";
 import type { BlockReason } from "./policy";
 
 /** Trạng thái hành động gửi, nói cho người dùng (đủ mọi giá trị: có test chống lệch). */
@@ -13,6 +14,14 @@ export const STATE_LABEL: Record<ActionState, string> = {
   failed: "Gửi không được",
   cancel_requested: "Đã yêu cầu huỷ (tin có thể đã đi)",
   cancelled: "Đã huỷ",
+};
+
+/** Mức bằng chứng tin đã đi (AC-RM-16): không hiện mạnh hơn thứ hệ thống thật sự có. */
+export const EVIDENCE_LABEL: Record<DeliveryEvidence, string> = {
+  provider_accepted:
+    "Nhà cung cấp đã nhận lệnh gửi; chưa có xác nhận đã giao hay đã đọc.",
+  found_in_history: "Đã thấy tin trong lịch sử hội thoại của nền tảng.",
+  manual: "Người quản trị đã tự kiểm trên nền tảng và xác nhận đã gửi.",
 };
 
 /** Vì sao một yêu cầu gửi bị chặn (mã của chính sách gửi). */
