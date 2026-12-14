@@ -178,6 +178,7 @@ describe("một cuộc trò chuyện", () => {
       text: "Dạ còn hàng ạ",
     });
     const a = await e.actions.requestSend({
+      expectedContextRevision: await e.rev(),
       expectedDraftVersion: 2,
       ...M(),
       draftId: d,

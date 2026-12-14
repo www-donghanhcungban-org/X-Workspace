@@ -108,8 +108,8 @@ export function SendButton({
   draftId: string;
   /** Phiên bản nháp đang hiển thị: server so với bản hiện hành, lệch thì bắt xem lại (không gửi bản chưa xem). */
   draftVersion: number;
-  /** `revision` của ngữ cảnh đang hiển thị (null = trang không dựng được): lệch lúc gửi thì bắt đọc lại. */
-  contextRevision: string | null;
+  /** `revision` của ngữ cảnh đang hiển thị (bắt buộc, D-142): lệch lúc gửi thì bắt đọc lại. */
+  contextRevision: string;
   idempotencyKey: string;
 }) {
   const [state, action, pending] = useActionState(
@@ -119,13 +119,11 @@ export function SendButton({
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <input type="hidden" name="expectedDraftVersion" value={draftVersion} />
-      {contextRevision !== null && (
-        <input
-          type="hidden"
-          name="expectedContextRevision"
-          value={contextRevision}
-        />
-      )}
+      <input
+        type="hidden"
+        name="expectedContextRevision"
+        value={contextRevision}
+      />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <button type="submit" disabled={pending} className={btn}>
         {pending ? "Đang yêu cầu…" : "Yêu cầu gửi"}

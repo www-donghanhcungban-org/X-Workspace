@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createDraftService } from "@/src/actions/drafts";
 import { createActionService } from "@/src/actions/ledger";
+import { createReplyContextBuilder } from "@/src/conversations/reply-context";
 import {
   actionLedger,
   conversations,
@@ -97,6 +98,16 @@ d("requestSend trên Postgres thật", () => {
     return { ws, box };
   }
 
+  /** `revision` ngữ cảnh hiện tại của hội thoại vừa tạo (RM-05, D-142): người duyệt vừa mở trang. */
+  const revisionOf = async (ws: string) =>
+    (
+      await createReplyContextBuilder({ db }).build({
+        actorId: "member",
+        workspaceId: ws,
+        conversationId: conv,
+      })
+    ).revision;
+
   beforeAll(async () => {
     const admin = new pg.Client({ connectionString: ADMIN_URL });
     await admin.connect();
@@ -153,9 +164,11 @@ d("requestSend trên Postgres thật", () => {
         ).id,
       );
     }
+    const expectedContextRevision = await revisionOf(ws);
     const results = await Promise.all(
       ids.map((draftId, i) =>
         actions.requestSend({
+          expectedContextRevision,
           actorId: "member",
           workspaceId: ws,
           draftId,
@@ -183,9 +196,11 @@ d("requestSend trên Postgres thật", () => {
       conversationId: conv,
       text: "Một tin",
     });
+    const expectedContextRevision = await revisionOf(ws);
     const results = await Promise.all(
       Array.from({ length: 8 }, () =>
         actions.requestSend({
+          expectedContextRevision,
           actorId: "member",
           workspaceId: ws,
           draftId: draft.id,

@@ -17,11 +17,12 @@ afterEach(async () => {
   await e.t.client.close();
 });
 
-const req = (
+const req = async (
   draftId: string,
   over: Partial<Parameters<Env["actions"]["requestSend"]>[0]> = {},
 ) =>
   e.actions.requestSend({
+    expectedContextRevision: await e.rev("member"),
     actorId: "member",
     workspaceId: e.ws,
     draftId,
