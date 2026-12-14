@@ -30,8 +30,9 @@ afterEach(async () => {
 });
 
 const M = () => ({ actorId: "member", workspaceId: e.ws });
-const request = (draftId: string, key = "k1", actorId = "member") =>
+const request = async (draftId: string, key = "k1", actorId = "member") =>
   e.actions.requestSend({
+    expectedContextRevision: await e.rev(),
     expectedDraftVersion: 1,
     actorId,
     workspaceId: e.ws,

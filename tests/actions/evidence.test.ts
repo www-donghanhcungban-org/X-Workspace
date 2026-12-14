@@ -22,6 +22,7 @@ const get = (id: string) => e.actions.get({ ...M(), actionId: id });
 async function request(text = "Dạ còn ạ") {
   const draftId = await e.draft(text);
   return e.actions.requestSend({
+    expectedContextRevision: await e.rev(),
     expectedDraftVersion: 1,
     ...M(),
     draftId,

@@ -26,11 +26,12 @@ const seenRevision = async () =>
       conversationId: e.conv,
     })
   ).revision;
-const req = (
+const req = async (
   draftId: string,
   over: Partial<Parameters<Env["actions"]["requestSend"]>[0]> = {},
 ) =>
   e.actions.requestSend({
+    expectedContextRevision: await seenRevision(),
     actorId: "member",
     workspaceId: e.ws,
     draftId,
@@ -81,10 +82,13 @@ describe("expectedContextRevision", () => {
     expect(a.state).toBe("queued");
   });
 
-  it("bỏ trống: không kiểm (người gọi cũ vẫn chạy)", async () => {
+  it("bỏ trống là lỗi đầu vào: không còn đường gửi bỏ qua bước kiểm ngữ cảnh (D-142)", async () => {
     const d = await e.draft();
-    await e.addMessage({ sentAt: new Date(NOW.getTime() - H / 2) });
-    expect((await req(d)).state).toBe("queued");
+    await expect(
+      req(d, { expectedContextRevision: undefined as unknown as string }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(await rows()).toHaveLength(0);
+    expect(e.send).not.toHaveBeenCalled();
   });
 
   it.each(["", "abc", "G".repeat(64), "a".repeat(63), "A".repeat(64)])(

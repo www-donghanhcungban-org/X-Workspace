@@ -638,3 +638,10 @@
 - Chọn: Miễn hẹp đúng hai tệp của trang nhập CSV kèm test riêng khoá điều kiện (một ô .csv, chặn cỡ trước khi đọc, không lưu tệp, không tải xuống)
 - Lý do (tiêu chí chất lượng cuối): Cách dán 5 MB / 20.000 dòng vào textarea không dùng được với chủ cửa hàng xuất từ Excel; nhập từ tệp là nhu cầu cốt lõi của F-009. Tệp chỉ đọc vào bộ nhớ, parse UTF-8 nghiêm ngặt, không lưu đĩa/blob nên các rủi ro BE-FILE (lưu, thực thi, đường dẫn) không phát sinh; miễn theo đúng mẫu xuất dữ liệu cá nhân đã có (có test khoá phạm vi). Tải mẫu qua data: URI/route bị bỏ để không mở thêm đường tải xuống (FE-SEC-002), mẫu hiển thị trong trang.
 - Đường lùi: Xoá hai tệp app/.../retail/import, bỏ miễn RETAIL_CSV_UPLOAD trong web-security.test.ts và đưa csrf-origin.test.ts về cấm serverActions.
+
+### D-142 · 2026-12-14T17:04:55+00:00 · expectedContextRevision của requestSend vẫn tuỳ chọn: bắt buộc hay giữ tuỳ chọn?
+
+- Phương án: (1) Giữ tuỳ chọn (người gọi cũ không phải đổi) · (2) Bắt buộc: thiếu hoặc sai dạng là ValidationError; nút gửi chỉ hiện khi dựng được ngữ cảnh
+- Chọn: Bắt buộc: thiếu hoặc sai dạng là ValidationError; nút gửi chỉ hiện khi dựng được ngữ cảnh
+- Lý do (tiêu chí chất lượng cuối): Chỉ một người gọi thật (Server Action) và nó luôn gửi trường này; tuỳ chọn nghĩa là mọi đường gọi tương lai (API, agent) có thể gửi mà không kiểm ngữ cảnh người duyệt đã xem — fail-open ở đúng chỗ an toàn của RM-05. Bắt buộc khoá bước đó lại và tsc liệt kê mọi chỗ gọi.
+- Đường lùi: Đưa trường về tuỳ chọn (?:) và khôi phục nhánh bỏ qua khi thiếu; không có dữ liệu cần lùi.

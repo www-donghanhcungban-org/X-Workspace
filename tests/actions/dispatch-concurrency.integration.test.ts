@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createDraftService } from "@/src/actions/drafts";
 import { createActionService } from "@/src/actions/ledger";
+import { createReplyContextBuilder } from "@/src/conversations/reply-context";
 import {
   actionLedger,
   conversations,
@@ -141,7 +142,13 @@ d("dispatch song song trên Postgres thật", () => {
       conversationId: conv,
       text,
     });
+    const { revision } = await createReplyContextBuilder({ db }).build({
+      actorId: "member",
+      workspaceId: ws,
+      conversationId: conv,
+    });
     return actions.requestSend({
+      expectedContextRevision: revision,
       actorId: "member",
       workspaceId: ws,
       draftId: draft.id,

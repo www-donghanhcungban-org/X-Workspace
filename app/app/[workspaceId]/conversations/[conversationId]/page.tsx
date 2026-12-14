@@ -181,14 +181,17 @@ export default async function ConversationPage({
           />
           {open && !live && (
             <div className="flex flex-wrap gap-4">
-              <SendButton
-                workspaceId={workspaceId}
-                conversationId={conversationId}
-                draftId={open.id}
-                draftVersion={open.currentVersion}
-                contextRevision={replyContext?.revision ?? null}
-                idempotencyKey={idempotencyKey}
-              />
+              {/* Không có ngữ cảnh (module tắt) thì không có gì để người duyệt xem, nên không có nút gửi (D-142). */}
+              {replyContext && (
+                <SendButton
+                  workspaceId={workspaceId}
+                  conversationId={conversationId}
+                  draftId={open.id}
+                  draftVersion={open.currentVersion}
+                  contextRevision={replyContext.revision}
+                  idempotencyKey={idempotencyKey}
+                />
+              )}
               <DiscardButton
                 workspaceId={workspaceId}
                 conversationId={conversationId}
