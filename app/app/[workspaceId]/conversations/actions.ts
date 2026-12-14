@@ -50,6 +50,9 @@ async function run(
       ? done(prev, message)
       : done(prev, message.error, true);
   } catch (e) {
+    // Module tắt giữa lúc trang dựng và lúc bấm (người vận hành tắt `core.inbox`): lời nhắn, không phải trang lỗi.
+    if (e instanceof FeatureDisabledError)
+      return done(prev, "Hộp thư chưa được bật cho workspace này.", true);
     return done(prev, describeActionError(e), true);
   }
 }
