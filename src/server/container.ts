@@ -10,6 +10,8 @@ import { createConnectionService } from "../connections/service";
 import { createDraftService } from "../actions/drafts";
 import { createActionService } from "../actions/ledger";
 import { createAnswerService } from "../ai/answer";
+import { createReplyProposalService } from "../ai/reply-proposal";
+import { createAiDraftService } from "../conversations/ai-draft";
 import { createAiGateway } from "../ai/gateway";
 import { createOpenAiCompatModel } from "../ai/openai-compat";
 import { defaultLogger } from "../log/process";
@@ -110,6 +112,9 @@ export function createContainer(cfg: Env) {
     appUrl: cfg.BETTER_AUTH_URL.replace(/\/+$/, ""),
   });
 
+  const replyContext = createReplyContextBuilder({ db });
+  const drafts = createDraftService({ db });
+
   const services = {
     workspaces: createWorkspaceService({ db }),
     accounts: createAccountService({ db, registry }),
@@ -124,12 +129,12 @@ export function createContainer(cfg: Env) {
     }),
     coverage,
     threads: createThreadService({ db }),
-    replyContext: createReplyContextBuilder({ db }),
+    replyContext,
     retention: createRetentionService({ db, evidence }),
     erasure: createErasureService({ db, evidence }),
     accountRights: createAccountRightsService({ db, evidence }),
     evidence,
-    drafts: createDraftService({ db }),
+    drafts,
     // `live` đọc mỗi lần gọi: cờ OUTBOUND_LIVE là khoá hệ thống, mặc định tắt.
     actions: createActionService({
       db,
@@ -140,6 +145,13 @@ export function createContainer(cfg: Env) {
     }),
     ai,
     answers: createAnswerService({ db, search, ai }),
+    // RM-06: gợi ý nháp trả lời; kết quả chỉ thành nháp `source: "ai"`, việc gửi vẫn qua `actions.requestSend`.
+    aiDrafts: createAiDraftService({
+      db,
+      replyContext,
+      proposals: createReplyProposalService({ ai }),
+      drafts,
+    }),
     search,
     knowledge: createKnowledgeService({ db, evidence }),
     webhooks: createWebhookIngest({ db, box, evidence }),

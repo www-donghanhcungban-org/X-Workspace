@@ -21,6 +21,7 @@ describe("createContainer", () => {
       "accounts",
       "actions",
       "ai",
+      "aiDrafts",
       "answers",
       "connections",
       "coverage",

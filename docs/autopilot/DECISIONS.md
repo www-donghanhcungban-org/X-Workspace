@@ -596,3 +596,10 @@
 - Chọn: requestSend nhận expectedContextRevision tuỳ chọn (băm ngữ cảnh), so lại ngay trước khi xếp hàng; lệch là ConflictError context_changed; giao diện luôn gửi
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mốc tin đến ghi LÚC XẾP HÀNG nên tin khách đến giữa lúc người duyệt mở trang và lúc bấm gửi vẫn lọt (bản trả lời cũ đi cho tình huống mới). So revision đóng lỗ hổng đó; để tuỳ chọn để không phá người gọi cũ và test hiện có, giao diện (đường thật) luôn gửi. Dựng ngữ cảnh ngoài giao dịch vì PGlite một kết nối bị treo và để không giữ khoá advisory khi đọc; còn cửa sổ hẹp đã ghi trong chú thích.
 - Đường lùi: Bỏ tham số tuỳ chọn và trường ẩn của form; hành vi quay về chỉ dựa mốc tin đến
+
+### D-136 · 2026-12-14T10:32:51+00:00 · RM-06: thêm người gọi mô hình thứ hai (đề xuất nháp) thế nào mà giữ ranh giới AI của D-029?
+
+- Phương án: (1) Dịch vụ reply-proposal trong src/ai (chữ vào/chữ ra, không công cụ, không ghi CSDL) + lớp điều phối ai-draft ngoài src/ai tạo nháp source ai; test ranh giới thêm đúng một người gọi · (2) Cho answer.ts soạn cả nháp · (3) Để mô hình gọi thẳng dịch vụ nháp bằng công cụ
+- Chọn: Dịch vụ reply-proposal trong src/ai (chữ vào/chữ ra, không công cụ, không ghi CSDL) + lớp điều phối ai-draft ngoài src/ai tạo nháp source ai; test ranh giới thêm đúng một người gọi
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mô hình chỉ đề xuất, đích do server khoá từ ngữ cảnh, quyền kiểm trước khi gọi mô hình, mã kiểm schema/nguồn/số liệu/guardrail; giữ AI tách khỏi quyền gửi (§4.3). Danh sách người gọi mô hình vẫn đóng (hai tệp) và được test ghim. Không công cụ nên không phải rà lại các mục agent đã miễn.
+- Đường lùi: Xoá reply-proposal.ts, ai-draft.ts, dòng container và trả test ranh giới về một người gọi
