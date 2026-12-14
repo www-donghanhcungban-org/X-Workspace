@@ -11,6 +11,7 @@ import {
   saveDraftAction,
 } from "@/app/app/[workspaceId]/conversations/actions";
 import { setAiCloudAction } from "@/app/app/[workspaceId]/actions";
+import { setModuleAction } from "@/app/app/[workspaceId]/modules/actions";
 import { PROPOSAL_REJECTION_LABEL } from "@/src/ai/labels";
 import { ForbiddenError } from "@/src/auth/errors";
 import { addMember, changeRole } from "@/src/auth/members";
@@ -159,6 +160,7 @@ describe("api1-bola qua Server Action: người ngoài nhắm workspace của ng
         saveDraftAction(ws, convV, initial, form({ text: "chèn" })),
         discardDraftAction(ws, convV, draftV, initial),
         proposeDraftAction(ws, convV, initial),
+        setModuleAction(ws, "retail.stores", true, initial),
         setAiCloudAction(ws, noState as never, form({ enabled: "true" })),
         removeConnectionAction(ws, connV),
         setWebhookSecretAction(
@@ -302,6 +304,25 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
       ForbiddenError,
     );
     expect(await snapshotV()).toEqual(before);
+  });
+
+  it("member không bật/tắt được module; owner bật được retail.stores, module lõi không tắt được", async () => {
+    as(member);
+    expect(await setModuleAction(wsV, "retail.stores", true, initial)).toEqual({
+      message: "Bạn không có quyền thực hiện thao tác này.",
+      error: true,
+      runs: 1,
+    });
+    as(victim);
+    expect(
+      await setModuleAction(wsV, "retail.stores", true, initial),
+    ).toMatchObject({ error: false, message: "Đã bật module." });
+    expect(
+      await setModuleAction(wsV, "core.inbox", false, initial),
+    ).toMatchObject({ error: true });
+    expect(
+      await setModuleAction(wsV, "retail.stores", false, initial),
+    ).toMatchObject({ error: false, message: "Đã tắt module." });
   });
 
   it("đối chứng được phép: member lưu được nháp (inbox.reply), owner đổi được cấu hình AI", async () => {

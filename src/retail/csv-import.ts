@@ -14,7 +14,6 @@ import {
   workspaces,
   type RetailImportKind,
 } from "../db/schema";
-import type { ModuleDefinition } from "../modules/registry";
 import { requireFeature } from "../modules/require-feature";
 import {
   CSV_MAX_REPORTED_ERRORS,
@@ -45,13 +44,10 @@ const CHUNK = 1000;
 export function createRetailImportService({
   db,
   moduleAvailabilityConfig,
-  moduleRegistry,
   now = () => new Date(),
 }: {
   db: Db;
   moduleAvailabilityConfig?: string;
-  /** Chỉ test: tiêm sổ đăng ký có `retail.stores` đã `implemented`; chạy thật để trống (dùng sổ chính, module chưa mở). */
-  moduleRegistry?: readonly ModuleDefinition[];
   now?: () => Date;
 }) {
   return {
@@ -73,7 +69,6 @@ export function createRetailImportService({
         workspaceId: input.workspaceId,
         id: "retail.stores",
         availabilityConfig: moduleAvailabilityConfig,
-        registry: moduleRegistry,
       });
 
       const parsed = parseRetailCsv(input.kind, input.bytes, now());

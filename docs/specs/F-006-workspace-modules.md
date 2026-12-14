@@ -136,16 +136,16 @@ Phạm vi hiện tại: registry thuần, bảng lưu cờ, bộ đánh giá và
 
 ## 3. Ca biên
 
-| Nhóm | Ca | Hành vi | AC |
-| --- | --- | --- | --- |
-| Rỗng/null | ID rỗng | Từ chối | AC-01 |
-| Cực đại/độ dài | ID dài bất thường | Từ chối | AC-01 |
-| Trùng lặp/idempotency | ID trùng | Từ chối | AC-04 |
-| Song song | registry bất biến trong mã | Không có ghi chung | AC-02 |
-| Mất mạng giữa chừng | không gọi mạng | không áp dụng — hàm thuần | AC-02 |
-| Thời gian/múi giờ | không dùng thời gian | không áp dụng — hàm thuần | AC-02 |
-| Quyền | không có điểm truy cập hay thay đổi cờ | không áp dụng — chưa có thao tác | AC-02 |
-| Tiền/đơn vị | không xử lý tiền | không áp dụng — không có tiền | AC-02 |
+| Nhóm                  | Ca                                     | Hành vi                          | AC    |
+| --------------------- | -------------------------------------- | -------------------------------- | ----- |
+| Rỗng/null             | ID rỗng                                | Từ chối                          | AC-01 |
+| Cực đại/độ dài        | ID dài bất thường                      | Từ chối                          | AC-01 |
+| Trùng lặp/idempotency | ID trùng                               | Từ chối                          | AC-04 |
+| Song song             | registry bất biến trong mã             | Không có ghi chung               | AC-02 |
+| Mất mạng giữa chừng   | không gọi mạng                         | không áp dụng — hàm thuần        | AC-02 |
+| Thời gian/múi giờ     | không dùng thời gian                   | không áp dụng — hàm thuần        | AC-02 |
+| Quyền                 | không có điểm truy cập hay thay đổi cờ | không áp dụng — chưa có thao tác | AC-02 |
+| Tiền/đơn vị           | không xử lý tiền                       | không áp dụng — không có tiền    | AC-02 |
 
 ## 10. Câu hỏi mở
 
@@ -158,7 +158,7 @@ AC-01..06: `tests/modules/registry.test.ts`; AC-07..10: `tests/modules/storage.t
 ## Dịch vụ ghi cờ — lát chuẩn bị
 
 - Admin hoặc owner được yêu cầu thay đổi cờ; thành viên thường và người ngoài bị từ chối trước khi kiểm tra mã module. Khóa workspace và kiểm quyền trong cùng giao dịch với thay đổi.
-- Không cho bật module chưa triển khai hoặc bị cấu hình hệ thống hay phụ thuộc chặn. Chưa cho tắt module đã triển khai vì các cổng route, job và tìm kiếm chưa được kết nối.
+- Không cho bật module chưa triển khai hoặc bị cấu hình hệ thống hay phụ thuộc chặn. Chưa cho tắt module đã triển khai vì các cổng route, job và tìm kiếm chưa được kết nối; ngoại lệ (D-139): module đánh dấu `disableSafe` trong sổ đăng ký, hiện chỉ `retail.stores` (mọi đường vào qua `requireFeature`, dữ liệu đã nhập giữ nguyên khi tắt). Trang `/app/<workspace>/modules` liệt kê module; owner/admin bật/tắt được module `disableSafe`, module lõi hiển thị "luôn bật".
 - Ghi audit trong cùng giao dịch khi giá trị thay đổi; lặp yêu cầu cùng giá trị không tạo audit mới. Không ghi cấu hình vào audit, và giữ nguyên cấu hình đã lưu.
 - Kiểm: `npx vitest run tests/modules/state-writer.test.ts`. Đây chưa phải chức năng quản lý module hoàn chỉnh.
 
