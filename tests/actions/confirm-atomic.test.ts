@@ -181,15 +181,63 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
     });
     // Nháp đóng: không còn nút gửi, người không thể chọn "chưa gửi" rồi gửi trùng.
     expect(await draftStatus(draftId)).toBe("sent");
-    const second = e.actions.requestSend({
-      expectedContextRevision: await e.rev(),
-      expectedDraftVersion: 1,
-      ...M(),
-      draftId,
-      idempotencyKey: "k-again",
+    // Kịch bản gửi trùng: người quản trị chọn "chưa gửi" (sai) rồi yêu cầu gửi lại cùng nháp → phải bị từ chối vì nháp đã đóng.
+    await e.actions.resolveUnknown({
+      actorId: "admin",
+      workspaceId: e.ws,
+      actionId: a.id,
+      outcome: "not_sent",
     });
-    await expect(second).rejects.toBeTruthy();
+    await expect(
+      e.actions.requestSend({
+        expectedContextRevision: await e.rev(),
+        expectedDraftVersion: 1,
+        ...M(),
+        draftId,
+        idempotencyKey: "k-again",
+      }),
+    ).rejects.toMatchObject({ reason: "draft_closed" });
     expect(e.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("nhà cung cấp trả lời muộn SAU khi đối soát đã xác nhận: không đè mã tin đã xác nhận (ghim bộ lọc trạng thái)", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    e.send.mockImplementationOnce(async () => {
+      await gate;
+      return { messageIds: ["late"] };
+    });
+    const { a, draftId } = await queued();
+    const running = e.actions.dispatch({ actionId: a.id });
+    await vi.waitFor(() => expect(e.send).toHaveBeenCalledTimes(1));
+    e.state.now = new Date(NOW.getTime() + 10 * MIN);
+    expect(await e.actions.recoverStuck({ olderThanMs: 10 * MIN })).toBe(1);
+    // Đối soát thấy tin và xác nhận với mã tin của nó.
+    e.list.mockResolvedValue({
+      items: [
+        {
+          id: "mid-found",
+          identityWeak: false,
+          providerMessageId: "u",
+          direction: "outgoing",
+          author: "Shop",
+          text: "Dạ còn ạ",
+          sentAt: new Date(NOW.getTime() + 1_000).toISOString(),
+        },
+      ],
+      nextCursor: null,
+    });
+    e.state.now = new Date(NOW.getTime() + 15 * MIN);
+    expect(await e.actions.reconcile({ actionId: a.id })).toEqual({
+      status: "confirmed",
+    });
+    release(); // lời gọi gửi ban đầu mới trả lời
+    await running;
+    expect(await row(a.id)).toMatchObject({
+      state: "confirmed",
+      providerMessageIds: ["mid-found"],
+    });
+    expect(await draftStatus(draftId)).toBe("sent");
   });
 
   it("đường bình thường: confirmed và nháp sent cùng lúc", async () => {
