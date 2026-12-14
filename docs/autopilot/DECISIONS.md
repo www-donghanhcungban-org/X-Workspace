@@ -603,3 +603,10 @@
 - Chọn: Dịch vụ reply-proposal trong src/ai (chữ vào/chữ ra, không công cụ, không ghi CSDL) + lớp điều phối ai-draft ngoài src/ai tạo nháp source ai; test ranh giới thêm đúng một người gọi
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mô hình chỉ đề xuất, đích do server khoá từ ngữ cảnh, quyền kiểm trước khi gọi mô hình, mã kiểm schema/nguồn/số liệu/guardrail; giữ AI tách khỏi quyền gửi (§4.3). Danh sách người gọi mô hình vẫn đóng (hai tệp) và được test ghim. Không công cụ nên không phải rà lại các mục agent đã miễn.
 - Đường lùi: Xoá reply-proposal.ts, ai-draft.ts, dòng container và trả test ranh giới về một người gọi
+
+### D-137 · 2026-12-14T10:51:28+00:00 · Nút xin AI gợi ý nháp trên trang hội thoại: hiện khi nào, tạo nháp thế nào?
+
+- Phương án: (1) Chỉ hiện khi chưa có nháp mở; tạo nháp mới source ai · (2) Luôn hiện; ghi đè/thêm phiên bản lên nháp đang mở
+- Chọn: Chỉ hiện khi chưa có nháp mở; tạo nháp mới source ai
+- Lý do (tiêu chí chất lượng cuối): Không ghi đè công sức người đang soạn và không đẻ nháp rời; người muốn gợi ý mới bỏ nháp rồi xin lại
+- Đường lùi: Xoá ProposeDraftButton và proposeDraftAction; service aiDrafts vẫn dùng được
