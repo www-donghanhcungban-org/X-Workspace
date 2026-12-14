@@ -127,9 +127,13 @@ class VerifyPoolTest(unittest.TestCase):
 
         rendezvous = threading.Barrier(2, timeout=5)
         groups = [[{"id": "T-1", "gate": "first"}], [{"id": "T-2", "gate": "second"}]]
+        seen = set()
 
         def run(gate):
-            rendezvous.wait()
+            # Chỉ lần chạy đầu của mỗi Gate gặp nhau ở rào: Gate đỏ khi song song được chạy lại ĐỘC QUYỀN (một mình, v3.40.0).
+            if gate not in seen:
+                seen.add(gate)
+                rendezvous.wait()
             return (1 if gate == "first" else 0, gate)
 
         rows = verify_groups(groups, {"T-1": "stale", "T-2": "stale"}, run, lambda text: text, 2)

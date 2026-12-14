@@ -13042,7 +13042,9 @@ def _merge_eval(pr: Dict[str, Any], local: bool = False, refresh: bool = True) -
     risk = [*risk, *map(glob.escape, protected)]  # đường dẫn literal (route `[id]`) không là glob; chỉ đòi review
     rec = _pr_record(read_reviews(project_dir()), str(pr.get("number", ""))) if local else None
     decision = merge_check_result(pr, autonomy, risk, hard_auto, phase, rec)
-    needs_review = bool(protected or immediate)
+    # X-Workspace giữ review ở đúng head cho tiền, tài khoản và dữ liệu nhạy cảm.
+    # Dùng cùng nguồn hard/merge_risk_paths (cả tên cũ khi rename) như merge-check.
+    needs_review = bool(protected or immediate or merge_hard_reasons(pr, risk))
     if not needs_review and _committed_xt_keys(project_dir(), ref).get("merge_review", "optional") == "optional":
         decision = optional_review_decision(pr, autonomy, risk, hard_auto, phase)
     if selector := pr.get("live_selector"):
