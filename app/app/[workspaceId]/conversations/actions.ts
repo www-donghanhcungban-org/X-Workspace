@@ -18,6 +18,9 @@ export interface FormState {
   runs: number;
 }
 
+// Không export: tệp "use server" chỉ được export hàm bất đồng bộ.
+const INBOX_DISABLED = "Hộp thư chưa được bật cho workspace này.";
+
 const done = (prev: FormState, message: string, error = false): FormState => ({
   message,
   error,
@@ -52,7 +55,7 @@ async function run(
   } catch (e) {
     // Module tắt giữa lúc trang dựng và lúc bấm (người vận hành tắt `core.inbox`): lời nhắn, không phải trang lỗi.
     if (e instanceof FeatureDisabledError)
-      return done(prev, "Hộp thư chưa được bật cho workspace này.", true);
+      return done(prev, INBOX_DISABLED, true);
     return done(prev, describeActionError(e), true);
   }
 }
@@ -119,8 +122,7 @@ export async function proposeDraftAction(
             : "";
         return `Đã tạo nháp (${AI_ANSWER_LABEL}). Hãy đọc, kiểm lại và sửa trước khi yêu cầu gửi.${missing}`;
       } catch (e) {
-        if (e instanceof FeatureDisabledError)
-          return { error: "Hộp thư chưa được bật cho workspace này." };
+        if (e instanceof FeatureDisabledError) return { error: INBOX_DISABLED };
         // Quyền/không thấy/AI tắt/mô hình lỗi → lời nhắn; lỗi lạ `describeAskError` ném tiếp.
         return { error: describeAskError(e) };
       }
