@@ -137,7 +137,7 @@ describe("E2E (QA-E2E-001/005/006, FE-TEST-002, PRF-WEB-006)", () => {
     );
     expect(n).toBeGreaterThanOrEqual(3);
     expect(read(".github/workflows/ci.yml")).toMatch(
-      /needs: \[gate, e2e, coverage\]/,
+      /needs: \[gate, e2e, coverage, api-contract\]/,
     );
   });
 
