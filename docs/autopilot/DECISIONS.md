@@ -533,3 +533,10 @@
 - Chọn: Thêm ready_for_review vào trigger pull_request của CI: ready thì CI chạy lại, workflow_run đánh thức steward
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: không thêm trigger pull_request* vào workflow có token quyền merge (WF-CI-023, chống đường tấn công qua PR); đơn giản, theo chuẩn, đảo ngược được. Giá phải trả: một lượt CI lặp khi ready (CI đã xanh ở cùng head) và độ trễ bằng thời gian CI; chấp nhận vì tránh nới cổng bảo mật.
 - Đường lùi: Bỏ ready_for_review khỏi types của pull_request trong .github/workflows/ci.yml
+
+### D-127 · 2026-12-14T02:14:52+00:00 · Khi lúc gửi phát hiện đích đã đổi hoặc người yêu cầu mất quyền, hành động kết thúc ở trạng thái nào?
+
+- Phương án: (1) failed kèm mã target_changed / permission_revoked (cuối cùng, người phải yêu cầu gửi lại) · (2) blocked kèm lý do chính sách (cùng nhóm với rate_limited, có thể tự thử lại) · (3) Âm thầm gửi theo đích/quyền hiện tại
+- Chọn: failed kèm mã target_changed / permission_revoked (cuối cùng, người phải yêu cầu gửi lại)
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: đích đổi hoặc quyền bị thu hồi không tự hết nên không có gì để thử lại; failed là trạng thái cuối, buộc người xem lại hội thoại và yêu cầu mới (không gửi sang đích mới lấy được, không dùng quyền cũ). blocked dành cho chính sách có thể đổi theo thời gian (hạn mức, cửa sổ). Không cần migration vì error_code là text.
+- Đường lùi: Chuyển hai nhánh trong dispatch.precheck sang blocked() với BlockReason mới và nhãn tương ứng; hoàn nguyên dispatch-checks.test.ts

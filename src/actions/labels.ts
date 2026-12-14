@@ -29,6 +29,10 @@ export const BLOCK_LABEL: Record<BlockReason, string> = {
 const ERROR_LABEL: Record<string, string> = {
   draft_changed: "Nội dung nháp đã đổi sau khi yêu cầu gửi.",
   confirmed_not_sent: "Người quản trị xác nhận tin chưa được gửi.",
+  target_changed:
+    "Hội thoại nhận đã đổi sau khi yêu cầu gửi; tin chưa được gửi. Hãy mở lại hội thoại và yêu cầu gửi lại.",
+  permission_revoked:
+    "Người yêu cầu không còn quyền trả lời trong workspace; tin chưa được gửi.",
   provider_declined: "Nhà cung cấp từ chối gửi tin.",
   window_closed: "Đã quá cửa sổ nhắn tin của nền tảng.",
   precheck_failed:
