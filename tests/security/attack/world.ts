@@ -4,6 +4,8 @@ import { createAiGateway } from "@/src/ai/gateway";
 import { ModelError, type ModelPort } from "@/src/ai/port";
 import { createReplyProposalService } from "@/src/ai/reply-proposal";
 import { createAuth } from "@/src/auth/auth";
+import { readModuleStates } from "@/src/modules/state-reader";
+import { setModuleState } from "@/src/modules/state-writer";
 import { createAiDraftService } from "@/src/conversations/ai-draft";
 import type { Db } from "@/src/auth/members";
 import { createDraftService } from "@/src/actions/drafts";
@@ -72,6 +74,16 @@ export async function createWorld(opts: { now?: () => number } = {}) {
     connections: createConnectionService({ db, box, registry }),
     threads: createThreadService({ db }),
     replyContext,
+    modules: {
+      read: (i: { workspaceId: string; actorId: string }) =>
+        readModuleStates(db, i),
+      set: (i: {
+        workspaceId: string;
+        actorId: string;
+        id: string;
+        enabled: boolean;
+      }) => setModuleState(db, i),
+    },
     drafts,
     aiDrafts: createAiDraftService({
       db,

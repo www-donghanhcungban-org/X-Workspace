@@ -13,16 +13,11 @@ import {
   workspaceFeatures,
   workspaces,
 } from "@/src/db/schema";
-import { MODULES } from "@/src/modules/registry";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { createRetailImportService } from "@/src/retail/csv-import";
 import { createTestDb } from "../db/helpers";
 
 const NOW = new Date("2026-12-14T10:00:00Z");
-// Sổ đăng ký thật đánh dấu `retail.stores` chưa `implemented` (chưa có giao diện); test tiêm bản đã mở để kiểm luồng nhập.
-const OPEN_REGISTRY = MODULES.map((m) =>
-  m.id === "retail.stores" ? { ...m, implemented: true } : m,
-);
 const enc = (s: string) => new TextEncoder().encode(s);
 const SALES_H = "store_code,date,sku,quantity,revenue\n";
 const STOCK_H = "store_code,date,sku,on_hand\n";
@@ -64,8 +59,6 @@ beforeEach(async () => {
   });
   svc = createRetailImportService({
     db: t.db,
-    moduleAvailabilityConfig: "retail.stores",
-    moduleRegistry: OPEN_REGISTRY,
     now: () => NOW,
   });
 });
@@ -285,12 +278,16 @@ describe("nhập CSV doanh số và tồn kho", () => {
     await expect(
       run(`${SALES_H}shop-a,2026-12-13,S,1,1\n`),
     ).rejects.toBeInstanceOf(FeatureDisabledError);
-    // Máy chủ chưa cho phép module (mặc định chưa triển khai xong) dù workspace bật cờ.
+    // Máy chủ không cho phép module (cờ hệ thống loại nó) dù workspace bật cờ.
     await t.db
       .update(workspaceFeatures)
       .set({ enabled: true })
       .where(eq(workspaceFeatures.workspaceId, a));
-    const closed = createRetailImportService({ db: t.db, now: () => NOW });
+    const closed = createRetailImportService({
+      db: t.db,
+      moduleAvailabilityConfig: "core.inbox",
+      now: () => NOW,
+    });
     await expect(
       closed.importCsv({
         actorId: "owner",
@@ -357,8 +354,6 @@ describe("nhập CSV doanh số và tồn kho", () => {
           return Reflect.get(target, prop, receiver);
         },
       }),
-      moduleAvailabilityConfig: "retail.stores",
-      moduleRegistry: OPEN_REGISTRY,
       now: () => NOW,
     });
     await expect(

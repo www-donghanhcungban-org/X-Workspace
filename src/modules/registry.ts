@@ -4,6 +4,11 @@ export interface ModuleDefinition {
   readonly implemented: boolean;
   readonly defaultEnabled: boolean;
   readonly dependsOn: readonly string[];
+  /**
+   * Cho phép tắt module đã `implemented` (D-139). Chỉ đặt khi MỌI đường vào của module đều qua `requireFeature` trước khi có
+   * tác động; module lõi chưa đủ cổng route/job/tìm kiếm thì không đặt (D-068 vẫn chặn tắt).
+   */
+  readonly disableSafe?: boolean;
 }
 
 const ID = /^[a-z][a-z0-9-]{0,30}\.[a-z][a-z0-9-]{0,30}$/;
@@ -52,9 +57,10 @@ const definitions: readonly ModuleDefinition[] = [
   { id: "core.search", implemented: true, defaultEnabled: true, dependsOn: [] },
   {
     id: "retail.stores",
-    implemented: false,
+    implemented: true,
     defaultEnabled: false,
     dependsOn: [],
+    disableSafe: true,
   },
 ];
 export const MODULES: readonly ModuleDefinition[] = Object.freeze(
