@@ -162,7 +162,7 @@ export default async function ConversationPage({
               hệ thống cho phép gửi thật.
             </p>
           )}
-          {replyContext === null && open && (
+          {replyContext === null && open && !live && (
             <p role="note" className="rounded border border-border p-3">
               Hộp thư chưa được bật cho workspace này nên chưa thể yêu cầu gửi:
               bạn vẫn lưu hoặc bỏ nháp được.
