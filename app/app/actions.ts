@@ -11,7 +11,7 @@ import { ConflictError } from "@/src/auth/errors";
 import { ValidationError } from "@/src/providers/types";
 import { getContainer, requireUser } from "@/src/server/runtime";
 
-import { workspaceFormSchema } from "./workspace-schema";
+import { WORKSPACE_FORM_KEYS, workspaceFormSchema } from "./workspace-schema";
 
 export interface FormState {
   error: string | null;
@@ -24,10 +24,13 @@ export async function createWorkspaceAction(
 ): Promise<FormState> {
   const user = await requireUser();
   // FE-FORM-001: cùng schema với client — chặn dữ liệu sai trước khi chạm dịch vụ (dịch vụ vẫn tự kiểm lại).
-  const parsed = parseForm(workspaceFormSchema, formFields(formData, ["name"]));
+  const parsed = parseForm(
+    workspaceFormSchema,
+    formFields(formData, WORKSPACE_FORM_KEYS),
+  );
   if (!parsed.ok)
     return {
-      error: "Vui lòng sửa các trường bị đánh dấu.",
+      error: parsed.formError ?? "Vui lòng sửa các trường bị đánh dấu.",
       fieldErrors: parsed.fieldErrors,
     };
   let id: string;
@@ -39,8 +42,11 @@ export async function createWorkspaceAction(
     id = ws.id;
   } catch (e) {
     // Chỉ lỗi nghiệp vụ đã biết mới hiện thông điệp; lỗi khác để biên lỗi của trang xử lý.
-    if (e instanceof ValidationError || e instanceof ConflictError)
-      return { error: e.message };
+    // Tên sai (schema đã chặn nên hiếm khi tới đây) gắn vào ô tên; lỗi khác (vd quá giới hạn 20 workspace)
+    // không thuộc ô nào nên là lỗi chung.
+    if (e instanceof ValidationError)
+      return { error: e.message, fieldErrors: { name: e.message } };
+    if (e instanceof ConflictError) return { error: e.message };
     throw e;
   }
   redirect(`/app/${id}`);

@@ -2,8 +2,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// FE-FORM-001 + FE-FORM-002 cho form tạo workspace: schema dùng chung chặn ở client (không gọi action) và
-// server action trả lỗi theo từng trường; ô nhập được mô tả bởi đúng thông điệp.
+// FE-FORM-001 + FE-FORM-002 cho form tạo workspace: schema dùng chung chặn ở client (không gọi action, không
+// đặt lại form) và server action trả lỗi theo từng trường; ô nhập được mô tả bởi đúng thông điệp.
 const action = vi.hoisted(() => vi.fn());
 vi.mock("@/app/app/actions", () => ({ createWorkspaceAction: action }));
 
@@ -14,6 +14,7 @@ const submit = (el: HTMLElement) => {
   expect(form).not.toBeNull();
   fireEvent.submit(form!);
 };
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 beforeEach(() => {
   action.mockReset();
@@ -35,6 +36,18 @@ describe("CreateWorkspaceForm — schema dùng chung ở client", () => {
     expect(action).not.toHaveBeenCalled();
   });
 
+  it("sai ở client thì nội dung đã gõ được giữ nguyên (form không bị đặt lại)", async () => {
+    render(<CreateWorkspaceForm />);
+    const name = screen.getByLabelText(/Tên workspace/);
+    const typed = "  ";
+    fireEvent.change(name, { target: { value: typed } });
+    submit(name);
+    await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"));
+    // đợi thêm một nhịp: nếu React đặt lại form thì giá trị đã về rỗng
+    await delay(20);
+    expect(name).toHaveValue(typed);
+  });
+
   it("tên hợp lệ: gọi action đúng một lần, ô không có lỗi", async () => {
     render(<CreateWorkspaceForm />);
     const name = screen.getByLabelText(/Tên workspace/);
@@ -45,7 +58,12 @@ describe("CreateWorkspaceForm — schema dùng chung ở client", () => {
     expect(name).not.toHaveAttribute("aria-describedby");
   });
 
-  it("lỗi client biến mất sau khi sửa và gửi lại đúng", async () => {
+  it("sửa đúng rồi gửi lại: lỗi client biến mất NGAY, kể cả khi server còn đang xử lý", async () => {
+    // server chậm: nếu lỗi client cũ chỉ biến mất khi server trả về thì kiểm ngay dưới đây sẽ đỏ
+    action.mockImplementation(async () => {
+      await delay(80);
+      return { error: null };
+    });
     render(<CreateWorkspaceForm />);
     const name = screen.getByLabelText(/Tên workspace/);
     fireEvent.change(name, { target: { value: " " } });
@@ -55,6 +73,8 @@ describe("CreateWorkspaceForm — schema dùng chung ở client", () => {
     submit(name);
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     expect(name).not.toHaveAttribute("aria-invalid");
+    expect(name).not.toHaveAccessibleDescription(/không được để trống/);
+    await delay(120);
   });
 });
 
@@ -76,15 +96,41 @@ describe("CreateWorkspaceForm — kết quả từ server", () => {
     expect(name).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("lỗi chung (vd quá giới hạn workspace) vẫn gắn vào ô và không thành lỗi theo trường", async () => {
-    action.mockResolvedValue({ error: "Đã đạt giới hạn 20 workspace" });
+  it("lỗi chung (vd quá giới hạn workspace): ô chỉ được MÔ TẢ bởi lỗi, không bị đánh dấu sai", async () => {
+    action.mockResolvedValue({ error: "Mỗi người tối đa 20 workspace" });
     render(<CreateWorkspaceForm />);
     const name = screen.getByLabelText(/Tên workspace/);
     fireEvent.change(name, { target: { value: "Cái thứ 21" } });
     submit(name);
     await waitFor(() =>
-      expect(name).toHaveAccessibleDescription("Đã đạt giới hạn 20 workspace"),
+      expect(name).toHaveAccessibleDescription("Mỗi người tối đa 20 workspace"),
     );
-    expect(name).toHaveAttribute("aria-invalid", "true");
+    // tên hợp lệ nên ô không "invalid"
+    expect(name).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("lỗi client được ưu tiên hơn lỗi server cũ, và lỗi server cũ không hiện cùng lúc", async () => {
+    action.mockResolvedValue({
+      error: "Vui lòng sửa các trường bị đánh dấu.",
+      fieldErrors: { name: "Lỗi cũ từ server" },
+    });
+    render(<CreateWorkspaceForm />);
+    const name = screen.getByLabelText(/Tên workspace/);
+    fireEvent.change(name, { target: { value: "Hợp lệ" } });
+    submit(name);
+    await waitFor(() =>
+      expect(name).toHaveAccessibleDescription("Lỗi cũ từ server"),
+    );
+    fireEvent.change(name, { target: { value: "  " } });
+    submit(name);
+    await waitFor(() =>
+      expect(name).toHaveAccessibleDescription(
+        "Tên workspace không được để trống",
+      ),
+    );
+    expect(screen.queryByText("Lỗi cũ từ server")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Vui lòng sửa các trường bị đánh dấu."),
+    ).not.toBeInTheDocument();
   });
 });

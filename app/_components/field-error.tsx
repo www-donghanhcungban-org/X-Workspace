@@ -2,11 +2,19 @@
  * Lỗi của MỘT trường gắn vào ô nhập tương ứng (FE-FORM-002, WCAG 3.3.1): ô có lỗi nhận `aria-invalid="true"` và
  * `aria-describedby` trỏ tới `<FieldError>` cùng `id`. Dùng cho form có lỗi theo từng trường; form chỉ có một
  * thông điệp chung dùng `useFormError`.
+ *
+ * `fallbackDescribedBy`: id của một dòng lỗi CHUNG không thuộc ô nào (vd quá giới hạn workspace). Khi ô không có
+ * lỗi riêng, ô chỉ được MÔ TẢ bởi dòng đó — không `aria-invalid`, vì giá trị ô vẫn hợp lệ.
  */
-export function fieldErrorProps(id: string, message: string | undefined) {
+export function fieldErrorProps(
+  id: string,
+  message: string | undefined,
+  fallbackDescribedBy?: string,
+) {
   return {
     "aria-invalid": message !== undefined ? true : undefined,
-    "aria-describedby": message !== undefined ? `${id}-error` : undefined,
+    "aria-describedby":
+      message !== undefined ? `${id}-error` : fallbackDescribedBy,
   } as const;
 }
 
