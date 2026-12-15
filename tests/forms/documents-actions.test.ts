@@ -5,12 +5,10 @@ const ingest = vi.fn();
 const createProject = vi.fn();
 const addAlias = vi.fn();
 const removeAlias = vi.fn();
+const requireWorkspace = vi.hoisted(() => vi.fn());
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/src/server/runtime", () => ({
-  requireWorkspace: async () => ({
-    user: { id: "u1", email: "a@example.com", name: "A" },
-    workspace: { id: "ws-1", name: "WS" },
-  }),
+  requireWorkspace,
   getContainer: () => ({
     services: {
       evidence: { ingest },
@@ -34,6 +32,27 @@ function fd(entries: Record<string, string>): FormData {
 beforeEach(() => {
   for (const m of [ingest, createProject, addAlias, removeAlias]) m.mockReset();
   ingest.mockResolvedValue({ duplicate: false });
+  requireWorkspace.mockReset().mockResolvedValue({
+    user: { id: "u1", email: "a@example.com", name: "A" },
+    workspace: { id: "ws-1", name: "WS" },
+  });
+});
+
+describe("thứ tự: xác thực/tư cách thành viên TRƯỚC khi kiểm dữ liệu", () => {
+  it("không phải thành viên + dữ liệu sai → ném lỗi của requireWorkspace, không trả lỗi ô", async () => {
+    requireWorkspace.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+    const bad = fd({ title: "", content: "", name: "", alias: "" });
+    await expect(importDocumentAction("ws-1", initial, bad)).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    await expect(createProjectAction("ws-1", initial, bad)).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    await expect(addAliasAction("ws-1", "p1", initial, bad)).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    expect(ingest).not.toHaveBeenCalled();
+  });
 });
 
 describe("importDocumentAction", () => {
@@ -128,7 +147,7 @@ describe("createProjectAction", () => {
     );
     const taken = await createProjectAction("ws-1", initial, form);
     expect(taken.fieldErrors).toEqual({
-      name: "Đã có dự án trùng tên trong workspace.",
+      name: "Tên đã trùng với một dự án hoặc bí danh khác trong workspace.",
     });
     createProject.mockRejectedValue(
       new ConflictError("project_limit", "Mỗi workspace tối đa 200 dự án"),

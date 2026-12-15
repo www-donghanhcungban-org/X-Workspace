@@ -76,6 +76,27 @@ describe("ImportForm", () => {
     expect(title.value).toBe("");
   });
 
+  it("thành công rồi gửi sai ở client: lời báo thành công cũ biến mất, không đứng cạnh lỗi", async () => {
+    renderForm();
+    type(screen.getByLabelText("Tiêu đề"), "Chính sách");
+    type(screen.getByLabelText("Nội dung"), "Đổi trả bảy ngày");
+    submit(screen.getByLabelText("Tiêu đề"));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Đã làm."),
+    );
+    type(screen.getByLabelText("Tiêu đề"), "   ");
+    type(screen.getByLabelText("Nội dung"), "C");
+    submit(screen.getByLabelText("Tiêu đề"));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Tiêu đề")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      ),
+    );
+    expect(screen.queryByText("Đã làm.")).toBeNull();
+    expect(importDoc).toHaveBeenCalledTimes(1);
+  });
+
   it("lỗi chung từ server: hai ô chỉ được MÔ TẢ bởi lỗi, không bị đánh dấu sai; giá trị đã gõ còn nguyên", async () => {
     importDoc.mockResolvedValue(ERR);
     renderForm();
@@ -134,10 +155,12 @@ describe("ProjectForm", () => {
 
   it("trùng tên (lỗi theo ô từ server): ô tên được đánh dấu và còn nguyên giá trị", async () => {
     createProject.mockResolvedValue({
-      message: "Đã có dự án trùng tên trong workspace.",
+      message: "Tên đã trùng với một dự án hoặc bí danh khác trong workspace.",
       error: true,
       runs: 1,
-      fieldErrors: { name: "Đã có dự án trùng tên trong workspace." },
+      fieldErrors: {
+        name: "Tên đã trùng với một dự án hoặc bí danh khác trong workspace.",
+      },
     });
     render(<ProjectForm workspaceId="ws-1" />);
     const name = screen.getByLabelText("Tên dự án") as HTMLInputElement;
@@ -145,7 +168,7 @@ describe("ProjectForm", () => {
     submit(name);
     await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"));
     expect(name).toHaveAccessibleDescription(
-      "Đã có dự án trùng tên trong workspace.",
+      "Tên đã trùng với một dự án hoặc bí danh khác trong workspace.",
     );
     expect(name.value).toBe("Cửa hàng Hoa");
   });

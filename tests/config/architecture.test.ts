@@ -137,6 +137,8 @@ describe("ranh giới module (ARC-MOD-003/004/005/008)", () => {
     "src/ai/redact.ts",
     "src/providers/types.ts",
     ...srcFiles.filter((f) => /^src\/(log|security)\//.test(f)),
+    // hằng/giới hạn dùng chung client + server (schema form import chúng): không được kéo hạ tầng vào bundle
+    ...srcFiles.filter((f) => /^src\/[^/]+\/limits\.ts$/.test(f)),
   ];
 
   it("ARC-MOD-003: src/ không import next/react ngoài điểm nối khung; pg/pg-boss/better-auth chỉ ở thư mục hạ tầng; không import app/", () => {

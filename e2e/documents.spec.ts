@@ -99,7 +99,9 @@ test("FE-FORM-001: tiêu đề chỉ khoảng trắng bị chặn ngay theo ô; 
     await page.getByRole("button", { name: "Tạo dự án" }).click();
     if (expected === "dup") {
       await expect(
-        page.getByText("Đã có dự án trùng tên trong workspace."),
+        page.getByText(
+          "Tên đã trùng với một dự án hoặc bí danh khác trong workspace.",
+        ),
       ).toBeVisible();
       await expect(name).toHaveAttribute("aria-invalid", "true");
       await expect(name).toHaveValue("Dự án trùng");
