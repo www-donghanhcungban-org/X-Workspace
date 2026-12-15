@@ -72,6 +72,35 @@ describe("saveDraftAction", () => {
     expect(edit).not.toHaveBeenCalled();
   });
 
+  it("nháp nhiều dòng sát trần: CRLF của multipart không làm vượt trần (đếm theo LF như client)", async () => {
+    // 1999 dòng "a" + LF + "a" = 3999 ký tự theo LF; theo CRLF là 5998 > 4000.
+    const lf = "a\n".repeat(1999) + "a";
+    const crlf = lf.replace(/\n/g, "\r\n");
+    expect(lf.length).toBeLessThanOrEqual(4000);
+    expect(crlf.length).toBeGreaterThan(4000);
+    const r = await saveDraftAction(
+      "ws-1",
+      "cv1",
+      initial,
+      fd({ draftId: "", baseVersion: "0", text: crlf }),
+    );
+    expect(r.error).toBe(false);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ text: lf }));
+  });
+
+  it("nháp vượt trần THEO LF vẫn bị từ chối dù có CRLF", async () => {
+    const crlf = ("a\n".repeat(2001) + "a").replace(/\n/g, "\r\n");
+    const r = await saveDraftAction(
+      "ws-1",
+      "cv1",
+      initial,
+      fd({ draftId: "", baseVersion: "0", text: crlf }),
+    );
+    expect(r.error).toBe(true);
+    expect(r.fieldErrors).toEqual({ text: DRAFT_TEXT_MESSAGE });
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("đã có nháp → sửa theo phiên bản đang xem", async () => {
     const r = await saveDraftAction(
       "ws-1",

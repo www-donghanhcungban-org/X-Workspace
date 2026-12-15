@@ -30,6 +30,15 @@ describe("formString / formFields", () => {
     expect(formFields(fd, ["a", "thieu"])).toEqual({ a: "x", thieu: "" });
   });
 
+  it("CRLF và CR đơn (multipart đổi LF thành CRLF) về LF; LF giữ nguyên", () => {
+    const fd = new FormData();
+    fd.set("a", "x\r\ny\rz\nw");
+    expect(formString(fd, "a")).toBe("x\ny\nz\nw");
+    expect(formFields(fd, ["a"])).toEqual({ a: "x\ny\nz\nw" });
+    fd.set("b", "\r\n\r\n");
+    expect(formString(fd, "b")).toBe("\n\n");
+  });
+
   it("chỉ lấy các khoá được yêu cầu (không lọt trường thừa vào schema)", () => {
     const fd = new FormData();
     fd.set("name", "A");
