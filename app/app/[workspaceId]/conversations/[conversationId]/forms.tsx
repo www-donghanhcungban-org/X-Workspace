@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 
+import { useFormError } from "@/app/_components/form-error";
+
 import {
   cancelActionAction,
   discardDraftAction,
@@ -14,9 +16,10 @@ import {
 
 const initial: FormState = { message: null, error: false, runs: 0 };
 
-function Status({ state }: { state: FormState }) {
+function Status({ state, id }: { state: FormState; id?: string }) {
   return (
     <span
+      id={id}
       role="status"
       aria-live="polite"
       className={state.error ? "text-danger" : "text-muted-foreground"}
@@ -42,6 +45,7 @@ export function DraftEditor({
     saveDraftAction.bind(null, workspaceId, conversationId),
     initial,
   );
+  const err = useFormError(state.error);
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="draftId" value={draft?.id ?? ""} />
@@ -61,12 +65,13 @@ export function DraftEditor({
         rows={4}
         defaultValue={draft?.text ?? ""}
         className="rounded border border-border p-2"
+        {...err.invalid}
       />
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className={btn}>
           {pending ? "Đang lưu…" : "Lưu nháp"}
         </button>
-        <Status state={state} />
+        <Status state={state} id={err.id} />
       </div>
     </form>
   );

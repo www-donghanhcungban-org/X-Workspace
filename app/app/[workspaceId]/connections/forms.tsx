@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 
+import { useFormError } from "@/app/_components/form-error";
+
 import {
   addAccountAction,
   addConnectionAction,
@@ -15,9 +17,10 @@ const field =
 const submit =
   "self-start rounded bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60";
 
-function Status({ state }: { state: ActionState }) {
+function Status({ state, id }: { state: ActionState; id: string }) {
   return (
     <p
+      id={id}
       role="alert"
       aria-live="polite"
       className={state.error ? "min-h-6 text-danger" : "min-h-6"}
@@ -38,11 +41,12 @@ export function AddConnectionForm({
     addConnectionAction.bind(null, workspaceId),
     initial,
   );
+  const err = useFormError(Boolean(state.error));
   return (
     <form action={action} className="flex max-w-md flex-col gap-3">
       <label className="block">
         Nguồn dữ liệu
-        <select name="provider" required className={field}>
+        <select name="provider" required className={field} {...err.invalid}>
           {providers.map((p) => (
             <option key={p.id} value={p.id}>
               {p.label}
@@ -52,7 +56,13 @@ export function AddConnectionForm({
       </label>
       <label className="block">
         Nhãn (để phân biệt các kết nối)
-        <input name="label" required maxLength={200} className={field} />
+        <input
+          name="label"
+          required
+          maxLength={200}
+          className={field}
+          {...err.invalid}
+        />
       </label>
       <label className="block">
         Khoá API
@@ -62,13 +72,14 @@ export function AddConnectionForm({
           required
           autoComplete="off"
           className={field}
+          {...err.invalid}
         />
         <span className="mt-1 block text-sm text-muted-foreground">
           Được mã hoá khi lưu và không hiển thị lại. Với chế độ demo nhập bất kỳ
           giá trị nào.
         </span>
       </label>
-      <Status state={state} />
+      <Status state={state} id={err.id} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Thêm kết nối"}
       </button>
@@ -87,6 +98,7 @@ export function WebhookSecretForm({
     setWebhookSecretAction.bind(null, workspaceId, connectionId),
     initial,
   );
+  const err = useFormError(Boolean(state.error));
   return (
     <form action={action} className="flex max-w-md flex-col gap-3">
       <label className="block">
@@ -99,13 +111,14 @@ export function WebhookSecretForm({
           maxLength={256}
           autoComplete="off"
           className={field}
+          {...err.invalid}
         />
         <span className="mt-1 block text-sm text-muted-foreground">
           Dán secret mà SocialAPI hiển thị một lần khi tạo endpoint. Được mã hoá
           khi lưu và không hiển thị lại.
         </span>
       </label>
-      <Status state={state} />
+      <Status state={state} id={err.id} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Lưu secret"}
       </button>
@@ -126,11 +139,12 @@ export function AddAccountForm({
     addAccountAction.bind(null, workspaceId, connectionId),
     initial,
   );
+  const err = useFormError(Boolean(state.error));
   return (
     <form action={action} className="flex max-w-md flex-col gap-3">
       <label className="block">
         Nền tảng
-        <select name="platform" required className={field}>
+        <select name="platform" required className={field} {...err.invalid}>
           {platforms.map((p) => (
             <option key={p} value={p}>
               {p}
@@ -140,13 +154,25 @@ export function AddAccountForm({
       </label>
       <label className="block">
         Mã tài khoản (id bên nhà cung cấp)
-        <input name="externalId" required maxLength={200} className={field} />
+        <input
+          name="externalId"
+          required
+          maxLength={200}
+          className={field}
+          {...err.invalid}
+        />
       </label>
       <label className="block">
         Tên hiển thị
-        <input name="displayName" required maxLength={200} className={field} />
+        <input
+          name="displayName"
+          required
+          maxLength={200}
+          className={field}
+          {...err.invalid}
+        />
       </label>
-      <Status state={state} />
+      <Status state={state} id={err.id} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Thêm tài khoản"}
       </button>

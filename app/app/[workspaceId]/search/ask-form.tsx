@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 
+import { useFormError } from "@/app/_components/form-error";
+
 import { askAction, type AskState } from "./actions";
 import { AnswerView } from "./answer-view";
 
@@ -18,6 +20,7 @@ export function AskForm({ workspaceId }: { workspaceId: string }) {
     askAction.bind(null, workspaceId),
     initial,
   );
+  const err = useFormError(state.error);
   return (
     <div className="flex flex-col gap-3">
       <form action={action} className="flex flex-col gap-2">
@@ -31,6 +34,7 @@ export function AskForm({ workspaceId }: { workspaceId: string }) {
           maxLength={1000}
           rows={3}
           className="rounded border border-border p-2"
+          {...err.invalid}
         />
         <div>
           <button
@@ -42,7 +46,7 @@ export function AskForm({ workspaceId }: { workspaceId: string }) {
           </button>
         </div>
       </form>
-      <div role="status" aria-live="polite">
+      <div id={err.id} role="status" aria-live="polite">
         {state.message && (
           <p className={state.error ? "text-danger" : "text-muted-foreground"}>
             {state.message}

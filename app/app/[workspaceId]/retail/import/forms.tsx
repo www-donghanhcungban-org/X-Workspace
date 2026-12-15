@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 
+import { useFormError } from "@/app/_components/form-error";
+
 import { importRetailCsvAction, type ImportFormState } from "./actions";
 
 const initial: ImportFormState = {
@@ -18,6 +20,7 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
     initial,
   );
   const failed = state.status === "error" || state.status === "rejected";
+  const err = useFormError(failed);
   return (
     <form action={action} className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -28,6 +31,7 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
           required
           defaultValue="sales"
           className="rounded border border-border p-2"
+          {...err.invalid}
         >
           <option value="sales">Doanh số theo ngày</option>
           <option value="stock">Tồn kho theo ngày</option>
@@ -42,6 +46,7 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
           accept=".csv,text/csv"
           required
           className="rounded border border-border p-2"
+          {...err.invalid}
         />
       </div>
       <div>
@@ -53,7 +58,7 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
           {pending ? "Đang nhập…" : "Nhập tệp"}
         </button>
       </div>
-      <div role="status" aria-live="polite">
+      <div id={err.id} role="status" aria-live="polite">
         {state.message && (
           <p className={failed ? "text-danger" : "text-muted-foreground"}>
             {state.message}
