@@ -17,6 +17,7 @@ import { createTaskService } from "@/src/tasks/service";
 import { recordGrant } from "@/src/workspaces/consent";
 
 import { MIGRATIONS } from "../db/helpers";
+import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // PGlite serializes transactions. This test exercises independent PostgreSQL connections;
 // CI supplies TEST_DATABASE_URL (tests/config/ci-postgres.test.ts), local absence is explicit.
@@ -41,10 +42,7 @@ suite("task admission đồng thời trên PostgreSQL thật", () => {
   });
   afterAll(async () => {
     await pool?.end();
-    const admin = new pg.Client({ connectionString: URL });
-    await admin.connect();
-    await admin.query(`drop database if exists ${name} with (force)`);
-    await admin.end();
+    await dropTestDatabase(URL, name);
   });
 
   it("hai ingress + hai worker chỉ tạo một task và một POST admission [F-008/AC-09]", async () => {
