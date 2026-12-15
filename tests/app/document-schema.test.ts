@@ -10,7 +10,7 @@ import {
   importDocumentFormSchema,
   projectFormSchema,
 } from "@/app/app/[workspaceId]/documents/document-schema";
-import { MAX_EVIDENCE_BYTES } from "@/src/evidence/limits";
+import { MAX_EVIDENCE_BYTES, evidenceBytes } from "@/src/evidence/limits";
 import { MAX_NAME } from "@/src/knowledge/limits";
 
 // FE-FORM-001: schema ba form ở trang Tài liệu khớp luật của dịch vụ (cùng hằng số, cùng chuẩn hoá).
@@ -56,6 +56,17 @@ describe("importDocumentFormSchema", () => {
     // "é" 2 byte: một nửa trần ký tự đã vượt trần byte
     const wide = doc({ content: "é".repeat(MAX_EVIDENCE_BYTES / 2 + 1) });
     expect(wide.ok).toBe(false);
+  });
+
+  it("đếm byte SAU NFC như dịch vụ: NFD sát trần vẫn qua, không bị đếm dôi", () => {
+    // "e" + U+0301 = 3 byte ở dạng NFD nhưng "é" = 2 byte sau NFC
+    const nfd = "é";
+    expect(evidenceBytes(nfd)).toBe(2);
+    expect(doc({ content: nfd.repeat(MAX_EVIDENCE_BYTES / 2) }).ok).toBe(true);
+    const over = doc({ content: nfd.repeat(MAX_EVIDENCE_BYTES / 2 + 1) });
+    expect(!over.ok && over.fieldErrors.content).toBe(
+      DOCUMENT_TOO_LARGE_MESSAGE,
+    );
   });
 
   it("mỗi ô lỗi có thông điệp RIÊNG, không mượn của ô khác", () => {

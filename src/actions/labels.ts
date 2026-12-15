@@ -63,7 +63,7 @@ export const errorLabel = (code: string | null): string =>
     : "Gửi không thành công.";
 
 const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
-  name_taken: "Đã có dự án trùng tên trong workspace.",
+  name_taken: "Tên đã trùng với một dự án hoặc bí danh khác trong workspace.",
   alias_taken: "Bí danh đã trùng với tên hoặc bí danh trong workspace.",
   alias_limit: "Dự án đã đạt số lượng bí danh tối đa.",
   version_conflict: "Nháp vừa được người khác sửa. Tải lại rồi sửa tiếp.",
