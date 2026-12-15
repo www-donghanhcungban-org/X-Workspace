@@ -3,10 +3,14 @@
 import { useActionState } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
-import { useValidatedAction } from "@/app/_components/use-validated-action";
+import { useValidatedForm } from "@/app/_components/use-validated-form";
 
 import { createWorkspaceAction, type FormState } from "./actions";
-import { WORKSPACE_NAME_MAX, workspaceFormSchema } from "./workspace-schema";
+import {
+  WORKSPACE_FORM_KEYS,
+  WORKSPACE_NAME_MAX,
+  workspaceFormSchema,
+} from "./workspace-schema";
 
 const initial: FormState = { error: null };
 
@@ -15,16 +19,21 @@ export function CreateWorkspaceForm() {
     createWorkspaceAction,
     initial,
   );
-  // Cùng schema với server action: sai thì báo ngay theo từng ô, không gọi action.
-  const { submit, clientErrors } = useValidatedAction(
+  // Cùng schema với server action: sai thì báo ngay theo từng ô, không gọi action và không đặt lại form.
+  const { onSubmit, clientErrors } = useValidatedForm(
     workspaceFormSchema,
-    action,
+    WORKSPACE_FORM_KEYS,
   );
-  const fe = clientErrors ?? state.fieldErrors ?? {};
-  // Lỗi không thuộc ô nào (vd quá giới hạn workspace) hiện ở dòng chung và vẫn gắn vào ô nhập.
-  const generalError = Object.keys(fe).length > 0 ? null : state.error;
+  const fe = clientErrors?.fieldErrors ?? state.fieldErrors ?? {};
+  // Lỗi không thuộc ô nào (lỗi cấp form, hoặc dịch vụ từ chối vì quá giới hạn workspace) hiện ở dòng chung.
+  const generalError =
+    clientErrors !== undefined
+      ? (clientErrors.formError ?? null)
+      : state.fieldErrors === undefined
+        ? state.error
+        : null;
   return (
-    <form action={submit} className="flex flex-col gap-3">
+    <form action={action} onSubmit={onSubmit} className="flex flex-col gap-3">
       <label className="block">
         Tên workspace (ví dụ: tên cửa hàng hoặc thương hiệu)
         <input
@@ -33,11 +42,11 @@ export function CreateWorkspaceForm() {
           required
           maxLength={WORKSPACE_NAME_MAX}
           className="mt-1 w-full rounded border border-border bg-background px-3 py-2"
-          {...(fe.name !== undefined
-            ? fieldErrorProps("workspace-name", fe.name)
-            : generalError
-              ? { "aria-invalid": true, "aria-describedby": "workspace-error" }
-              : {})}
+          {...fieldErrorProps(
+            "workspace-name",
+            fe.name,
+            generalError ? "workspace-error" : undefined,
+          )}
         />
       </label>
       <FieldError id="workspace-name" message={fe.name} />

@@ -14,6 +14,7 @@ import {
 import { ValidationError } from "../providers/types";
 import { DEFAULT_INBOX_DAYS } from "../retention/service";
 import { currentConsent, recordGrant, recordWithdrawal } from "./consent";
+import { WORKSPACE_NAME_MAX } from "./limits";
 
 export interface WorkspaceView {
   id: string;
@@ -35,7 +36,7 @@ const toRetention = (days: number | null, forever: boolean): RetentionView => ({
   forever,
 });
 
-const MAX_NAME = 100;
+const MAX_NAME = WORKSPACE_NAME_MAX;
 /** Trần số workspace mỗi người tạo: chặn lạm dụng tạo hàng loạt. */
 export const MAX_WORKSPACES_PER_USER = 20;
 

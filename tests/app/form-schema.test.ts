@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import {
-  fieldErrorsOf,
+  GENERIC_FORM_ERROR,
   formFields,
   formString,
   parseForm,
@@ -11,6 +11,7 @@ import {
   WORKSPACE_NAME_MAX,
   workspaceFormSchema,
 } from "@/app/app/workspace-schema";
+import { WORKSPACE_NAME_MAX as SERVICE_NAME_MAX } from "@/src/workspaces/limits";
 
 // FE-FORM-001: lõi dùng chung của form có schema (client kiểm trước khi gửi, server kiểm lại).
 describe("formString / formFields", () => {
@@ -30,54 +31,123 @@ describe("formString / formFields", () => {
     fd.set("isAdmin", "true");
     expect(formFields(fd, ["name"])).toEqual({ name: "A" });
   });
+
+  it("khoá lặp lấy giá trị ĐẦU — client và server cùng dùng hàm này nên thấy cùng một giá trị", () => {
+    const fd = new FormData();
+    fd.append("name", "   ");
+    fd.append("name", "Hợp lệ");
+    expect(formString(fd, "name")).toBe("   ");
+    expect(parseForm(workspaceFormSchema, formFields(fd, ["name"])).ok).toBe(
+      false,
+    );
+  });
 });
 
-describe("fieldErrorsOf / parseForm", () => {
+describe("parseForm", () => {
   it("lấy thông điệp ĐẦU TIÊN của mỗi trường", () => {
     const s = z.object({
-      a: z.string().min(3, "a ngắn").regex(/^\d+$/, "a phải là số"),
-      b: z.string().min(1, "b rỗng"),
+      a: z
+        .string()
+        .check(z.minLength(3, "a ngắn"), z.regex(/^\d+$/, "a phải là số")),
+      b: z.string().check(z.minLength(1, "b rỗng")),
     });
-    const r = s.safeParse({ a: "x", b: "" });
-    expect(r.success).toBe(false);
-    if (!r.success)
-      expect(fieldErrorsOf(r.error)).toEqual({ a: "a ngắn", b: "b rỗng" });
+    expect(parseForm(s, { a: "x", b: "" })).toMatchObject({
+      ok: false,
+      fieldErrors: { a: "a ngắn", b: "b rỗng" },
+    });
   });
 
-  it("đầu vào đúng → dữ liệu đã chuẩn hoá; sai → lỗi theo trường", () => {
+  it("lỗi cấp object (refine không thuộc trường nào) thành formError — không im lặng", () => {
+    const s = z
+      .object({ a: z.string(), b: z.string() })
+      .check(z.refine((v) => v.a === v.b, "Hai ô phải giống nhau"));
+    expect(parseForm(s, { a: "1", b: "2" })).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "Hai ô phải giống nhau",
+    });
+  });
+
+  it("từ chối thì LUÔN có gì đó để hiện: lỗi theo trường hoặc formError", () => {
+    const s = z.object({ a: z.string(), b: z.string() });
+    for (const input of [{}, { a: 1 }, null, "chuỗi", []]) {
+      const r = parseForm(s, input);
+      expect(r.ok, JSON.stringify(input)).toBe(false);
+      if (!r.ok)
+        expect(
+          Object.keys(r.fieldErrors).length > 0 || r.formError !== undefined,
+          JSON.stringify(input),
+        ).toBe(true);
+    }
+  });
+
+  it("đầu vào không phải object (lỗi gốc, không có path) → formError, không phải fieldErrors rỗng im lặng", () => {
+    const s = z.object({ a: z.string() });
+    expect(parseForm(s, null)).toMatchObject({ ok: false, fieldErrors: {} });
+    const r = parseForm(s, null);
+    if (!r.ok)
+      expect([GENERIC_FORM_ERROR, "Invalid input"]).toContain(r.formError);
+  });
+
+  it("đầu vào đúng → dữ liệu đã chuẩn hoá", () => {
     expect(parseForm(workspaceFormSchema, { name: "  An  " })).toEqual({
       ok: true,
       data: { name: "An" },
     });
-    expect(parseForm(workspaceFormSchema, { name: "  " })).toEqual({
-      ok: false,
-      fieldErrors: { name: "Tên workspace không được để trống" },
-    });
   });
 });
 
-describe("workspaceFormSchema — ca biên", () => {
-  const name = (s: string) => parseForm(workspaceFormSchema, { name: s });
+describe("workspaceFormSchema — ca biên, khớp luật của dịch vụ", () => {
+  const name = (s: unknown) => parseForm(workspaceFormSchema, { name: s });
 
-  it("đúng 100 ký tự qua, 101 ký tự bị chặn (đếm sau khi cắt khoảng trắng)", () => {
+  it("hằng số tối đa là MỘT nguồn với dịch vụ", () => {
+    expect(WORKSPACE_NAME_MAX).toBe(SERVICE_NAME_MAX);
+  });
+
+  it("đúng 100 đơn vị UTF-16 qua, 101 bị chặn (đếm sau khi cắt khoảng trắng)", () => {
     expect(name("a".repeat(WORKSPACE_NAME_MAX)).ok).toBe(true);
     expect(name(` ${"a".repeat(WORKSPACE_NAME_MAX)} `).ok).toBe(true);
-    const r = name("a".repeat(WORKSPACE_NAME_MAX + 1));
-    expect(r).toEqual({
+    expect(name("a".repeat(WORKSPACE_NAME_MAX + 1))).toMatchObject({
       ok: false,
       fieldErrors: { name: "Tên workspace tối đa 100 ký tự" },
     });
   });
 
-  it("chuẩn hoá NFC như dịch vụ: chuỗi tổ hợp 'e + dấu' thành một ký tự", () => {
-    const decomposed = "é"; // e + U+0301
-    const r = name(decomposed);
-    expect(r.ok).toBe(true);
-    if (r.ok) expect(r.data.name).toBe("é");
+  it("ký tự ngoài BMP đếm hai đơn vị như dịch vụ: 50 emoji qua (100), 51 emoji bị chặn (102)", () => {
+    expect(name("😀".repeat(50)).ok).toBe(true);
+    expect(name("😀".repeat(51))).toMatchObject({
+      ok: false,
+      fieldErrors: { name: "Tên workspace tối đa 100 ký tự" },
+    });
   });
 
-  it("thiếu trường hoặc sai kiểu → lỗi, không ném", () => {
-    expect(parseForm(workspaceFormSchema, {}).ok).toBe(false);
-    expect(parseForm(workspaceFormSchema, { name: 5 }).ok).toBe(false);
+  it("chuẩn hoá NFC như dịch vụ: 'e' + dấu sắc rời thành MỘT ký tự dựng sẵn", () => {
+    const decomposed = "é";
+    expect(decomposed).toHaveLength(2);
+    const r = name(decomposed);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.data.name).toBe("é");
+      expect(r.data.name).toHaveLength(1);
+    }
+  });
+
+  it("chỉ khoảng trắng hoặc rỗng → báo không được để trống", () => {
+    for (const s of ["", "   ", "\t\n"])
+      expect(name(s)).toMatchObject({
+        ok: false,
+        fieldErrors: { name: "Tên workspace không được để trống" },
+      });
+  });
+
+  it("thiếu trường hoặc sai kiểu → lỗi tiếng Việt theo ô, không ném", () => {
+    expect(parseForm(workspaceFormSchema, {})).toMatchObject({
+      ok: false,
+      fieldErrors: { name: "Tên workspace phải là văn bản" },
+    });
+    expect(name(5)).toMatchObject({
+      ok: false,
+      fieldErrors: { name: "Tên workspace phải là văn bản" },
+    });
   });
 });
