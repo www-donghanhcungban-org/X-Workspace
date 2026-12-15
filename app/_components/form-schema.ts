@@ -156,6 +156,9 @@ function foldHidden(
   if (hidden.length === 0) return { fieldErrors: shown, general };
   return {
     fieldErrors: shown,
-    general: [general, ...hidden].filter((m) => m !== null).join(" "),
+    // Khử trùng và bỏ chuỗi rỗng: nhiều khoá ẩn cùng thông điệp chỉ hiện một lần.
+    general: [...new Set([general, ...hidden])]
+      .filter((m): m is string => m !== null && m !== "")
+      .join(" "),
   };
 }

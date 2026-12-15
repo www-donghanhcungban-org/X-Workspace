@@ -63,6 +63,40 @@ describe("RetentionForm", () => {
     expect(days).not.toHaveAttribute("aria-invalid");
   });
 
+  it("đã lưu thành công rồi gửi số ngày sai: 'Đã lưu.' biến mất, chỉ còn lỗi ô", async () => {
+    renderForm();
+    const days = screen.getByLabelText(/Số ngày lưu tin/);
+    fireEvent.change(days, { target: { value: "30" } });
+    submit(days);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Đã lưu."),
+    );
+    fireEvent.change(days, { target: { value: "0" } });
+    submit(days);
+    await waitFor(() => expect(days).toHaveAttribute("aria-invalid", "true"));
+    expect(screen.queryByText("Đã lưu.")).not.toBeInTheDocument();
+  });
+
+  it("lỗi theo ô forever từ server hiện ở ô tick, ô số ngày không bị đánh dấu", async () => {
+    action.mockResolvedValue({
+      error: "Vui lòng sửa các trường bị đánh dấu.",
+      fieldErrors: { forever: "Giá trị giữ vô thời hạn không hợp lệ" },
+      saved: false,
+    });
+    renderForm();
+    const days = screen.getByLabelText(/Số ngày lưu tin/);
+    fireEvent.change(days, { target: { value: "30" } });
+    submit(days);
+    const forever = screen.getByLabelText(/Giữ vô thời hạn/);
+    await waitFor(() =>
+      expect(forever).toHaveAccessibleDescription(
+        "Giá trị giữ vô thời hạn không hợp lệ",
+      ),
+    );
+    expect(forever).toHaveAttribute("aria-invalid", "true");
+    expect(days).not.toHaveAttribute("aria-invalid");
+  });
+
   it("lỗi chung từ server (không phải chủ): hai ô chỉ được MÔ TẢ bởi lỗi, không bị đánh dấu sai", async () => {
     action.mockResolvedValue({
       error: "Chỉ chủ workspace đổi được thời hạn lưu.",

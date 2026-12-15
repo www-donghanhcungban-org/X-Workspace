@@ -1,8 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
+import type { ZodMiniType } from "zod/mini";
 
-import { useFormError } from "@/app/_components/form-error";
+import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import { shownFormErrors } from "@/app/_components/form-schema";
+import { useValidatedForm } from "@/app/_components/use-validated-form";
 
 import {
   addAccountAction,
@@ -10,6 +13,14 @@ import {
   setWebhookSecretAction,
   type ActionState,
 } from "./actions";
+import {
+  ADD_ACCOUNT_FORM_KEYS,
+  ADD_CONNECTION_FORM_KEYS,
+  WEBHOOK_SECRET_FORM_KEYS,
+  addAccountFormSchema,
+  addConnectionFormSchema,
+  webhookSecretFormSchema,
+} from "./connection-schema";
 
 const initial: ActionState = { error: null };
 const field =
@@ -17,15 +28,53 @@ const field =
 const submit =
   "self-start rounded bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60";
 
-function Status({ state, id }: { state: ActionState; id: string }) {
+/**
+ * Trạng thái lỗi chung cho ba form: kiểm client bằng schema dùng chung với server action (FE-FORM-001), gộp với lỗi
+ * server, và id duy nhất theo từng form (cùng một trang có thể có nhiều form cùng loại, vd mỗi kết nối một form thêm
+ * tài khoản). Lỗi theo ô gắn vào đúng ô (`aria-invalid` + `aria-describedby`); lỗi chung chỉ MÔ TẢ các ô (giá trị
+ * của chúng vẫn hợp lệ). "Đã lưu." chỉ hiện khi không còn lỗi client và không đang chờ server.
+ */
+function useConnectionForm(
+  schema: ZodMiniType,
+  keys: readonly string[],
+  state: ActionState,
+  pending: boolean,
+) {
+  const base = useId();
+  const { onSubmit, clientErrors } = useValidatedForm(schema, keys);
+  const { fieldErrors, general } = shownFormErrors({
+    client: clientErrors,
+    server: state,
+    pending,
+    displayKeys: keys,
+  });
+  return {
+    onSubmit,
+    fe: fieldErrors,
+    general,
+    saved: clientErrors === undefined && !pending && state.ok === true,
+    statusId: `${base}status`,
+    idOf: (key: string) => `${base}${key}`,
+  };
+}
+
+function Status({
+  id,
+  general,
+  saved,
+}: {
+  id: string;
+  general: string | null;
+  saved: boolean;
+}) {
   return (
     <p
       id={id}
       role="alert"
       aria-live="polite"
-      className={state.error ? "min-h-6 text-danger" : "min-h-6"}
+      className={general ? "min-h-6 text-danger" : "min-h-6"}
     >
-      {state.error ?? (state.ok ? "Đã lưu." : "")}
+      {general ?? (saved ? "Đã lưu." : "")}
     </p>
   );
 }
@@ -41,12 +90,27 @@ export function AddConnectionForm({
     addConnectionAction.bind(null, workspaceId),
     initial,
   );
-  const err = useFormError(Boolean(state.error));
+  const f = useConnectionForm(
+    addConnectionFormSchema,
+    ADD_CONNECTION_FORM_KEYS,
+    state,
+    pending,
+  );
+  const fallback = f.general ? f.statusId : undefined;
   return (
-    <form action={action} className="flex max-w-md flex-col gap-3">
+    <form
+      action={action}
+      onSubmit={f.onSubmit}
+      className="flex max-w-md flex-col gap-3"
+    >
       <label className="block">
         Nguồn dữ liệu
-        <select name="provider" required className={field} {...err.invalid}>
+        <select
+          name="provider"
+          required
+          className={field}
+          {...fieldErrorProps(f.idOf("provider"), f.fe.provider, fallback)}
+        >
           {providers.map((p) => (
             <option key={p.id} value={p.id}>
               {p.label}
@@ -54,6 +118,7 @@ export function AddConnectionForm({
           ))}
         </select>
       </label>
+      <FieldError id={f.idOf("provider")} message={f.fe.provider} />
       <label className="block">
         Nhãn (để phân biệt các kết nối)
         <input
@@ -61,9 +126,10 @@ export function AddConnectionForm({
           required
           maxLength={200}
           className={field}
-          {...err.invalid}
+          {...fieldErrorProps(f.idOf("label"), f.fe.label, fallback)}
         />
       </label>
+      <FieldError id={f.idOf("label")} message={f.fe.label} />
       <label className="block">
         Khoá API
         <input
@@ -72,14 +138,19 @@ export function AddConnectionForm({
           required
           autoComplete="off"
           className={field}
-          {...err.invalid}
+          {...fieldErrorProps(
+            f.idOf("credentials"),
+            f.fe.credentials,
+            fallback,
+          )}
         />
         <span className="mt-1 block text-sm text-muted-foreground">
           Được mã hoá khi lưu và không hiển thị lại. Với chế độ demo nhập bất kỳ
           giá trị nào.
         </span>
       </label>
-      <Status state={state} id={err.id} />
+      <FieldError id={f.idOf("credentials")} message={f.fe.credentials} />
+      <Status id={f.statusId} general={f.general} saved={f.saved} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Thêm kết nối"}
       </button>
@@ -98,9 +169,18 @@ export function WebhookSecretForm({
     setWebhookSecretAction.bind(null, workspaceId, connectionId),
     initial,
   );
-  const err = useFormError(Boolean(state.error));
+  const f = useConnectionForm(
+    webhookSecretFormSchema,
+    WEBHOOK_SECRET_FORM_KEYS,
+    state,
+    pending,
+  );
   return (
-    <form action={action} className="flex max-w-md flex-col gap-3">
+    <form
+      action={action}
+      onSubmit={f.onSubmit}
+      className="flex max-w-md flex-col gap-3"
+    >
       <label className="block">
         Secret webhook
         <input
@@ -111,14 +191,19 @@ export function WebhookSecretForm({
           maxLength={256}
           autoComplete="off"
           className={field}
-          {...err.invalid}
+          {...fieldErrorProps(
+            f.idOf("secret"),
+            f.fe.secret,
+            f.general ? f.statusId : undefined,
+          )}
         />
         <span className="mt-1 block text-sm text-muted-foreground">
           Dán secret mà SocialAPI hiển thị một lần khi tạo endpoint. Được mã hoá
           khi lưu và không hiển thị lại.
         </span>
       </label>
-      <Status state={state} id={err.id} />
+      <FieldError id={f.idOf("secret")} message={f.fe.secret} />
+      <Status id={f.statusId} general={f.general} saved={f.saved} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Lưu secret"}
       </button>
@@ -139,12 +224,27 @@ export function AddAccountForm({
     addAccountAction.bind(null, workspaceId, connectionId),
     initial,
   );
-  const err = useFormError(Boolean(state.error));
+  const f = useConnectionForm(
+    addAccountFormSchema,
+    ADD_ACCOUNT_FORM_KEYS,
+    state,
+    pending,
+  );
+  const fallback = f.general ? f.statusId : undefined;
   return (
-    <form action={action} className="flex max-w-md flex-col gap-3">
+    <form
+      action={action}
+      onSubmit={f.onSubmit}
+      className="flex max-w-md flex-col gap-3"
+    >
       <label className="block">
         Nền tảng
-        <select name="platform" required className={field} {...err.invalid}>
+        <select
+          name="platform"
+          required
+          className={field}
+          {...fieldErrorProps(f.idOf("platform"), f.fe.platform, fallback)}
+        >
           {platforms.map((p) => (
             <option key={p} value={p}>
               {p}
@@ -152,6 +252,7 @@ export function AddAccountForm({
           ))}
         </select>
       </label>
+      <FieldError id={f.idOf("platform")} message={f.fe.platform} />
       <label className="block">
         Mã tài khoản (id bên nhà cung cấp)
         <input
@@ -159,9 +260,10 @@ export function AddAccountForm({
           required
           maxLength={200}
           className={field}
-          {...err.invalid}
+          {...fieldErrorProps(f.idOf("externalId"), f.fe.externalId, fallback)}
         />
       </label>
+      <FieldError id={f.idOf("externalId")} message={f.fe.externalId} />
       <label className="block">
         Tên hiển thị
         <input
@@ -169,10 +271,15 @@ export function AddAccountForm({
           required
           maxLength={200}
           className={field}
-          {...err.invalid}
+          {...fieldErrorProps(
+            f.idOf("displayName"),
+            f.fe.displayName,
+            fallback,
+          )}
         />
       </label>
-      <Status state={state} id={err.id} />
+      <FieldError id={f.idOf("displayName")} message={f.fe.displayName} />
+      <Status id={f.statusId} general={f.general} saved={f.saved} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Thêm tài khoản"}
       </button>

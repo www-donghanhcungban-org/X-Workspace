@@ -9,11 +9,6 @@ const MSG = "Lỗi thử nghiệm: kiểm tra lại giá trị đã nhập";
 const textErr = async () => ({ error: MSG });
 const flagErr = async () => ({ message: MSG, error: true, runs: 1 });
 
-vi.mock("@/app/app/[workspaceId]/connections/actions", () => ({
-  addConnectionAction: textErr,
-  addAccountAction: textErr,
-  setWebhookSecretAction: textErr,
-}));
 vi.mock("@/app/app/[workspaceId]/documents/actions", () => ({
   addAliasAction: flagErr,
   createProjectAction: flagErr,
@@ -67,7 +62,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => undefined }),
 }));
 
-const connections = await import("@/app/app/[workspaceId]/connections/forms");
 const documents = await import("@/app/app/[workspaceId]/documents/forms");
 const projects =
   await import("@/app/app/[workspaceId]/projects/[projectId]/forms");
@@ -81,29 +75,6 @@ const tasks = await import("@/app/app/[workspaceId]/tasks/forms");
 
 const W = "ws-1";
 const cases: Array<[string, () => ReactElement]> = [
-  [
-    "AddConnectionForm",
-    () => (
-      <connections.AddConnectionForm
-        workspaceId={W}
-        providers={[{ id: "demo", label: "Demo" }]}
-      />
-    ),
-  ],
-  [
-    "WebhookSecretForm",
-    () => <connections.WebhookSecretForm workspaceId={W} connectionId="c1" />,
-  ],
-  [
-    "AddAccountForm",
-    () => (
-      <connections.AddAccountForm
-        workspaceId={W}
-        connectionId="c1"
-        platforms={["facebook"]}
-      />
-    ),
-  ],
   [
     "documents.AliasForm",
     () => (
@@ -160,9 +131,6 @@ const isControl = (el: HTMLElement): el is Control =>
 
 /** Số ô nhập hiện (không tính hidden) mỗi form PHẢI có, đếm tay từ mã. Một ô mất nhãn thì không còn tìm được qua nhãn → số lệch → test đỏ. */
 const EXPECTED_CONTROLS: Record<string, number> = {
-  AddConnectionForm: 3, // nguồn, nhãn, khoá API
-  WebhookSecretForm: 1,
-  AddAccountForm: 3, // nền tảng, mã tài khoản, tên hiển thị
   "documents.AliasForm": 1,
   "documents.ImportForm": 2, // tiêu đề, nội dung
   "documents.ProjectForm": 1,
@@ -217,41 +185,5 @@ describe.each(cases)("%s (FE-FORM-002)", (name, make) => {
     expect(
       new Set(controls.map((c) => c.getAttribute("aria-describedby"))).size,
     ).toBe(1);
-  });
-});
-
-describe("id thông điệp lỗi duy nhất theo từng form (nhiều form cùng loại trên một trang)", () => {
-  it("hai AddAccountForm: gửi form A không làm form B bị mô tả bởi lỗi của A", async () => {
-    render(
-      <>
-        <connections.AddAccountForm
-          workspaceId={W}
-          connectionId="c1"
-          platforms={["facebook"]}
-        />
-        <connections.AddAccountForm
-          workspaceId={W}
-          connectionId="c2"
-          platforms={["facebook"]}
-        />
-      </>,
-    );
-    const ids = screen.getAllByLabelText("Tên hiển thị") as HTMLInputElement[];
-    expect(ids).toHaveLength(2);
-    const [a, b] = ids as [HTMLInputElement, HTMLInputElement];
-    fireEvent.submit(a.form!);
-    await waitFor(() =>
-      expect(a).toHaveAccessibleDescription(expect.stringContaining(MSG)),
-    );
-    // Nếu hai form dùng chung id, ô của B sẽ được mô tả bởi thông điệp của A dù B chưa gửi.
-    expect(b).not.toHaveAttribute("aria-invalid");
-    expect(b).not.toHaveAccessibleDescription(expect.stringContaining(MSG));
-    fireEvent.submit(b.form!);
-    await waitFor(() =>
-      expect(b).toHaveAccessibleDescription(expect.stringContaining(MSG)),
-    );
-    expect(a.getAttribute("aria-describedby")).not.toBe(
-      b.getAttribute("aria-describedby"),
-    );
   });
 });

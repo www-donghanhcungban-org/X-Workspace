@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import { shownFormErrors } from "@/app/_components/form-schema";
 import { useValidatedForm } from "@/app/_components/use-validated-form";
+import { MAX_RETENTION_DAYS } from "@/src/db/limits";
 
 import { setRetentionAction, type RetentionFormState } from "./actions";
 import { RETENTION_FORM_KEYS, retentionFormSchema } from "./retention-schema";
@@ -46,14 +47,14 @@ export function RetentionForm({
       className="flex max-w-xl flex-col gap-3"
     >
       <label className="block">
-        Số ngày lưu tin (1–36500; bỏ trống = 365)
+        Số ngày lưu tin (1–{MAX_RETENTION_DAYS}; bỏ trống = 365)
         <input
           id="retention-days"
           name="days"
           type="number"
           inputMode="numeric"
           min={1}
-          max={36500}
+          max={MAX_RETENTION_DAYS}
           step={1}
           defaultValue={days ?? ""}
           className={field}

@@ -264,6 +264,28 @@ describe("shownFormErrors — gộp lỗi client và server", () => {
     ).toEqual({ fieldErrors: { hidden: "Lỗi ô ẩn" }, general: null });
   });
 
+  it("khoá ẩn trùng thông điệp (với nhau hoặc với lỗi cấp form) chỉ hiện một lần; thông điệp rỗng bị bỏ", () => {
+    expect(
+      shownFormErrors({
+        client: {
+          fieldErrors: { h1: "Trùng", h2: "Trùng", h3: "" },
+          formError: "Trùng",
+        },
+        server,
+        pending: false,
+        displayKeys: [],
+      }),
+    ).toEqual({ fieldErrors: {}, general: "Trùng" });
+    expect(
+      shownFormErrors({
+        client: { fieldErrors: { h1: "Một", h2: "Một" } },
+        server,
+        pending: false,
+        displayKeys: [],
+      }),
+    ).toEqual({ fieldErrors: {}, general: "Một" });
+  });
+
   it("fieldErrors rỗng từ server coi như không có (không nuốt lỗi chung)", () => {
     expect(
       shownFormErrors({

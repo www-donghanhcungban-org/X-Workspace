@@ -77,14 +77,11 @@ function DomCases({
         <input type="submit" name="intent" value="Lưu" />
       ) : null}
       {variant === "fieldset" ? (
-        <>
-          <input type="hidden" name="intent" value="" />
-          <fieldset disabled>
-            <button type="submit" name="intent" value="publish">
-              Đăng
-            </button>
-          </fieldset>
-        </>
+        <fieldset disabled>
+          <button type="submit" name="intent" value="publish">
+            Đăng
+          </button>
+        </fieldset>
       ) : null}
       <p role="status">
         {clientErrors ? Object.values(clientErrors.fieldErrors).join("|") : ""}
@@ -113,11 +110,25 @@ describe("useValidatedForm — khớp đúng FormData(form, submitter) của tr�
     expect(screen.getByRole("status")).toHaveTextContent("");
   });
 
-  it("nút trong fieldset disabled không đóng góp giá trị: hook và action cùng thấy intent rỗng", async () => {
+  it("nút trong fieldset disabled (gửi bằng requestSubmit(nút)) không đóng góp giá trị: hook chặn đúng như action sẽ thấy", async () => {
+    // `button.disabled` vẫn là false khi chỉ fieldset bị vô hiệu, nên bản dựng thủ công sẽ tưởng có intent=publish
+    // và cho qua trong khi action (React dùng FormData(form, submitter)) không nhận intent.
     const onAction = vi.fn();
     render(<DomCases onAction={onAction} variant="fieldset" />);
-    const form = (screen.getByLabelText("Tiêu đề") as HTMLInputElement).form;
-    fireEvent.submit(form!);
+    const form = (screen.getByLabelText("Tiêu đề") as HTMLInputElement).form!;
+    const button = screen.getByRole("button", {
+      name: "Đăng",
+      hidden: true,
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent(
+      form,
+      new SubmitEvent("submit", {
+        bubbles: true,
+        cancelable: true,
+        submitter: button,
+      }),
+    );
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent("Chọn hành động"),
     );

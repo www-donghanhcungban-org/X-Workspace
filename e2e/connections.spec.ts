@@ -97,9 +97,9 @@ test("nhãn kết nối trùng báo lỗi rõ, không tạo thêm", async ({ pag
       const addForm = page.locator("form", {
         has: page.getByRole("button", { name: "Thêm kết nối" }),
       });
-      await expect(addForm.locator("p[role=alert]")).toContainText(
-        "Đã có kết nối cùng nguồn và nhãn này",
-      );
+      await expect(
+        addForm.getByText("Đã có kết nối cùng nguồn và nhãn này"),
+      ).toBeVisible();
       // FE-FORM-002: ô nhập gắn lỗi (aria-invalid) và aria-describedby trỏ đúng phần tử chứa thông điệp.
       const labelField = addForm.getByLabel("Nhãn (để phân biệt các kết nối)");
       await expect(labelField).toHaveAttribute("aria-invalid", "true");
@@ -117,6 +117,43 @@ test("nhãn kết nối trùng báo lỗi rõ, không tạo thêm", async ({ pag
   await expect(
     page.getByRole("listitem", { name: "Kết nối Cùng nhãn" }),
   ).toHaveCount(1);
+});
+
+test("FE-FORM-001: nhãn / tên chỉ có khoảng trắng bị chặn ngay theo từng ô, sửa lại thì lưu được", async ({
+  page,
+}) => {
+  await signUpAndCreateWorkspace(page, "Shop kiểm form");
+  await page.getByRole("link", { name: "Kết nối" }).click();
+
+  const label = page.getByLabel("Nhãn (để phân biệt các kết nối)");
+  const key = page.getByLabel(/Khoá API/);
+  await label.fill("   ");
+  await key.fill("khoa");
+  await page.getByRole("button", { name: "Thêm kết nối" }).click();
+  await expect(page.getByText("Nhãn không được rỗng")).toBeVisible();
+  await expect(label).toHaveAttribute("aria-invalid", "true");
+  await expect(key).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("listitem", { name: /^Kết nối / })).toHaveCount(
+    0,
+  );
+
+  await label.fill("Nhãn hợp lệ");
+  await page.getByRole("button", { name: "Thêm kết nối" }).click();
+  const item = page.getByRole("listitem", { name: "Kết nối Nhãn hợp lệ" });
+  await expect(item).toBeVisible();
+
+  await item.getByText("Thêm tài khoản vào kết nối này").click();
+  await item.getByLabel("Mã tài khoản (id bên nhà cung cấp)").fill("page-1");
+  const name = item.getByLabel("Tên hiển thị");
+  await name.fill("   ");
+  await item.getByRole("button", { name: "Thêm tài khoản" }).click();
+  await expect(
+    item.getByText("Tên hiển thị phải dài 1-200 ký tự"),
+  ).toBeVisible();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await name.fill("Trang hợp lệ");
+  await item.getByRole("button", { name: "Thêm tài khoản" }).click();
+  await expect(item.getByText("Trang hợp lệ", { exact: true })).toBeVisible();
 });
 
 test("người khác không mở được trang kết nối của workspace mình", async ({
