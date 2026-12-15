@@ -69,3 +69,50 @@ test("hội thoại → soạn nháp → sửa tạo phiên bản mới → yêu
   const history = page.getByRole("region", { name: "Lịch sử gửi" });
   await expect(history).toContainText("Bị chặn, chưa gửi");
 });
+
+test("FE-FORM-001: nháp chỉ khoảng trắng bị chặn ngay theo ô; nháp bị sửa ở tab khác báo xung đột và giữ bản đang soạn", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Danh sách hội thoại" })
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/conversations\/[0-9a-f-]{36}$/);
+
+  const draft = page.getByLabel("Soạn trả lời");
+  await draft.fill("   ");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByText("Nội dung phải dài 1-4000 ký tự")).toBeVisible();
+  await expect(draft).toHaveAttribute("aria-invalid", "true");
+
+  await draft.fill("Bản đầu");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 1)")).toHaveValue("Bản đầu");
+
+  // tab thứ hai cùng phiên đăng nhập, cùng thấy phiên bản 1
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await expect(other.getByLabel("Nháp (phiên bản 1)")).toHaveValue("Bản đầu");
+
+  // tab đầu lưu phiên bản 2 trước
+  await page.getByLabel("Nháp (phiên bản 1)").fill("Bản của tab một");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 2)")).toHaveValue(
+    "Bản của tab một",
+  );
+
+  // tab hai còn dựa vào phiên bản 1: xung đột, và chữ đang soạn KHÔNG bị mất
+  await other.getByLabel("Nháp (phiên bản 1)").fill("Bản của tab hai");
+  await other.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(
+    other
+      .getByRole("status")
+      .filter({ hasText: "Nháp vừa được người khác sửa" }),
+  ).toBeVisible();
+  await expect(other.getByLabel("Nháp (phiên bản 1)")).toHaveValue(
+    "Bản của tab hai",
+  );
+});

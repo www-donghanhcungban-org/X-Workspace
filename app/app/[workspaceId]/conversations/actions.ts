@@ -2,6 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 
+import {
+  invalidActionState,
+  type FormActionState,
+} from "@/app/_components/action-state";
+import {
+  formFields,
+  parseForm,
+  type InvalidForm,
+} from "@/app/_components/form-schema";
 import { blockLabel, describeActionError } from "@/src/actions/labels";
 import {
   AI_ANSWER_LABEL,
@@ -11,12 +20,13 @@ import {
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
-export interface FormState {
-  message: string | null;
-  error: boolean;
-  /** Đổi sau mỗi lần gửi form để thông báo được đọc lại dù nội dung giống lần trước. */
-  runs: number;
-}
+import {
+  DRAFT_FORM_KEYS,
+  draftFormSchema,
+} from "./[conversationId]/draft-schema";
+
+/** `runs` đổi sau mỗi lần gửi form để thông báo được đọc lại dù nội dung giống lần trước; có thể kèm lỗi theo ô. */
+export type FormState = FormActionState;
 
 // Không export: tệp "use server" chỉ được export hàm bất đồng bộ.
 const INBOX_DISABLED = "Hộp thư chưa được bật cho workspace này.";
@@ -40,7 +50,7 @@ async function run(
   fn: (ctx: {
     actorId: string;
     services: ReturnType<typeof getContainer>["services"];
-  }) => Promise<string | { error: string }>,
+  }) => Promise<string | { error: string } | { invalid: InvalidForm }>,
 ): Promise<FormState> {
   const { user } = await requireWorkspace(workspaceId);
   try {
@@ -48,6 +58,9 @@ async function run(
       actorId: user.id,
       services: getContainer().services,
     });
+    // Schema từ chối: lỗi theo ô, dịch vụ chưa được gọi nên không có gì để làm mới.
+    if (typeof message === "object" && "invalid" in message)
+      return invalidActionState(prev.runs + 1, message.invalid);
     revalidatePath(`/app/${workspaceId}/conversations/${conversationId}`);
     return typeof message === "string"
       ? done(prev, message)
@@ -72,8 +85,13 @@ export async function saveDraftAction(
     conversationId,
     prev,
     async ({ actorId, services }) => {
+      const parsed = parseForm(
+        draftFormSchema,
+        formFields(formData, DRAFT_FORM_KEYS),
+      );
+      if (!parsed.ok) return { invalid: parsed };
+      const { text } = parsed.data;
       const draftId = field(formData, "draftId");
-      const text = field(formData, "text");
       if (draftId === "") {
         await services.drafts.create({
           actorId,

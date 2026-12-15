@@ -2,7 +2,12 @@
 
 import { useActionState } from "react";
 
-import { useFormError } from "@/app/_components/form-error";
+import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import {
+  outcomeOfRuns,
+  useActionForm,
+} from "@/app/_components/use-action-form";
+import { MAX_DRAFT_CHARS } from "@/src/actions/limits";
 
 import {
   cancelActionAction,
@@ -13,6 +18,7 @@ import {
   saveDraftAction,
   type FormState,
 } from "../actions";
+import { DRAFT_FORM_KEYS, draftFormSchema } from "./draft-schema";
 
 const initial: FormState = { message: null, error: false, runs: 0 };
 
@@ -45,9 +51,14 @@ export function DraftEditor({
     saveDraftAction.bind(null, workspaceId, conversationId),
     initial,
   );
-  const err = useFormError(state.error);
+  const f = useActionForm(
+    draftFormSchema,
+    DRAFT_FORM_KEYS,
+    outcomeOfRuns(state),
+    pending,
+  );
   return (
-    <form action={action} className="flex flex-col gap-2">
+    <form action={action} onSubmit={f.onSubmit} className="flex flex-col gap-2">
       <input type="hidden" name="draftId" value={draft?.id ?? ""} />
       <input
         type="hidden"
@@ -61,17 +72,31 @@ export function DraftEditor({
         id="draft-text"
         name="text"
         required
-        maxLength={4000}
+        maxLength={MAX_DRAFT_CHARS}
         rows={4}
-        defaultValue={draft?.text ?? ""}
+        // Giữ chữ đã gõ khi server từ chối (vd nháp vừa bị người khác sửa): React đặt lại form khi action xong, kể cả
+        // khi trả lỗi, nên không giữ thì người dùng mất cả bản đang soạn. Thành công thì về nội dung nháp mới của trang.
+        defaultValue={f.kept?.text ?? draft?.text ?? ""}
         className="rounded border border-border p-2"
-        {...err.invalid}
+        {...fieldErrorProps(
+          f.idOf("text"),
+          f.fe.text,
+          f.general ? f.statusId : undefined,
+        )}
       />
+      <FieldError id={f.idOf("text")} message={f.fe.text} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className={btn}>
           {pending ? "Đang lưu…" : "Lưu nháp"}
         </button>
-        <Status state={state} id={err.id} />
+        <span
+          id={f.statusId}
+          role="status"
+          aria-live="polite"
+          className={f.general ? "text-danger" : "text-muted-foreground"}
+        >
+          {f.general ?? (f.settled && !state.error ? state.message : null)}
+        </span>
       </div>
     </form>
   );
