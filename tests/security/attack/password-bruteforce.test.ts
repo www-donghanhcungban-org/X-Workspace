@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAuth } from "@/src/auth/auth";
 import type { Db } from "@/src/auth/members";
-import { loginThrottle, session } from "@/src/db/schema";
+import { createLoginThrottle } from "@/src/auth/throttle";
+import { loginThrottle, session, user } from "@/src/db/schema";
+import { createAccountRightsService } from "@/src/retention/account";
 
 import { createTestDb } from "../../db/helpers";
 import { AUTH_SECRET, PASSWORD } from "./world";
@@ -157,6 +159,37 @@ describe("tấn công dò mật khẩu: khoá theo tài khoản (BE-AUTH-003)", 
     expect(hashing.verify).toBeLessThanOrEqual(5);
     // Sau đợt song song tài khoản đang khoá: mật khẩu đúng cũng bị từ chối.
     expect((await signIn(EMAIL, PASSWORD)).status).toBe(429);
+  });
+});
+
+describe("kích khoá xoá tài khoản từ ngoài qua hook đăng nhập (AUD-SEC-016, review #181)", () => {
+  it("gửi sign-in với 'email' là mã người dùng (mọi cách viết) hàng chục lần: bộ đếm xoá tài khoản không nhúc nhích, mật khẩu đúng vẫn xoá được", async () => {
+    const [u] = await t.db.select().from(user);
+    const userId = u!.id;
+    // Hook đăng nhập đếm MỌI chuỗi 1-320 ký tự (kể cả không phải email) trước khi Better Auth kiểm định dạng.
+    for (const forged of [
+      userId,
+      `delete-account:${userId}`,
+      `DELETE-ACCOUNT:${userId.toUpperCase()}`,
+      ` Delete-Account:${userId} `,
+    ])
+      for (let i = 0; i < 12; i++) await signIn(forged, WRONG);
+    expect((await t.db.select().from(loginThrottle)).length).toBeGreaterThan(0);
+    // Dựng đúng như container: cùng secret, miền khoá `delete-account`.
+    const rights = createAccountRightsService({
+      db: t.db as unknown as Db,
+      evidence: {
+        releaseFiles: async () => ({ files: 0 }),
+        sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
+      },
+      throttle: createLoginThrottle({
+        db: t.db as unknown as Db,
+        secret: AUTH_SECRET,
+        purpose: "delete-account",
+      }),
+    });
+    await rights.deleteAccount({ userId, password: PASSWORD });
+    expect(await t.db.select().from(user)).toHaveLength(0);
   });
 });
 

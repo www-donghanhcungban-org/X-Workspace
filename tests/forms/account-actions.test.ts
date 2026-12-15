@@ -93,6 +93,24 @@ describe("deleteAccountAction", () => {
     expect(r.fieldErrors).toBeUndefined();
   });
 
+  it("bị khoá vì sai mật khẩu quá nhiều lần (AUD-SEC-016) → lỗi chung có lời hướng dẫn, KHÔNG gắn ô mật khẩu", async () => {
+    deleteAccount.mockRejectedValue(
+      new ConflictError(
+        "too_many_attempts",
+        "Nhập sai mật khẩu quá nhiều lần. Hãy thử lại sau ít phút.",
+      ),
+    );
+    const r = await deleteAccountAction(
+      initial,
+      fd({ password: "mk", confirm: "on" }),
+    );
+    expect(r.error).toBe(true);
+    expect(r.message).toBe(
+      "Nhập sai mật khẩu quá nhiều lần. Hãy thử lại sau ít phút.",
+    );
+    expect(r.fieldErrors).toBeUndefined();
+  });
+
   it("lỗi lạ được ném lại cho biên lỗi của trang", async () => {
     deleteAccount.mockRejectedValue(new Error("boom"));
     await expect(
