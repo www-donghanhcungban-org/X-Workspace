@@ -94,3 +94,6 @@ export function createLoginThrottle({
     },
   };
 }
+
+/** Kiểu của bộ giới hạn thử mật khẩu; dịch vụ khác (vd xoá tài khoản) chỉ nhận phần nó dùng. */
+export type LoginThrottle = ReturnType<typeof createLoginThrottle>;

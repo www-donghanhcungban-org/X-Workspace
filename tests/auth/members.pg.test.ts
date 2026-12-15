@@ -10,6 +10,7 @@ import { changeRole, removeMember, type Db } from "@/src/auth/members";
 import * as schema from "@/src/db/schema";
 import { account, members, user, workspaces } from "@/src/db/schema";
 import { hashPassword } from "@/src/auth/password";
+import { createLoginThrottle } from "@/src/auth/throttle";
 import { createAccountRightsService } from "@/src/retention/account";
 
 import { MIGRATIONS } from "../db/helpers";
@@ -141,6 +142,7 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
           releaseFiles: async () => ({ files: 0 }),
           sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
         },
+        throttle: createLoginThrottle({ db, secret: "k".repeat(40) }),
       });
       const results = await Promise.allSettled(
         ids

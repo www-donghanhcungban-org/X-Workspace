@@ -4,6 +4,7 @@ import { recordAudit } from "../audit/record";
 import { ConflictError, ForbiddenError } from "../auth/errors";
 import type { Db } from "../auth/members";
 import { verifyPassword } from "../auth/password";
+import type { LoginThrottle } from "../auth/throttle";
 import {
   account,
   agentTasks,
@@ -71,10 +72,18 @@ const AUDIT_EXPORT_MAX = 10_000;
 export function createAccountRightsService({
   db,
   evidence,
+  throttle,
   now = () => new Date(),
 }: {
   db: Db;
   evidence: Pick<EvidenceService, "sweepOrphanBlobs" | "releaseFiles">;
+  /**
+   * Giới hạn số lần thử mật khẩu khi xoá tài khoản (BE-AUTH-003): Better Auth chỉ giới hạn đăng nhập/đăng ký, còn
+   * `deleteAccount` tự kiểm mật khẩu nên cần bộ đếm riêng — nếu không, ai cầm được một phiên đăng nhập có thể dò mật khẩu
+   * không giới hạn qua form xoá tài khoản. Bắt buộc (không có mặc định "tắt").
+   */
+  throttle: Pick<LoginThrottle, "tryAttempt" | "recordSuccess">;
+  // (khoá `delete-account:<userId>` — tách khỏi bộ đếm đăng nhập theo email)
   now?: () => Date;
 }) {
   return {
@@ -159,6 +168,14 @@ export function createAccountRightsService({
       userId: string;
       password: string;
     }): Promise<AccountErasure> {
+      // Khoá riêng cho việc xoá (không dùng chung bộ đếm đăng nhập theo email): giữ chỗ một lần thử TRƯỚC khi kiểm mật
+      // khẩu, nguyên tử nên N yêu cầu song song không lọt quá ngưỡng. Đang khoá thì không kiểm mật khẩu và không đổi gì.
+      const throttleKey = `delete-account:${input.userId}`;
+      if (!(await throttle.tryAttempt(throttleKey)))
+        throw new ConflictError(
+          "too_many_attempts",
+          "Nhập sai mật khẩu quá nhiều lần. Hãy thử lại sau ít phút.",
+        );
       const [cred] = await db
         .select({ hash: account.password })
         .from(account)
@@ -174,6 +191,7 @@ export function createAccountRightsService({
         cred?.hash != null &&
         (await verifyPassword({ hash: cred.hash, password: input.password }));
       if (!ok) throw new ForbiddenError("Mật khẩu không đúng");
+      await throttle.recordSuccess(throttleKey);
 
       const out: AccountErasure = {
         workspacesDeleted: 0,

@@ -24,6 +24,7 @@ import {
   user,
   workspaces,
 } from "@/src/db/schema";
+import { createLoginThrottle } from "@/src/auth/throttle";
 import { createAccountRightsService } from "@/src/retention/account";
 import type { TaskState } from "@/src/tasks/port";
 import { recordGrant } from "@/src/workspaces/consent";
@@ -54,6 +55,7 @@ const rights = () =>
   createAccountRightsService({
     db: t.db,
     evidence: { releaseFiles, sweepOrphanBlobs },
+    throttle: createLoginThrottle({ db: t.db, secret: "k".repeat(40) }),
     now: () => NOW,
   });
 const remove = () =>

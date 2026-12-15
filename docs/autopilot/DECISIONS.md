@@ -696,3 +696,10 @@
 - Lý do (tiêu chí chất lượng cuối): Đo được: E2E trùng nhãn mất nhãn sau lỗi server (WCAG 3.3.7). Phương án 1 giữ progressive enhancement, không đưa dữ liệu qua mạng lần nữa, không giữ mật khẩu trong DOM; phương án 2 phải echo bí mật qua RSC hoặc tách riêng từng form; phương án 3 mất progressive enhancement của server action.
 - Đường lùi: Bỏ defaultValue (và `key` của hai `<select>`) ở bốn form giữ giá trị (tạo workspace, thời hạn lưu tin, thêm kết nối, thêm tài khoản) và trường values của hook; hành vi quay lại xoá trắng form sau lỗi server.
 - Điều chỉnh sau review #160: React bỏ qua đổi `defaultValue` của `<select>` đã gắn vào trang nên select cần `key` theo giá trị đã chọn, nếu không lần đặt lại đưa về lựa chọn đầu (gửi sai nền tảng/nguồn). Hook chỉ lọc ô `type="password"`: ô bí mật dạng khác phải được form tự loại.
+
+### D-150 · 2026-12-15T19:37:38+00:00 · Giới hạn số lần thử mật khẩu khi xoá tài khoản (AUD-SEC-016) làm thế nào?
+
+- Phương án: (1) Dùng lại createLoginThrottle (bảng login_throttle, không migration) với khoá riêng delete-account:<userId>, giữ chỗ nguyên tử trước khi so mật khẩu · (2) Bảng/cột đếm riêng cho xoá tài khoản (cần migration) · (3) Thêm customRules cho Better Auth (chỉ giới hạn theo IP, không áp được cho server action tự kiểm mật khẩu)
+- Chọn: Dùng lại createLoginThrottle (bảng login_throttle, không migration) với khoá riêng delete-account:<userId>, giữ chỗ nguyên tử trước khi so mật khẩu
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: cùng cơ chế đã được kiểm (khoá luỹ tiến, trần 15 phút, nguyên tử, đếm cả khi song song); không migration nên đường lùi rẻ; khoá theo tài khoản chứ không theo IP nên không bị né bằng nhiều IP; khoá riêng nên khoá đăng nhập theo email không chặn nhầm việc xoá và ngược lại. Đánh đổi: kẻ cầm phiên có thể cố tình khoá người chủ khỏi việc xoá tài khoản tối đa 15 phút, chấp nhận vì trần thấp và chỉ ảnh hưởng thao tác xoá.
+- Đường lùi: Revert PR: bỏ tham số throttle của createAccountRightsService và lời gọi trong deleteAccount; hàng delete-account:* trong login_throttle tự hết hạn sau 24 giờ
