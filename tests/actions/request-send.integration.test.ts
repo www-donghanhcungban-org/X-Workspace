@@ -23,6 +23,7 @@ import type { SocialProvider } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
 import { MIGRATIONS } from "../db/helpers";
+import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // RM-01 AC-RM-10/11 trên Postgres thật: khoá tư vấn theo workspace phải tuần tự hoá phần nhận yêu cầu giữa các kết nối
 // khác nhau (PGlite chỉ có một kết nối nên không chứng minh được điều này). Cần TEST_DATABASE_URL; ở CI job `gate` cấp
@@ -143,10 +144,7 @@ d("requestSend trên Postgres thật", () => {
 
   afterAll(async () => {
     await pool.end();
-    const admin = new pg.Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await dropTestDatabase(ADMIN_URL, dbName);
   });
 
   it("AC-RM-11: 10 yêu cầu song song khi còn 3 suất — đúng 3 xếp hàng, 7 bị chặn rate_limited", async () => {

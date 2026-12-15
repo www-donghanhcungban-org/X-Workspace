@@ -20,6 +20,7 @@ import {
 import type { Db } from "@/src/db/types";
 import { withRetailStoreScope } from "@/src/retail/scope";
 import { MIGRATIONS } from "../db/helpers";
+import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // PGlite không tái hiện hai transaction độc lập. CI cấp TEST_DATABASE_URL cho job gate.
 const adminUrl = process.env.TEST_DATABASE_URL;
@@ -53,10 +54,7 @@ realDb("thu hồi phạm vi và thao tác cạnh tranh trên PostgreSQL", () => 
 
   afterAll(async () => {
     await pool.end();
-    const admin = new pg.Client({ connectionString: adminUrl });
-    await admin.connect();
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await dropTestDatabase(adminUrl, dbName);
   });
 
   async function setup() {

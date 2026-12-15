@@ -23,6 +23,7 @@ import type { SocialProvider } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
 import { MIGRATIONS } from "../db/helpers";
+import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // RM-02, AC-RM-09 trên Postgres thật: nhiều worker cùng nhận một action phải chỉ có MỘT bên gọi nhà cung cấp. PGlite chỉ
 // có một kết nối nên không chứng minh được điều này. Cần TEST_DATABASE_URL (CI job `gate` cấp); cục bộ không đặt thì bỏ qua.
@@ -129,10 +130,7 @@ d("dispatch song song trên Postgres thật", () => {
 
   afterAll(async () => {
     await pool.end();
-    const admin = new pg.Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await dropTestDatabase(ADMIN_URL, dbName);
   });
 
   async function queue(text: string, key: string) {

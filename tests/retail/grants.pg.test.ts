@@ -18,6 +18,7 @@ import {
 import type { Db } from "@/src/db/types";
 import { setRetailGrant } from "@/src/retail/grants";
 import { MIGRATIONS } from "../db/helpers";
+import { dropTestDatabase } from "../helpers/drop-test-db";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
 const realDb = adminUrl ? describe : describe.skip;
@@ -41,10 +42,7 @@ realDb("gỡ thành viên cạnh tranh cấp phạm vi", () => {
   });
   afterAll(async () => {
     await pool.end();
-    const admin = new pg.Client({ connectionString: adminUrl });
-    await admin.connect();
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await dropTestDatabase(adminUrl, dbName);
   });
 
   it("[F-007/AC-16] không có gán mồ côi sau gỡ, kể cả cấp song song", async () => {
