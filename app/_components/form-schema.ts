@@ -118,18 +118,44 @@ export function shownFormErrors(args: {
     formError?: string;
   };
   pending: boolean;
+  /**
+   * Các khoá mà form THỰC SỰ có chỗ hiện lỗi. Lỗi rơi vào khoá khác (vd trường ẩn) không có ô nào để hiện nên
+   * được gom vào dòng lỗi chung — không để người dùng bị chặn mà không thấy lý do. Bỏ qua = mọi khoá đều hiện được.
+   */
+  displayKeys?: readonly string[];
 }): { fieldErrors: FieldErrors; general: string | null } {
-  const { client, server, pending } = args;
+  const { client, server, pending, displayKeys } = args;
   if (client !== undefined)
-    return {
-      fieldErrors: client.fieldErrors,
-      general: client.formError ?? null,
-    };
+    return foldHidden(
+      client.fieldErrors,
+      client.formError ?? null,
+      displayKeys,
+    );
   if (pending) return { fieldErrors: {}, general: null };
   const fe = hasFieldErrors(server.fieldErrors) ? server.fieldErrors! : {};
+  return foldHidden(
+    fe,
+    server.formError ?? (hasFieldErrors(fe) ? null : (server.error ?? null)),
+    displayKeys,
+  );
+}
+
+function foldHidden(
+  fieldErrors: FieldErrors,
+  general: string | null,
+  displayKeys: readonly string[] | undefined,
+): { fieldErrors: FieldErrors; general: string | null } {
+  if (displayKeys === undefined) return { fieldErrors, general };
+  const shown: FieldErrors = {};
+  const hidden: string[] = [];
+  for (const [key, message] of Object.entries(fieldErrors)) {
+    if (message === undefined) continue;
+    if (displayKeys.includes(key)) shown[key] = message;
+    else hidden.push(message);
+  }
+  if (hidden.length === 0) return { fieldErrors: shown, general };
   return {
-    fieldErrors: fe,
-    general:
-      server.formError ?? (hasFieldErrors(fe) ? null : (server.error ?? null)),
+    fieldErrors: shown,
+    general: [general, ...hidden].filter((m) => m !== null).join(" "),
   };
 }

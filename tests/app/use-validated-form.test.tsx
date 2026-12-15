@@ -50,6 +50,81 @@ function Harness({
   );
 }
 
+// Cùng schema nhưng DOM có khoá lặp / nút ảnh / fieldset: hook phải thấy ĐÚNG những gì React gửi cho action.
+function DomCases({
+  onAction,
+  variant,
+}: {
+  onAction: (fd: FormData) => void;
+  variant: "dup" | "input" | "fieldset";
+}) {
+  const { onSubmit, clientErrors } = useValidatedForm(schema, [
+    "title",
+    "intent",
+  ]);
+  return (
+    <form action={onAction} onSubmit={onSubmit}>
+      <input name="title" defaultValue="Bài" aria-label="Tiêu đề" />
+      {variant === "dup" ? (
+        <>
+          <button type="submit" name="intent" value="publish">
+            Đăng
+          </button>
+          <input type="hidden" name="intent" value="" />
+        </>
+      ) : null}
+      {variant === "input" ? (
+        <input type="submit" name="intent" value="Lưu" />
+      ) : null}
+      {variant === "fieldset" ? (
+        <>
+          <input type="hidden" name="intent" value="" />
+          <fieldset disabled>
+            <button type="submit" name="intent" value="publish">
+              Đăng
+            </button>
+          </fieldset>
+        </>
+      ) : null}
+      <p role="status">
+        {clientErrors ? Object.values(clientErrors.fieldErrors).join("|") : ""}
+      </p>
+    </form>
+  );
+}
+
+describe("useValidatedForm — khớp đúng FormData(form, submitter) của trình duyệt", () => {
+  it("khoá lặp: nút name=intent đứng TRƯỚC ô ẩn intent='' — hook thấy giá trị đầu như server, không chặn nhầm", async () => {
+    const onAction = vi.fn();
+    render(<DomCases onAction={onAction} variant="dup" />);
+    fireEvent.click(screen.getByRole("button", { name: "Đăng" }));
+    await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+    const fd = onAction.mock.calls[0]![0] as FormData;
+    expect(fd.getAll("intent")).toEqual(["publish", ""]);
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("<input type=submit name=...>: giá trị được tính như nút bấm", async () => {
+    const onAction = vi.fn();
+    render(<DomCases onAction={onAction} variant="input" />);
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+    expect((onAction.mock.calls[0]![0] as FormData).get("intent")).toBe("Lưu");
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("nút trong fieldset disabled không đóng góp giá trị: hook và action cùng thấy intent rỗng", async () => {
+    const onAction = vi.fn();
+    render(<DomCases onAction={onAction} variant="fieldset" />);
+    const form = (screen.getByLabelText("Tiêu đề") as HTMLInputElement).form;
+    fireEvent.submit(form!);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Chọn hành động"),
+    );
+    expect(onAction).not.toHaveBeenCalled();
+  });
+});
+
 describe("useValidatedForm", () => {
   it("giá trị của nút gửi có name được tính (giống React và server), nên không báo thiếu sai", async () => {
     const onAction = vi.fn();

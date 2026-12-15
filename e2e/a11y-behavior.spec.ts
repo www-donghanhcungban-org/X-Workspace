@@ -104,6 +104,38 @@ test("FE-FORM-001: tên workspace chỉ có khoảng trắng bị chặn ngay th
   await expect(page).toHaveURL(/\/app\/[0-9a-f-]{36}$/);
 });
 
+test("FE-FORM-001: thời hạn lưu tin — lưu được, tải lại vẫn còn, form sạch a11y", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page
+    .getByRole("button", { name: "Chưa có tài khoản? Tạo mới" })
+    .click();
+  await page.getByLabel("Tên hiển thị").fill("Người thử thời hạn");
+  await page.getByLabel("Email").fill(unique());
+  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page
+    .getByRole("button", { name: "Tạo tài khoản", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/app$/);
+  await page.getByLabel(/Tên workspace/).fill("Workspace thời hạn");
+  await page.getByRole("button", { name: "Tạo workspace" }).click();
+  await expect(page).toHaveURL(/\/app\/[0-9a-f-]{36}$/);
+
+  const days = page.getByLabel(/Số ngày lưu tin/);
+  await days.fill("90");
+  await page.getByRole("button", { name: "Lưu thời hạn" }).click();
+  await expect(page.locator("#retention-status")).toHaveText("Đã lưu.");
+  await expect(days).not.toHaveAttribute("aria-invalid", "true");
+  await expectNoA11yViolations(page, "workspace sau khi lưu thời hạn");
+
+  await page.reload();
+  await expect(page.getByLabel(/Số ngày lưu tin/)).toHaveValue("90");
+  await expect(
+    page.getByText("Tin nhắn và mục hộp thư được xoá sau 90 ngày."),
+  ).toBeVisible();
+});
+
 /** aria-describedby có id không trỏ tới phần tử nào trong DOM (aria-valid-attr-value). */
 async function danglingAriaRefs(page: Page): Promise<string[]> {
   return page.evaluate(() =>
