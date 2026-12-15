@@ -10,12 +10,14 @@ Trường bắt buộc (schema: `docs/security/security-event.schema.json`): `ti
 | --------------------------- | ------------------------------------------------- | ----------------------------------------- |
 | `auth.login_succeeded`      | đăng nhập email/mật khẩu thành công               | `src/auth/auth.ts` (hook after)           |
 | `auth.login_failed`         | sai email hoặc mật khẩu                           | `src/auth/auth.ts` (hook after)           |
-| `auth.login_locked`         | tài khoản bị khoá tạm vì thử quá nhiều            | `src/auth/auth.ts` (hook before)          | và `app/app/account/actions.ts` (xoá tài khoản bị khoá vì sai mật khẩu quá nhiều lần)
-| `authz.denied`              | thao tác bị từ chối vì thiếu quyền (403)          | `src/http/errors.ts`                      | và `app/app/account/actions.ts` (xoá tài khoản sai mật khẩu)
+| `auth.login_locked`         | bị khoá tạm vì thử mật khẩu quá nhiều (đăng nhập, hoặc xác nhận lại mật khẩu khi xoá tài khoản) | `src/auth/auth.ts` (hook before), `app/app/account/actions.ts` |
+| `authz.denied`              | thao tác bị từ chối vì thiếu quyền (403), hoặc sai mật khẩu xác nhận khi xoá tài khoản | `src/http/errors.ts`, `app/app/account/actions.ts` |
 | `input.invalid`             | đầu vào không hợp lệ bị từ chối (422)             | `src/http/errors.ts`                      |
 | `webhook.signature_invalid` | webhook sai chữ ký/timestamp (401)                | `app/api/webhooks/socialapi/.../route.ts` |
 | `ai.blocked`                | gọi AI đám mây khi workspace chưa cho phép        | `src/ai/gateway.ts`                       |
 | `ai.budget_exceeded`        | gọi AI vượt ngân sách 24 giờ của workspace (100%) | `src/ai/gateway.ts`                       |
+
+Xoá tài khoản (AUD-SEC-018): `authz.denied` và `auth.login_locked` có `target_type=account`, `target_id`=id người dùng. Bộ đếm xoá tách khỏi bộ đếm đăng nhập (D-150), nên `auth.login_locked` với `target_type=account` KHÔNG có nghĩa đăng nhập bị khoá.
 
 Chưa có (ghi nhận, không phải lỗ hổng): đăng xuất, đổi mật khẩu, MFA, token — ứng dụng chưa có chức năng đó (Better Auth dùng phiên cookie, chưa bật MFA). Lỗi TLS backend: Postgres/nhà cung cấp trong cùng mạng, lỗi kết nối vào log lỗi chung.
 
