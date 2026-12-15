@@ -8,8 +8,18 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT:${to}`);
   },
 }));
+const logged = vi.hoisted(() => ({
+  warn: vi.fn(),
+  info: vi.fn(),
+}));
+vi.mock("@/src/log/process", () => ({ defaultLogger: () => logged }));
 vi.mock("@/src/server/runtime", () => ({
   requireUser,
+  requestSecurityInfo: async () => ({
+    sourceIp: "203.0.113.7",
+    userAgent: "ua-test",
+    requestId: "req-1",
+  }),
   getContainer: () => ({ services: { accountRights: { deleteAccount } } }),
 }));
 
@@ -27,6 +37,8 @@ function fd(entries: Record<string, string>): FormData {
 
 beforeEach(() => {
   deleteAccount.mockReset();
+  logged.warn.mockReset();
+  logged.info.mockReset();
   requireUser.mockReset().mockResolvedValue({ id: "u1" });
 });
 
@@ -78,6 +90,35 @@ describe("deleteAccountAction", () => {
       runs: 5,
       fieldErrors: { password: "Mật khẩu không đúng." },
     });
+    // AUD-SEC-018: một sự kiện an ninh authz.denied, có người thực hiện và nguồn; không có mật khẩu.
+    expect(logged.warn).toHaveBeenCalledTimes(1);
+    const [msg, fields] = logged.warn.mock.calls[0]!;
+    expect(msg).toBe("security event: authz.denied");
+    expect(fields).toMatchObject({
+      event: "authz.denied",
+      outcome: "denied",
+      actor: "u1",
+      target_type: "account",
+      target_id: "u1",
+      source_ip: "203.0.113.7",
+      user_agent: "ua-test",
+      request_id: "req-1",
+    });
+    expect(JSON.stringify(logged.warn.mock.calls)).not.toContain("sai");
+  });
+
+  it("thành công hoặc lỗi không liên quan mật khẩu → KHÔNG phát sự kiện an ninh", async () => {
+    deleteAccount.mockRejectedValue(
+      new ConflictError("last_owner", "Hãy chuyển quyền chủ workspace trước."),
+    );
+    await deleteAccountAction(initial, fd({ password: "mk", confirm: "on" }));
+    deleteAccount.mockResolvedValue({});
+    await deleteAccountAction(
+      initial,
+      fd({ password: "mk", confirm: "on" }),
+    ).catch(() => undefined);
+    expect(logged.warn).not.toHaveBeenCalled();
+    expect(logged.info).not.toHaveBeenCalled();
   });
 
   it("xung đột (còn người khác trong workspace) → lỗi chung, không gắn ô nào", async () => {
@@ -109,6 +150,14 @@ describe("deleteAccountAction", () => {
       "Nhập sai mật khẩu quá nhiều lần. Hãy thử lại sau ít phút.",
     );
     expect(r.fieldErrors).toBeUndefined();
+    expect(logged.warn).toHaveBeenCalledTimes(1);
+    expect(logged.warn.mock.calls[0]![1]).toMatchObject({
+      event: "auth.login_locked",
+      outcome: "denied",
+      actor: "u1",
+      target_type: "account",
+      source_ip: "203.0.113.7",
+    });
   });
 
   it("lỗi lạ được ném lại cho biên lỗi của trang", async () => {
