@@ -121,6 +121,39 @@ describe("sự kiện bảo mật (SEC-LOG-001/002)", () => {
     expect(l2[0]!.user_agent).toBe("x\\ny");
   });
 
+  it("trần độ dài tính trên chuỗi ĐÃ GHI: UA nhiều tab/xuống dòng không nở quá 256; request_id do client gửi bị cắt ở 128 (AUD-SEC-020)", () => {
+    const { lines, log } = capture();
+    logSecurityEvent(log, {
+      event: "input.invalid",
+      outcome: "denied",
+      userAgent: "\t".repeat(300),
+      requestId: "r".repeat(8000),
+    });
+    const l = lines[0]!;
+    expect((l.user_agent as string).length).toBe(256);
+    expect(l.user_agent).toBe("\\t".repeat(128));
+    expect((l.request_id as string).length).toBe(128);
+    validate(l);
+    // Thoát xuống dòng trong request_id (log injection) và không còn ký tự điều khiển thật nào trong dòng.
+    const inj = capture();
+    logSecurityEvent(inj.log, {
+      event: "input.invalid",
+      outcome: "denied",
+      requestId: 'a\n{"level":"fatal"}',
+    });
+    expect(inj.lines[0]!.request_id).toBe('a\\n{"level":"fatal"}');
+    expect(inj.lines).toHaveLength(1);
+    // UUID do server cấp được giữ nguyên, kể cả khi trông giống số điện thoại.
+    const u = capture();
+    logSecurityEvent(u.log, {
+      event: "input.invalid",
+      outcome: "denied",
+      requestId: "01234567-89ab-4234-8234-123456789012",
+    });
+    expect(u.lines[0]!.request_id).toBe("01234567-89ab-4234-8234-123456789012");
+    validate(u.lines[0]!);
+  });
+
   it("handleError: 403 ghi authz.denied, 422 ghi input.invalid, lỗi khác không ghi sự kiện bảo mật", () => {
     const a = capture();
     handleError(new ForbiddenError(), {

@@ -1,4 +1,4 @@
-import type { Logger } from "./logger";
+import { escapeString, type Logger } from "./logger";
 
 /**
  * Sự kiện bảo mật có trường chuẩn (SEC-LOG-001/002, OWASP Logging CS). Mỗi sự kiện là MỘT dòng log có cấu trúc:
@@ -34,7 +34,21 @@ export interface SecurityEventInput {
   requestId?: string | null;
 }
 
+/** Trần độ dài của chuỗi ĐÃ GHI (schema `security-event.schema.json`); cả hai trường đều do client gửi. */
 const UA_MAX = 256;
+const REQUEST_ID_MAX = 128;
+
+/**
+ * Thoát ký tự điều khiển (và che email/số điện thoại) TRƯỚC, cắt SAU: cắt trước khi thoát thì một UA nhiều tab/xuống
+ * dòng nở ra gấp đôi và vượt trần. Logger thoát lại chuỗi này nhưng việc đó không đổi gì (chuỗi đã sạch).
+ */
+function bounded(
+  value: string | null | undefined,
+  max: number,
+  preserveUuid = false,
+) {
+  return value == null ? null : escapeString(value, preserveUuid).slice(0, max);
+}
 
 /** Dòng log chuẩn: mọi trường luôn có mặt (null khi chưa biết) để máy kiểm đủ trường. */
 export function securityEventFields(e: SecurityEventInput) {
@@ -45,8 +59,9 @@ export function securityEventFields(e: SecurityEventInput) {
     target_id: e.targetId ?? null,
     outcome: e.outcome,
     source_ip: e.sourceIp ?? null,
-    user_agent: e.userAgent == null ? null : e.userAgent.slice(0, UA_MAX),
-    request_id: e.requestId ?? null,
+    user_agent: bounded(e.userAgent, UA_MAX),
+    // Mã yêu cầu là UUID khi do server cấp: giữ nguyên (logger cũng giữ UUID ở khoá `*_id`).
+    request_id: bounded(e.requestId, REQUEST_ID_MAX, true),
     security_event: true,
   };
 }
