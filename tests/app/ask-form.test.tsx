@@ -119,8 +119,42 @@ describe("AskForm", () => {
       ),
     );
     expect(box()).not.toHaveAttribute("aria-invalid");
+    // Không phải lỗi: lý do không thành lỗi chung, ô không được gắn mô tả lỗi, không có vùng màu lỗi.
+    expect(box()).not.toHaveAttribute("aria-describedby");
+    expect(
+      screen.getByText("Không tìm thấy nguồn nào liên quan."),
+    ).not.toHaveClass("text-danger");
     // Không trả lời được: người dùng sẽ diễn đạt lại câu hỏi, nên câu đã gõ phải còn nguyên (không bị form reset xoá).
     expect(box().value).toBe("Hỏi gì đó");
+  });
+
+  it("không trả lời được rồi hỏi câu khác có trả lời: lý do cũ biến mất, ô được làm mới", async () => {
+    askAction.mockResolvedValueOnce({
+      answer: null,
+      message: "Không tìm thấy nguồn nào liên quan.",
+      error: false,
+      citations: [],
+      runs: 1,
+    });
+    render(<AskForm workspaceId="ws-1" />);
+    type(box(), "Hỏi gì đó");
+    submit(box());
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Không tìm thấy nguồn nào liên quan.",
+      ),
+    );
+    type(box(), "Mấy giờ mở cửa?");
+    submit(box());
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Cửa hàng mở lúc 8 giờ.",
+      ),
+    );
+    expect(
+      screen.queryByText("Không tìm thấy nguồn nào liên quan."),
+    ).toBeNull();
+    expect(box().value).toBe("");
   });
 
   it("có câu trả lời: ô câu hỏi được làm mới cho câu kế (hành vi giữ nguyên)", async () => {
