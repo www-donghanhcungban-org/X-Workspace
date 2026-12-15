@@ -54,6 +54,18 @@ describe("AliasForm", () => {
     expect(addAlias).not.toHaveBeenCalled();
   });
 
+  it("lỗi chung từ server (vd hết quyền, đạt số bí danh tối đa): ô chỉ được MÔ TẢ bởi lỗi, không bị đánh dấu sai; lời nhắn hiện; giá trị còn nguyên", async () => {
+    addAlias.mockResolvedValue(ERR);
+    renderForm();
+    type(screen.getByLabelText("Bí danh mới"), "Hoa");
+    submit(screen.getByLabelText("Bí danh mới"));
+    const alias = screen.getByLabelText("Bí danh mới") as HTMLInputElement;
+    await waitFor(() => expect(alias).toHaveAccessibleDescription(GENERAL));
+    expect(alias).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("status")).toHaveTextContent(GENERAL);
+    expect(alias.value).toBe("Hoa");
+  });
+
   it("trùng bí danh (lỗi theo ô từ server): ô được đánh dấu và còn nguyên giá trị", async () => {
     addAlias.mockResolvedValue({
       message: "Bí danh đã trùng.",
