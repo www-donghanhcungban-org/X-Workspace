@@ -119,6 +119,20 @@ describe("AskForm", () => {
       ),
     );
     expect(box()).not.toHaveAttribute("aria-invalid");
+    // Không trả lời được: người dùng sẽ diễn đạt lại câu hỏi, nên câu đã gõ phải còn nguyên (không bị form reset xoá).
+    expect(box().value).toBe("Hỏi gì đó");
+  });
+
+  it("có câu trả lời: ô câu hỏi được làm mới cho câu kế (hành vi giữ nguyên)", async () => {
+    render(<AskForm workspaceId="ws-1" />);
+    type(box(), "Mấy giờ mở cửa?");
+    submit(box());
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Cửa hàng mở lúc 8 giờ.",
+      ),
+    );
+    expect(box().value).toBe("");
   });
 
   it("đã có câu trả lời rồi gửi sai ở client: câu trả lời cũ biến mất, action không bị gọi thêm", async () => {

@@ -26,10 +26,15 @@ export function AskForm({ workspaceId }: { workspaceId: string }) {
     askAction.bind(null, workspaceId),
     initial,
   );
+  // "Không trả lời được" không phải lỗi (không đánh dấu ô, không báo lỗi chung) nhưng người dùng sẽ diễn đạt lại câu hỏi:
+  // coi như kết quả `error` với `useActionForm` chỉ để GIỮ câu đã gõ qua lần form reset của React (D-149); thông điệp lý
+  // do vẫn hiện như kết quả (`result`). `error: null` và không có lỗi theo ô nên không sinh lỗi hiện ra.
+  const base = outcomeOfRuns(state);
+  const unanswered = state.runs > 0 && !state.error && state.answer === null;
   const f = useActionForm(
     askFormSchema,
     ASK_FORM_KEYS,
-    outcomeOfRuns(state),
+    unanswered ? { ...base, status: "error" } : base,
     pending,
   );
   // Kết quả (câu trả lời, lý do không trả lời) chỉ hiện khi khớp lần gửi gần nhất: gửi sai ở client hoặc đang hỏi lại
