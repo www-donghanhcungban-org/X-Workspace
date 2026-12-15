@@ -107,8 +107,8 @@ export function invalidFormState<K extends string>(
  * Lỗi form để HIỆN cho người dùng, gộp lỗi client (ưu tiên, vì mới hơn) và lỗi server; trong lúc server đang xử
  * lý (`pending`) không hiện lỗi server cũ — nó đã lỗi thời.
  *
- * `serverError` là thông điệp lỗi không thuộc ô nào do dịch vụ/quyền trả (vd quá giới hạn workspace); chỉ hiện
- * khi không có lỗi theo ô (khi có, `error` chỉ là tóm tắt).
+ * `server.error` là thông điệp lỗi không thuộc ô nào do dịch vụ/quyền trả (vd quá giới hạn workspace); chỉ hiện
+ * khi không có lỗi theo ô (khi có, nó chỉ là tóm tắt).
  */
 export function shownFormErrors(args: {
   client?: { fieldErrors: FieldErrors; formError?: string };

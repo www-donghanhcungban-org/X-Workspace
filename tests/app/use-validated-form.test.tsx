@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod/mini";
 
@@ -11,7 +12,13 @@ const schema = z.object({
   intent: z.string().check(z.minLength(1, "Chọn hành động")),
 });
 
-function Harness({ onAction }: { onAction: (fd: FormData) => void }) {
+function Harness({
+  onAction,
+  inner,
+}: {
+  onAction: (fd: FormData) => void;
+  inner?: (fd: FormData) => void;
+}) {
   const { onSubmit, clientErrors } = useValidatedForm(schema, [
     "title",
     "intent",
@@ -25,12 +32,20 @@ function Harness({ onAction }: { onAction: (fd: FormData) => void }) {
       <button type="submit" name="intent" value="publish">
         Đăng
       </button>
-      <button type="submit" formAction={onAction} name="other" value="x">
+      <button type="submit" formAction={onAction}>
         Nút khác
       </button>
       <p role="status">
         {clientErrors ? Object.values(clientErrors.fieldErrors).join("|") : ""}
       </p>
+      {inner
+        ? createPortal(
+            <form action={inner} aria-label="Form trong portal">
+              <button type="submit">Gửi form trong</button>
+            </form>,
+            document.body,
+          )
+        : null}
     </form>
   );
 }
@@ -71,5 +86,29 @@ describe("useValidatedForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nút khác" }));
     await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
     expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("nút có formaction KHÔNG xoá lỗi client đang hiện (không làm lỗi server cũ hiện lại)", async () => {
+    const onAction = vi.fn();
+    render(<Harness onAction={onAction} />);
+    const form = (screen.getByLabelText("Tiêu đề") as HTMLInputElement).form;
+    fireEvent.submit(form!);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Cần tiêu đề"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Nút khác" }));
+    await waitFor(() => expect(onAction).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("status")).toHaveTextContent("Cần tiêu đề");
+  });
+
+  it("form con dựng qua portal: lần gửi của nó không bị hook của form ngoài kiểm hay chặn", async () => {
+    const onAction = vi.fn();
+    const inner = vi.fn();
+    render(<Harness onAction={onAction} inner={inner} />);
+    fireEvent.click(screen.getByRole("button", { name: "Gửi form trong" }));
+    await waitFor(() => expect(inner).toHaveBeenCalledTimes(1));
+    // form ngoài không bị báo lỗi thay cho form trong, và action của nó không chạy
+    expect(screen.getByRole("status")).toHaveTextContent("");
+    expect(onAction).not.toHaveBeenCalled();
   });
 });

@@ -135,10 +135,11 @@ describe("CreateWorkspaceForm — kết quả từ server", () => {
   });
 
   it("lỗi cấp form từ server (fieldErrors rỗng) vẫn hiện, không bị nuốt", async () => {
+    // fieldErrors RỖNG (không phải undefined): đúng hình dạng làm lỗi #156 bị nuốt ở form cũ
     action.mockResolvedValue({
       error: "Hai ô phải giống nhau",
       formError: "Hai ô phải giống nhau",
-      fieldErrors: undefined,
+      fieldErrors: {},
     });
     render(<CreateWorkspaceForm />);
     const name = screen.getByLabelText(/Tên workspace/);

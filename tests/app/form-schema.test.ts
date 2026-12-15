@@ -170,6 +170,23 @@ describe("shownFormErrors — gộp lỗi client và server", () => {
     ).toEqual({ fieldErrors: { a: "Lỗi client" }, general: null });
   });
 
+  it("lỗi cấp form phía client (không thuộc ô nào) hiện ở dòng chung, cả khi đồng thời có lỗi theo ô", () => {
+    expect(
+      shownFormErrors({
+        client: { fieldErrors: {}, formError: "Hai ô phải giống nhau" },
+        server,
+        pending: false,
+      }),
+    ).toEqual({ fieldErrors: {}, general: "Hai ô phải giống nhau" });
+    expect(
+      shownFormErrors({
+        client: { fieldErrors: { a: "x" }, formError: "Hai ô phải giống nhau" },
+        server,
+        pending: false,
+      }),
+    ).toEqual({ fieldErrors: { a: "x" }, general: "Hai ô phải giống nhau" });
+  });
+
   it("đang chờ server: không hiện lỗi server cũ", () => {
     expect(shownFormErrors({ server, pending: true })).toEqual({
       fieldErrors: {},
