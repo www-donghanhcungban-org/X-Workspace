@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState } from "react";
 import type { ZodMiniType } from "zod/mini";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
-import { shownFormErrors } from "@/app/_components/form-schema";
-import { useValidatedForm } from "@/app/_components/use-validated-form";
+import {
+  useActionForm,
+  type ActionOutcome,
+} from "@/app/_components/use-action-form";
 
 import {
   addAccountAction,
@@ -28,11 +30,18 @@ const field =
 const submit =
   "self-start rounded bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60";
 
+/** Kết quả lần chạy action gần nhất ở dạng dùng chung của `useActionForm`. */
+const outcomeOf = (s: ActionState): ActionOutcome => ({
+  status: s.ok === true ? "ok" : s.error ? "error" : "idle",
+  error: s.error,
+  fieldErrors: s.fieldErrors,
+  formError: s.formError,
+});
+
 /**
- * Trạng thái lỗi chung cho ba form: kiểm client bằng schema dùng chung với server action (FE-FORM-001), gộp với lỗi
- * server, và id duy nhất theo từng form (cùng một trang có thể có nhiều form cùng loại, vd mỗi kết nối một form thêm
- * tài khoản). Lỗi theo ô gắn vào đúng ô (`aria-invalid` + `aria-describedby`); lỗi chung chỉ MÔ TẢ các ô (giá trị
- * của chúng vẫn hợp lệ). "Đã lưu." chỉ hiện khi không còn lỗi client và không đang chờ server.
+ * Trạng thái lỗi chung cho ba form: `useActionForm` (schema dùng chung với server action, lỗi theo ô, id duy nhất
+ * theo form, giữ giá trị đã gõ sau lỗi server — FE-FORM-001/002, D-149). "Đã lưu." chỉ hiện khi action báo thành
+ * công, không còn lỗi client và không đang chờ server.
  */
 function useConnectionForm(
   schema: ZodMiniType,
@@ -40,25 +49,8 @@ function useConnectionForm(
   state: ActionState,
   pending: boolean,
 ) {
-  const base = useId();
-  const { onSubmit, clientErrors, values } = useValidatedForm(schema, keys);
-  const { fieldErrors, general } = shownFormErrors({
-    client: clientErrors,
-    server: state,
-    pending,
-    displayKeys: keys,
-  });
-  return {
-    onSubmit,
-    fe: fieldErrors,
-    general,
-    saved: clientErrors === undefined && !pending && state.ok === true,
-    // Giá trị đã gõ (trừ mật khẩu) làm `defaultValue`: React đặt lại form khi action xong kể cả khi server trả
-    // lỗi, nên không giữ thì người dùng mất hết. Lưu thành công thì để form trống như thường.
-    kept: state.ok === true ? undefined : values,
-    statusId: `${base}status`,
-    idOf: (key: string) => `${base}${key}`,
-  };
+  const f = useActionForm(schema, keys, outcomeOf(state), pending);
+  return { ...f, saved: f.settled && state.ok === true };
 }
 
 function Status({
