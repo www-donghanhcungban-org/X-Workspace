@@ -3,7 +3,8 @@
 import { useActionState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-import { useFormError } from "@/app/_components/form-error";
+import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import { useActionForm } from "@/app/_components/use-action-form";
 
 import {
   cancelTaskAction,
@@ -12,6 +13,11 @@ import {
   startPairingAction,
   type TaskActionState,
 } from "./actions";
+import {
+  CONSENT_KEYS,
+  CONSENT_VALUE,
+  bindingConsentSchema,
+} from "./consent-schema";
 
 const initial: TaskActionState = { error: null };
 const button =
@@ -70,24 +76,52 @@ export function ConfirmBindingForm({
     confirmBindingAction.bind(null, workspaceId, bindingId),
     initial,
   );
-  const err = useFormError(Boolean(state.error));
+  const f = useActionForm(
+    bindingConsentSchema,
+    CONSENT_KEYS,
+    {
+      status: state.ok ? "ok" : state.error ? "error" : "idle",
+      error: state.error,
+      fieldErrors: state.fieldErrors,
+    },
+    pending,
+  );
   return (
-    <form action={action} className="mt-3 flex flex-col gap-3">
-      <label className="flex items-start gap-3 rounded border border-border p-3 text-sm">
-        <input
-          type="checkbox"
-          name="consent"
-          value="yes"
-          required
-          className="mt-1"
-          {...err.invalid}
-        />
-        <span>{consentText}</span>
-      </label>
+    <form
+      action={action}
+      onSubmit={f.onSubmit}
+      className="mt-3 flex flex-col gap-3"
+    >
+      <div>
+        {/* Không giữ ô tích sau lỗi server: đồng ý là hành động chủ động, mỗi lần gửi phải tích lại. */}
+        <label className="flex items-start gap-3 rounded border border-border p-3 text-sm">
+          <input
+            type="checkbox"
+            name="consent"
+            value={CONSENT_VALUE}
+            required
+            className="mt-1"
+            {...fieldErrorProps(
+              f.idOf("consent"),
+              f.fe.consent,
+              f.general ? f.statusId : undefined,
+            )}
+          />
+          <span>{consentText}</span>
+        </label>
+        <FieldError id={f.idOf("consent")} message={f.fe.consent} />
+      </div>
       <button className={button} disabled={pending}>
         {pending ? "Đang xác nhận…" : "Xác nhận và cho phép giao việc"}
       </button>
-      <Status state={state} id={err.id} />
+      <p
+        id={f.statusId}
+        role="status"
+        aria-live="polite"
+        className={f.general ? "text-danger" : "text-muted-foreground"}
+      >
+        {f.general ?? (f.settled && state.ok ? "Đã ghi nhận." : "")}
+      </p>
     </form>
   );
 }

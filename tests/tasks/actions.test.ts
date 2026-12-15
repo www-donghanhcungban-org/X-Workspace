@@ -62,6 +62,8 @@ describe("Task Server Actions: actor và consent ở server", () => {
         form(consent === undefined ? {} : { consent }),
       );
       expect(result.error).toContain("kiểm tra danh tính");
+      // lỗi gắn đúng ô đồng ý (FE-FORM-001), cùng thông điệp
+      expect(result.fieldErrors).toEqual({ consent: result.error });
       expect(mock.requireWorkspace).toHaveBeenCalledWith(WS);
       expect(mock.confirmBinding).not.toHaveBeenCalled();
       expect(mock.revalidatePath).not.toHaveBeenCalled();
