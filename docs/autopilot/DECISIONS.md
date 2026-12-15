@@ -694,4 +694,5 @@
 - Phương án: (1) Hook dùng chung lưu giá trị đã gửi phía client (trừ ô mật khẩu), form đặt làm defaultValue · (2) Trả giá trị đã gửi trong state của server action rồi dùng làm defaultValue · (3) Bọc action trong onSubmit và gọi bằng startTransition (không đặt lại form)
 - Chọn: Hook dùng chung lưu giá trị đã gửi phía client (trừ ô mật khẩu), form đặt làm defaultValue
 - Lý do (tiêu chí chất lượng cuối): Đo được: E2E trùng nhãn mất nhãn sau lỗi server (WCAG 3.3.7). Phương án 1 giữ progressive enhancement, không đưa dữ liệu qua mạng lần nữa, không giữ mật khẩu trong DOM; phương án 2 phải echo bí mật qua RSC hoặc tách riêng từng form; phương án 3 mất progressive enhancement của server action.
-- Đường lùi: Bỏ defaultValue ở năm form và trường values của hook; hành vi quay lại xoá trắng form sau lỗi server.
+- Đường lùi: Bỏ defaultValue (và `key` của hai `<select>`) ở bốn form giữ giá trị (tạo workspace, thời hạn lưu tin, thêm kết nối, thêm tài khoản) và trường values của hook; hành vi quay lại xoá trắng form sau lỗi server.
+- Điều chỉnh sau review #160: React bỏ qua đổi `defaultValue` của `<select>` đã gắn vào trang nên select cần `key` theo giá trị đã chọn, nếu không lần đặt lại đưa về lựa chọn đầu (gửi sai nền tảng/nguồn). Hook chỉ lọc ô `type="password"`: ô bí mật dạng khác phải được form tự loại.

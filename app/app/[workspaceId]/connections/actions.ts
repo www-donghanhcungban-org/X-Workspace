@@ -42,7 +42,7 @@ export interface ActionState {
  */
 function toState(
   e: unknown,
-  conflictFields: Readonly<Record<string, string>> = {},
+  conflictFields: Partial<Record<ConflictError["reason"], string>> = {},
 ): ActionState {
   if (e instanceof ConflictError) {
     const field = conflictFields[e.reason];

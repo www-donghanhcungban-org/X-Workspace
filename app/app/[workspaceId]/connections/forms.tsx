@@ -110,6 +110,9 @@ export function AddConnectionForm({
         Nguồn dữ liệu
         <select
           name="provider"
+          // React bỏ qua đổi `defaultValue` của <select> đã gắn vào trang: `key` buộc gắn lại với giá trị đã chọn,
+          // nếu không lần đặt lại form đưa nó về lựa chọn đầu tiên.
+          key={f.kept?.provider ?? ""}
           defaultValue={f.kept?.provider}
           required
           className={field}
@@ -246,6 +249,8 @@ export function AddAccountForm({
         Nền tảng
         <select
           name="platform"
+          // Xem ghi chú ở ô nguồn dữ liệu: <select> cần `key` để nhận `defaultValue` mới.
+          key={f.kept?.platform ?? ""}
           defaultValue={f.kept?.platform}
           required
           className={field}

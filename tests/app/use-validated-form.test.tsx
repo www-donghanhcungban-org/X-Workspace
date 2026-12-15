@@ -144,12 +144,30 @@ function KeepsValues({ onAction }: { onAction: (fd: FormData) => void }) {
       <input name="intent" type="hidden" value="x" />
       <input name="secret" type="password" aria-label="Mật khẩu" />
       <button type="submit">Gửi</button>
+      <button type="submit" formAction={onAction}>
+        Gửi nơi khác
+      </button>
       <output aria-label="values">{JSON.stringify(values ?? null)}</output>
     </form>
   );
 }
 
 describe("useValidatedForm — giữ giá trị đã gõ khi React đặt lại form", () => {
+  it("nút có formaction riêng cũng cập nhật giá trị được giữ (React vẫn đặt lại form sau action của nó)", async () => {
+    render(<KeepsValues onAction={vi.fn()} />);
+    const title = screen.getByLabelText("Tiêu đề");
+    fireEvent.change(title, { target: { value: "v1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("values")).toHaveTextContent("v1"),
+    );
+    fireEvent.change(title, { target: { value: "v2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi nơi khác" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("values")).toHaveTextContent("v2"),
+    );
+  });
+
   it("trả về giá trị đã gửi theo các khoá khai báo; chưa gửi thì undefined", async () => {
     render(<KeepsValues onAction={vi.fn()} />);
     expect(screen.getByLabelText("values")).toHaveTextContent("null");

@@ -159,21 +159,24 @@ describe("lỗi chung từ server mô tả MỌI ô của cả ba form, không �
   it.each(cases)("%s", async (_name, make, action, count) => {
     action.mockResolvedValue({ error: GENERAL });
     make();
-    const controls = screen
-      .getAllByLabelText(/.+/)
-      .filter(
-        (el): el is HTMLInputElement | HTMLSelectElement =>
-          el instanceof HTMLInputElement || el instanceof HTMLSelectElement,
-      );
-    expect(controls).toHaveLength(count);
+    // Truy vấn lại sau khi gửi: <select> được gắn lại (key đổi) để nhận giá trị đã chọn.
+    const controlsNow = () =>
+      screen
+        .getAllByLabelText(/.+/)
+        .filter(
+          (el): el is HTMLInputElement | HTMLSelectElement =>
+            el instanceof HTMLInputElement || el instanceof HTMLSelectElement,
+        );
+    expect(controlsNow()).toHaveLength(count);
     // điền mọi ô để qua kiểm client rồi gửi
-    for (const c of controls)
+    for (const c of controlsNow())
       if (c instanceof HTMLInputElement) type(c, "s".repeat(20));
-    submit(controls[0]!);
+    submit(controlsNow()[0]!);
     await waitFor(() =>
-      expect(controls[0]).toHaveAccessibleDescription(GENERAL),
+      expect(controlsNow()[0]).toHaveAccessibleDescription(GENERAL),
     );
-    for (const c of controls) {
+    expect(controlsNow()).toHaveLength(count);
+    for (const c of controlsNow()) {
       expect(c).not.toHaveAttribute("aria-invalid");
       expect(c).toHaveAccessibleDescription(expect.stringContaining(GENERAL));
     }
@@ -205,6 +208,56 @@ describe("giữ giá trị đã gõ khi server từ chối (React đặt lại f
       expect(screen.getByRole("alert")).toHaveTextContent("Đã lưu."),
     );
     expect(label.value).toBe("");
+  });
+
+  it("<select> nhiều lựa chọn: nguồn/nền tảng đã chọn (không phải lựa chọn đầu) còn nguyên sau lỗi server, và lần gửi lại mang đúng giá trị đó", async () => {
+    // React bỏ qua đổi `defaultValue` của <select> đã gắn vào trang: nếu không gắn lại, form đặt lại về lựa chọn đầu
+    // và người dùng chỉ sửa ô nhập rồi gửi lại sẽ thêm sai nền tảng/nguồn.
+    addAccount.mockResolvedValue({ error: GENERAL });
+    render(
+      <AddAccountForm
+        workspaceId="ws-1"
+        connectionId="c1"
+        platforms={["facebook", "instagram", "threads"]}
+      />,
+    );
+    const platform = screen.getByLabelText("Nền tảng") as HTMLSelectElement;
+    const id = screen.getByLabelText(/Mã tài khoản/) as HTMLInputElement;
+    type(platform, "instagram");
+    type(id, "page-1");
+    type(screen.getByLabelText("Tên hiển thị"), "Trang Một");
+    submit(id);
+    await waitFor(() => expect(id).toHaveAccessibleDescription(GENERAL));
+    expect(platform.value).toBe("instagram");
+    type(id, "page-2");
+    submit(id);
+    await waitFor(() => expect(addAccount).toHaveBeenCalledTimes(2));
+    expect((addAccount.mock.calls[1]![3] as FormData).get("platform")).toBe(
+      "instagram",
+    );
+  });
+
+  it("AddConnectionForm: nguồn dữ liệu đã chọn còn nguyên sau lỗi server", async () => {
+    addConnection.mockResolvedValue({ error: GENERAL });
+    render(
+      <AddConnectionForm
+        workspaceId="ws-1"
+        providers={[
+          { id: "demo", label: "Demo" },
+          { id: "socialapi", label: "SocialAPI" },
+        ]}
+      />,
+    );
+    const provider = screen.getByLabelText(
+      "Nguồn dữ liệu",
+    ) as HTMLSelectElement;
+    const label = screen.getByLabelText(/Nhãn/);
+    type(provider, "socialapi");
+    type(label, "Shop");
+    type(screen.getByLabelText(/Khoá API/), "khoa");
+    submit(label);
+    await waitFor(() => expect(label).toHaveAccessibleDescription(GENERAL));
+    expect(provider.value).toBe("socialapi");
   });
 
   it("AddAccountForm: mã và tên còn nguyên sau lỗi server", async () => {
