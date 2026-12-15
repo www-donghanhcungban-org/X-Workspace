@@ -6,6 +6,7 @@ import { ConflictError, NotFoundError } from "../auth/errors";
 import type { Db } from "../auth/members";
 import { providerConnections, socialAccounts } from "../db/schema";
 import type { ProviderRegistry } from "../providers/registry";
+import { accountFieldMessage, MAX_ACCOUNT_FIELD } from "./limits";
 import { PLATFORMS, ValidationError, type Platform } from "../providers/types";
 
 export interface AccountView {
@@ -21,7 +22,7 @@ export interface AccountListItem extends AccountView {
   provider: string;
 }
 
-const MAX_FIELD = 200;
+const MAX_FIELD = MAX_ACCOUNT_FIELD;
 const UNIQUE_VIOLATION = "23505";
 
 function isUniqueViolation(e: unknown): boolean {
@@ -43,7 +44,7 @@ const view = (r: typeof socialAccounts.$inferSelect): AccountView => ({
 const clean = (value: string, label: string) => {
   const v = value.normalize("NFC").trim();
   if (v === "" || v.length > MAX_FIELD)
-    throw new ValidationError(`${label} phải dài 1-${MAX_FIELD} ký tự`);
+    throw new ValidationError(accountFieldMessage(label));
   return v;
 };
 
