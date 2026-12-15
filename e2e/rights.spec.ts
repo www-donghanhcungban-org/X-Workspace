@@ -88,6 +88,10 @@ test("rights-delete: sai mật khẩu bị từ chối; đúng thì xoá tài kh
 
   // Chưa tích ô xác nhận: schema dùng chung chặn ngay ở client, báo đúng ô, không gửi đi (FE-FORM-001).
   const region = page.getByRole("region", { name: "Xoá tài khoản" });
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST") posts += 1;
+  });
   await page
     .getByLabel("Nhập lại mật khẩu để xác nhận")
     .fill("sai-mat-khau-12345");
@@ -97,6 +101,7 @@ test("rights-delete: sai mật khẩu bị từ chối; đúng thì xoá tài kh
   ).toHaveAccessibleDescription("Hãy tích ô xác nhận để xoá tài khoản.");
   await expect(region.getByRole("alert")).toContainText("Hãy tích ô xác nhận");
   await expect(page).toHaveURL(/\/app\/account$/);
+  expect(posts, "lỗi ở client thì không có request gửi đi").toBe(0);
 
   await page.getByLabel(/Tôi hiểu việc xoá/).check();
   await page.getByRole("button", { name: "Xoá tài khoản" }).click();
@@ -105,8 +110,10 @@ test("rights-delete: sai mật khẩu bị từ chối; đúng thì xoá tài kh
 
   // Sau lỗi server mật khẩu bị xoá (không giữ bí mật), ô xác nhận được giữ: nhập lại mật khẩu là đủ.
   await expect(page.getByLabel(/Tôi hiểu việc xoá/)).toBeChecked();
+  await expect(page.getByLabel("Nhập lại mật khẩu để xác nhận")).toHaveValue(
+    "",
+  );
   await page.getByLabel("Nhập lại mật khẩu để xác nhận").fill(PASSWORD);
-  await page.getByLabel(/Tôi hiểu việc xoá/).check();
   await page.getByRole("button", { name: "Xoá tài khoản" }).click();
   await expect(page).toHaveURL(/\/login$/);
 

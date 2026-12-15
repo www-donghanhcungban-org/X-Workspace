@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { waitHydrated } from "./helpers/hydration";
+
 test.skip(!process.env.E2E_DATABASE_URL, "cần E2E_DATABASE_URL");
 
 const PASSWORD = "mat-khau-du-dai-123";
@@ -96,6 +98,8 @@ test("FE-FORM-001: nháp chỉ khoảng trắng bị chặn ngay theo ô; nháp 
   const other = await page.context().newPage();
   await other.goto(page.url());
   await expect(other.getByLabel("Nháp (phiên bản 1)")).toHaveValue("Bản đầu");
+  // Trang tải đầy đủ: chờ hydrate xong rồi mới điền, kẻo `fill` (chọn hết → chèn) bị hydrate chen giữa.
+  await waitHydrated(other.getByLabel("Nháp (phiên bản 1)"));
 
   // tab đầu lưu phiên bản 2 trước
   await page.getByLabel("Nháp (phiên bản 1)").fill("Bản của tab một");

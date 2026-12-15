@@ -33,6 +33,12 @@ beforeEach(() => {
 });
 
 describe("DeleteAccountForm", () => {
+  it("ô mật khẩu PHẢI là type=password: D-149 dựa vào đó để không giữ bí mật sau lỗi server", () => {
+    render(<DeleteAccountForm />);
+    expect(pw()).toHaveAttribute("type", "password");
+    expect(pw()).toHaveAttribute("autocomplete", "current-password");
+  });
+
   it("chưa có lỗi: hai ô không có aria-invalid / aria-describedby", () => {
     render(<DeleteAccountForm />);
     expect(screen.getAllByLabelText(/.+/)).toHaveLength(2);
