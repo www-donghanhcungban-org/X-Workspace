@@ -56,7 +56,7 @@ test("FE-FORM-002: submit sai → ô nhập có aria-invalid và aria-describedb
   await page.goto("/login");
   const email = page.getByLabel("Email");
   await expect(email).not.toHaveAttribute("aria-invalid", "true");
-  await email.fill("khong-ton-tai@example.com");
+  await email.fill(unique());
   await page.getByLabel("Mật khẩu").fill("mat-khau-sai-123456");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   const alert = page.locator("#auth-error");
@@ -70,7 +70,7 @@ test("FE-FORM-002: submit sai → ô nhập có aria-invalid và aria-describedb
   await expectNoA11yViolations(page, "/login có lỗi");
 });
 
-/** aria-describedby/labelledby có id không trỏ tới phần tử nào trong DOM (aria-valid-attr-value). */
+/** aria-describedby có id không trỏ tới phần tử nào trong DOM (aria-valid-attr-value). */
 async function danglingAriaRefs(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll("[aria-describedby]")].flatMap((el) =>
@@ -95,7 +95,7 @@ test("AUD-A11Y-008: mọi aria-describedby ở /login (đăng nhập, đăng ký
     /.+/,
   );
 
-  await page.getByLabel("Email").fill("khong-ton-tai@example.com");
+  await page.getByLabel("Email").fill(unique());
   await page.getByLabel("Mật khẩu").fill("mat-khau-sai-123456");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page.locator("#auth-error")).toContainText(
@@ -114,6 +114,20 @@ test("AUD-A11Y-008: mọi aria-describedby ở /login (đăng nhập, đăng ký
   await expect(page.getByLabel("Mật khẩu")).toHaveAttribute(
     "aria-describedby",
     /password-hint/,
+  );
+  expect(await danglingAriaRefs(page)).toEqual([]);
+
+  // Đăng ký có lỗi: ô mật khẩu giữ cả liên kết tới lỗi lẫn gợi ý, không id treo.
+  await page.getByLabel("Tên hiển thị").fill("Người thử");
+  await page.getByLabel("Email").fill(unique());
+  await page.getByLabel("Mật khẩu").fill("ngan");
+  await page
+    .getByRole("button", { name: "Tạo tài khoản", exact: true })
+    .click();
+  await expect(page.locator("#auth-error")).not.toBeEmpty();
+  await expect(page.getByLabel("Mật khẩu")).toHaveAttribute(
+    "aria-describedby",
+    "auth-error password-hint",
   );
   expect(await danglingAriaRefs(page)).toEqual([]);
 });
