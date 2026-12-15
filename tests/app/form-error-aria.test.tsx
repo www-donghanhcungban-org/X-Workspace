@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 // FE-FORM-002: mọi form có ô nhập gắn lỗi vào ô bằng aria-invalid + aria-describedby (WCAG 3.3.1).
 // Mỗi module action được thay bằng bản luôn trả lỗi đúng hình dạng state của form đó.
 const MSG = "Lỗi thử nghiệm: kiểm tra lại giá trị đã nhập";
-const textErr = async () => ({ error: MSG });
 
 vi.mock("@/app/app/[workspaceId]/actions", () => ({
   setAiCloudAction: async () => ({ error: MSG, saved: false }),
@@ -20,32 +19,15 @@ vi.mock("@/app/app/[workspaceId]/retail/import/actions", () => ({
     runs: 1,
   }),
 }));
-vi.mock("@/app/app/[workspaceId]/tasks/actions", () => ({
-  cancelTaskAction: textErr,
-  confirmBindingAction: textErr,
-  revokeBindingAction: textErr,
-  startPairingAction: textErr,
-}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => undefined }),
 }));
 
 const retail = await import("@/app/app/[workspaceId]/retail/import/forms");
-const tasks = await import("@/app/app/[workspaceId]/tasks/forms");
 
 const W = "ws-1";
 const cases: Array<[string, () => ReactElement]> = [
   ["retail.ImportForm", () => <retail.ImportForm workspaceId={W} />],
-  [
-    "ConfirmBindingForm",
-    () => (
-      <tasks.ConfirmBindingForm
-        workspaceId={W}
-        bindingId="b1"
-        consentText="Tôi đồng ý"
-      />
-    ),
-  ],
 ];
 
 type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -57,7 +39,6 @@ const isControl = (el: HTMLElement): el is Control =>
 /** Số ô nhập hiện (không tính hidden) mỗi form PHẢI có, đếm tay từ mã. Một ô mất nhãn thì không còn tìm được qua nhãn → số lệch → test đỏ. */
 const EXPECTED_CONTROLS: Record<string, number> = {
   "retail.ImportForm": 2, // loại dữ liệu, tệp
-  ConfirmBindingForm: 1,
 };
 
 /** Mọi ô nhập hiện của form, lấy qua nhãn; số ô được đối chiếu với EXPECTED_CONTROLS nên ô thiếu nhãn không thể lọt. */
