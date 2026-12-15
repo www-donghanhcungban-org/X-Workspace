@@ -112,3 +112,35 @@ test("FE-FORM-001: tiêu đề chỉ khoảng trắng bị chặn ngay theo ô; 
     }
   }
 });
+
+test("FE-FORM-001: bí danh ở trang dự án — chặn khoảng trắng theo ô; trùng báo đúng ô và giữ giá trị", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Tài liệu", exact: true }).click();
+  await page.getByLabel("Tên dự án").fill("Cửa hàng Lan");
+  await page.getByRole("button", { name: "Tạo dự án" }).click();
+  await page.getByRole("link", { name: "Cửa hàng Lan" }).click();
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+
+  const alias = page.getByLabel("Bí danh mới");
+  await alias.fill("   ");
+  await page.getByRole("button", { name: "Thêm bí danh" }).click();
+  await expect(page.getByText("Bí danh phải dài 1-100 ký tự")).toBeVisible();
+  await expect(alias).toHaveAttribute("aria-invalid", "true");
+
+  await alias.fill("Lan Hồ Chí Minh");
+  await page.getByRole("button", { name: "Thêm bí danh" }).click();
+  await expect(
+    page.getByRole("list", { name: "Danh sách bí danh" }),
+  ).toContainText("Lan Hồ Chí Minh");
+
+  // trùng bí danh: lỗi gắn đúng ô và giá trị đã gõ không bị xoá
+  await alias.fill("lan hồ chí minh");
+  await page.getByRole("button", { name: "Thêm bí danh" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Bí danh đã trùng" }),
+  ).toBeVisible();
+  await expect(alias).toHaveAttribute("aria-invalid", "true");
+  await expect(alias).toHaveValue("lan hồ chí minh");
+});

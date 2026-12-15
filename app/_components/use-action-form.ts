@@ -16,6 +16,20 @@ export interface ActionOutcome {
   formError?: string;
 }
 
+/** Trạng thái `FormActionState` (Tài liệu, Dự án) ở dạng dùng chung của `useActionForm`. */
+export const outcomeOfRuns = (s: {
+  runs: number;
+  error: boolean;
+  message: string | null;
+  fieldErrors?: FieldErrors;
+  formError?: string;
+}): ActionOutcome => ({
+  status: s.runs === 0 ? "idle" : s.error ? "error" : "ok",
+  error: s.error ? s.message : null,
+  fieldErrors: s.fieldErrors,
+  formError: s.formError,
+});
+
 /**
  * Trạng thái hiển thị chung cho form dùng `useActionState` (FE-FORM-001/002): kiểm client bằng schema dùng chung với
  * server action, gộp với lỗi server, id duy nhất theo từng form (một trang có thể có nhiều form cùng loại) và giá

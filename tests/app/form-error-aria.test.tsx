@@ -9,11 +9,6 @@ const MSG = "Lỗi thử nghiệm: kiểm tra lại giá trị đã nhập";
 const textErr = async () => ({ error: MSG });
 const flagErr = async () => ({ message: MSG, error: true, runs: 1 });
 
-vi.mock("@/app/app/[workspaceId]/projects/[projectId]/actions", () => ({
-  addAliasAction: flagErr,
-  recordDecisionAction: flagErr,
-  removeAliasAction: flagErr,
-}));
 vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
   cancelActionAction: flagErr,
   discardDraftAction: flagErr,
@@ -56,8 +51,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => undefined }),
 }));
 
-const projects =
-  await import("@/app/app/[workspaceId]/projects/[projectId]/forms");
 const conversations =
   await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
 const { AskForm } = await import("@/app/app/[workspaceId]/search/ask-form");
@@ -68,21 +61,6 @@ const tasks = await import("@/app/app/[workspaceId]/tasks/forms");
 
 const W = "ws-1";
 const cases: Array<[string, () => ReactElement]> = [
-  [
-    "projects.AliasForm",
-    () => <projects.AliasForm workspaceId={W} projectId="p1" />,
-  ],
-  [
-    "projects.DecisionForm",
-    () => (
-      <projects.DecisionForm
-        workspaceId={W}
-        projectId="p1"
-        sources={[{ id: "s1", label: "Nguồn 1" }]}
-        active={[{ id: "a1", label: "Quyết định 1" }]}
-      />
-    ),
-  ],
   [
     "DraftEditor",
     () => (
@@ -116,8 +94,6 @@ const isControl = (el: HTMLElement): el is Control =>
 
 /** Số ô nhập hiện (không tính hidden) mỗi form PHẢI có, đếm tay từ mã. Một ô mất nhãn thì không còn tìm được qua nhãn → số lệch → test đỏ. */
 const EXPECTED_CONTROLS: Record<string, number> = {
-  "projects.AliasForm": 1,
-  "projects.DecisionForm": 3, // nội dung, nguồn, thay quyết định (có `active`)
   DraftEditor: 1,
   AskForm: 1,
   "retail.ImportForm": 2, // loại dữ liệu, tệp

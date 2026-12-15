@@ -4,8 +4,8 @@ import { useActionState } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import {
+  outcomeOfRuns as outcomeOf,
   useActionForm,
-  type ActionOutcome,
 } from "@/app/_components/use-action-form";
 
 import {
@@ -25,14 +25,6 @@ import {
 } from "./document-schema";
 
 const initial: DocState = { message: null, error: false, runs: 0 };
-
-/** Kết quả lần chạy action gần nhất ở dạng dùng chung của `useActionForm`. */
-const outcomeOf = (s: DocState): ActionOutcome => ({
-  status: s.runs === 0 ? "idle" : s.error ? "error" : "ok",
-  error: s.error ? s.message : null,
-  fieldErrors: s.fieldErrors,
-  formError: s.formError,
-});
 
 /** Lời nhắn của form: lỗi chung (mô tả các ô) hoặc, khi đã xong và không còn lỗi, lời báo thành công. */
 function Status({
