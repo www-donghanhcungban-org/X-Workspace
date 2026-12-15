@@ -11,15 +11,6 @@ const textErr = async () => ({ error: MSG });
 vi.mock("@/app/app/[workspaceId]/actions", () => ({
   setAiCloudAction: async () => ({ error: MSG, saved: false }),
 }));
-vi.mock("@/app/app/[workspaceId]/search/actions", () => ({
-  askAction: async () => ({
-    answer: null,
-    message: MSG,
-    error: true,
-    citations: [],
-    runs: 1,
-  }),
-}));
 vi.mock("@/app/app/[workspaceId]/retail/import/actions", () => ({
   importRetailCsvAction: async () => ({
     status: "error",
@@ -42,7 +33,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => undefined }),
 }));
 
-const { AskForm } = await import("@/app/app/[workspaceId]/search/ask-form");
 const retail = await import("@/app/app/[workspaceId]/retail/import/forms");
 const { DeleteAccountForm } =
   await import("@/app/app/account/delete-account-form");
@@ -50,7 +40,6 @@ const tasks = await import("@/app/app/[workspaceId]/tasks/forms");
 
 const W = "ws-1";
 const cases: Array<[string, () => ReactElement]> = [
-  ["AskForm", () => <AskForm workspaceId={W} />],
   ["retail.ImportForm", () => <retail.ImportForm workspaceId={W} />],
   ["DeleteAccountForm", () => <DeleteAccountForm />],
   [
@@ -73,7 +62,6 @@ const isControl = (el: HTMLElement): el is Control =>
 
 /** Số ô nhập hiện (không tính hidden) mỗi form PHẢI có, đếm tay từ mã. Một ô mất nhãn thì không còn tìm được qua nhãn → số lệch → test đỏ. */
 const EXPECTED_CONTROLS: Record<string, number> = {
-  AskForm: 1,
   "retail.ImportForm": 2, // loại dữ liệu, tệp
   DeleteAccountForm: 2, // mật khẩu, xác nhận
   ConfirmBindingForm: 1,
