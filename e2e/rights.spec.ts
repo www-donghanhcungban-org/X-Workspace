@@ -86,17 +86,25 @@ test("rights-delete: sai mật khẩu bị từ chối; đúng thì xoá tài kh
   await signUp(page, email);
   await page.getByRole("link", { name: "Tài khoản" }).click();
 
+  // Chưa tích ô xác nhận: schema dùng chung chặn ngay ở client, báo đúng ô, không gửi đi (FE-FORM-001).
+  const region = page.getByRole("region", { name: "Xoá tài khoản" });
   await page
     .getByLabel("Nhập lại mật khẩu để xác nhận")
     .fill("sai-mat-khau-12345");
-  await page.getByLabel(/Tôi hiểu việc xoá/).check();
   await page.getByRole("button", { name: "Xoá tài khoản" }).click();
   await expect(
-    page.getByRole("region", { name: "Xoá tài khoản" }).getByRole("alert"),
-  ).toContainText("Mật khẩu không đúng");
+    page.getByLabel(/Tôi hiểu việc xoá/),
+  ).toHaveAccessibleDescription("Hãy tích ô xác nhận để xoá tài khoản.");
+  await expect(region.getByRole("alert")).toContainText("Hãy tích ô xác nhận");
   await expect(page).toHaveURL(/\/app\/account$/);
 
-  // Biểu mẫu được đặt lại sau mỗi lần gửi: nhập lại cả mật khẩu và ô xác nhận.
+  await page.getByLabel(/Tôi hiểu việc xoá/).check();
+  await page.getByRole("button", { name: "Xoá tài khoản" }).click();
+  await expect(region.getByRole("alert")).toContainText("Mật khẩu không đúng");
+  await expect(page).toHaveURL(/\/app\/account$/);
+
+  // Sau lỗi server mật khẩu bị xoá (không giữ bí mật), ô xác nhận được giữ: nhập lại mật khẩu là đủ.
+  await expect(page.getByLabel(/Tôi hiểu việc xoá/)).toBeChecked();
   await page.getByLabel("Nhập lại mật khẩu để xác nhận").fill(PASSWORD);
   await page.getByLabel(/Tôi hiểu việc xoá/).check();
   await page.getByRole("button", { name: "Xoá tài khoản" }).click();
