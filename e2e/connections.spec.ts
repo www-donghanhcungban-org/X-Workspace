@@ -103,6 +103,10 @@ test("nhãn kết nối trùng báo lỗi rõ, không tạo thêm", async ({ pag
       // FE-FORM-002: ô nhập gắn lỗi (aria-invalid) và aria-describedby trỏ đúng phần tử chứa thông điệp.
       const labelField = addForm.getByLabel("Nhãn (để phân biệt các kết nối)");
       await expect(labelField).toHaveAttribute("aria-invalid", "true");
+      // Lỗi từ server không được xoá những gì người dùng đã gõ (React 19 đặt lại form khi action xong).
+      await expect(labelField).toHaveValue("Cùng nhãn");
+      // Mật khẩu/khoá không được giữ lại trong DOM: người dùng nhập lại.
+      await expect(addForm.getByLabel(/Khoá API/)).toHaveValue("");
       const errorId = await labelField.getAttribute("aria-describedby");
       expect(errorId).toBeTruthy();
       await expect(page.locator(`[id="${errorId}"]`)).toContainText(

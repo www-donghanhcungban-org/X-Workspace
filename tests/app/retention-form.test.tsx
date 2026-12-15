@@ -118,6 +118,28 @@ describe("RetentionForm", () => {
     expect(screen.queryByText("Đã lưu.")).not.toBeInTheDocument();
   });
 
+  it("server từ chối: số ngày và ô tick vừa gõ được giữ nguyên (không bị đặt lại về giá trị đã lưu)", async () => {
+    action.mockResolvedValue({
+      error: "Chỉ chủ workspace đổi được thời hạn lưu.",
+      saved: false,
+    });
+    render(<RetentionForm workspaceId="ws-1" days={365} forever={false} />);
+    const days = screen.getByLabelText(/Số ngày lưu tin/) as HTMLInputElement;
+    const forever = screen.getByLabelText(
+      /Giữ vô thời hạn/,
+    ) as HTMLInputElement;
+    fireEvent.change(days, { target: { value: "30" } });
+    fireEvent.click(forever);
+    submit(days);
+    await waitFor(() =>
+      expect(days).toHaveAccessibleDescription(
+        "Chỉ chủ workspace đổi được thời hạn lưu.",
+      ),
+    );
+    expect(days.value).toBe("30");
+    expect(forever.checked).toBe(true);
+  });
+
   it("lỗi theo ô từ server hiện ở ô days", async () => {
     action.mockResolvedValue({
       error: "Vui lòng sửa các trường bị đánh dấu.",

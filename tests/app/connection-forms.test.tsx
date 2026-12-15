@@ -119,6 +119,137 @@ describe("AddConnectionForm", () => {
   });
 });
 
+describe("lỗi chung từ server mô tả MỌI ô của cả ba form, không đánh dấu sai (FE-FORM-002)", () => {
+  const cases: Array<
+    [string, () => ReturnType<typeof render>, typeof addConnection, number]
+  > = [
+    [
+      "AddConnectionForm",
+      () =>
+        render(
+          <AddConnectionForm
+            workspaceId="ws-1"
+            providers={[{ id: "demo", label: "Demo" }]}
+          />,
+        ),
+      addConnection,
+      3,
+    ],
+    [
+      "WebhookSecretForm",
+      () => render(<WebhookSecretForm workspaceId="ws-1" connectionId="c1" />),
+      setSecret,
+      1,
+    ],
+    [
+      "AddAccountForm",
+      () =>
+        render(
+          <AddAccountForm
+            workspaceId="ws-1"
+            connectionId="c1"
+            platforms={["facebook"]}
+          />,
+        ),
+      addAccount,
+      3,
+    ],
+  ];
+
+  it.each(cases)("%s", async (_name, make, action, count) => {
+    action.mockResolvedValue({ error: GENERAL });
+    make();
+    const controls = screen
+      .getAllByLabelText(/.+/)
+      .filter(
+        (el): el is HTMLInputElement | HTMLSelectElement =>
+          el instanceof HTMLInputElement || el instanceof HTMLSelectElement,
+      );
+    expect(controls).toHaveLength(count);
+    // điền mọi ô để qua kiểm client rồi gửi
+    for (const c of controls)
+      if (c instanceof HTMLInputElement) type(c, "s".repeat(20));
+    submit(controls[0]!);
+    await waitFor(() =>
+      expect(controls[0]).toHaveAccessibleDescription(GENERAL),
+    );
+    for (const c of controls) {
+      expect(c).not.toHaveAttribute("aria-invalid");
+      expect(c).toHaveAccessibleDescription(expect.stringContaining(GENERAL));
+    }
+  });
+});
+
+describe("giữ giá trị đã gõ khi server từ chối (React đặt lại form khi action xong)", () => {
+  it("AddConnectionForm: nhãn còn nguyên, khoá API (mật khẩu) bị xoá; lưu thành công thì form trống", async () => {
+    addConnection.mockResolvedValue({ error: GENERAL });
+    render(
+      <AddConnectionForm
+        workspaceId="ws-1"
+        providers={[{ id: "demo", label: "Demo" }]}
+      />,
+    );
+    const label = screen.getByLabelText(/Nhãn/) as HTMLInputElement;
+    const key = screen.getByLabelText(/Khoá API/) as HTMLInputElement;
+    type(label, "Cửa hàng");
+    type(key, "khoa-bi-mat");
+    submit(label);
+    await waitFor(() => expect(label).toHaveAccessibleDescription(GENERAL));
+    expect(label.value).toBe("Cửa hàng");
+    expect(key.value).toBe("");
+
+    addConnection.mockResolvedValue({ error: null, ok: true });
+    type(key, "khoa-bi-mat");
+    submit(label);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Đã lưu."),
+    );
+    expect(label.value).toBe("");
+  });
+
+  it("AddAccountForm: mã và tên còn nguyên sau lỗi server", async () => {
+    addAccount.mockResolvedValue({ error: GENERAL });
+    render(
+      <AddAccountForm
+        workspaceId="ws-1"
+        connectionId="c1"
+        platforms={["facebook"]}
+      />,
+    );
+    const id = screen.getByLabelText(/Mã tài khoản/) as HTMLInputElement;
+    const name = screen.getByLabelText("Tên hiển thị") as HTMLInputElement;
+    type(id, "page-1");
+    type(name, "Trang Một");
+    submit(id);
+    await waitFor(() => expect(id).toHaveAccessibleDescription(GENERAL));
+    expect(id.value).toBe("page-1");
+    expect(name.value).toBe("Trang Một");
+  });
+});
+
+describe("'Đã lưu.' chỉ hiện khi không còn lỗi client", () => {
+  it("lưu thành công rồi gửi nhãn sai: 'Đã lưu.' biến mất, chỉ còn lỗi ô", async () => {
+    render(
+      <AddConnectionForm
+        workspaceId="ws-1"
+        providers={[{ id: "demo", label: "Demo" }]}
+      />,
+    );
+    const label = screen.getByLabelText(/Nhãn/);
+    type(label, "Cửa hàng");
+    type(screen.getByLabelText(/Khoá API/), "khoa");
+    submit(label);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Đã lưu."),
+    );
+    type(label, "   ");
+    type(screen.getByLabelText(/Khoá API/), "khoa");
+    submit(label);
+    await waitFor(() => expect(label).toHaveAttribute("aria-invalid", "true"));
+    expect(screen.queryByText("Đã lưu.")).not.toBeInTheDocument();
+  });
+});
+
 describe("WebhookSecretForm", () => {
   it("secret có khoảng trắng: báo ngay ở ô, KHÔNG gọi action", async () => {
     render(<WebhookSecretForm workspaceId="ws-1" connectionId="c1" />);
@@ -177,7 +308,8 @@ describe("AddAccountForm", () => {
         expect.stringContaining("Tên hiển thị phải dài 1-200"),
       ),
     );
-    // Nếu hai form dùng chung id, ô của B sẽ được mô tả bởi thông điệp của A dù B chưa gửi.
+    // Mỗi form có state lỗi riêng nên B chưa gửi thì chưa có lỗi nào (việc id KHÔNG trùng giữa hai form được
+    // khẳng định ở assert cuối, sau khi cả hai cùng có lỗi).
     expect(names[1]).not.toHaveAttribute("aria-invalid");
     expect(names[1]).not.toHaveAttribute("aria-describedby");
     // gửi B cũng sai: hai ô mô tả trỏ hai phần tử khác nhau

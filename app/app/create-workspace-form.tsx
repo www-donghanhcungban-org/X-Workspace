@@ -21,7 +21,7 @@ export function CreateWorkspaceForm() {
     initial,
   );
   // Cùng schema với server action: sai thì báo ngay theo từng ô, không gọi action và không đặt lại form.
-  const { onSubmit, clientErrors } = useValidatedForm(
+  const { onSubmit, clientErrors, values } = useValidatedForm(
     workspaceFormSchema,
     WORKSPACE_FORM_KEYS,
   );
@@ -40,6 +40,8 @@ export function CreateWorkspaceForm() {
         <input
           id="workspace-name"
           name="name"
+          // Giữ tên đã gõ khi server từ chối (React đặt lại form khi action xong, kể cả khi trả lỗi).
+          defaultValue={values?.name}
           required
           maxLength={WORKSPACE_NAME_MAX}
           className="mt-1 w-full rounded border border-border bg-background px-3 py-2"
