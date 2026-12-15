@@ -61,6 +61,19 @@ describe("cấu trúc bản ghi (BASE-ERR-005/006)", () => {
 });
 
 describe("che bí mật (BASE-ERR-007)", () => {
+  it("bỏ chuỗi quá dài trước khi lọc để giới hạn chi phí và không lộ bí mật bị cắt", () => {
+    const { log, last } = setup();
+    log.error("a".repeat(4097), {
+      note: `https://example.test/?token=${"x".repeat(4097)}`,
+      error: new Error("b".repeat(4097)),
+    });
+    expect(last().message).toBe("[Truncated]");
+    expect(last().note).toBe("[Truncated]");
+    expect(last()["exception.message"]).toBe("[Truncated]");
+    log.info("a".repeat(4096));
+    expect(last().message).toBe("a".repeat(4096));
+  });
+
   it("giữ nguyên UUID workspace nhưng vẫn che số điện thoại", () => {
     const { log, last } = setup();
     const workspaceId = "02331610-238a-426f-b189-de3682667c1a";

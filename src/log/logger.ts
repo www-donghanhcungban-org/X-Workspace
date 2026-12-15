@@ -50,6 +50,8 @@ const PHONE_VN = /(?<![\w.])(?:\+84|0)(?:[\s.-]?\d){9,10}(?!\d)/g;
 // Chỉ giữ UUID nguyên vẹn trong trường định danh; chuỗi tự do vẫn được lọc PII.
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_DEPTH = 8;
+// Không chạy regex trên đầu vào quá lớn; bỏ toàn bộ để không lộ bí mật bị cắt giữa chừng.
+const MAX_LOG_STRING_LENGTH = 4096;
 const CORE = new Set([
   "timestamp",
   "level",
@@ -62,6 +64,7 @@ const CORE = new Set([
 
 /** Escape ký tự điều khiển thành dạng nhìn thấy được; giữ nguyên Unicode hợp lệ. */
 export function escapeString(s: string, preserveUuid = false): string {
+  if (s.length > MAX_LOG_STRING_LENGTH) return "[Truncated]";
   const redacted = s
     .replace(CONNECTION_PASSWORD, `$1${REDACTED}$2`)
     .replace(QUERY_SECRET, `$1${REDACTED}`)
