@@ -13,3 +13,12 @@ export const normalizeName = (raw: string): string =>
 /** Thông điệp khi tên/bí danh trống hoặc quá dài; `what` là "Tên dự án" hoặc "Bí danh". */
 export const nameLengthMessage = (what: string): string =>
   `${what} phải dài 1-${MAX_NAME} ký tự`;
+
+/** Độ dài tối đa của nội dung một quyết định, đếm theo `String.length` (UTF-16) sau chuẩn hoá. */
+export const MAX_DECISION_TEXT = 2000;
+
+/** NFC và cắt khoảng trắng hai đầu (giữ nguyên xuống dòng và khoảng trắng bên trong). */
+export const normalizeDecisionText = (raw: string): string =>
+  raw.normalize("NFC").trim();
+
+export const DECISION_TEXT_MESSAGE = `Nội dung quyết định phải dài 1-${MAX_DECISION_TEXT} ký tự`;
