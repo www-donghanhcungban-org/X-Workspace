@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 import type { RetailImportKind } from "../db/schema";
+import { CSV_MAX_BYTES } from "./limits";
 
-/** Giới hạn tệp nhập (F-009 §1). */
-export const CSV_MAX_BYTES = 5 * 1024 * 1024;
+/** Giới hạn tệp nhập (F-009 §1): nguồn ở `limits.ts` để form ở client dùng chung. */
+export { CSV_MAX_BYTES };
 export const CSV_MAX_ROWS = 20_000;
 /** Chỉ trả tối đa chừng này lỗi dòng; tổng số lỗi vẫn được đếm đủ. */
 export const CSV_MAX_REPORTED_ERRORS = 100;

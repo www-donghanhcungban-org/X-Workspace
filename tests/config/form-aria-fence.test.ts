@@ -4,7 +4,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 // FE-FORM-002: form mới có ô nhập mà quên gắn lỗi (aria-invalid + aria-describedby) thì test này đỏ.
-// Hành vi thật của từng form được kiểm ở tests/app/form-error-aria.test.tsx; đây là hàng rào tĩnh cho form mới.
+// Hành vi thật của từng form được kiểm ở test jsdom riêng của form đó (`tests/app/*-form(s).test.tsx`, `tests/tasks/ui.test.tsx`);
+// đây là hàng rào tĩnh cho form mới.
 //
 // Luật kiểm, theo từng component (hàm) chứ không theo cả tệp, để một component khác trong cùng tệp không che lỗi:
 //  1. Mỗi ô nhập hiện (không phải input hidden) phải có: thuộc tính aria-invalid, hoặc spread `{...fieldErrorProps(...)}`,
