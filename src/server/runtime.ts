@@ -11,6 +11,27 @@ import { createContainer, type Container } from "./container";
 
 let container: Container | undefined;
 
+/**
+ * "Ở đâu" của request đang chạy (IP tin cậy, user-agent, mã yêu cầu) cho sự kiện bảo mật phát từ server action
+ * (SEC-LOG-002). Ngoài phạm vi request thì trả null cả ba.
+ */
+export async function requestSecurityInfo(): Promise<{
+  sourceIp: string | null;
+  userAgent: string | null;
+  requestId: string | null;
+}> {
+  try {
+    const h = await headers();
+    return {
+      sourceIp: trustedClientIp(h, loadEnv(processEnv()).CLIENT_IP_HEADER),
+      userAgent: h.get("user-agent"),
+      requestId: h.get("x-request-id"),
+    };
+  } catch {
+    return { sourceIp: null, userAgent: null, requestId: null };
+  }
+}
+
 /** Một container dùng chung trong tiến trình; dựng lúc có request đầu tiên, không phải lúc import. */
 export function getContainer(): Container {
   if (!container) {

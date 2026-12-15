@@ -10,8 +10,8 @@ Trường bắt buộc (schema: `docs/security/security-event.schema.json`): `ti
 | --------------------------- | ------------------------------------------------- | ----------------------------------------- |
 | `auth.login_succeeded`      | đăng nhập email/mật khẩu thành công               | `src/auth/auth.ts` (hook after)           |
 | `auth.login_failed`         | sai email hoặc mật khẩu                           | `src/auth/auth.ts` (hook after)           |
-| `auth.login_locked`         | tài khoản bị khoá tạm vì thử quá nhiều            | `src/auth/auth.ts` (hook before)          |
-| `authz.denied`              | thao tác bị từ chối vì thiếu quyền (403)          | `src/http/errors.ts`                      |
+| `auth.login_locked`         | tài khoản bị khoá tạm vì thử quá nhiều            | `src/auth/auth.ts` (hook before)          | và `app/app/account/actions.ts` (xoá tài khoản bị khoá vì sai mật khẩu quá nhiều lần)
+| `authz.denied`              | thao tác bị từ chối vì thiếu quyền (403)          | `src/http/errors.ts`                      | và `app/app/account/actions.ts` (xoá tài khoản sai mật khẩu)
 | `input.invalid`             | đầu vào không hợp lệ bị từ chối (422)             | `src/http/errors.ts`                      |
 | `webhook.signature_invalid` | webhook sai chữ ký/timestamp (401)                | `app/api/webhooks/socialapi/.../route.ts` |
 | `ai.blocked`                | gọi AI đám mây khi workspace chưa cho phép        | `src/ai/gateway.ts`                       |
