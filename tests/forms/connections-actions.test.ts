@@ -108,6 +108,18 @@ describe("addConnectionAction", () => {
     });
   });
 
+  it("xung đột KHÁC (không phải trùng nhãn) chỉ là lỗi chung, không bị gắn nhầm vào ô nhãn", async () => {
+    create.mockRejectedValue(
+      new ConflictError("memberships_changed", "Danh sách thành viên đã đổi"),
+    );
+    const r = await addConnectionAction(
+      "ws-1",
+      initial,
+      fd({ provider: "demo", label: "L", credentials: "k" }),
+    );
+    expect(r).toEqual({ error: "Danh sách thành viên đã đổi" });
+  });
+
   it("không có quyền → lỗi chung; lỗi lạ được ném tiếp", async () => {
     const form = fd({ provider: "demo", label: "L", credentials: "k" });
     create.mockRejectedValue(new ForbiddenError());

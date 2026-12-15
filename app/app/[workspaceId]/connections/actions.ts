@@ -36,17 +36,21 @@ export interface ActionState {
 
 /**
  * Lỗi nghiệp vụ đã biết → thông điệp cho người dùng; lỗi khác để biên lỗi của trang xử lý.
- * `conflictField`: ô gây xung đột (trùng nhãn kết nối, trùng mã tài khoản) — lỗi trùng gắn vào đúng ô đó
- * (`aria-invalid` + mô tả), thay vì chỉ là dòng lỗi chung.
+ * `conflictFields`: lý do xung đột → ô gây ra nó (trùng nhãn kết nối → `label`, trùng tài khoản → `externalId`):
+ * lỗi trùng gắn vào đúng ô đó (`aria-invalid` + mô tả). Lý do không có trong bảng chỉ là dòng lỗi chung, không
+ * bị gắn nhầm vào một ô.
  */
-function toState(e: unknown, conflictField?: string): ActionState {
-  if (e instanceof ConflictError)
+function toState(
+  e: unknown,
+  conflictFields: Partial<Record<ConflictError["reason"], string>> = {},
+): ActionState {
+  if (e instanceof ConflictError) {
+    const field = conflictFields[e.reason];
     return {
       error: e.message,
-      ...(conflictField !== undefined && {
-        fieldErrors: { [conflictField]: e.message },
-      }),
+      ...(field !== undefined && { fieldErrors: { [field]: e.message } }),
     };
+  }
   if (e instanceof ValidationError) return { error: e.message };
   if (e instanceof ForbiddenError)
     return { error: "Bạn không có quyền thực hiện thao tác này." };
@@ -74,7 +78,7 @@ export async function addConnectionAction(
       ...parsed.data,
     });
   } catch (e) {
-    return toState(e, "label");
+    return toState(e, { duplicate_label: "label" });
   }
   revalidatePath(`/app/${workspaceId}/connections`);
   return { error: null, ok: true };
@@ -100,7 +104,7 @@ export async function addAccountAction(
       ...parsed.data,
     });
   } catch (e) {
-    return toState(e, "externalId");
+    return toState(e, { duplicate_account: "externalId" });
   }
   revalidatePath(`/app/${workspaceId}/connections`);
   return { error: null, ok: true };

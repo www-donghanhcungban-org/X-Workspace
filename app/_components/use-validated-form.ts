@@ -42,16 +42,21 @@ export function useValidatedForm<S extends ZodMiniType>(
   const [clientErrors, setClientErrors] = useState<
     ClientFormErrors | undefined
   >();
+  const [values, setValues] = useState<Readonly<Record<string, string>>>();
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     // Sự kiện submit của React nổi bọt qua cả portal: chỉ kiểm lần gửi CỦA CHÍNH form này.
     if (e.target !== e.currentTarget) return;
     const submitter =
       (e.nativeEvent as Partial<SubmitEvent>).submitter ?? undefined;
+    const fields = formFields(formDataOf(e.currentTarget, submitter), keys);
+    // Giữ lại những gì người dùng đã gõ (trừ ô mật khẩu): React 19 đặt lại form khi action xong, kể cả khi server
+    // trả lỗi — form đặt giá trị này làm `defaultValue` để lần đặt lại khôi phục chứ không xoá trắng (WCAG 3.3.7).
+    // Cập nhật cả khi nút gửi có `formaction` riêng (React vẫn đặt lại form sau action của nút đó).
+    // CHỈ dùng cho form có ô bí mật là `type="password"`: ô chữ/textarea chứa bí mật sẽ lọt vào `values`.
+    setValues(withoutPasswords(e.currentTarget, fields));
+    // Nút gửi có `formaction` riêng đi tới action khác: không kiểm bằng schema của form này.
     if (submitter?.hasAttribute("formaction")) return;
-    const parsed = parseForm(
-      schema,
-      formFields(formDataOf(e.currentTarget, submitter), keys),
-    );
+    const parsed = parseForm(schema, fields);
     if (parsed.ok) {
       // Lỗi client cũ không còn đúng: xoá ngay, không để hiện lại trong lúc chờ server.
       setClientErrors(undefined);
@@ -63,5 +68,19 @@ export function useValidatedForm<S extends ZodMiniType>(
       formError: parsed.formError,
     });
   }
-  return { onSubmit, clientErrors };
+  return { onSubmit, clientErrors, values };
+}
+
+/** Bỏ các ô `type="password"`: bí mật không được giữ lại trong DOM sau lỗi, người dùng nhập lại. */
+function withoutPasswords(
+  form: HTMLFormElement,
+  fields: Record<string, string>,
+): Record<string, string> {
+  const secret = new Set<string>();
+  for (const el of Array.from(form.elements))
+    if (el instanceof HTMLInputElement && el.type === "password")
+      secret.add(el.name);
+  return Object.fromEntries(
+    Object.entries(fields).filter(([k]) => !secret.has(k)),
+  );
 }

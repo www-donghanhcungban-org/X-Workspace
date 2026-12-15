@@ -107,6 +107,8 @@ describe("CreateWorkspaceForm — kết quả từ server", () => {
     );
     // tên hợp lệ nên ô không "invalid"
     expect(name).not.toHaveAttribute("aria-invalid");
+    // React đặt lại form khi action xong kể cả khi trả lỗi: tên vừa gõ vẫn còn để người dùng sửa/thử lại
+    expect((name as HTMLInputElement).value).toBe("Cái thứ 21");
   });
 
   it("trong lúc server xử lý lần gửi mới, lỗi server của lần trước không hiện lại", async () => {

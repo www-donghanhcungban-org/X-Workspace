@@ -41,7 +41,7 @@ function useConnectionForm(
   pending: boolean,
 ) {
   const base = useId();
-  const { onSubmit, clientErrors } = useValidatedForm(schema, keys);
+  const { onSubmit, clientErrors, values } = useValidatedForm(schema, keys);
   const { fieldErrors, general } = shownFormErrors({
     client: clientErrors,
     server: state,
@@ -53,6 +53,9 @@ function useConnectionForm(
     fe: fieldErrors,
     general,
     saved: clientErrors === undefined && !pending && state.ok === true,
+    // Giá trị đã gõ (trừ mật khẩu) làm `defaultValue`: React đặt lại form khi action xong kể cả khi server trả
+    // lỗi, nên không giữ thì người dùng mất hết. Lưu thành công thì để form trống như thường.
+    kept: state.ok === true ? undefined : values,
     statusId: `${base}status`,
     idOf: (key: string) => `${base}${key}`,
   };
@@ -107,6 +110,10 @@ export function AddConnectionForm({
         Nguồn dữ liệu
         <select
           name="provider"
+          // React bỏ qua đổi `defaultValue` của <select> đã gắn vào trang: `key` buộc gắn lại với giá trị đã chọn,
+          // nếu không lần đặt lại form đưa nó về lựa chọn đầu tiên.
+          key={f.kept?.provider ?? ""}
+          defaultValue={f.kept?.provider}
           required
           className={field}
           {...fieldErrorProps(f.idOf("provider"), f.fe.provider, fallback)}
@@ -123,6 +130,7 @@ export function AddConnectionForm({
         Nhãn (để phân biệt các kết nối)
         <input
           name="label"
+          defaultValue={f.kept?.label}
           required
           maxLength={200}
           className={field}
@@ -241,6 +249,9 @@ export function AddAccountForm({
         Nền tảng
         <select
           name="platform"
+          // Xem ghi chú ở ô nguồn dữ liệu: <select> cần `key` để nhận `defaultValue` mới.
+          key={f.kept?.platform ?? ""}
+          defaultValue={f.kept?.platform}
           required
           className={field}
           {...fieldErrorProps(f.idOf("platform"), f.fe.platform, fallback)}
@@ -257,6 +268,7 @@ export function AddAccountForm({
         Mã tài khoản (id bên nhà cung cấp)
         <input
           name="externalId"
+          defaultValue={f.kept?.externalId}
           required
           maxLength={200}
           className={field}
@@ -268,6 +280,7 @@ export function AddAccountForm({
         Tên hiển thị
         <input
           name="displayName"
+          defaultValue={f.kept?.displayName}
           required
           maxLength={200}
           className={field}

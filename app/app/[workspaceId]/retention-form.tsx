@@ -27,7 +27,7 @@ export function RetentionForm({
     initial,
   );
   // Cùng schema với server action: sai thì báo ngay theo từng ô, không gọi action và không đặt lại form.
-  const { onSubmit, clientErrors } = useValidatedForm(
+  const { onSubmit, clientErrors, values } = useValidatedForm(
     retentionFormSchema,
     RETENTION_FORM_KEYS,
   );
@@ -40,6 +40,8 @@ export function RetentionForm({
     displayKeys: RETENTION_FORM_KEYS,
   });
   const saved = clientErrors === undefined && !pending && state.saved;
+  // Server từ chối thì giữ những gì đã gõ (React đặt lại form khi action xong); lưu được thì quay về giá trị đã lưu.
+  const kept = state.saved ? undefined : values;
   return (
     <form
       action={action}
@@ -56,7 +58,7 @@ export function RetentionForm({
           min={1}
           max={MAX_RETENTION_DAYS}
           step={1}
-          defaultValue={days ?? ""}
+          defaultValue={kept?.days ?? days ?? ""}
           className={field}
           {...fieldErrorProps(
             "retention-days",
@@ -71,7 +73,7 @@ export function RetentionForm({
           id="retention-forever"
           name="forever"
           type="checkbox"
-          defaultChecked={forever}
+          defaultChecked={kept ? kept.forever === "on" : forever}
           className="mt-1"
           {...fieldErrorProps(
             "retention-forever",

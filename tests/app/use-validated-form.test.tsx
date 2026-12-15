@@ -136,6 +136,99 @@ describe("useValidatedForm — khớp đúng FormData(form, submitter) của tr�
   });
 });
 
+function KeepsValues({ onAction }: { onAction: (fd: FormData) => void }) {
+  const { onSubmit, values } = useValidatedForm(schema, ["title", "intent"]);
+  return (
+    <form action={onAction} onSubmit={onSubmit}>
+      <input name="title" aria-label="Tiêu đề" defaultValue={values?.title} />
+      <input name="intent" type="hidden" value="x" />
+      <input name="secret" type="password" aria-label="Mật khẩu" />
+      <button type="submit">Gửi</button>
+      <button type="submit" formAction={onAction}>
+        Gửi nơi khác
+      </button>
+      <output aria-label="values">{JSON.stringify(values ?? null)}</output>
+    </form>
+  );
+}
+
+describe("useValidatedForm — giữ giá trị đã gõ khi React đặt lại form", () => {
+  it("nút có formaction riêng cũng cập nhật giá trị được giữ (React vẫn đặt lại form sau action của nó)", async () => {
+    render(<KeepsValues onAction={vi.fn()} />);
+    const title = screen.getByLabelText("Tiêu đề");
+    fireEvent.change(title, { target: { value: "v1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("values")).toHaveTextContent("v1"),
+    );
+    fireEvent.change(title, { target: { value: "v2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi nơi khác" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("values")).toHaveTextContent("v2"),
+    );
+  });
+
+  it("trả về giá trị đã gửi theo các khoá khai báo; chưa gửi thì undefined", async () => {
+    render(<KeepsValues onAction={vi.fn()} />);
+    expect(screen.getByLabelText("values")).toHaveTextContent("null");
+    fireEvent.change(screen.getByLabelText("Tiêu đề"), {
+      target: { value: "Bài" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("values")).toHaveTextContent(
+        JSON.stringify({ title: "Bài", intent: "x" }),
+      ),
+    );
+  });
+
+  it("ô mật khẩu không bao giờ nằm trong giá trị được giữ, kể cả khi khoá có trong danh sách", async () => {
+    function Pw({ onAction }: { onAction: (fd: FormData) => void }) {
+      const { onSubmit, values } = useValidatedForm(schema, [
+        "title",
+        "intent",
+        "secret",
+      ]);
+      return (
+        <form action={onAction} onSubmit={onSubmit}>
+          <input name="title" aria-label="Tiêu đề" />
+          <input name="intent" type="hidden" value="x" />
+          <input name="secret" type="password" aria-label="Mật khẩu" />
+          <button type="submit">Gửi</button>
+          <output aria-label="values">{JSON.stringify(values ?? null)}</output>
+        </form>
+      );
+    }
+    render(<Pw onAction={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Tiêu đề"), {
+      target: { value: "Bài" },
+    });
+    fireEvent.change(screen.getByLabelText("Mật khẩu"), {
+      target: { value: "bi-mat-123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("values")).toHaveTextContent("Bài"),
+    );
+    expect(screen.getByLabelText("values")).not.toHaveTextContent("bi-mat-123");
+    expect(screen.getByLabelText("values")).not.toHaveTextContent("secret");
+  });
+
+  it("gửi sai ở client cũng lưu giá trị (người dùng không mất nội dung)", async () => {
+    render(<KeepsValues onAction={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Tiêu đề"), {
+      target: { value: "" },
+    });
+    const form = (screen.getByLabelText("Tiêu đề") as HTMLInputElement).form!;
+    fireEvent.submit(form);
+    await waitFor(() =>
+      expect(screen.getByLabelText("values")).toHaveTextContent(
+        JSON.stringify({ title: "", intent: "x" }),
+      ),
+    );
+  });
+});
+
 describe("useValidatedForm", () => {
   it("giá trị của nút gửi có name được tính (giống React và server), nên không báo thiếu sai", async () => {
     const onAction = vi.fn();
