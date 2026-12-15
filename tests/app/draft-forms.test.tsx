@@ -46,6 +46,15 @@ describe("DraftEditor", () => {
       />,
     );
 
+  it("mọi ô nhập hiện đều có nhãn (đúng một ô: nội dung nháp)", () => {
+    renderNew();
+    expect(screen.getAllByLabelText(/.+/)).toHaveLength(1);
+    expect(screen.getByLabelText("Soạn trả lời")).toHaveAttribute(
+      "maxlength",
+      "4000",
+    );
+  });
+
   it("chưa có lỗi: ô không có aria-invalid / aria-describedby", () => {
     renderNew();
     const text = screen.getByLabelText("Soạn trả lời");

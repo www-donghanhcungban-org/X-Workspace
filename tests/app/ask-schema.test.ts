@@ -18,6 +18,17 @@ describe("askFormSchema", () => {
     expect(normalizeQuestion("  Café ")).toBe("Café");
   });
 
+  it("NFC thật sự được áp: chuỗi tách dấu (NFD) thành dạng dựng sẵn, và trần tính SAU NFC như dịch vụ", () => {
+    const nfd = "Café"; // "e" + dấu sắc rời
+    const r = ask(nfd);
+    expect(r.ok && r.data.question).toBe("Café");
+    expect(r.ok && r.data.question.length).toBe(4);
+    // 600 chữ é tách dấu = 1200 đơn vị thô, còn 600 sau NFC → phải qua
+    expect(ask("é".repeat(600)).ok).toBe(true);
+    // 1001 chữ é tách dấu vẫn vượt trần sau NFC
+    expect(ask("é".repeat(MAX_QUESTION_CHARS + 1)).ok).toBe(false);
+  });
+
   it("rỗng hoặc chỉ khoảng trắng bị chặn ở ô question", () => {
     for (const q of ["", "   ", "\n\t "]) {
       const r = ask(q);
