@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// SEC-LOG-002: "ở đâu" của request (IP, user-agent, mã yêu cầu) cho sự kiện bảo mật và audit trail đến từ MỘT hàm.
+// SEC-LOG-002: trong `runtime.ts`, "ở đâu" của request (IP, user-agent, mã yêu cầu) cho server action và audit provider
+// đến từ MỘT hàm (đường đăng nhập và webhook tính riêng từ `Request`).
 // Test này chạy hàm thật (các test khác mock `@/src/server/runtime`), nên đột biến kiểu tin `X-Forwarded-For` của
 // client sẽ làm nó đỏ.
 const hdr = vi.hoisted(() => ({ value: new Headers() as Headers | Error }));
@@ -22,15 +23,14 @@ vi.mock("@/src/audit/record", () => ({
 vi.mock("@/src/auth/server", () => ({ getAuth: () => ({}) }));
 vi.mock("@/src/server/container", () => ({ createContainer: () => ({}) }));
 
-const { getContainer, requestSecurityInfo } =
-  await import("@/src/server/runtime");
+const { requestSecurityInfo } = await import("@/src/server/runtime");
+const { ENV_KEYS } = await import("@/src/config/env");
 
-const ENV_KEYS =
-  /^(DATABASE_URL|BETTER_AUTH_|APP_SECRET_KEY|CLIENT_IP_HEADER|AI_|AGENT_)/;
+const CONFIG_KEYS: ReadonlySet<string> = new Set(ENV_KEYS);
 const saved = { ...process.env };
 function setEnv(extra: Record<string, string | undefined>) {
   for (const k of Object.keys(process.env))
-    if (ENV_KEYS.test(k)) delete process.env[k];
+    if (CONFIG_KEYS.has(k)) delete process.env[k];
   Object.assign(process.env, {
     DATABASE_URL: "postgres://u:p@localhost:5432/db",
     BETTER_AUTH_SECRET: "x".repeat(40),
@@ -45,7 +45,7 @@ function setEnv(extra: Record<string, string | undefined>) {
 beforeEach(() => setEnv({}));
 afterEach(() => {
   for (const k of Object.keys(process.env))
-    if (ENV_KEYS.test(k)) delete process.env[k];
+    if (CONFIG_KEYS.has(k)) delete process.env[k];
   Object.assign(process.env, saved);
 });
 
@@ -75,6 +75,7 @@ describe("requestSecurityInfo", () => {
   it("cấu hình hỏng → vẫn giữ UA và mã yêu cầu, bỏ IP (thất bại đóng)", async () => {
     setEnv({ DATABASE_URL: undefined, CLIENT_IP_HEADER: "x-real-ip" });
     hdr.value = new Headers({
+      "x-forwarded-for": "198.51.100.66",
       "x-real-ip": "203.0.113.7",
       "user-agent": "UA",
       "x-request-id": "r2",
@@ -97,21 +98,43 @@ describe("requestSecurityInfo", () => {
 });
 
 describe("audit trail dùng cùng nguồn", () => {
-  it("provider đăng ký ở getContainer trả cùng ba trường; ngoài request thì undefined", async () => {
-    setEnv({ CLIENT_IP_HEADER: "x-real-ip" });
-    getContainer();
+  /** `container` được cache ở mức module: nạp lại runtime để mỗi ca đăng ký provider theo cấu hình của chính nó. */
+  async function providerFor(env: Record<string, string | undefined>) {
+    setEnv(env);
+    vi.resetModules();
+    const fresh = await import("@/src/server/runtime");
+    auditProvider.fn = undefined;
+    fresh.getContainer();
+    return auditProvider.fn!;
+  }
+
+  it("CLIENT_IP_HEADER đặt → provider trả cùng ba trường; ngoài request thì undefined", async () => {
+    const provider = await providerFor({ CLIENT_IP_HEADER: "x-real-ip" });
     hdr.value = new Headers({
       "x-forwarded-for": "198.51.100.66",
       "x-real-ip": "203.0.113.7",
       "user-agent": "UA",
       "x-request-id": "r3",
     });
-    expect(await auditProvider.fn!()).toEqual({
+    expect(await provider()).toEqual({
       sourceIp: "203.0.113.7",
       userAgent: "UA",
       requestId: "r3",
     });
     hdr.value = new Error("outside request scope");
-    expect(await auditProvider.fn!()).toBeUndefined();
+    expect(await provider()).toBeUndefined();
+  });
+
+  it("không đặt CLIENT_IP_HEADER → audit trail KHÔNG tin X-Forwarded-For (sổ audit chỉ ghi thêm, không sửa lại được)", async () => {
+    const provider = await providerFor({});
+    hdr.value = new Headers({
+      "x-forwarded-for": "198.51.100.66",
+      "user-agent": "UA",
+    });
+    expect(await provider()).toEqual({
+      sourceIp: null,
+      userAgent: "UA",
+      requestId: null,
+    });
   });
 });
