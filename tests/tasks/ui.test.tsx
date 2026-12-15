@@ -226,6 +226,24 @@ describe("Giao việc UI: kết quả, trạng thái và liên kết [F-008/AC-1
       expect(checkbox()).not.toHaveAttribute("aria-describedby");
     });
 
+    it("schema chặn ở CLIENT khi giá trị ô không phải 'yes' (jsdom bỏ qua `required` khi gửi bằng sự kiện submit): action KHÔNG được gọi, lỗi hiện đúng ô", async () => {
+      renderForm();
+      // Giá trị ô bị đổi khỏi "yes" (vd DOM bị can thiệp): luật dùng chung phải chặn trước khi gửi.
+      // Đặt SAU click: React khôi phục `value` của ô theo props sau mỗi sự kiện change.
+      fireEvent.click(checkbox());
+      checkbox().value = "on";
+      const form = checkbox().form;
+      expect(form).not.toBeNull();
+      fireEvent.submit(form!);
+      await waitFor(() =>
+        expect(checkbox()).toHaveAttribute("aria-invalid", "true"),
+      );
+      expect(checkbox()).toHaveAccessibleDescription(
+        "Hãy kiểm tra danh tính và xác nhận phạm vi giao việc trước khi liên kết.",
+      );
+      expect(mock.confirmBinding).not.toHaveBeenCalled();
+    });
+
     it("server từ chối theo ô: ô đánh dấu sai và được mô tả bởi đúng thông điệp", async () => {
       const MSG = "Hãy kiểm tra danh tính và xác nhận phạm vi giao việc.";
       mock.confirmBinding.mockResolvedValueOnce({

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { waitHydrated } from "./helpers/hydration";
+
 test.skip(!process.env.E2E_DATABASE_URL, "cần E2E_DATABASE_URL");
 
 const PASSWORD = "mat-khau-du-dai-123";
@@ -45,6 +47,7 @@ test("FE-FORM-001: nhập CSV chặn tệp rỗng ở client, báo tệp sai ở
   });
 
   // Tệp rỗng: luật dùng chung chặn ngay ở client, báo ở ô tệp, không có request gửi đi.
+  await waitHydrated(kind);
   await kind.selectOption("stock");
   await file.setInputFiles({
     name: "rong.csv",
@@ -68,6 +71,11 @@ test("FE-FORM-001: nhập CSV chặn tệp rỗng ở client, báo tệp sai ở
   await importBtn.click();
   await expect(file).toHaveAttribute("aria-invalid", "true");
   await expect(file).toHaveAccessibleDescription(/\S/);
+  // Lời nhắn này do SERVER trả (khác thông điệp chặn ở client) và request đã thật sự đi.
+  await expect(file).not.toHaveAccessibleDescription(
+    "Chọn một tệp CSV có nội dung.",
+  );
+  await expect.poll(() => posts).toBe(1);
   await expect(kind).not.toHaveAttribute("aria-invalid", "true");
   await expect(kind).toHaveValue("stock");
 });
