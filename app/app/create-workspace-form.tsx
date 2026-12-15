@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import { shownFormErrors } from "@/app/_components/form-schema";
 import { useValidatedForm } from "@/app/_components/use-validated-form";
 
 import { createWorkspaceAction, type FormState } from "./actions";
@@ -24,14 +25,13 @@ export function CreateWorkspaceForm() {
     workspaceFormSchema,
     WORKSPACE_FORM_KEYS,
   );
-  const fe = clientErrors?.fieldErrors ?? state.fieldErrors ?? {};
   // Lỗi không thuộc ô nào (lỗi cấp form, hoặc dịch vụ từ chối vì quá giới hạn workspace) hiện ở dòng chung.
-  const generalError =
-    clientErrors !== undefined
-      ? (clientErrors.formError ?? null)
-      : state.fieldErrors === undefined
-        ? state.error
-        : null;
+  // Lỗi client mới hơn lỗi server; trong lúc server xử lý không hiện lỗi server cũ.
+  const { fieldErrors: fe, general: generalError } = shownFormErrors({
+    client: clientErrors,
+    server: state,
+    pending,
+  });
   return (
     <form action={action} onSubmit={onSubmit} className="flex flex-col gap-3">
       <label className="block">

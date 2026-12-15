@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import {
   formFields,
+  invalidFormState,
   parseForm,
   type FieldErrors,
 } from "@/app/_components/form-schema";
@@ -16,6 +17,8 @@ import { WORKSPACE_FORM_KEYS, workspaceFormSchema } from "./workspace-schema";
 export interface FormState {
   error: string | null;
   fieldErrors?: FieldErrors<"name">;
+  /** Lỗi cấp form (không thuộc ô nào), hiện kể cả khi đồng thời có lỗi theo ô. */
+  formError?: string;
 }
 
 export async function createWorkspaceAction(
@@ -28,11 +31,7 @@ export async function createWorkspaceAction(
     workspaceFormSchema,
     formFields(formData, WORKSPACE_FORM_KEYS),
   );
-  if (!parsed.ok)
-    return {
-      error: parsed.formError ?? "Vui lòng sửa các trường bị đánh dấu.",
-      fieldErrors: parsed.fieldErrors,
-    };
+  if (!parsed.ok) return invalidFormState<"name">(parsed);
   let id: string;
   try {
     const ws = await getContainer().services.workspaces.create({

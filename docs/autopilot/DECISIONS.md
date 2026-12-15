@@ -681,3 +681,10 @@
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: đổi hành vi action ở 13 chỗ thì diff lớn khó review, mỗi họ một PR giữ đường lùi nhỏ; miễn FE-FORM-001 hạ chất lượng cuối trong khi làm được bằng mã
 - Đường lùi: Mỗi PR revert độc lập; form chưa chuyển vẫn dùng lỗi chung của useFormError
 - Điều chỉnh sau review #155 (2026-12-15): (a) schema form viết bằng `zod/mini` — zod classic chiếm khoảng 31 kB gzip ở gói client trong khi `perf-budget.json` (js-total 260 kB) chỉ còn dư khoảng 11 kB; sau khi đổi, tổng 234,8 kB (dư 25 kB); (b) hook kiểm client gắn vào `onSubmit` và gọi `preventDefault()` khi sai, KHÔNG bọc `action` — giữ progressive enhancement của server action và không để React đặt lại form; (c) client lấy đầu vào bằng `formFields` giống server; (d) lỗi cấp form (không thuộc ô nào) luôn hiện (`formError`); (e) độ dài đếm theo UTF-16 như dịch vụ, hằng số ở `src/workspaces/limits.ts` dùng chung; (f) lỗi dịch vụ không thuộc ô (vd quá giới hạn workspace) chỉ gắn `aria-describedby`, không `aria-invalid`.
+
+### D-148 · 2026-12-15T05:21:41+00:00 · Schema dùng chung client/server cho form viết bằng zod classic hay zod/mini?
+
+- Phương án: (1) zod classic (import { z } from zod) · (2) zod/mini (API hàm, cây import nhỏ) · (3) Tự viết kiểm tra, không dùng thư viện schema ở client
+- Chọn: zod/mini (API hàm, cây import nhỏ)
+- Lý do (tiêu chí chất lượng cuối): Chất lượng cuối: zod classic thêm khoảng 31 kB gzip vào gói client trong khi perf-budget js-total 260 kB chỉ còn dư khoảng 11 kB; zod/mini cùng lõi, cùng flattenError và thông điệp tiếng Việt qua tuỳ chọn error mỗi lần parse, đo thực tế tổng 234,8 kB. Tự viết kiểm tra làm lệch luật giữa client và server
+- Đường lùi: Đổi import sang zod và viết lại hai schema form bằng API classic; hợp đồng parseForm và test giữ nguyên

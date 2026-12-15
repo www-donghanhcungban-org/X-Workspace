@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import * as z from "zod/mini";
 
 import {
+  FIELD_ERRORS_SUMMARY,
+  GENERIC_FIELD_ERROR,
   GENERIC_FORM_ERROR,
   formFields,
   formString,
+  hasFieldErrors,
+  invalidFormState,
   parseForm,
+  shownFormErrors,
 } from "@/app/_components/form-schema";
 import {
   WORKSPACE_NAME_MAX,
@@ -81,12 +86,27 @@ describe("parseForm", () => {
     }
   });
 
-  it("đầu vào không phải object (lỗi gốc, không có path) → formError, không phải fieldErrors rỗng im lặng", () => {
+  it("đầu vào không phải object (lỗi gốc, không có path) → formError tiếng Việt, không phải fieldErrors rỗng im lặng", () => {
     const s = z.object({ a: z.string() });
-    expect(parseForm(s, null)).toMatchObject({ ok: false, fieldErrors: {} });
-    const r = parseForm(s, null);
-    if (!r.ok)
-      expect([GENERIC_FORM_ERROR, "Invalid input"]).toContain(r.formError);
+    expect(parseForm(s, null)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: GENERIC_FORM_ERROR,
+    });
+  });
+
+  it("trường mà schema không tự đặt thông điệp → thông điệp tiếng Việt chung, không lộ 'Invalid input'", () => {
+    const s = z.object({ a: z.string(), b: z.string() });
+    expect(parseForm(s, { a: "x" })).toEqual({
+      ok: false,
+      fieldErrors: { b: GENERIC_FIELD_ERROR },
+      formError: undefined,
+    });
+  });
+
+  it("thông điệp schema tự đặt luôn thắng thông điệp chung", () => {
+    const s = z.object({ a: z.string("Nhập a") });
+    expect(parseForm(s, {})).toMatchObject({ fieldErrors: { a: "Nhập a" } });
   });
 
   it("đầu vào đúng → dữ liệu đã chuẩn hoá", () => {
@@ -94,6 +114,104 @@ describe("parseForm", () => {
       ok: true,
       data: { name: "An" },
     });
+  });
+});
+
+describe("invalidFormState / hasFieldErrors", () => {
+  it("fieldErrors rỗng → không có fieldErrors (form phân biệt có/không lỗi theo ô); formError được giữ", () => {
+    expect(
+      invalidFormState({
+        ok: false,
+        fieldErrors: {},
+        formError: "Lỗi cấp form",
+      }),
+    ).toEqual({
+      error: "Lỗi cấp form",
+      fieldErrors: undefined,
+      formError: "Lỗi cấp form",
+    });
+  });
+
+  it("có lỗi theo ô → tóm tắt chung; lỗi cấp form (nếu có) vẫn đi kèm", () => {
+    expect(invalidFormState({ ok: false, fieldErrors: { a: "x" } })).toEqual({
+      error: FIELD_ERRORS_SUMMARY,
+      fieldErrors: { a: "x" },
+      formError: undefined,
+    });
+    expect(
+      invalidFormState({
+        ok: false,
+        fieldErrors: { a: "x" },
+        formError: "Hai ô phải giống nhau",
+      }).formError,
+    ).toBe("Hai ô phải giống nhau");
+  });
+
+  it("hasFieldErrors", () => {
+    expect(hasFieldErrors(undefined)).toBe(false);
+    expect(hasFieldErrors({})).toBe(false);
+    expect(hasFieldErrors({ a: "x" })).toBe(true);
+  });
+});
+
+describe("shownFormErrors — gộp lỗi client và server", () => {
+  const server = {
+    error: "Vui lòng sửa các trường bị đánh dấu.",
+    fieldErrors: { a: "Lỗi cũ từ server" },
+  };
+
+  it("lỗi client được ưu tiên và che lỗi server", () => {
+    expect(
+      shownFormErrors({
+        client: { fieldErrors: { a: "Lỗi client" } },
+        server,
+        pending: false,
+      }),
+    ).toEqual({ fieldErrors: { a: "Lỗi client" }, general: null });
+  });
+
+  it("đang chờ server: không hiện lỗi server cũ", () => {
+    expect(shownFormErrors({ server, pending: true })).toEqual({
+      fieldErrors: {},
+      general: null,
+    });
+  });
+
+  it("lỗi chung của server chỉ hiện khi không có lỗi theo ô; lỗi cấp form luôn hiện", () => {
+    expect(
+      shownFormErrors({
+        server: { error: "Quá giới hạn 20 workspace" },
+        pending: false,
+      }),
+    ).toEqual({ fieldErrors: {}, general: "Quá giới hạn 20 workspace" });
+    expect(
+      shownFormErrors({
+        server: { error: "tóm tắt", fieldErrors: { a: "x" } },
+        pending: false,
+      }),
+    ).toEqual({ fieldErrors: { a: "x" }, general: null });
+    expect(
+      shownFormErrors({
+        server: {
+          error: "tóm tắt",
+          fieldErrors: { a: "x" },
+          formError: "Hai ô phải giống nhau",
+        },
+        pending: false,
+      }),
+    ).toEqual({
+      fieldErrors: { a: "x" },
+      general: "Hai ô phải giống nhau",
+    });
+  });
+
+  it("fieldErrors rỗng từ server coi như không có (không nuốt lỗi chung)", () => {
+    expect(
+      shownFormErrors({
+        server: { error: "Lỗi cấp form từ server", fieldErrors: {} },
+        pending: false,
+      }),
+    ).toEqual({ fieldErrors: {}, general: "Lỗi cấp form từ server" });
   });
 });
 

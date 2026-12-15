@@ -12,8 +12,12 @@ import { flattenError, type ZodMiniType, type output } from "zod/mini";
 /** Lỗi theo từng trường: một thông điệp mỗi trường (đủ cho `aria-describedby`). */
 export type FieldErrors<K extends string = string> = Partial<Record<K, string>>;
 
-/** Thông điệp khi schema từ chối mà không chỉ ra trường nào cũng không có thông điệp cấp form. */
+/** Thông điệp khi schema từ chối ở cấp form mà schema không tự đặt thông điệp (vd đầu vào không phải object). */
 export const GENERIC_FORM_ERROR = "Vui lòng kiểm tra lại các trường đã nhập.";
+/** Thông điệp khi schema từ chối một trường mà schema không tự đặt thông điệp (zod/mini không nạp locale: mặc định là tiếng Anh). */
+export const GENERIC_FIELD_ERROR = "Giá trị chưa hợp lệ.";
+/** Thông điệp tóm tắt khi có lỗi theo trường. */
+export const FIELD_ERRORS_SUMMARY = "Vui lòng sửa các trường bị đánh dấu.";
 
 /** Giá trị chuỗi của một trường FormData (trường thiếu hoặc là tệp → chuỗi rỗng). Khoá lặp lấy giá trị ĐẦU. */
 export function formString(form: FormData, key: string): string {
@@ -31,25 +35,33 @@ export function formFields<K extends string>(
   return out;
 }
 
+export interface InvalidForm {
+  ok: false;
+  /** Lỗi theo từng trường (thông điệp đầu tiên của mỗi trường); có thể rỗng. */
+  fieldErrors: FieldErrors<string>;
+  /** Lỗi cấp form (vd `refine` trên cả object, không thuộc trường nào); luôn có nếu `fieldErrors` rỗng. */
+  formError?: string;
+}
+
 export type ParsedForm<S extends ZodMiniType> =
-  | { ok: true; data: output<S> }
-  | {
-      ok: false;
-      /** Lỗi theo từng trường (thông điệp đầu tiên của mỗi trường). */
-      fieldErrors: FieldErrors<string>;
-      /** Lỗi cấp form (vd `refine` trên cả object, không thuộc trường nào); luôn có nếu `fieldErrors` rỗng. */
-      formError?: string;
-    };
+  { ok: true; data: output<S> } | InvalidForm;
 
 /**
  * Kiểm `input` bằng `schema`: dữ liệu đã chuẩn hoá hoặc lỗi. Từ chối thì LUÔN có ít nhất một thông điệp để
- * hiện (theo trường hoặc `formError`), không bao giờ trả kết quả lỗi mà người dùng không thấy gì.
+ * hiện (theo trường hoặc `formError`), không bao giờ trả kết quả lỗi mà người dùng không thấy gì. Thông điệp
+ * schema tự đặt luôn được ưu tiên; chỗ nào schema không đặt thì dùng thông điệp tiếng Việt chung (không để lộ
+ * "Invalid input" của zod).
  */
 export function parseForm<S extends ZodMiniType>(
   schema: S,
   input: unknown,
 ): ParsedForm<S> {
-  const r = schema.safeParse(input);
+  const r = schema.safeParse(input, {
+    error: (iss) =>
+      iss.path !== undefined && iss.path.length > 0
+        ? GENERIC_FIELD_ERROR
+        : GENERIC_FORM_ERROR,
+  });
   if (r.success) return { ok: true, data: r.data };
   const flat = flattenError(r.error) as {
     formErrors: string[];
@@ -64,4 +76,60 @@ export function parseForm<S extends ZodMiniType>(
     flat.formErrors[0] ??
     (Object.keys(fieldErrors).length === 0 ? GENERIC_FORM_ERROR : undefined);
   return { ok: false, fieldErrors, formError };
+}
+
+/** Có ít nhất một lỗi theo trường. */
+export function hasFieldErrors(fe: FieldErrors | undefined): boolean {
+  return fe !== undefined && Object.keys(fe).length > 0;
+}
+
+/**
+ * Trạng thái form trả về từ server action khi schema từ chối. `fieldErrors` chỉ có khi KHÔNG rỗng (form phân
+ * biệt "có lỗi theo ô" với "không"), `formError` mang lỗi cấp form kể cả khi đồng thời có lỗi theo ô.
+ */
+export function invalidFormState<K extends string>(
+  p: InvalidForm,
+): {
+  error: string;
+  fieldErrors?: FieldErrors<K>;
+  formError?: string;
+} {
+  return {
+    error: p.formError ?? FIELD_ERRORS_SUMMARY,
+    fieldErrors: hasFieldErrors(p.fieldErrors)
+      ? (p.fieldErrors as FieldErrors<K>)
+      : undefined,
+    formError: p.formError,
+  };
+}
+
+/**
+ * Lỗi form để HIỆN cho người dùng, gộp lỗi client (ưu tiên, vì mới hơn) và lỗi server; trong lúc server đang xử
+ * lý (`pending`) không hiện lỗi server cũ — nó đã lỗi thời.
+ *
+ * `serverError` là thông điệp lỗi không thuộc ô nào do dịch vụ/quyền trả (vd quá giới hạn workspace); chỉ hiện
+ * khi không có lỗi theo ô (khi có, `error` chỉ là tóm tắt).
+ */
+export function shownFormErrors(args: {
+  client?: { fieldErrors: FieldErrors; formError?: string };
+  server: {
+    error: string | null;
+    fieldErrors?: FieldErrors;
+    formError?: string;
+  };
+  pending: boolean;
+}): { fieldErrors: FieldErrors; general: string | null } {
+  const { client, server, pending } = args;
+  if (client !== undefined)
+    return {
+      fieldErrors: client.fieldErrors,
+      general: client.formError ?? null,
+    };
+  if (pending) return { fieldErrors: {}, general: null };
+  const fe = hasFieldErrors(server.fieldErrors) ? server.fieldErrors! : {};
+  return {
+    fieldErrors: fe,
+    general:
+      server.formError ?? (hasFieldErrors(fe) ? null : (server.error ?? null)),
+  };
 }
