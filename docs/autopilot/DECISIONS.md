@@ -666,3 +666,10 @@
 - Chọn: Job CI độc lập: Spectral (npm, ghim) + oasdiff (go install, ghim), cho vào quality.needs
 - Lý do (tiêu chí chất lượng cuối): Đúng và chuẩn: công cụ chuẩn ngành thay vì tự viết bộ so sánh dễ sót ca; oasdiff-action cần tra SHA ở repo ngoài phạm vi truy cập của phiên, còn go install kiểm checksum bằng sumdb và Go có sẵn trên runner. Gói npm oasdiff là tên giữ chỗ bảo mật nên không dùng. Spectral sửa luôn 3 cảnh báo thật của spec thay vì nới luật.
 - Đường lùi: Gỡ job api-contract và dòng needs; trả 3 test cấu hình về needs cũ; hợp đồng vẫn còn test BASELINE.
+
+### D-146 · 2026-12-15T02:40:32+00:00 · Form có một thông điệp lỗi chung: đánh dấu aria-invalid lên mọi ô nhập khi có lỗi, hay chỉ ô thật sự sai?
+
+- Phương án: (1) Chấp nhận quy ước hiện có (useFormError): lỗi chung gắn aria-invalid + aria-describedby lên mọi ô của form; ghi nợ nâng lên lỗi theo trường · (2) Action trả field hoặc kind=validation, chỉ ô liên quan có aria-invalid, lỗi dịch vụ/quyền/mạng chỉ gắn aria-describedby
+- Chọn: Chấp nhận quy ước hiện có (useFormError): lỗi chung gắn aria-invalid + aria-describedby lên mọi ô của form; ghi nợ nâng lên lỗi theo trường
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: aria-describedby trỏ thông điệp lỗi giúp người dùng trình đọc màn hình nghe được lỗi ở mọi form ngay; gắn aria-invalid thừa có thể nói sai ô nhưng không che mất lỗi, còn lỗi theo trường cần đổi hợp đồng của 14 action (src, quyền, kiểm thử) nên là lát riêng có review. Cùng quy ước với CreateWorkspaceForm đã chạy từ trước; PostForm đã có lỗi theo trường. Nợ ghi ở AUD-A11Y-007 (review #150).
+- Đường lùi: Bỏ spread aria-invalid khỏi useFormError (chỉ giữ aria-describedby) bằng một dòng ở app/_components/form-error.ts; test hành vi và hàng rào sẽ đổi theo.
