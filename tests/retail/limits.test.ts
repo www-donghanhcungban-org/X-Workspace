@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+
 import { describe, expect, it } from "vitest";
 
 import { RETAIL_IMPORT_KINDS } from "@/src/db/schema";
@@ -37,7 +39,7 @@ describe("retail/limits", () => {
       42,
       new File([], "x.csv"),
     ])
-      expect(checkCsvFile(v), String(v)).toBe(FILE_EMPTY_MESSAGE);
+      expect(checkCsvFile(v), inspect(v)).toBe(FILE_EMPTY_MESSAGE);
   });
 
   it("đúng trần qua, vượt một byte bị chặn theo cỡ khai báo", () => {

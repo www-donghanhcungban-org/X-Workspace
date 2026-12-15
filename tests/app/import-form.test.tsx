@@ -215,4 +215,64 @@ describe("ImportForm", () => {
     expect(kind()).not.toHaveAttribute("aria-describedby");
     expect(screen.queryByText(GENERAL)).toBeNull();
   });
+
+  const rejectedWithTable = {
+    status: "rejected",
+    message: "Tệp có dòng không hợp lệ nên chưa nhập gì.",
+    fieldErrors: { file: "Tệp có dòng không hợp lệ nên chưa nhập gì." },
+    errors: [{ line: 3, column: "sku", reason: "Thiếu mã hàng" }],
+    errorCount: 1,
+    runs: 1,
+  };
+
+  it("bảng lỗi của lần trước ẩn trong lúc lần gửi kế còn chạy (không hiện lại sau lỗi client)", async () => {
+    importAction.mockResolvedValueOnce(rejectedWithTable);
+    render(<ImportForm workspaceId="ws-1" />);
+    choose(csv());
+    submit();
+    await waitFor(() =>
+      expect(screen.getByText("Thiếu mã hàng")).toBeVisible(),
+    );
+    choose(new File([], "rong.csv"));
+    submit();
+    await waitFor(() => expect(file()).toHaveAttribute("aria-invalid", "true"));
+    expect(screen.queryByText("Thiếu mã hàng")).toBeNull();
+    // Lần gửi hợp lệ kế tiếp treo: kết quả cũ không được hiện lại trong lúc chờ.
+    let release: (v: unknown) => void = () => {};
+    importAction.mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    choose(csv());
+    submit();
+    await waitFor(() => expect(importAction).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Thiếu mã hàng")).toBeNull();
+    // Giải phóng action đang treo để không rò sang test sau (React gắn action treo vào các transition kế tiếp).
+    release({
+      status: "imported",
+      message: "Đã nhập 2 dòng.",
+      ...idle,
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Đã nhập 2 dòng."),
+    );
+  });
+
+  it("schema client báo lỗi ô loại: bảng lỗi cũ của server cũng ẩn", async () => {
+    importAction.mockResolvedValueOnce(rejectedWithTable);
+    render(<ImportForm workspaceId="ws-1" />);
+    choose(csv());
+    submit();
+    await waitFor(() =>
+      expect(screen.getByText("Thiếu mã hàng")).toBeVisible(),
+    );
+    // Giá trị không có trong danh sách: select đưa về rỗng, schema chung từ chối ở client.
+    fireEvent.change(kind(), { target: { value: "bogus" } });
+    choose(csv());
+    submit();
+    await waitFor(() => expect(kind()).toHaveAttribute("aria-invalid", "true"));
+    expect(screen.queryByText("Thiếu mã hàng")).toBeNull();
+    expect(importAction).toHaveBeenCalledTimes(1);
+  });
 });

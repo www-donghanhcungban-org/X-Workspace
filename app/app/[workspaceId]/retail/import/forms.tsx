@@ -54,7 +54,9 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
     if (msg !== null) e.preventDefault();
   }
   const fileMessage = fileError ?? f.fe.file;
-  // Lỗi tệp ở client mới hơn mọi kết quả server: lỗi chung và bảng lỗi dòng của lần gửi trước đã lỗi thời, không hiện.
+  // Lỗi tệp ở client mới hơn kết quả server về TỆP: lỗi chung và bảng lỗi dòng của lần gửi trước đã lỗi thời, không hiện
+  // (bảng cũng chỉ hiện khi `settled`: không hiện lúc đang chờ lần gửi kế hay khi schema client đang báo lỗi). Lỗi theo
+  // ô `kind` do server trả vẫn hiện đến khi gửi lại: nó thuộc ô khác, client chưa kiểm lại được ngoài schema.
   const stale = fileError !== undefined;
   const general = stale ? undefined : f.general;
   const describedBy = general ? f.statusId : undefined;
@@ -108,7 +110,7 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
             <p className="text-muted-foreground">{state.message}</p>
           )}
       </div>
-      {state.errors.length > 0 && !stale && (
+      {f.settled && !stale && state.errors.length > 0 && (
         <div>
           <p className="text-sm">
             {state.errorCount > state.errors.length
