@@ -246,14 +246,18 @@ describe("ImportForm", () => {
     );
     choose(csv());
     submit();
-    await waitFor(() => expect(importAction).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("Thiếu mã hàng")).toBeNull();
-    // Giải phóng action đang treo để không rò sang test sau (React gắn action treo vào các transition kế tiếp).
-    release({
-      status: "imported",
-      message: "Đã nhập 2 dòng.",
-      ...idle,
-    });
+    try {
+      await waitFor(() => expect(importAction).toHaveBeenCalledTimes(2));
+      expect(screen.queryByText("Thiếu mã hàng")).toBeNull();
+    } finally {
+      // Giải phóng action đang treo KỂ CẢ khi assert ném, để không rò sang test sau (React gắn action treo vào các
+      // transition kế tiếp và làm test sau đỏ sai chỗ).
+      release({
+        status: "imported",
+        message: "Đã nhập 2 dòng.",
+        ...idle,
+      });
+    }
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent("Đã nhập 2 dòng."),
     );

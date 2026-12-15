@@ -120,3 +120,25 @@ test("FE-FORM-001: nháp chỉ khoảng trắng bị chặn ngay theo ô; nháp 
     "Bản của tab hai",
   );
 });
+
+test("FE-FORM-001: nháp nhiều dòng sát trần 4000 ký tự lưu được (multipart đổi LF thành CRLF, server vẫn đếm theo LF)", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Danh sách hội thoại" })
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/conversations\/[0-9a-f-]{36}$/);
+
+  // 3999 ký tự theo LF (qua kiểm client và maxlength); nếu server đếm theo CRLF thì thành 5998 và bị từ chối.
+  const text = "a\n".repeat(1999) + "a";
+  const draft = page.getByLabel("Soạn trả lời");
+  await waitHydrated(draft);
+  await draft.fill(text);
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 1)")).toHaveValue(text);
+  await expect(page.getByText("Nội dung phải dài 1-4000 ký tự")).toHaveCount(0);
+});

@@ -19,10 +19,16 @@ export const GENERIC_FIELD_ERROR = "Giá trị chưa hợp lệ.";
 /** Thông điệp tóm tắt khi có lỗi theo trường. */
 export const FIELD_ERRORS_SUMMARY = "Vui lòng sửa các trường bị đánh dấu.";
 
-/** Giá trị chuỗi của một trường FormData (trường thiếu hoặc là tệp → chuỗi rỗng). Khoá lặp lấy giá trị ĐẦU. */
+/**
+ * Giá trị chuỗi của một trường FormData (trường thiếu hoặc là tệp → chuỗi rỗng). Khoá lặp lấy giá trị ĐẦU.
+ *
+ * Xuống dòng luôn về LF: khi gửi bằng multipart (server action) trình duyệt đổi LF của `<textarea>` thành CRLF, còn
+ * `new FormData(form)` ở client vẫn là LF — không chuẩn hoá thì nội dung nhiều dòng sát trần độ dài qua kiểm client nhưng
+ * trượt kiểm server (mỗi dòng thêm một ký tự). Ô nhập một dòng không chứa CR/LF nên không bị đổi.
+ */
 export function formString(form: FormData, key: string): string {
   const v = form.get(key);
-  return typeof v === "string" ? v : "";
+  return typeof v === "string" ? v.replace(/\r\n?/g, "\n") : "";
 }
 
 /** Gom FormData thành object chuỗi cho schema; chỉ lấy các khoá được yêu cầu (không lọt trường thừa). */
