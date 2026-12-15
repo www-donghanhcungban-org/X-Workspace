@@ -109,6 +109,48 @@ describe("CreateWorkspaceForm — kết quả từ server", () => {
     expect(name).not.toHaveAttribute("aria-invalid");
   });
 
+  it("trong lúc server xử lý lần gửi mới, lỗi server của lần trước không hiện lại", async () => {
+    action.mockResolvedValueOnce({
+      error: "Vui lòng sửa các trường bị đánh dấu.",
+      fieldErrors: { name: "Lỗi lần trước" },
+    });
+    render(<CreateWorkspaceForm />);
+    const name = screen.getByLabelText(/Tên workspace/);
+    fireEvent.change(name, { target: { value: "Lần một" } });
+    submit(name);
+    await waitFor(() =>
+      expect(name).toHaveAccessibleDescription("Lỗi lần trước"),
+    );
+    // lần hai: server chậm
+    action.mockImplementationOnce(async () => {
+      await delay(80);
+      return { error: null };
+    });
+    fireEvent.change(name, { target: { value: "Lần hai" } });
+    submit(name);
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    expect(name).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByText("Lỗi lần trước")).not.toBeInTheDocument();
+    await delay(120);
+  });
+
+  it("lỗi cấp form từ server (fieldErrors rỗng) vẫn hiện, không bị nuốt", async () => {
+    // fieldErrors RỖNG (không phải undefined): đúng hình dạng làm lỗi #156 bị nuốt ở form cũ
+    action.mockResolvedValue({
+      error: "Hai ô phải giống nhau",
+      formError: "Hai ô phải giống nhau",
+      fieldErrors: {},
+    });
+    render(<CreateWorkspaceForm />);
+    const name = screen.getByLabelText(/Tên workspace/);
+    fireEvent.change(name, { target: { value: "Tên" } });
+    submit(name);
+    await waitFor(() =>
+      expect(name).toHaveAccessibleDescription("Hai ô phải giống nhau"),
+    );
+    expect(name).not.toHaveAttribute("aria-invalid");
+  });
+
   it("lỗi client được ưu tiên hơn lỗi server cũ, và lỗi server cũ không hiện cùng lúc", async () => {
     action.mockResolvedValue({
       error: "Vui lòng sửa các trường bị đánh dấu.",
