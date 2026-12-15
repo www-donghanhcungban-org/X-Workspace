@@ -1,0 +1,184 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// FE-FORM-001: ba server action ở trang Tài liệu tự kiểm lại bằng CÙNG schema với client, trước khi chạm dịch vụ.
+const ingest = vi.fn();
+const createProject = vi.fn();
+const addAlias = vi.fn();
+const removeAlias = vi.fn();
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("@/src/server/runtime", () => ({
+  requireWorkspace: async () => ({
+    user: { id: "u1", email: "a@example.com", name: "A" },
+    workspace: { id: "ws-1", name: "WS" },
+  }),
+  getContainer: () => ({
+    services: {
+      evidence: { ingest },
+      knowledge: { createProject, addAlias, removeAlias },
+    },
+  }),
+}));
+
+const { importDocumentAction, createProjectAction, addAliasAction } =
+  await import("@/app/app/[workspaceId]/documents/actions");
+const { ConflictError } = await import("@/src/auth/errors");
+const { ValidationError } = await import("@/src/providers/types");
+
+const initial = { message: null, error: false, runs: 0 };
+function fd(entries: Record<string, string>): FormData {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(entries)) f.set(k, v);
+  return f;
+}
+
+beforeEach(() => {
+  for (const m of [ingest, createProject, addAlias, removeAlias]) m.mockReset();
+  ingest.mockResolvedValue({ duplicate: false });
+});
+
+describe("importDocumentAction", () => {
+  it("bỏ qua client, gửi dữ liệu sai → lỗi theo ô, runs tăng, KHÔNG chạm dịch vụ", async () => {
+    const r = await importDocumentAction(
+      "ws-1",
+      initial,
+      fd({ title: "   ", content: "" }),
+    );
+    expect(r.error).toBe(true);
+    expect(r.runs).toBe(1);
+    expect(Object.keys(r.fieldErrors ?? {}).sort()).toEqual([
+      "content",
+      "title",
+    ]);
+    expect(ingest).not.toHaveBeenCalled();
+  });
+
+  it("hợp lệ → dịch vụ nhận tiêu đề đã chuẩn hoá và nội dung NGUYÊN VĂN", async () => {
+    const r = await importDocumentAction(
+      "ws-1",
+      initial,
+      fd({ title: " Café ", content: "  nội dung  " }),
+    );
+    expect(r).toEqual({
+      message: "Đã nhập tài liệu. Tìm được ở mục Tìm kiếm.",
+      error: false,
+      runs: 1,
+    });
+    expect(ingest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: "u1",
+        workspaceId: "ws-1",
+        source: "document",
+        externalId: "Café",
+        content: "  nội dung  ",
+      }),
+    );
+  });
+
+  it("tài liệu trùng (duplicate) là thông báo, không phải lỗi", async () => {
+    ingest.mockResolvedValue({ duplicate: true });
+    const r = await importDocumentAction(
+      "ws-1",
+      initial,
+      fd({ title: "T", content: "C" }),
+    );
+    expect(r.error).toBe(false);
+    expect(r.message).toContain("đã có");
+  });
+
+  it("dịch vụ từ chối (ValidationError) → lỗi chung, không thành lỗi ô; lỗi lạ được ném tiếp", async () => {
+    ingest.mockRejectedValue(new ValidationError("Từ dịch vụ"));
+    const form = fd({ title: "T", content: "C" });
+    expect(await importDocumentAction("ws-1", initial, form)).toEqual({
+      message: "Từ dịch vụ",
+      error: true,
+      runs: 1,
+    });
+    ingest.mockRejectedValue(new Error("db down"));
+    await expect(importDocumentAction("ws-1", initial, form)).rejects.toThrow(
+      "db down",
+    );
+  });
+});
+
+describe("createProjectAction", () => {
+  it("tên rỗng → lỗi ô name, không chạm dịch vụ", async () => {
+    const r = await createProjectAction("ws-1", initial, fd({ name: "  " }));
+    expect(r.fieldErrors).toEqual({ name: "Tên dự án phải dài 1-100 ký tự" });
+    expect(createProject).not.toHaveBeenCalled();
+  });
+
+  it("hợp lệ → dịch vụ nhận tên đã chuẩn hoá (gộp khoảng trắng)", async () => {
+    const r = await createProjectAction(
+      "ws-1",
+      initial,
+      fd({ name: " Cửa   hàng Hoa " }),
+    );
+    expect(r).toEqual({ message: "Đã tạo dự án.", error: false, runs: 1 });
+    expect(createProject).toHaveBeenCalledWith({
+      actorId: "u1",
+      workspaceId: "ws-1",
+      name: "Cửa hàng Hoa",
+    });
+  });
+
+  it("trùng tên (name_taken) → lỗi gắn đúng ô name; quá số dự án (project_limit) chỉ là lỗi chung", async () => {
+    const form = fd({ name: "Hoa" });
+    createProject.mockRejectedValue(
+      new ConflictError("name_taken", "Đã có dự án trùng tên"),
+    );
+    const taken = await createProjectAction("ws-1", initial, form);
+    expect(taken.fieldErrors).toEqual({
+      name: "Đã có dự án trùng tên trong workspace.",
+    });
+    createProject.mockRejectedValue(
+      new ConflictError("project_limit", "Mỗi workspace tối đa 200 dự án"),
+    );
+    const limit = await createProjectAction("ws-1", initial, form);
+    expect(limit.fieldErrors).toBeUndefined();
+    expect(limit.error).toBe(true);
+  });
+});
+
+describe("addAliasAction", () => {
+  it("bí danh sai → lỗi ô alias, không chạm dịch vụ", async () => {
+    const r = await addAliasAction(
+      "ws-1",
+      "p1",
+      initial,
+      fd({ alias: "a".repeat(101) }),
+    );
+    expect(r.fieldErrors).toEqual({ alias: "Bí danh phải dài 1-100 ký tự" });
+    expect(addAlias).not.toHaveBeenCalled();
+  });
+
+  it("hợp lệ → dịch vụ nhận bí danh đã chuẩn hoá", async () => {
+    const r = await addAliasAction(
+      "ws-1",
+      "p1",
+      initial,
+      fd({ alias: " Hoa  Sài Gòn " }),
+    );
+    expect(r.error).toBe(false);
+    expect(addAlias).toHaveBeenCalledWith({
+      actorId: "u1",
+      workspaceId: "ws-1",
+      projectId: "p1",
+      alias: "Hoa Sài Gòn",
+    });
+  });
+
+  it("bí danh đã dùng (alias_taken) → lỗi gắn đúng ô alias; đạt số bí danh tối đa (alias_limit) chỉ là lỗi chung", async () => {
+    const form = fd({ alias: "Hoa" });
+    addAlias.mockRejectedValue(
+      new ConflictError("alias_taken", "Bí danh đã được dùng"),
+    );
+    const taken = await addAliasAction("ws-1", "p1", initial, form);
+    expect(taken.fieldErrors?.alias).toContain("Bí danh đã trùng");
+    addAlias.mockRejectedValue(
+      new ConflictError("alias_limit", "Mỗi dự án tối đa 20 bí danh"),
+    );
+    const limit = await addAliasAction("ws-1", "p1", initial, form);
+    expect(limit.fieldErrors).toBeUndefined();
+    expect(limit.message).toBe("Dự án đã đạt số lượng bí danh tối đa.");
+  });
+});

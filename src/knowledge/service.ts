@@ -30,8 +30,8 @@ import {
 } from "../db/schema";
 import type { EvidenceService } from "../evidence/service";
 import { ValidationError } from "../providers/types";
+import { MAX_NAME, nameLengthMessage, normalizeName } from "./limits";
 
-const MAX_NAME = 100;
 /** Trần để một workspace không tạo dự án/bí danh vô hạn (chặn lạm dụng, giữ truy vấn gợi ý rẻ). */
 export const MAX_PROJECTS_PER_WORKSPACE = 200;
 export const MAX_ALIASES_PER_PROJECT = 20;
@@ -63,9 +63,9 @@ const decisionView = (r: typeof decisions.$inferSelect): DecisionView => ({
 });
 
 function cleanName(raw: string, what: string): { text: string; key: string } {
-  const text = raw.normalize("NFC").trim().replace(/\s+/g, " ");
+  const text = normalizeName(raw);
   if (text === "" || text.length > MAX_NAME)
-    throw new ValidationError(`${what} phải dài 1-${MAX_NAME} ký tự`);
+    throw new ValidationError(nameLengthMessage(what));
   return { text, key: nameKeyOf(text) };
 }
 

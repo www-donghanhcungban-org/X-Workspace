@@ -19,9 +19,10 @@ import { requireFeature } from "../modules/require-feature";
 import { ValidationError } from "../providers/types";
 import { fold } from "../search/fold";
 import type { BlobStore } from "./blob-store";
+import { MAX_EVIDENCE_BYTES } from "./limits";
 
-/** Trần một bản gốc: tin nhắn, issue, Markdown đều nhỏ; chặn nhập nhầm tệp khổng lồ vào RAM/đĩa. */
-export const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+/** Trần một bản gốc: tin nhắn, issue, Markdown đều nhỏ; chặn nhập nhầm tệp khổng lồ vào RAM/đĩa (định nghĩa ở `./limits`, dùng chung với form). */
+export { MAX_EVIDENCE_BYTES };
 const MAX_EXTERNAL_ID = 500;
 
 /** Nội dung đọc lại không khớp hash đã lưu: đĩa hỏng hoặc bị sửa — không bao giờ trả nội dung đó như bằng chứng. */
