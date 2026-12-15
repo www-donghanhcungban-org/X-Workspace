@@ -248,16 +248,46 @@ describe("giữ giá trị đã gõ khi server từ chối (React đặt lại f
         ]}
       />,
     );
-    const provider = screen.getByLabelText(
-      "Nguồn dữ liệu",
-    ) as HTMLSelectElement;
     const label = screen.getByLabelText(/Nhãn/);
-    type(provider, "socialapi");
+    type(screen.getByLabelText("Nguồn dữ liệu"), "socialapi");
     type(label, "Shop");
     type(screen.getByLabelText(/Khoá API/), "khoa");
     submit(label);
     await waitFor(() => expect(label).toHaveAccessibleDescription(GENERAL));
-    expect(provider.value).toBe("socialapi");
+    // `key` đổi thì React gắn lại một <select> mới: phải truy vấn lại, không đọc phần tử cũ đã bị tháo.
+    expect(
+      (screen.getByLabelText("Nguồn dữ liệu") as HTMLSelectElement).value,
+    ).toBe("socialapi");
+  });
+
+  it("lỗi client rồi sửa rồi lỗi server: nguồn dữ liệu đã chọn (không phải lựa chọn đầu) và nhãn còn nguyên", async () => {
+    addConnection.mockResolvedValue({ error: GENERAL });
+    render(
+      <AddConnectionForm
+        workspaceId="ws-1"
+        providers={[
+          { id: "demo", label: "Demo" },
+          { id: "socialapi", label: "SocialAPI" },
+        ]}
+      />,
+    );
+    const label = screen.getByLabelText(/Nhãn/);
+    type(screen.getByLabelText("Nguồn dữ liệu"), "socialapi");
+    type(label, "   ");
+    type(screen.getByLabelText(/Khoá API/), "khoa");
+    submit(label);
+    await waitFor(() => expect(label).toHaveAttribute("aria-invalid", "true"));
+    expect(addConnection).not.toHaveBeenCalled();
+    type(label, "Shop");
+    submit(label);
+    await waitFor(() => expect(addConnection).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(label).toHaveAccessibleDescription(GENERAL));
+    expect(
+      (screen.getByLabelText("Nguồn dữ liệu") as HTMLSelectElement).value,
+    ).toBe("socialapi");
+    expect((screen.getByLabelText(/Nhãn/) as HTMLInputElement).value).toBe(
+      "Shop",
+    );
   });
 
   it("AddAccountForm: mã và tên còn nguyên sau lỗi server", async () => {
@@ -327,6 +357,22 @@ describe("WebhookSecretForm", () => {
     const fd = setSecret.mock.calls[0]![3] as FormData;
     expect(fd.get("secret")).toBe("s".repeat(20));
   });
+
+  it("lưu thành công hiện 'Đã lưu.'; lưu lần nữa vẫn hiện lại (ok → ok)", async () => {
+    render(<WebhookSecretForm workspaceId="ws-1" connectionId="c1" />);
+    const secret = screen.getByLabelText(/Secret webhook/);
+    type(secret, "s".repeat(20));
+    submit(secret);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Đã lưu."),
+    );
+    type(secret, "t".repeat(20));
+    submit(secret);
+    await waitFor(() => expect(setSecret).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Đã lưu."),
+    );
+  });
 });
 
 describe("AddAccountForm", () => {
@@ -376,6 +422,24 @@ describe("AddAccountForm", () => {
       names[1]!.getAttribute("aria-describedby"),
     );
     expect(addAccount).not.toHaveBeenCalled();
+  });
+
+  it("lưu thành công hiện 'Đã lưu.' và để form trống", async () => {
+    render(
+      <AddAccountForm
+        workspaceId="ws-1"
+        connectionId="c1"
+        platforms={["facebook"]}
+      />,
+    );
+    const id = screen.getByLabelText(/Mã tài khoản/) as HTMLInputElement;
+    type(id, "page-1");
+    type(screen.getByLabelText("Tên hiển thị"), "Trang Một");
+    submit(id);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Đã lưu."),
+    );
+    expect(id.value).toBe("");
   });
 
   it("hợp lệ: gọi action với đúng form đã gửi", async () => {

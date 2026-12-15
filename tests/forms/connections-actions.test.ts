@@ -50,6 +50,8 @@ describe("addConnectionAction", () => {
       credentials: "Khoá không được rỗng",
     });
     expect(r.ok).toBeUndefined();
+    // form dựa vào `error` khác rỗng để phân biệt "đã bị từ chối" với "chưa chạy" (kể cả khi chỉ có lỗi theo ô)
+    expect(r.error).toBeTruthy();
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -143,6 +145,7 @@ describe("setWebhookSecretAction", () => {
         fd({ secret }),
       );
       expect(r.fieldErrors?.secret, JSON.stringify(secret)).toContain("16-256");
+      expect(r.error, JSON.stringify(secret)).toBeTruthy();
     }
     expect(setWebhookSecret).not.toHaveBeenCalled();
   });
@@ -180,6 +183,7 @@ describe("addAccountAction", () => {
       externalId: "Mã tài khoản phải dài 1-200 ký tự",
       displayName: "Tên hiển thị phải dài 1-200 ký tự",
     });
+    expect(r.error).toBeTruthy();
     expect(add).not.toHaveBeenCalled();
   });
 
