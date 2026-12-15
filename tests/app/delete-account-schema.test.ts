@@ -40,9 +40,9 @@ describe("deleteAccountFormSchema", () => {
 
   it("không phải chuỗi → lỗi ô, không ném", () => {
     const r = del({ password: undefined, confirm: 1 });
-    expect(!r.ok && Object.keys(r.fieldErrors).sort()).toEqual([
-      "confirm",
-      "password",
-    ]);
+    expect(!r.ok && r.fieldErrors).toEqual({
+      password: PASSWORD_REQUIRED_MESSAGE,
+      confirm: CONFIRM_REQUIRED_MESSAGE,
+    });
   });
 });
