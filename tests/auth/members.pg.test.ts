@@ -142,7 +142,11 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
           releaseFiles: async () => ({ files: 0 }),
           sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
         },
-        throttle: createLoginThrottle({ db, secret: "k".repeat(40) }),
+        throttle: createLoginThrottle({
+          db,
+          secret: "k".repeat(40),
+          purpose: "delete-account",
+        }),
       });
       const results = await Promise.allSettled(
         ids

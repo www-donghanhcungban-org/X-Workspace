@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { loginThrottle } from "@/src/db/schema";
-import { createLoginThrottle, lockSeconds } from "@/src/auth/throttle";
+import {
+  createLoginThrottle,
+  lockSeconds,
+  throttleKeyHash,
+} from "@/src/auth/throttle";
 
 import { createTestDb } from "../db/helpers";
 
@@ -104,6 +108,37 @@ describe("createLoginThrottle", () => {
     const [row] = await t.db.select().from(loginThrottle);
     expect(row!.failures).toBe(6);
     expect(await th().isLocked("a@example.com")).toBe(true);
+  });
+
+  it("`purpose` tách miền khoá: cùng chuỗi, cùng secret nhưng băm khác; không bên nào kích được bên kia (AUD-SEC-016)", async () => {
+    const del = () =>
+      createLoginThrottle({
+        db: t.db,
+        secret: SECRET,
+        purpose: "delete-account",
+      });
+    // Chuỗi đầu vào giống hệt (kể cả hoa/thường) thì băm khác nhau giữa hai miền, và miền không purpose giữ nguyên băm cũ.
+    const a = throttleKeyHash({ secret: SECRET }, "delete-account:u1");
+    const b = throttleKeyHash(
+      { secret: SECRET, purpose: "delete-account" },
+      "delete-account:u1",
+    );
+    const c = throttleKeyHash(
+      { secret: SECRET, purpose: "khac" },
+      "delete-account:u1",
+    );
+    expect(new Set([a, b, c]).size).toBe(3);
+    expect(throttleKeyHash({ secret: SECRET }, "  A@Example.com ")).toBe(
+      throttleKeyHash({ secret: SECRET }, "a@example.com"),
+    );
+    // Hook đăng nhập (không purpose) đếm thoải mái chuỗi `u1`: bộ đếm xoá của u1 không nhúc nhích, và ngược lại.
+    for (let i = 0; i < 20; i++) await th().recordFailure("u1");
+    expect(await th().isLocked("u1")).toBe(true);
+    expect(await del().isLocked("u1")).toBe(false);
+    expect(await del().tryAttempt("u1")).toBe(true);
+    for (let i = 0; i < 20; i++) await del().recordFailure("u2");
+    expect(await del().isLocked("u2")).toBe(true);
+    expect(await th().isLocked("u2")).toBe(false);
   });
 
   it("bộ đếm cũ hơn 24 giờ bắt đầu lại từ đầu [F-001/AC-04]", async () => {

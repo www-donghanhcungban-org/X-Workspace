@@ -55,7 +55,11 @@ const rights = () =>
   createAccountRightsService({
     db: t.db,
     evidence: { releaseFiles, sweepOrphanBlobs },
-    throttle: createLoginThrottle({ db: t.db, secret: "k".repeat(40) }),
+    throttle: createLoginThrottle({
+      db: t.db,
+      secret: "k".repeat(40),
+      purpose: "delete-account",
+    }),
     now: () => NOW,
   });
 const remove = () =>

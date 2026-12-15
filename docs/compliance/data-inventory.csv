@@ -25,7 +25,7 @@ Postgres,evidence_blobs.sha256,định danh,địa chỉ và kiểm toàn vẹn 
 Postgres,decisions.text,PII (có thể chứa bên thứ ba),ghi quyết định của dự án kèm nguồn,lợi ích chính đáng của chủ workspace (bên kiểm soát); dự án là bên xử lý,đến khi xoá dự án hoặc workspace,không,không
 Postgres,draft_versions.text,PII (có thể chứa bên thứ ba),soạn trả lời khách; lưu mọi phiên bản để duyệt và đối soát,lợi ích chính đáng của chủ workspace (bên kiểm soát); dự án là bên xử lý,xoá cùng hội thoại (cascade) hoặc workspace,không,nhà cung cấp mạng xã hội (khi người dùng duyệt gửi)
 Postgres,members.user_id,định danh,quyền thành viên,hợp đồng (cung cấp dịch vụ),đến khi gỡ thành viên hoặc xoá tài khoản,không,không
-Postgres,login_throttle.key_hash,định danh,giới hạn đăng nhập theo tài khoản,lợi ích chính đáng (an ninh),24 giờ kể từ lần sai gần nhất,không (HMAC của email),không
+Postgres,login_throttle.key_hash,định danh,giới hạn đăng nhập theo tài khoản và giới hạn số lần thử mật khẩu khi xoá tài khoản,lợi ích chính đáng (an ninh),24 giờ kể từ lần sai gần nhất,không (HMAC của email; HMAC của mã người dùng với khoá dẫn xuất riêng cho việc xoá tài khoản),không
 Postgres,agent_bindings.actor_id,định danh,ràng buộc người cấp quyền giao việc,đồng ý của owner; chủ workspace là bên kiểm soát,giữ định danh tới khi xoá workspace,không,không
 Postgres,agent_bindings.sender_id,định danh,nhận đúng người giao việc Telegram,đồng ý của owner; chủ workspace là bên kiểm soát,tới khi xoá workspace; revoke ngừng dùng,không,không
 Postgres,agent_bindings.chat_id,định danh,trả trạng thái về đúng hội thoại riêng,đồng ý của owner; chủ workspace là bên kiểm soát,tới khi xoá workspace; revoke ngừng dùng,không,không

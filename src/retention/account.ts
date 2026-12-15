@@ -83,7 +83,7 @@ export function createAccountRightsService({
    * không giới hạn qua form xoá tài khoản. Bắt buộc (không có mặc định "tắt").
    */
   throttle: Pick<LoginThrottle, "tryAttempt" | "recordSuccess">;
-  // (khoá `delete-account:<userId>` — tách khỏi bộ đếm đăng nhập theo email)
+  // (phải dựng với `purpose` riêng — xem `createLoginThrottle` — để không chung miền khoá với hook đăng nhập)
   now?: () => Date;
 }) {
   return {
@@ -168,9 +168,10 @@ export function createAccountRightsService({
       userId: string;
       password: string;
     }): Promise<AccountErasure> {
-      // Khoá riêng cho việc xoá (không dùng chung bộ đếm đăng nhập theo email): giữ chỗ một lần thử TRƯỚC khi kiểm mật
-      // khẩu, nguyên tử nên N yêu cầu song song không lọt quá ngưỡng. Đang khoá thì không kiểm mật khẩu và không đổi gì.
-      const throttleKey = `delete-account:${input.userId}`;
+      // Bộ đếm riêng cho việc xoá, KHÁC MIỀN khoá với đăng nhập (`purpose` ở nơi dựng `throttle`): giữ chỗ một lần thử
+      // TRƯỚC khi kiểm mật khẩu, nguyên tử nên N yêu cầu song song không lọt quá ngưỡng. Đang khoá thì không kiểm mật khẩu
+      // và không đổi gì. Khoá chỉ là `userId` (lấy từ phiên): miền khoá đã tách nên không cần tiền tố chuỗi.
+      const throttleKey = input.userId;
       if (!(await throttle.tryAttempt(throttleKey)))
         throw new ConflictError(
           "too_many_attempts",

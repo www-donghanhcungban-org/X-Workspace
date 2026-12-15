@@ -22,20 +22,45 @@ export function lockSeconds(failures: number): number {
 }
 
 /**
+ * Băm khoá của bộ đếm: HMAC-SHA256 của chuỗi đã chuẩn hoá. Có `purpose` thì khoá HMAC là dẫn xuất riêng của mục đích đó
+ * (HMAC(secret, "throttle-purpose:<purpose>")), nên băm của hai mục đích khác nhau không bao giờ trùng dù chuỗi vào y hệt.
+ */
+export function throttleKeyHash(
+  { secret, purpose }: { secret: string; purpose?: string },
+  value: string,
+): string {
+  const key =
+    purpose === undefined
+      ? secret
+      : createHmac("sha256", secret)
+          .update(`throttle-purpose:${purpose}`)
+          .digest();
+  return createHmac("sha256", key)
+    .update(value.normalize("NFC").trim().toLowerCase())
+    .digest("hex");
+}
+
+/**
  * Giới hạn đăng nhập thất bại theo TÀI KHOẢN, bổ sung cho giới hạn theo IP (BE-AUTH-003). Đếm cả email
  * chưa đăng ký và khoá theo cùng một cách, nên phản hồi không cho biết email nào tồn tại.
  */
 export function createLoginThrottle({
   db,
   secret,
+  purpose,
 }: {
   db: Db;
   secret: string;
+  /**
+   * Miền khoá riêng cho một mục đích khác đăng nhập (vd xoá tài khoản). BẮT BUỘC khi dùng chung bảng `login_throttle`:
+   * hook đăng nhập đếm MỌI chuỗi 1-320 ký tự trong thân request (kể cả chuỗi không phải email) bằng khoá không có
+   * `purpose`, nên nếu hai mục đích chung không gian HMAC thì kẻ gửi `{"email":"<khoá của mục đích kia>"}` kích được bộ
+   * đếm đó từ ngoài. `purpose` đổi KHOÁ HMAC (không chỉ tiền tố chuỗi) nên hai miền không giao nhau; bỏ trống = miền
+   * đăng nhập cũ (hàng đang có giữ nguyên).
+   */
+  purpose?: string;
 }) {
-  const keyOf = (email: string) =>
-    createHmac("sha256", secret)
-      .update(email.normalize("NFC").trim().toLowerCase())
-      .digest("hex");
+  const keyOf = (email: string) => throttleKeyHash({ secret, purpose }, email);
 
   const lockedNow = sql`${loginThrottle.lockedUntil} > now()`;
 

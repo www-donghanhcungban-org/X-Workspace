@@ -149,11 +149,16 @@ export function createContainer(cfg: Env) {
       }) => setModuleState(db, input),
     },
     erasure: createErasureService({ db, evidence }),
-    // Xoá tài khoản tự kiểm mật khẩu nên có bộ đếm riêng (khoá `delete-account:<userId>`), cùng bảng và luật khoá với đăng nhập.
+    // Xoá tài khoản tự kiểm mật khẩu nên có bộ đếm riêng, cùng bảng và luật khoá với đăng nhập nhưng KHÁC MIỀN khoá
+    // (`purpose`): hook đăng nhập đếm mọi chuỗi trong thân request, không được chạm tới bộ đếm xoá (AUD-SEC-016).
     accountRights: createAccountRightsService({
       db,
       evidence,
-      throttle: createLoginThrottle({ db, secret: cfg.BETTER_AUTH_SECRET }),
+      throttle: createLoginThrottle({
+        db,
+        secret: cfg.BETTER_AUTH_SECRET,
+        purpose: "delete-account",
+      }),
     }),
     evidence,
     drafts,
