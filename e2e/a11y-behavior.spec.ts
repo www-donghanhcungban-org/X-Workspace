@@ -70,6 +70,40 @@ test("FE-FORM-002: submit sai → ô nhập có aria-invalid và aria-describedb
   await expectNoA11yViolations(page, "/login có lỗi");
 });
 
+test("FE-FORM-001: tên workspace chỉ có khoảng trắng bị chặn ngay theo ô, tên hợp lệ thì tạo được", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page
+    .getByRole("button", { name: "Chưa có tài khoản? Tạo mới" })
+    .click();
+  await page.getByLabel("Tên hiển thị").fill("Người thử schema");
+  await page.getByLabel("Email").fill(unique());
+  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page
+    .getByRole("button", { name: "Tạo tài khoản", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/app$/);
+
+  const name = page.getByLabel(/Tên workspace/);
+  await name.fill("   ");
+  await page.getByRole("button", { name: "Tạo workspace" }).click();
+  await expect(page.locator("#workspace-name-error")).toHaveText(
+    "Tên workspace không được để trống",
+  );
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveAttribute(
+    "aria-describedby",
+    "workspace-name-error",
+  );
+  await expect(page).toHaveURL(/\/app$/);
+  await expectNoA11yViolations(page, "/app tạo workspace có lỗi");
+
+  await name.fill("Workspace hợp lệ");
+  await page.getByRole("button", { name: "Tạo workspace" }).click();
+  await expect(page).toHaveURL(/\/app\/[0-9a-f-]{36}$/);
+});
+
 /** aria-describedby có id không trỏ tới phần tử nào trong DOM (aria-valid-attr-value). */
 async function danglingAriaRefs(page: Page): Promise<string[]> {
   return page.evaluate(() =>

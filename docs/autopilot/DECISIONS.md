@@ -673,3 +673,10 @@
 - Chọn: Chấp nhận quy ước hiện có (useFormError): lỗi chung gắn aria-invalid + aria-describedby lên mọi ô của form; ghi nợ nâng lên lỗi theo trường
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: aria-describedby trỏ thông điệp lỗi giúp người dùng trình đọc màn hình nghe được lỗi ở mọi form ngay; gắn aria-invalid thừa có thể nói sai ô nhưng không che mất lỗi, còn lỗi theo trường cần đổi hợp đồng của 14 action (src, quyền, kiểm thử) nên là lát riêng có review. Cùng quy ước với CreateWorkspaceForm đã chạy từ trước; PostForm đã có lỗi theo trường. Nợ ghi ở AUD-A11Y-007 (review #150).
 - Đường lùi: Bỏ spread aria-invalid khỏi useFormError (chỉ giữ aria-describedby) bằng một dòng ở app/_components/form-error.ts; test hành vi và hàng rào sẽ đổi theo.
+
+### D-147 · 2026-12-15T04:11:35+00:00 · Làm FE-FORM-001 (một schema dùng chung client và server) và AUD-A11Y-007 (lỗi theo từng ô) cho 13 form còn lại theo cách nào?
+
+- Phương án: (1) Một PR lớn chuyển cả 13 form cùng lúc · (2) Hạ tầng dùng chung (parseForm, FieldError, hook kiểm trước khi gửi) rồi chuyển từng họ form, mỗi họ một PR có review độc lập · (3) Bỏ qua, giữ lỗi chung (D-146) và miễn FE-FORM-001 cho form còn lại
+- Chọn: Hạ tầng dùng chung (parseForm, FieldError, hook kiểm trước khi gửi) rồi chuyển từng họ form, mỗi họ một PR có review độc lập
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: đổi hành vi action ở 13 chỗ thì diff lớn khó review, mỗi họ một PR giữ đường lùi nhỏ; miễn FE-FORM-001 hạ chất lượng cuối trong khi làm được bằng mã
+- Đường lùi: Mỗi PR revert độc lập; form chưa chuyển vẫn dùng lỗi chung của useFormError
