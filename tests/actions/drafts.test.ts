@@ -7,6 +7,7 @@ import {
   NotFoundError,
 } from "@/src/auth/errors";
 import { createDraftService, MAX_DRAFT_CHARS } from "@/src/actions/drafts";
+import { DRAFT_TEXT_MESSAGE } from "@/src/actions/limits";
 import {
   conversations,
   draftVersions,
@@ -179,8 +180,9 @@ describe("bản nháp", () => {
   });
 
   it("kiểm nội dung: rỗng, chỉ khoảng trắng, quá dài bị từ chối; đúng trần được nhận", async () => {
+    // Thông điệp dịch vụ phải khớp thông điệp client (schema dùng chung) — đổi một bên là test đỏ.
     for (const text of ["", "   ", "x".repeat(MAX_DRAFT_CHARS + 1)])
-      await expect(create(text)).rejects.toBeInstanceOf(ValidationError);
+      await expect(create(text)).rejects.toThrow(DRAFT_TEXT_MESSAGE);
     await expect(create("x".repeat(MAX_DRAFT_CHARS))).resolves.toBeDefined();
     const d = await create();
     for (const baseVersion of [0, -1, 1.5, Number.NaN])
