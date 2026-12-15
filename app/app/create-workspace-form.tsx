@@ -31,6 +31,7 @@ export function CreateWorkspaceForm() {
     client: clientErrors,
     server: state,
     pending,
+    displayKeys: WORKSPACE_FORM_KEYS,
   });
   return (
     <form action={action} onSubmit={onSubmit} className="flex flex-col gap-3">

@@ -2,13 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 
+import {
+  formFields,
+  invalidFormState,
+  parseForm,
+  type FieldErrors,
+} from "@/app/_components/form-schema";
 import { ForbiddenError, NotFoundError } from "@/src/auth/errors";
 import { ValidationError } from "@/src/providers/types";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
+import {
+  RETENTION_FORM_KEYS,
+  parseRetentionDays,
+  retentionFormSchema,
+} from "./retention-schema";
+
 export interface RetentionFormState {
   error: string | null;
   saved: boolean;
+  fieldErrors?: FieldErrors<"days" | "forever">;
+  /** Lỗi cấp form (không thuộc ô nào), hiện kể cả khi đồng thời có lỗi theo ô. */
+  formError?: string;
 }
 
 export interface AiConsentFormState {
@@ -53,14 +68,19 @@ export async function setRetentionAction(
   form: FormData,
 ): Promise<RetentionFormState> {
   const { user } = await requireWorkspace(workspaceId);
-  const raw = String(form.get("days") ?? "").trim();
-  const days = raw === "" ? null : Number(raw);
+  // FE-FORM-001: cùng schema với client — chặn dữ liệu sai trước khi chạm dịch vụ (dịch vụ vẫn tự kiểm lại).
+  const parsed = parseForm(
+    retentionFormSchema,
+    formFields(form, RETENTION_FORM_KEYS),
+  );
+  if (!parsed.ok)
+    return { ...invalidFormState<"days" | "forever">(parsed), saved: false };
   try {
     await getContainer().services.workspaces.setRetention({
       actorId: user.id,
       workspaceId,
-      days,
-      forever: form.get("forever") === "on",
+      days: parseRetentionDays(parsed.data.days) ?? null,
+      forever: parsed.data.forever === "on",
     });
   } catch (e) {
     if (e instanceof ValidationError) return { error: e.message, saved: false };

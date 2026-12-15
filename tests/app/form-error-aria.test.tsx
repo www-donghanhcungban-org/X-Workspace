@@ -34,7 +34,6 @@ vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
   saveDraftAction: flagErr,
 }));
 vi.mock("@/app/app/[workspaceId]/actions", () => ({
-  setRetentionAction: async () => ({ error: MSG, saved: false }),
   setAiCloudAction: async () => ({ error: MSG, saved: false }),
 }));
 vi.mock("@/app/app/[workspaceId]/search/actions", () => ({
@@ -74,8 +73,6 @@ const projects =
   await import("@/app/app/[workspaceId]/projects/[projectId]/forms");
 const conversations =
   await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
-const { RetentionForm } =
-  await import("@/app/app/[workspaceId]/retention-form");
 const { AskForm } = await import("@/app/app/[workspaceId]/search/ask-form");
 const retail = await import("@/app/app/[workspaceId]/retail/import/forms");
 const { DeleteAccountForm } =
@@ -140,10 +137,6 @@ const cases: Array<[string, () => ReactElement]> = [
       />
     ),
   ],
-  [
-    "RetentionForm",
-    () => <RetentionForm workspaceId={W} days={null} forever={false} />,
-  ],
   ["AskForm", () => <AskForm workspaceId={W} />],
   ["retail.ImportForm", () => <retail.ImportForm workspaceId={W} />],
   ["DeleteAccountForm", () => <DeleteAccountForm />],
@@ -176,7 +169,6 @@ const EXPECTED_CONTROLS: Record<string, number> = {
   "projects.AliasForm": 1,
   "projects.DecisionForm": 3, // nội dung, nguồn, thay quyết định (có `active`)
   DraftEditor: 1,
-  RetentionForm: 2, // số ngày, giữ vô thời hạn
   AskForm: 1,
   "retail.ImportForm": 2, // loại dữ liệu, tệp
   DeleteAccountForm: 2, // mật khẩu, xác nhận

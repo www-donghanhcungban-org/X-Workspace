@@ -222,6 +222,48 @@ describe("shownFormErrors — gộp lỗi client và server", () => {
     });
   });
 
+  it("lỗi rơi vào khoá mà form không có chỗ hiện được gom vào dòng chung (client và server), không nuốt mất", () => {
+    expect(
+      shownFormErrors({
+        client: { fieldErrors: { a: "Lỗi ô a", hidden: "Lỗi ô ẩn" } },
+        server,
+        pending: false,
+        displayKeys: ["a"],
+      }),
+    ).toEqual({ fieldErrors: { a: "Lỗi ô a" }, general: "Lỗi ô ẩn" });
+    expect(
+      shownFormErrors({
+        server: { error: "tóm tắt", fieldErrors: { hidden: "Lỗi ô ẩn" } },
+        pending: false,
+        displayKeys: ["a"],
+      }),
+    ).toEqual({ fieldErrors: {}, general: "Lỗi ô ẩn" });
+  });
+
+  it("lỗi cấp form có sẵn được nối với lỗi khoá ẩn (không bên nào bị nuốt); không truyền displayKeys = giữ nguyên", () => {
+    expect(
+      shownFormErrors({
+        client: {
+          fieldErrors: { hidden: "Lỗi ô ẩn" },
+          formError: "Hai ô phải giống nhau",
+        },
+        server,
+        pending: false,
+        displayKeys: [],
+      }),
+    ).toEqual({
+      fieldErrors: {},
+      general: "Hai ô phải giống nhau Lỗi ô ẩn",
+    });
+    expect(
+      shownFormErrors({
+        client: { fieldErrors: { hidden: "Lỗi ô ẩn" } },
+        server,
+        pending: false,
+      }),
+    ).toEqual({ fieldErrors: { hidden: "Lỗi ô ẩn" }, general: null });
+  });
+
   it("fieldErrors rỗng từ server coi như không có (không nuốt lỗi chung)", () => {
     expect(
       shownFormErrors({

@@ -20,6 +20,7 @@ import {
 import { PLATFORMS } from "../providers/types";
 import { TASK_STATES } from "../tasks/port";
 export * from "./auth-schema";
+import { MAX_RETENTION_DAYS } from "./limits";
 
 export const ROLES = ["owner", "admin", "member"] as const;
 export type Role = (typeof ROLES)[number];
@@ -31,8 +32,8 @@ const inList = (values: readonly string[]) =>
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
-/** Trần số ngày lưu tin cấu hình được (~100 năm); muốn giữ mãi thì bật `retain_inbox_forever`. */
-export const MAX_RETENTION_DAYS = 36_500;
+// Hằng số thuần nằm ở `./limits` (client import được mà không kéo drizzle); giữ xuất lại ở đây cho nơi dùng cũ.
+export { MAX_RETENTION_DAYS };
 
 export const workspaces = pgTable(
   "workspaces",
