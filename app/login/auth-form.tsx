@@ -57,6 +57,17 @@ export function AuthForm() {
   const invalid = error
     ? ({ "aria-invalid": true, "aria-describedby": "auth-error" } as const)
     : {};
+  // `#password-hint` chỉ có trong DOM ở chế độ đăng ký: id trỏ tới phần tử không tồn tại làm hỏng aria-valid-attr-value.
+  const passwordIds = [
+    ...(error ? ["auth-error"] : []),
+    ...(mode === "signup" ? ["password-hint"] : []),
+  ];
+  const passwordDescribedBy = {
+    ...(passwordIds.length > 0
+      ? { "aria-describedby": passwordIds.join(" ") }
+      : {}),
+    ...(error ? { "aria-invalid": true } : {}),
+  };
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
@@ -96,12 +107,7 @@ export function AuthForm() {
           minLength={MIN_PASSWORD}
           autoComplete={mode === "signin" ? "current-password" : "new-password"}
           className={input}
-          {...{
-            "aria-describedby": error
-              ? "auth-error password-hint"
-              : "password-hint",
-            ...(error ? { "aria-invalid": true } : {}),
-          }}
+          {...passwordDescribedBy}
         />
         {mode === "signup" && (
           <span

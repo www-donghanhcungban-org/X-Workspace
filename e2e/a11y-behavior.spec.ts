@@ -70,6 +70,54 @@ test("FE-FORM-002: submit sai → ô nhập có aria-invalid và aria-describedb
   await expectNoA11yViolations(page, "/login có lỗi");
 });
 
+/** aria-describedby/labelledby có id không trỏ tới phần tử nào trong DOM (aria-valid-attr-value). */
+async function danglingAriaRefs(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("[aria-describedby]")].flatMap((el) =>
+      (el.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter((id) => id && !document.getElementById(id))
+        .map(
+          (id) =>
+            `${el.tagName.toLowerCase()}[name=${el.getAttribute("name")}] → #${id}`,
+        ),
+    ),
+  );
+}
+
+test("AUD-A11Y-008: mọi aria-describedby ở /login (đăng nhập, đăng ký, có lỗi) trỏ tới phần tử có thật", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  expect(await danglingAriaRefs(page)).toEqual([]);
+  await expect(page.getByLabel("Mật khẩu")).not.toHaveAttribute(
+    "aria-describedby",
+    /.+/,
+  );
+
+  await page.getByLabel("Email").fill("khong-ton-tai@example.com");
+  await page.getByLabel("Mật khẩu").fill("mat-khau-sai-123456");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.locator("#auth-error")).toContainText(
+    "Email hoặc mật khẩu không đúng",
+  );
+  await expect(page.getByLabel("Mật khẩu")).toHaveAttribute(
+    "aria-describedby",
+    "auth-error",
+  );
+  expect(await danglingAriaRefs(page)).toEqual([]);
+
+  await page
+    .getByRole("button", { name: "Chưa có tài khoản? Tạo mới" })
+    .click();
+  await expect(page.locator("#password-hint")).toBeVisible();
+  await expect(page.getByLabel("Mật khẩu")).toHaveAttribute(
+    "aria-describedby",
+    /password-hint/,
+  );
+  expect(await danglingAriaRefs(page)).toEqual([]);
+});
+
 test("UX-A11Y-002: quét axe (có color-contrast) ở theme tối", async ({
   page,
 }) => {
