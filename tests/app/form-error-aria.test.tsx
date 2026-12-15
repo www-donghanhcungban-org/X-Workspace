@@ -165,15 +165,39 @@ const isControl = (el: HTMLElement): el is Control =>
   el instanceof HTMLSelectElement ||
   el instanceof HTMLTextAreaElement;
 
-/** Mọi ô nhập hiện của form, lấy qua nhãn: ô thiếu nhãn sẽ không xuất hiện và làm số ô lệch so với mong đợi. */
+/** Số ô nhập hiện (không tính hidden) mỗi form PHẢI có, đếm tay từ mã. Một ô mất nhãn thì không còn tìm được qua nhãn → số lệch → test đỏ. */
+const EXPECTED_CONTROLS: Record<string, number> = {
+  AddConnectionForm: 3, // nguồn, nhãn, khoá API
+  WebhookSecretForm: 1,
+  AddAccountForm: 3, // nền tảng, mã tài khoản, tên hiển thị
+  "documents.AliasForm": 1,
+  "documents.ImportForm": 2, // tiêu đề, nội dung
+  "documents.ProjectForm": 1,
+  "projects.AliasForm": 1,
+  "projects.DecisionForm": 3, // nội dung, nguồn, thay quyết định (có `active`)
+  DraftEditor: 1,
+  RetentionForm: 2, // số ngày, giữ vô thời hạn
+  AskForm: 1,
+  "retail.ImportForm": 2, // loại dữ liệu, tệp
+  DeleteAccountForm: 2, // mật khẩu, xác nhận
+  ConfirmBindingForm: 1,
+};
+
+/** Mọi ô nhập hiện của form, lấy qua nhãn; số ô được đối chiếu với EXPECTED_CONTROLS nên ô thiếu nhãn không thể lọt. */
 const labelledControls = (): Control[] =>
   screen.getAllByLabelText(/.+/).filter(isControl);
 
-describe.each(cases)("%s (FE-FORM-002)", (_name, make) => {
+it("bảng EXPECTED_CONTROLS phủ đúng các ca", () => {
+  expect(Object.keys(EXPECTED_CONTROLS).sort()).toEqual(
+    cases.map(([name]) => name).sort(),
+  );
+});
+
+describe.each(cases)("%s (FE-FORM-002)", (name, make) => {
   it("chưa có lỗi: ô nhập không có aria-invalid / aria-describedby", () => {
     render(make());
     const controls = labelledControls();
-    expect(controls.length).toBeGreaterThan(0);
+    expect(controls).toHaveLength(EXPECTED_CONTROLS[name]!);
     for (const c of controls) {
       expect(c).not.toHaveAttribute("aria-invalid");
       expect(c).not.toHaveAttribute("aria-describedby");
@@ -183,6 +207,7 @@ describe.each(cases)("%s (FE-FORM-002)", (_name, make) => {
   it("có lỗi: mọi ô nhập có aria-invalid=true và được mô tả bởi đúng thông điệp lỗi", async () => {
     render(make());
     const controls = labelledControls();
+    expect(controls).toHaveLength(EXPECTED_CONTROLS[name]!);
     const form = controls[0]!.form;
     expect(form).not.toBeNull();
     fireEvent.submit(form!);
