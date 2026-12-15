@@ -7,16 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 // Mỗi module action được thay bằng bản luôn trả lỗi đúng hình dạng state của form đó.
 const MSG = "Lỗi thử nghiệm: kiểm tra lại giá trị đã nhập";
 const textErr = async () => ({ error: MSG });
-const flagErr = async () => ({ message: MSG, error: true, runs: 1 });
 
-vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
-  cancelActionAction: flagErr,
-  discardDraftAction: flagErr,
-  proposeDraftAction: flagErr,
-  requestSendAction: flagErr,
-  resolveUnknownAction: flagErr,
-  saveDraftAction: flagErr,
-}));
 vi.mock("@/app/app/[workspaceId]/actions", () => ({
   setAiCloudAction: async () => ({ error: MSG, saved: false }),
 }));
@@ -51,8 +42,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => undefined }),
 }));
 
-const conversations =
-  await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
 const { AskForm } = await import("@/app/app/[workspaceId]/search/ask-form");
 const retail = await import("@/app/app/[workspaceId]/retail/import/forms");
 const { DeleteAccountForm } =
@@ -61,16 +50,6 @@ const tasks = await import("@/app/app/[workspaceId]/tasks/forms");
 
 const W = "ws-1";
 const cases: Array<[string, () => ReactElement]> = [
-  [
-    "DraftEditor",
-    () => (
-      <conversations.DraftEditor
-        workspaceId={W}
-        conversationId="cv1"
-        draft={null}
-      />
-    ),
-  ],
   ["AskForm", () => <AskForm workspaceId={W} />],
   ["retail.ImportForm", () => <retail.ImportForm workspaceId={W} />],
   ["DeleteAccountForm", () => <DeleteAccountForm />],
@@ -94,7 +73,6 @@ const isControl = (el: HTMLElement): el is Control =>
 
 /** Số ô nhập hiện (không tính hidden) mỗi form PHẢI có, đếm tay từ mã. Một ô mất nhãn thì không còn tìm được qua nhãn → số lệch → test đỏ. */
 const EXPECTED_CONTROLS: Record<string, number> = {
-  DraftEditor: 1,
   AskForm: 1,
   "retail.ImportForm": 2, // loại dữ liệu, tệp
   DeleteAccountForm: 2, // mật khẩu, xác nhận

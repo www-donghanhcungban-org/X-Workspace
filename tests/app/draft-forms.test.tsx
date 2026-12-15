@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// FE-FORM-001 + FE-FORM-002 cho form soạn/sửa nháp: schema dùng chung chặn ở client, lỗi theo ô, và GIỮ chữ đang soạn
+// khi server từ chối (vd nháp vừa bị người khác sửa) thay vì quay về nội dung nháp đã lưu (D-149).
+const saveDraft = vi.hoisted(() => vi.fn());
+vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
+  saveDraftAction: saveDraft,
+  cancelActionAction: vi.fn(),
+  discardDraftAction: vi.fn(),
+  proposeDraftAction: vi.fn(),
+  requestSendAction: vi.fn(),
+  resolveUnknownAction: vi.fn(),
+}));
+
+const { DraftEditor } =
+  await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
+
+const submit = (el: HTMLElement) => {
+  const form = (el as HTMLTextAreaElement).form;
+  expect(form).not.toBeNull();
+  fireEvent.submit(form!);
+};
+const type = (el: HTMLElement, value: string) =>
+  fireEvent.change(el, { target: { value } });
+const GENERAL = "Nháp vừa được người khác sửa. Tải lại rồi sửa tiếp.";
+const OK = { message: "Đã lưu nháp.", error: false, runs: 1 };
+const ERR = { message: GENERAL, error: true, runs: 1 };
+
+beforeEach(() => {
+  saveDraft.mockReset().mockResolvedValue(OK);
+});
+
+describe("DraftEditor", () => {
+  const renderNew = () =>
+    render(
+      <DraftEditor workspaceId="ws-1" conversationId="cv1" draft={null} />,
+    );
+  const renderExisting = () =>
+    render(
+      <DraftEditor
+        workspaceId="ws-1"
+        conversationId="cv1"
+        draft={{ id: "d1", currentVersion: 2, text: "Bản đã lưu" }}
+      />,
+    );
+
+  it("chưa có lỗi: ô không có aria-invalid / aria-describedby", () => {
+    renderNew();
+    const text = screen.getByLabelText("Soạn trả lời");
+    expect(text).not.toHaveAttribute("aria-invalid");
+    expect(text).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("nội dung chỉ có khoảng trắng: báo ngay ở ô, KHÔNG gọi action", async () => {
+    renderNew();
+    const text = screen.getByLabelText("Soạn trả lời");
+    type(text, "   ");
+    submit(text);
+    await waitFor(() =>
+      expect(text).toHaveAccessibleDescription(
+        "Nội dung phải dài 1-4000 ký tự",
+      ),
+    );
+    expect(text).toHaveAttribute("aria-invalid", "true");
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("hợp lệ: gửi đủ trường ẩn (draftId, baseVersion) cùng nội dung, hiện lời báo thành công", async () => {
+    renderExisting();
+    const text = screen.getByLabelText("Nháp (phiên bản 2)");
+    type(text, "Bản sửa");
+    submit(text);
+    await waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(1));
+    const sent = saveDraft.mock.calls[0]![3] as FormData;
+    expect(sent.get("draftId")).toBe("d1");
+    expect(sent.get("baseVersion")).toBe("2");
+    expect(sent.get("text")).toBe("Bản sửa");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Đã lưu nháp."),
+    );
+  });
+
+  it("lỗi chung từ server (xung đột phiên bản): ô chỉ được MÔ TẢ bởi lỗi, không bị đánh dấu sai; chữ đang soạn còn nguyên, KHÔNG quay về bản đã lưu", async () => {
+    saveDraft.mockResolvedValue(ERR);
+    renderExisting();
+    const text = screen.getByLabelText(
+      "Nháp (phiên bản 2)",
+    ) as HTMLTextAreaElement;
+    type(text, "Bản tôi đang soạn\ndòng hai");
+    submit(text);
+    await waitFor(() => expect(text).toHaveAccessibleDescription(GENERAL));
+    expect(text).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("status")).toHaveTextContent(GENERAL);
+    expect(text.value).toBe("Bản tôi đang soạn\ndòng hai");
+  });
+
+  it("lỗi theo ô từ server: ô được đánh dấu và còn nguyên chữ", async () => {
+    saveDraft.mockResolvedValue({
+      message: "Vui lòng sửa các trường bị đánh dấu.",
+      error: true,
+      runs: 1,
+      fieldErrors: { text: "Nội dung phải dài 1-4000 ký tự" },
+    });
+    renderNew();
+    const text = screen.getByLabelText("Soạn trả lời") as HTMLTextAreaElement;
+    type(text, "Dạ còn hàng");
+    submit(text);
+    await waitFor(() =>
+      expect(text).toHaveAccessibleDescription(
+        "Nội dung phải dài 1-4000 ký tự",
+      ),
+    );
+    expect(text).toHaveAttribute("aria-invalid", "true");
+    expect(text.value).toBe("Dạ còn hàng");
+  });
+
+  it("thành công rồi gửi sai ở client: lời báo thành công cũ biến mất", async () => {
+    renderNew();
+    const text = screen.getByLabelText("Soạn trả lời");
+    type(text, "Dạ còn hàng");
+    submit(text);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Đã lưu nháp."),
+    );
+    type(screen.getByLabelText("Soạn trả lời"), "   ");
+    submit(screen.getByLabelText("Soạn trả lời"));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Soạn trả lời")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      ),
+    );
+    expect(screen.queryByText("Đã lưu nháp.")).toBeNull();
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+  });
+});

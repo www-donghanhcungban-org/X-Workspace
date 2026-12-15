@@ -13,8 +13,9 @@ import {
   type DraftStatus,
 } from "../db/schema";
 import { ValidationError } from "../providers/types";
+import { DRAFT_TEXT_MESSAGE, MAX_DRAFT_CHARS } from "./limits";
 
-export const MAX_DRAFT_CHARS = 4000;
+export { MAX_DRAFT_CHARS };
 /** Hành động gửi đang dở hoặc chưa rõ kết quả: tin có thể đã đi, nên không cho bỏ nháp. */
 const PENDING_SEND: ActionState[] = [
   "dispatching",
@@ -45,9 +46,10 @@ export interface DraftView {
 function cleanText(raw: string): string {
   if (typeof raw !== "string")
     throw new ValidationError("Nội dung không hợp lệ");
+  // Cùng phép với `normalizeDraftText` (schema form ở client): giữ lời gọi NFC ở lớp biên dịch vụ (UX-CONTENT-002).
   const text = raw.normalize("NFC").trim();
   if (text === "" || text.length > MAX_DRAFT_CHARS)
-    throw new ValidationError(`Nội dung phải dài 1-${MAX_DRAFT_CHARS} ký tự`);
+    throw new ValidationError(DRAFT_TEXT_MESSAGE);
   return text;
 }
 
