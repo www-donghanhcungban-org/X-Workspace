@@ -52,6 +52,18 @@ test("thêm kết nối demo → thêm tài khoản → khoá không hiện lạ
     name: "Xác nhận: Xoá tài khoản Trang Một",
   });
   await expect(removeAccountDialog).toBeVisible();
+  // UX-STATE-008: dialog nêu đối tượng và hậu quả; Esc đóng mà KHÔNG xoá.
+  await expect(removeAccountDialog).toContainText("Trang Một");
+  await expect(removeAccountDialog).toContainText(
+    "cần thêm lại từ đầu nếu muốn dùng lại",
+  );
+  await page.keyboard.press("Escape");
+  await expect(removeAccountDialog).toBeHidden();
+  await expect(item.getByText("Trang Một", { exact: true })).toBeVisible();
+  await expect(item.getByText("Chưa có tài khoản nào")).toHaveCount(0);
+
+  await item.getByRole("button", { name: "Xoá tài khoản Trang Một" }).click();
+  await expect(removeAccountDialog).toBeVisible();
   await removeAccountDialog
     .getByRole("button", { name: "Xoá tài khoản Trang Một" })
     .click();
@@ -61,6 +73,13 @@ test("thêm kết nối demo → thêm tài khoản → khoá không hiện lạ
   const confirmDialog = page.getByRole("dialog", {
     name: "Xác nhận: Xoá kết nối Demo chính",
   });
+  // Esc ở dialog xoá kết nối cũng không xoá.
+  await expect(confirmDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirmDialog).toBeHidden();
+  await expect(item).toBeVisible();
+  await item.getByRole("button", { name: "Xoá kết nối Demo chính" }).click();
+  await expect(confirmDialog).toBeVisible();
   await confirmDialog
     .getByRole("button", { name: "Xoá kết nối Demo chính" })
     .click();
