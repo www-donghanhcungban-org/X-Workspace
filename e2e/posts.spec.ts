@@ -149,6 +149,14 @@ test("nội dung chỉ có khoảng trắng bị từ chối", async ({ page }) 
   await expect(form.locator("p[role=alert]")).toContainText(
     "Nội dung bài đăng không được rỗng",
   );
+  // FE-FORM-002: ô nội dung gắn lỗi (aria-invalid) và aria-describedby trỏ đúng phần tử chứa thông điệp.
+  const textField = form.getByLabel("Nội dung");
+  await expect(textField).toHaveAttribute("aria-invalid", "true");
+  const errorId = await textField.getAttribute("aria-describedby");
+  expect(errorId).toBeTruthy();
+  await expect(page.locator(`[id="${errorId}"]`)).toContainText(
+    "Nội dung bài đăng không được rỗng",
+  );
 });
 
 test("người ngoài workspace không xem được trang đăng bài", async ({

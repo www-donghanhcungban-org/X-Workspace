@@ -100,6 +100,14 @@ test("nhãn kết nối trùng báo lỗi rõ, không tạo thêm", async ({ pag
       await expect(addForm.locator("p[role=alert]")).toContainText(
         "Đã có kết nối cùng nguồn và nhãn này",
       );
+      // FE-FORM-002: ô nhập gắn lỗi (aria-invalid) và aria-describedby trỏ đúng phần tử chứa thông điệp.
+      const labelField = addForm.getByLabel("Nhãn (để phân biệt các kết nối)");
+      await expect(labelField).toHaveAttribute("aria-invalid", "true");
+      const errorId = await labelField.getAttribute("aria-describedby");
+      expect(errorId).toBeTruthy();
+      await expect(page.locator(`[id="${errorId}"]`)).toContainText(
+        "Đã có kết nối cùng nguồn và nhãn này",
+      );
     } else {
       await expect(
         page.getByRole("listitem", { name: "Kết nối Cùng nhãn" }),

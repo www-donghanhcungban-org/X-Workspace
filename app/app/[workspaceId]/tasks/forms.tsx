@@ -3,6 +3,8 @@
 import { useActionState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { useFormError } from "@/app/_components/form-error";
+
 import {
   cancelTaskAction,
   confirmBindingAction,
@@ -15,9 +17,10 @@ const initial: TaskActionState = { error: null };
 const button =
   "self-start rounded bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60";
 
-function Status({ state }: { state: TaskActionState }) {
+function Status({ state, id }: { state: TaskActionState; id?: string }) {
   return (
     <p
+      id={id}
       role="status"
       aria-live="polite"
       className={state.error ? "text-danger" : "text-muted-foreground"}
@@ -67,6 +70,7 @@ export function ConfirmBindingForm({
     confirmBindingAction.bind(null, workspaceId, bindingId),
     initial,
   );
+  const err = useFormError(Boolean(state.error));
   return (
     <form action={action} className="mt-3 flex flex-col gap-3">
       <label className="flex items-start gap-3 rounded border border-border p-3 text-sm">
@@ -76,13 +80,14 @@ export function ConfirmBindingForm({
           value="yes"
           required
           className="mt-1"
+          {...err.invalid}
         />
         <span>{consentText}</span>
       </label>
       <button className={button} disabled={pending}>
         {pending ? "Đang xác nhận…" : "Xác nhận và cho phép giao việc"}
       </button>
-      <Status state={state} />
+      <Status state={state} id={err.id} />
     </form>
   );
 }

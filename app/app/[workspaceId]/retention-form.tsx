@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 
+import { useFormError } from "@/app/_components/form-error";
+
 import { setRetentionAction, type RetentionFormState } from "./actions";
 
 const initial: RetentionFormState = { error: null, saved: false };
@@ -20,6 +22,7 @@ export function RetentionForm({
     setRetentionAction.bind(null, workspaceId),
     initial,
   );
+  const err = useFormError(Boolean(state.error));
   return (
     <form action={action} className="flex max-w-xl flex-col gap-3">
       <label className="block">
@@ -33,6 +36,7 @@ export function RetentionForm({
           step={1}
           defaultValue={days ?? ""}
           className={field}
+          {...err.invalid}
         />
       </label>
       <label className="flex items-start gap-2">
@@ -41,6 +45,7 @@ export function RetentionForm({
           type="checkbox"
           defaultChecked={forever}
           className="mt-1"
+          {...err.invalid}
         />
         <span>
           Giữ vô thời hạn. Chỉ bật khi có căn cứ pháp lý và đã thông báo cho
@@ -48,6 +53,7 @@ export function RetentionForm({
         </span>
       </label>
       <p
+        id={err.id}
         role="alert"
         aria-live="polite"
         className={state.error ? "min-h-6 text-danger" : "min-h-6"}
