@@ -214,7 +214,9 @@ describe("tệp và nội dung lưu (BE-FILE-001/003/004/005)", () => {
     expect(form).toMatch(/accept="\.csv,text\/csv"/);
     // Action: quyền/module do dịch vụ kiểm trước khi đọc nội dung; cỡ chặn trước `arrayBuffer()`; không ghi đĩa/blob/trả tệp.
     expect(action).toMatch(/file\.size > CSV_MAX_BYTES/);
-    expect(action.indexOf("CSV_MAX_BYTES")).toBeLessThan(
+    // So đúng dòng chặn cỡ với `arrayBuffer()` (không phải lần xuất hiện đầu của tên hằng, vốn là dòng import).
+    expect(action.indexOf("file.size > CSV_MAX_BYTES")).toBeGreaterThan(-1);
+    expect(action.indexOf("file.size > CSV_MAX_BYTES")).toBeLessThan(
       action.indexOf("arrayBuffer()"),
     );
     expect(action).not.toMatch(

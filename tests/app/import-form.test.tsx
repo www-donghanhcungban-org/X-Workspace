@@ -155,4 +155,64 @@ describe("ImportForm", () => {
     expect(screen.queryByText("Đã nhập 2 dòng.")).toBeNull();
     expect(importAction).toHaveBeenCalledTimes(1);
   });
+
+  it("lỗi tệp ở client rồi chọn tệp hợp lệ gửi lại: lỗi biến mất, action chạy, lời báo thành công hiện", async () => {
+    render(<ImportForm workspaceId="ws-1" />);
+    choose(new File([], "rong.csv"));
+    submit();
+    await waitFor(() => expect(file()).toHaveAttribute("aria-invalid", "true"));
+    choose(csv());
+    submit();
+    await waitFor(() => expect(importAction).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Đã nhập 2 dòng."),
+    );
+    expect(file()).not.toHaveAttribute("aria-invalid");
+    expect(file()).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("server từ chối tệp (kèm bảng lỗi) rồi chọn tệp rỗng: ô tệp hiện thông điệp MỚI của client, bảng lỗi của tệp trước ẩn", async () => {
+    const SERVER = "Tệp có dòng không hợp lệ nên chưa nhập gì.";
+    importAction.mockResolvedValue({
+      status: "rejected",
+      message: SERVER,
+      fieldErrors: { file: SERVER },
+      errors: [{ line: 3, column: "sku", reason: "Thiếu mã hàng" }],
+      errorCount: 1,
+      runs: 1,
+    });
+    render(<ImportForm workspaceId="ws-1" />);
+    choose(csv());
+    submit();
+    await waitFor(() => expect(file()).toHaveAccessibleDescription(SERVER));
+    expect(screen.getByText("Thiếu mã hàng")).toBeVisible();
+    choose(new File([], "rong.csv"));
+    submit();
+    await waitFor(() =>
+      expect(file()).toHaveAccessibleDescription(
+        "Chọn một tệp CSV có nội dung.",
+      ),
+    );
+    expect(screen.queryByText("Thiếu mã hàng")).toBeNull();
+    expect(importAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("lỗi chung của server (module tắt) rồi chọn tệp rỗng: lỗi chung cũ không còn che ô nào", async () => {
+    const GENERAL = "Module cửa hàng bán lẻ đang tắt.";
+    importAction.mockResolvedValue({
+      status: "error",
+      message: GENERAL,
+      ...idle,
+    });
+    render(<ImportForm workspaceId="ws-1" />);
+    choose(csv());
+    submit();
+    await waitFor(() => expect(kind()).toHaveAccessibleDescription(GENERAL));
+    choose(new File([], "rong.csv"));
+    submit();
+    await waitFor(() => expect(file()).toHaveAttribute("aria-invalid", "true"));
+    expect(file()).toHaveAccessibleDescription("Chọn một tệp CSV có nội dung.");
+    expect(kind()).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText(GENERAL)).toBeNull();
+  });
 });

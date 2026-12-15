@@ -29,6 +29,11 @@ describe("retail/limits", () => {
       "x.csv",
       {},
       { size: "5" },
+      { size: Number.NaN },
+      { size: -1 },
+      { size: 1.5 },
+      { size: Number.POSITIVE_INFINITY },
+      { size: Number.NEGATIVE_INFINITY },
       42,
       new File([], "x.csv"),
     ])

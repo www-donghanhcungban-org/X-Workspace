@@ -27,7 +27,9 @@ export function checkCsvFile(file: unknown): string | null {
     typeof file === "object" && file !== null && "size" in file
       ? (file as { size: unknown }).size
       : undefined;
-  if (typeof size !== "number" || size === 0) return FILE_EMPTY_MESSAGE;
+  // Cỡ hợp lệ là số nguyên dương: NaN, âm, số lẻ, vô cực không bao giờ là cỡ tệp thật nên coi như không có tệp.
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0)
+    return FILE_EMPTY_MESSAGE;
   if (size > CSV_MAX_BYTES) return FILE_TOO_LARGE_MESSAGE;
   return null;
 }

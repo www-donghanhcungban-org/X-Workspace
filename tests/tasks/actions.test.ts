@@ -70,6 +70,22 @@ describe("Task Server Actions: actor và consent ở server", () => {
     },
   );
 
+  it("khoá consent lặp (giá trị đầu là no) hoặc giá trị là tệp (kể cả nội dung 'yes') không mutation; khoá consent viết hoa không tính", async () => {
+    const dup = new FormData();
+    dup.append("consent", "no");
+    dup.append("consent", "yes");
+    const asFile = new FormData();
+    asFile.set("consent", new File(["yes"], "yes"));
+    const wrongCase = form({ Consent: "yes" });
+    for (const data of [dup, asFile, wrongCase]) {
+      const result = await confirmBindingAction(WS, BINDING, INITIAL, data);
+      expect(result.error).toContain("kiểm tra danh tính");
+      expect(result.fieldErrors).toEqual({ consent: result.error });
+    }
+    expect(mock.confirmBinding).not.toHaveBeenCalled();
+    expect(mock.revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("checkbox yes xác nhận bằng actor phiên đăng nhập, bỏ qua actor/workspace/binding giả trong form [F-008/AC-04] [F-008/AC-17]", async () => {
     const result = await confirmBindingAction(
       WS,

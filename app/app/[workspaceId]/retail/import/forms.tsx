@@ -54,7 +54,10 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
     if (msg !== null) e.preventDefault();
   }
   const fileMessage = fileError ?? f.fe.file;
-  const describedBy = f.general ? f.statusId : undefined;
+  // Lỗi tệp ở client mới hơn mọi kết quả server: lỗi chung và bảng lỗi dòng của lần gửi trước đã lỗi thời, không hiện.
+  const stale = fileError !== undefined;
+  const general = stale ? undefined : f.general;
+  const describedBy = general ? f.statusId : undefined;
   const kind = f.kept?.kind ?? "sales";
   return (
     <form action={action} onSubmit={onSubmit} className="flex flex-col gap-3">
@@ -98,14 +101,14 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
         </button>
       </div>
       <div id={f.statusId} role="status" aria-live="polite">
-        {f.general && <p className="text-danger">{f.general}</p>}
+        {general && <p className="text-danger">{general}</p>}
         {f.settled &&
-          fileError === undefined &&
+          !stale &&
           (state.status === "imported" || state.status === "duplicate") && (
             <p className="text-muted-foreground">{state.message}</p>
           )}
       </div>
-      {state.errors.length > 0 && (
+      {state.errors.length > 0 && !stale && (
         <div>
           <p className="text-sm">
             {state.errorCount > state.errors.length
