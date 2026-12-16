@@ -28,12 +28,17 @@ import {
   messages,
   providerConnections,
   socialAccounts,
+  sourceCheckpoints,
   workspaces,
   type ActionState,
 } from "../db/schema";
 import { getRole } from "../auth/members";
 import { can } from "../auth/permissions";
-import { createReplyContextBuilder } from "../conversations/reply-context";
+import {
+  createReplyContextBuilder,
+  REPLY_HISTORY_LIMIT,
+  replyCoverage,
+} from "../conversations/reply-context";
 import { replyTargetFingerprint } from "../conversations/target-fingerprint";
 import {
   FeatureDisabledError,
@@ -468,6 +473,7 @@ export function createActionService(deps: ActionServiceDeps) {
             // Phiên bản đã đọc cùng đích trước khi dựng ngữ cảnh.
             contextIncomingRevision: tgt.incomingRevision,
             contextTargetFingerprint: ctx.targetFingerprint,
+            contextCoverageFingerprint: ctx.coverageFingerprint,
             workspaceId: input.workspaceId,
             draftId: draft.id,
             draftVersion: draft.currentVersion,
@@ -606,14 +612,16 @@ export function createActionService(deps: ActionServiceDeps) {
             return failed("module_disabled");
           throw e;
         }
-        // AC-RM-05/08: hội thoại và kết nối nhà cung cấp (nơi giữ khoá) phải cùng workspace với action. Ánh xạ lệch
-        // tenant thì không gửi, dù id hội thoại bên nhà cung cấp vẫn khớp.
+        // AC-RM-05/08: hội thoại và kết nối nhà cung cấp (nơi giữ khoá) phải cùng workspace với action.
         if (
           tgt.workspaceId !== a.workspaceId ||
           tgt.connectionWorkspaceId !== a.workspaceId
         )
           return failed("target_changed");
-
+        // Coverage có thể đổi mà không ghi tin đến (ví dụ backfill mới có gap hoặc sync lỗi).
+        // Dòng cũ thiếu dấu không chứng minh được điều người dùng đã duyệt.
+        if (a.contextCoverageFingerprint === null)
+          return failed("context_changed");
         // Kiểm lại chính sách lúc gửi (cờ workspace có thể đã tắt, cửa sổ có thể đã đóng). Hạn mức đã tính lúc xếp hàng.
         const verdict = evaluateSendPolicy({
           live: live(),
@@ -642,7 +650,24 @@ export function createActionService(deps: ActionServiceDeps) {
         // Cùng một ảnh chụp CSDL cho nháp, đích và tin đến ở lần đọc cuối.
         // Không giữ khóa qua mạng. Thay đổi sau mốc này không thu hồi được yêu cầu đã đi.
         const [current] = await db
-          .select({ ...targetFields, draftStatus: drafts.status })
+          .select({
+            ...targetFields,
+            draftStatus: drafts.status,
+            participantName: conversations.participantName,
+            accountName: socialAccounts.displayName,
+            backfillCursor: conversations.backfillCursor,
+            syncedThrough: conversations.syncedThrough,
+            lastMessageAt: conversations.lastMessageAt,
+            syncFailures: sourceCheckpoints.consecutiveFailures,
+            // Chỉ cần biết có tin thứ 101 trong đúng phạm vi lịch sử, không tải nội dung tin.
+            truncated: sql<boolean>`exists (
+              select 1 from ${messages}
+              where ${messages.conversationId} = ${conversations.id}
+                and ${messages.workspaceId} = ${conversations.workspaceId}
+                and ${messages.socialAccountId} = ${conversations.socialAccountId}
+              offset ${REPLY_HISTORY_LIMIT}
+            )`,
+          })
           .from(drafts)
           .innerJoin(conversations, eq(drafts.conversationId, conversations.id))
           .innerJoin(
@@ -652,6 +677,16 @@ export function createActionService(deps: ActionServiceDeps) {
           .innerJoin(
             providerConnections,
             eq(socialAccounts.connectionId, providerConnections.id),
+          )
+          .leftJoin(
+            sourceCheckpoints,
+            and(
+              eq(sourceCheckpoints.workspaceId, conversations.workspaceId),
+              eq(
+                sourceCheckpoints.socialAccountId,
+                conversations.socialAccountId,
+              ),
+            ),
           )
           .where(
             and(
@@ -666,7 +701,10 @@ export function createActionService(deps: ActionServiceDeps) {
           replyTargetFingerprint(current) !== a.contextTargetFingerprint
         )
           return failed("target_changed");
-        if (current.incomingRevision !== a.contextIncomingRevision)
+        if (
+          current.incomingRevision !== a.contextIncomingRevision ||
+          replyCoverage(current).fingerprint !== a.contextCoverageFingerprint
+        )
           return failed("context_changed");
         return { provider, tgt, text };
       };

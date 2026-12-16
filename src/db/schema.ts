@@ -1233,6 +1233,8 @@ export const actionLedger = pgTable(
     }),
     /** Băm danh tính đích đã duyệt; null ở action trước khi có ràng buộc này. */
     contextTargetFingerprint: text("context_target_fingerprint"),
+    /** Dấu coverage đã duyệt; null ở action cũ chưa chứng minh được coverage. */
+    contextCoverageFingerprint: text("context_coverage_fingerprint"),
     blockedReason: text("blocked_reason"),
     /** Mã ngắn an toàn của lỗi/kết quả đối soát. */
     errorCode: text("error_code"),

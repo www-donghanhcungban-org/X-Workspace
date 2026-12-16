@@ -325,6 +325,46 @@ d("requestSend trên Postgres thật", () => {
     expect(after?.revision).toBe(before?.revision);
   });
 
+  it("coverage đổi ở kết nối khác sau khi xếp hàng thì không gọi nhà cung cấp [F-003/AC-13]", async () => {
+    const { ws } = await newWorkspace(100);
+    const draft = await drafts.create({
+      actorId: "member",
+      workspaceId: ws,
+      conversationId: conv,
+      text: "Một tin",
+    });
+    const action = await actions.requestSend({
+      expectedContextRevision: await revisionOf(ws),
+      actorId: "member",
+      workspaceId: ws,
+      draftId: draft.id,
+      expectedDraftVersion: 1,
+      idempotencyKey: "changed-coverage",
+    });
+    const before = sendCalls;
+    const writer = await pool.connect();
+    try {
+      await writer.query("begin");
+      await writer.query(
+        "update conversations set backfill_cursor = $1 where id = $2",
+        ["gap-moi", conv],
+      );
+      await writer.query("commit");
+    } finally {
+      await writer.query("rollback");
+      writer.release();
+    }
+    expect(await actions.dispatch({ actionId: action.id })).toEqual({
+      status: "failed",
+    });
+    const [stored] = await db
+      .select({ errorCode: actionLedger.errorCode })
+      .from(actionLedger)
+      .where(eq(actionLedger.id, action.id));
+    expect(stored?.errorCode).toBe("context_changed");
+    expect(sendCalls).toBe(before);
+  });
+
   it("đổi tài khoản nền tảng sau khi xếp hàng thì không gọi nhà cung cấp", async () => {
     const { ws } = await newWorkspace(100);
     const draft = await drafts.create({

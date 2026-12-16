@@ -1,6 +1,6 @@
 ---
 status: approved
-approved_by: phiên chính (tự duyệt, ADR-0008, D-151, D-152)
+approved_by: phiên chính (tự duyệt, ADR-0008, D-151, D-152, D-155)
 approved_at: 2026-12-16
 feature: F-003
 requirements: [R-004]
@@ -13,8 +13,8 @@ Trạng thái: Approved for implementation
 | Trường       | Giá trị                                                          |
 | ------------ | ---------------------------------------------------------------- |
 | ID tính năng | F-003 (yêu cầu gốc: R-004)                                       |
-| Phiên bản    | 3 — thay đổi: xem cuối file                                      |
-| Chủ spec     | phiên chính · Duyệt bởi phiên chính (D-151, D-152) ngày 2026-12-16      |
+| Phiên bản    | 4 — thay đổi: xem cuối file                                      |
+| Chủ spec     | phiên chính · Duyệt bởi phiên chính (D-151, D-152, D-155) ngày 2026-12-16      |
 | Hồ sơ/quy mô | web-app / M                                                      |
 | Quy ước ID   | `AC-xx` là ID scenario; test ghi `F-003/AC-xx` (xem `README.md`) |
 
@@ -96,6 +96,12 @@ Là thành viên workspace, tôi muốn thấy tin nhắn, bình luận, đánh 
 - When lần đọc cuối thấy phiên bản tin đến hoặc đích không khớp với bản duyệt, kể cả khi giao dịch ghi tin bắt đầu sớm nhưng commit muộn, hoặc khi action cũ thiếu dấu kiểm
 - Then worker không gọi gửi, ghi `failed` với `context_changed` hoặc `target_changed` và hướng dẫn người dùng kiểm tra lại. Tác động đã ra mạng không thể thu hồi
 
+### AC-13 — Tình trạng đồng bộ đổi sau khi duyệt (ca lỗi)
+
+- Given người dùng yêu cầu gửi sau khi xem lịch sử và tên hiển thị của người nhận và tài khoản
+- When tới lần đọc cuối, tên, phạm vi lịch sử, con trỏ, mốc đồng bộ, thời điểm tin cuối hoặc số lỗi đồng bộ đã thay đổi, hoặc action thiếu dấu đối chiếu
+- Then worker dừng với `context_changed`, giữ nháp cho người dùng xem lại. Sau khi xem lại, yêu cầu mới vẫn được phép nếu các điều kiện gửi đều đạt
+
 ## 3. Ca biên
 
 | Nhóm                  | Ca cụ thể                                                             | Hành vi mong đợi                                          | AC                  |
@@ -174,6 +180,7 @@ Là thành viên workspace, tôi muốn thấy tin nhắn, bình luận, đánh 
 | AC-10 | `tests/inbox/service.test.ts`                                              |
 | AC-11 | `tests/conversations/page-send-note.test.ts`, `tests/actions/request-send-context.test.ts` |
 | AC-12 | `tests/actions/dispatch-stale.test.ts`, `tests/actions/request-send.integration.test.ts` |
+| AC-13 | `tests/actions/dispatch-stale.test.ts`, `tests/actions/request-send.integration.test.ts` |
 
 - Task: đợt 1–2 (hộp thư, webhook), chuẩn hoá spec T-560 · Kiểm: `npx vitest run tests/config/specs.test.ts`.
 
@@ -184,3 +191,4 @@ Là thành viên workspace, tôi muốn thấy tin nhắn, bình luận, đánh 
 | 1         | 2026-11-22 | tạo (dạng rút gọn)                           | đợt 1–2                           | —     |
 | 2         | 2026-11-24 | viết lại theo mẫu khung, AC có ID, theo code | WF-SDD-001..003, PM-SPEC-001..020 | D-032 |
 | 3 | 2026-12-16 | Gắn ngữ cảnh và đích với bản duyệt | RM-02, phát hiện thay đổi trước lúc gửi | D-151, D-152 |
+| 4 | 2026-12-16 | Kiểm tình trạng đồng bộ và tên hiển thị trước khi gửi | RM-02, không gửi theo thông tin cũ | D-155 |

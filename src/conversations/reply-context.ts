@@ -82,14 +82,41 @@ export interface ReplyContext {
   needsHuman: NeedsHuman[];
   /** Dấu danh tính đích do server dựng để kiểm lại trước tác động. */
   targetFingerprint: string;
+  /** Dấu trạng thái bao phủ và tên hiển thị tại thời điểm duyệt. */
+  coverageFingerprint: string;
   /**
    * Dấu vân tay lịch sử hiển thị và phiên bản tin đến: cả tin đến cũ được đồng bộ ngoài trần lịch sử cũng làm đổi dấu.
    */
   revision: string;
 }
 
-const DEFAULT_LIMIT = 100;
+export const REPLY_HISTORY_LIMIT = 100;
 const MAX_LIMIT = 200;
+
+/** Cùng cách mã hóa khi hiển thị, xếp hàng và kiểm lần cuối. Không lưu tên hoặc con trỏ vào sổ. */
+export function replyCoverage(input: {
+  truncated: boolean;
+  backfillCursor: string | null;
+  syncedThrough: Date | null;
+  lastMessageAt: Date | null;
+  syncFailures: number | null;
+  participantName: string;
+  accountName: string;
+}) {
+  const fields = [
+    input.truncated,
+    input.backfillCursor,
+    input.syncedThrough?.toISOString() ?? null,
+    input.lastMessageAt?.toISOString() ?? null,
+    input.syncFailures ?? 0,
+    input.participantName,
+    input.accountName,
+  ];
+  return {
+    fields,
+    fingerprint: rowsFingerprintOf([["coverage-v1", ...fields]]),
+  };
+}
 
 export function createReplyContextBuilder({
   db,
@@ -154,7 +181,7 @@ export function createReplyContextBuilder({
       if (!conv) throw new NotFoundError();
 
       const limit = Math.min(
-        Math.max(Math.trunc(input.limit ?? DEFAULT_LIMIT) || 1, 1),
+        Math.max(Math.trunc(input.limit ?? REPLY_HISTORY_LIMIT) || 1, 1),
         MAX_LIMIT,
       );
       const rows = await db
@@ -185,7 +212,12 @@ export function createReplyContextBuilder({
       const [checkpoint] = await db
         .select({ failures: sourceCheckpoints.consecutiveFailures })
         .from(sourceCheckpoints)
-        .where(eq(sourceCheckpoints.socialAccountId, conv.socialAccountId));
+        .where(
+          and(
+            eq(sourceCheckpoints.workspaceId, input.workspaceId),
+            eq(sourceCheckpoints.socialAccountId, conv.socialAccountId),
+          ),
+        );
       const syncFailures = checkpoint?.failures ?? 0;
 
       // Chuỗi tin đến liên tiếp ở cuối = những gì khách đang chờ trả lời.
@@ -223,6 +255,7 @@ export function createReplyContextBuilder({
         provider: conv.provider,
         platform: conv.platform,
       });
+      const coverage = replyCoverage({ ...conv, truncated, syncFailures });
       return {
         target: {
           workspaceId: input.workspaceId,
@@ -246,19 +279,12 @@ export function createReplyContextBuilder({
         },
         needsHuman: needs,
         targetFingerprint,
+        coverageFingerprint: coverage.fingerprint,
         revision: revisionOf(
           history,
           conv.incomingRevision,
           targetFingerprint,
-          [
-            truncated,
-            conv.backfillCursor,
-            conv.syncedThrough?.toISOString() ?? null,
-            conv.lastMessageAt?.toISOString() ?? null,
-            syncFailures,
-            conv.participantName,
-            conv.accountName,
-          ],
+          coverage.fields,
         ),
       };
     },

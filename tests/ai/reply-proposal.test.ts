@@ -49,6 +49,7 @@ const ctx = (
     },
     needsHuman: [],
     targetFingerprint: "f".repeat(64),
+    coverageFingerprint: "c".repeat(64),
     revision: "r".repeat(64),
     ...over,
   };
