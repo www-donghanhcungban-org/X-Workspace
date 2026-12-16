@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { eq } from "drizzle-orm";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -148,6 +149,67 @@ afterAll(async () => {
 });
 
 describe("ghi chú khi không có nút gửi (D-142)", () => {
+  it("tin đến giữa lúc tải luồng và dựng dấu duyệt phải hiện trong trang", async () => {
+    const s = await scenario({ inboxOff: false, draft: true });
+    const [conv] = await w.db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.id, s.conversationId));
+    const build = w.services.replyContext.build.bind(w.services.replyContext);
+    const spy = vi
+      .spyOn(w.services.replyContext, "build")
+      .mockImplementationOnce(async (input) => {
+        await w.db.insert(messages).values({
+          workspaceId: s.ws,
+          conversationId: s.conversationId,
+          socialAccountId: conv!.socialAccountId,
+          externalId: `new-${crypto.randomUUID()}`,
+          direction: "incoming",
+          author: "Khách",
+          text: "Tin xuất hiện trong lúc tải",
+          sentAt: new Date(),
+        });
+        return build(input);
+      });
+    try {
+      const html = await render(s);
+      expect(html).toContain("Tin xuất hiện trong lúc tải");
+      expect(html).toContain(SEND);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("tên đích đổi giữa hai lần đọc: hiển thị cùng bản được gắn dấu duyệt", async () => {
+    const s = await scenario({ inboxOff: false, draft: true });
+    const [conv] = await w.db
+      .select()
+      .from(conversations)
+      .where(eq(conversations.id, s.conversationId));
+    const build = w.services.replyContext.build.bind(w.services.replyContext);
+    const spy = vi
+      .spyOn(w.services.replyContext, "build")
+      .mockImplementationOnce(async (input) => {
+        await w.db
+          .update(conversations)
+          .set({ participantName: "Khách mới" })
+          .where(eq(conversations.id, s.conversationId));
+        await w.db
+          .update(socialAccounts)
+          .set({ displayName: "Trang mới" })
+          .where(eq(socialAccounts.id, conv!.socialAccountId));
+        return build(input);
+      });
+    try {
+      const html = await render(s);
+      expect(html).toContain("Khách mới");
+      expect(html).toContain("Trang mới");
+      expect(html).toContain(SEND);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("module bật, có nháp: có nút gửi và bỏ nháp, không có ghi chú", async () => {
     const html = await render(await scenario({ inboxOff: false, draft: true }));
     expect(html).toContain(SEND);

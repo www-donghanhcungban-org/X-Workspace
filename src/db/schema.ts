@@ -564,6 +564,10 @@ export const conversations = pgTable(
     backfillCursor: text("backfill_cursor"),
     /** Lấy lịch sử cũ tới mốc này thì dừng (null = tới đầu hội thoại). */
     backfillUntil: timestamp("backfill_until", { withTimezone: true }),
+    /** Phiên bản tin đến, tăng trong cùng giao dịch thay đổi tin bởi trigger CSDL. */
+    incomingRevision: bigint("incoming_revision", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
     createdAt: createdAt(),
   },
   (t) => [
@@ -1223,6 +1227,12 @@ export const actionLedger = pgTable(
     contextIncomingWatermark: timestamp("context_incoming_watermark", {
       withTimezone: true,
     }),
+    /** Phiên bản tin đến khi dựng ngữ cảnh; null ở action trước migration. */
+    contextIncomingRevision: bigint("context_incoming_revision", {
+      mode: "bigint",
+    }),
+    /** Băm danh tính đích đã duyệt; null ở action trước khi có ràng buộc này. */
+    contextTargetFingerprint: text("context_target_fingerprint"),
     blockedReason: text("blocked_reason"),
     /** Mã ngắn an toàn của lỗi/kết quả đối soát. */
     errorCode: text("error_code"),

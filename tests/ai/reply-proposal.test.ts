@@ -34,6 +34,8 @@ const ctx = (
       platform: "facebook",
       conversationId: "conv",
       participantId: "p",
+      participantName: "Lan",
+      accountName: "Trang",
     },
     history,
     replyTo: tail,
@@ -46,6 +48,7 @@ const ctx = (
       syncFailures: 0,
     },
     needsHuman: [],
+    targetFingerprint: "f".repeat(64),
     revision: "r".repeat(64),
     ...over,
   };

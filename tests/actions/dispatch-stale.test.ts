@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { actionLedger, messages } from "@/src/db/schema";
 
@@ -46,6 +46,58 @@ const addMessage = async (direction: "incoming" | "outgoing") => {
 };
 
 describe("AC-RM-03 — tin khách đến sau khi xếp hàng", () => {
+  it("tin đến sau khi kiểm ngữ cảnh nhưng trước khi ghi sổ không được bỏ sót", async () => {
+    const draftId = await e.draft("Dạ còn ạ");
+    const seen = await e.rev();
+    const transaction = e.t.db.transaction.bind(e.t.db);
+    vi.spyOn(e.t.db, "transaction").mockImplementationOnce(
+      async (fn, config) => {
+        await addMessage("incoming");
+        return transaction(fn, config);
+      },
+    );
+    const action = await e.actions.requestSend({
+      expectedContextRevision: seen,
+      actorId: "member",
+      workspaceId: e.ws,
+      draftId,
+      expectedDraftVersion: 1,
+      idempotencyKey: "race-context",
+    });
+
+    expect(await e.actions.dispatch({ actionId: action.id })).toEqual({
+      status: "failed",
+    });
+    expect((await row(action.id)).errorCode).toBe("context_changed");
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
+  it("không có tin đến lúc đọc mốc: tin đến trước khi ghi sổ vẫn chặn gửi", async () => {
+    await e.t.db.delete(messages).where(eq(messages.conversationId, e.conv));
+    const draftId = await e.draft("Dạ còn ạ");
+    const seen = await e.rev();
+    const transaction = e.t.db.transaction.bind(e.t.db);
+    vi.spyOn(e.t.db, "transaction").mockImplementationOnce(
+      async (fn, config) => {
+        await addMessage("incoming");
+        return transaction(fn, config);
+      },
+    );
+    const action = await e.actions.requestSend({
+      expectedContextRevision: seen,
+      actorId: "member",
+      workspaceId: e.ws,
+      draftId,
+      expectedDraftVersion: 1,
+      idempotencyKey: "race-empty-context",
+    });
+    expect(await e.actions.dispatch({ actionId: action.id })).toEqual({
+      status: "failed",
+    });
+    expect((await row(action.id)).errorCode).toBe("context_changed");
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
   it("lúc xếp hàng ghi mốc tin đến đã quan sát", async () => {
     const a = await queue();
     expect((await row(a.id)).contextIncomingWatermark).toBeInstanceOf(Date);
@@ -71,6 +123,29 @@ describe("AC-RM-03 — tin khách đến sau khi xếp hàng", () => {
     });
   });
 
+  it("sửa nội dung tin đến sau khi duyệt → chặn gửi", async () => {
+    const a = await queue();
+    await e.t.db
+      .update(messages)
+      .set({ text: "Nội dung đã thay đổi" })
+      .where(eq(messages.conversationId, e.conv));
+    expect(await e.actions.dispatch({ actionId: a.id })).toEqual({
+      status: "failed",
+    });
+    expect((await row(a.id)).errorCode).toBe("context_changed");
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
+  it("xoá tin đến sau khi duyệt → chặn gửi", async () => {
+    const a = await queue();
+    await e.t.db.delete(messages).where(eq(messages.conversationId, e.conv));
+    expect(await e.actions.dispatch({ actionId: a.id })).toEqual({
+      status: "failed",
+    });
+    expect((await row(a.id)).errorCode).toBe("context_changed");
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
   it("tin ĐI mới (echo, nhân viên) không làm nháp cũ ở lát này — chỉ tin khách đến", async () => {
     const a = await queue();
     await addMessage("outgoing");
@@ -79,15 +154,17 @@ describe("AC-RM-03 — tin khách đến sau khi xếp hàng", () => {
     });
   });
 
-  it("dòng sổ cũ không có mốc (trước migration 0031) → không kiểm, gửi bình thường", async () => {
+  it("dòng sổ cũ không có phiên bản → buộc người duyệt xem lại, không gửi", async () => {
     const a = await queue();
     await e.t.db
       .update(actionLedger)
-      .set({ contextIncomingWatermark: null })
+      .set({ contextIncomingWatermark: null, contextIncomingRevision: null })
       .where(eq(actionLedger.id, a.id));
     await addMessage("incoming");
     expect(await e.actions.dispatch({ actionId: a.id })).toEqual({
-      status: "sent",
+      status: "failed",
     });
+    expect((await row(a.id)).errorCode).toBe("context_changed");
+    expect(e.send).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
@@ -214,5 +214,176 @@ d("requestSend trên Postgres thật", () => {
       .where(eq(actionLedger.workspaceId, ws));
     expect(rows).toHaveLength(1);
     expect(sendCalls).toBe(0); // chỉ xếp hàng, chưa dispatch
+  });
+
+  it("mốc tin đến giữ nguyên micro giây PostgreSQL, không báo nhầm tin cũ thành tin mới", async () => {
+    const { ws, box } = await newWorkspace(100);
+    await db
+      .update(messages)
+      .set({
+        createdAt: sql`'2026-11-22 11:00:00.123456+00'::timestamptz`,
+      })
+      .where(eq(messages.conversationId, conv));
+    const draft = await drafts.create({
+      actorId: "member",
+      workspaceId: ws,
+      conversationId: conv,
+      text: "Một tin",
+    });
+    let calls = 0;
+    const provider = {
+      id: "fake",
+      label: "Fake",
+      support: { facebook: ["dm"] },
+      sendMessage: async () => {
+        calls++;
+        return { messageIds: ["sent"] };
+      },
+      listConversations: async () => ({ items: [], nextCursor: null }),
+      listMessages: async () => ({ items: [], nextCursor: null }),
+    } as unknown as SocialProvider;
+    const service = createActionService({
+      db,
+      box,
+      resolveProvider: () => provider,
+      live: () => true,
+      now: () => NOW,
+    });
+    const action = await service.requestSend({
+      expectedContextRevision: await revisionOf(ws),
+      actorId: "member",
+      workspaceId: ws,
+      draftId: draft.id,
+      expectedDraftVersion: 1,
+      idempotencyKey: "precision",
+    });
+    const [match] = await db
+      .select({
+        equal: sql<boolean>`${actionLedger.contextIncomingWatermark} = (select max(${messages.createdAt}) from ${messages} where ${messages.conversationId} = ${conv})`,
+      })
+      .from(actionLedger)
+      .where(eq(actionLedger.id, action.id));
+    expect(match?.equal).toBe(true);
+    expect(await service.dispatch({ actionId: action.id })).toEqual({
+      status: "sent",
+    });
+    expect(calls).toBe(1);
+  });
+
+  it("tin từ giao dịch bắt đầu trước nhưng commit sau khi xếp hàng phải chặn gửi", async () => {
+    const writer = await pool.connect();
+    try {
+      await writer.query("begin");
+      await writer.query("select pg_sleep(0.02)");
+      const { ws, box } = await newWorkspace(100);
+      const order = await writer.query<{ earlier: boolean }>(
+        "select transaction_timestamp() < created_at as earlier from messages where conversation_id = $1",
+        [conv],
+      );
+      expect(order.rows[0]?.earlier).toBe(true);
+      await writer.query(
+        `insert into messages (workspace_id, conversation_id, social_account_id, external_id, direction, author, text, sent_at)
+         values ($1, $2, $3, $4, 'incoming', 'Lan', 'Tin mới', $5)`,
+        [ws, conv, account, `late-${ws}`, NOW],
+      );
+      const draft = await drafts.create({
+        actorId: "member",
+        workspaceId: ws,
+        conversationId: conv,
+        text: "Một tin",
+      });
+      let calls = 0;
+      const provider = {
+        id: "fake",
+        label: "Fake",
+        support: { facebook: ["dm"] },
+        sendMessage: async () => {
+          calls++;
+          return { messageIds: ["sent"] };
+        },
+        listConversations: async () => ({ items: [], nextCursor: null }),
+        listMessages: async () => ({ items: [], nextCursor: null }),
+      } as unknown as SocialProvider;
+      const service = createActionService({
+        db,
+        box,
+        resolveProvider: () => provider,
+        live: () => true,
+        now: () => NOW,
+      });
+      const action = await service.requestSend({
+        expectedContextRevision: await revisionOf(ws),
+        actorId: "member",
+        workspaceId: ws,
+        draftId: draft.id,
+        expectedDraftVersion: 1,
+        idempotencyKey: "late-commit",
+      });
+      await writer.query("commit");
+      expect(await service.dispatch({ actionId: action.id })).toEqual({
+        status: "failed",
+      });
+      expect(calls).toBe(0);
+    } finally {
+      await writer.query("rollback");
+      writer.release();
+    }
+  });
+
+  it("rollback ghi tin cũng lùi phiên bản, không làm nháp đang duyệt bị cũ giả", async () => {
+    const { ws } = await newWorkspace(100);
+    const [before] = await db
+      .select({ revision: conversations.incomingRevision })
+      .from(conversations)
+      .where(eq(conversations.id, conv));
+    const writer = await pool.connect();
+    try {
+      await writer.query("begin");
+      await writer.query(
+        `insert into messages (workspace_id, conversation_id, social_account_id, external_id, direction, author, text, sent_at)
+         values ($1, $2, $3, $4, 'incoming', 'Lan', 'Không commit', $5)`,
+        [ws, conv, account, `rollback-${ws}`, NOW],
+      );
+    } finally {
+      await writer.query("rollback");
+      writer.release();
+    }
+    const [after] = await db
+      .select({ revision: conversations.incomingRevision })
+      .from(conversations)
+      .where(eq(conversations.id, conv));
+    expect(after?.revision).toBe(before?.revision);
+  });
+
+  it("đổi tài khoản nền tảng sau khi xếp hàng thì không gọi nhà cung cấp", async () => {
+    const { ws } = await newWorkspace(100);
+    const draft = await drafts.create({
+      actorId: "member",
+      workspaceId: ws,
+      conversationId: conv,
+      text: "Một tin",
+    });
+    const action = await actions.requestSend({
+      expectedContextRevision: await revisionOf(ws),
+      actorId: "member",
+      workspaceId: ws,
+      draftId: draft.id,
+      expectedDraftVersion: 1,
+      idempotencyKey: "changed-account",
+    });
+    const before = sendCalls;
+    await db
+      .update(socialAccounts)
+      .set({ externalId: `khac-${ws}` })
+      .where(eq(socialAccounts.id, account));
+    expect(await actions.dispatch({ actionId: action.id })).toEqual({
+      status: "failed",
+    });
+    const [stored] = await db
+      .select({ errorCode: actionLedger.errorCode })
+      .from(actionLedger)
+      .where(eq(actionLedger.id, action.id));
+    expect(stored?.errorCode).toBe("target_changed");
+    expect(sendCalls).toBe(before);
   });
 });

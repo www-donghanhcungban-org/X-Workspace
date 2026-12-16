@@ -9,7 +9,6 @@ import {
   gt,
   gte,
   inArray,
-  isNotNull,
   isNull,
   lte,
   max,
@@ -35,6 +34,7 @@ import {
 import { getRole } from "../auth/members";
 import { can } from "../auth/permissions";
 import { createReplyContextBuilder } from "../conversations/reply-context";
+import { replyTargetFingerprint } from "../conversations/target-fingerprint";
 import {
   FeatureDisabledError,
   requireFeature,
@@ -171,10 +171,13 @@ export function createActionService(deps: ActionServiceDeps) {
       .select({
         conversationId: conversations.id,
         conversationRef: conversations.externalId,
+        participantId: conversations.participantId,
+        socialAccountId: conversations.socialAccountId,
         workspaceId: conversations.workspaceId,
         connectionWorkspaceId: providerConnections.workspaceId,
         platform: socialAccounts.platform,
         accountRef: socialAccounts.externalId,
+        connectionId: socialAccounts.connectionId,
         provider: providerConnections.provider,
         credentialsEnc: providerConnections.credentialsEnc,
       })
@@ -206,32 +209,10 @@ export function createActionService(deps: ActionServiceDeps) {
 
   /**
    * Mốc tin khách đến đã được hệ thống quan sát (đồng hồ CSDL của `messages.created_at`), không phải giờ nền tảng. Tính và
-   * ghi HOÀN TOÀN trong SQL: Postgres lưu micro giây còn `Date` của JS chỉ giữ mili giây, nên đi vòng qua `Date` làm mốc
-   * thấp hơn chính tin đã quan sát và mọi action sẽ bị coi là có tin mới (CI đã bắt lỗi này ở Postgres thật).
+   * ghi trong SQL để giữ micro giây. Chỉ giữ cho khả năng quay lại mã cũ; timestamp không chứng minh thứ tự commit.
    */
   const incomingWatermarkSql = (conversationId: string) =>
     sql<Date | null>`(select max(${messages.createdAt}) from ${messages} where ${messages.conversationId} = ${conversationId} and ${messages.direction} = 'incoming')`;
-
-  /**
-   * Có tin khách đến được quan sát SAU mốc đã ghi lúc xếp hàng không (AC-RM-03). So sánh trong SQL, cùng cột với lúc ghi
-   * (không qua `Date`, xem trên). Dòng cũ không có mốc → không kiểm.
-   */
-  async function hasNewIncomingSince(actionId: string, conversationId: string) {
-    const [r] = await db
-      .select({ id: messages.id })
-      .from(messages)
-      .innerJoin(actionLedger, eq(actionLedger.id, actionId))
-      .where(
-        and(
-          eq(messages.conversationId, conversationId),
-          eq(messages.direction, "incoming"),
-          isNotNull(actionLedger.contextIncomingWatermark),
-          gt(messages.createdAt, actionLedger.contextIncomingWatermark),
-        ),
-      )
-      .limit(1);
-    return !!r;
-  }
 
   async function sentLastHour(workspaceId: string, q: Db = db) {
     const since = new Date(now().getTime() - 3_600_000);
@@ -433,6 +414,13 @@ export function createActionService(deps: ActionServiceDeps) {
         .where(eq(workspaces.id, input.workspaceId));
       if (!w) throw new NotFoundError();
 
+      // Chốt phiên bản trước khi dựng ngữ cảnh; mọi thay đổi tin đến đã commit sau mốc đều buộc xem lại.
+      const [revisionRow] = await db
+        .select({ revision: conversations.incomingRevision })
+        .from(conversations)
+        .where(eq(conversations.id, tgt.conversationId));
+      if (!revisionRow) throw new NotFoundError();
+
       // Dựng lại ngữ cảnh người duyệt đáng lẽ đã thấy (ngoài giao dịch, không giữ khoá trong lúc đọc); lệch = có thay đổi
       // họ chưa xem, không xếp hàng.
       const ctx = await replyContext.build({
@@ -444,6 +432,11 @@ export function createActionService(deps: ActionServiceDeps) {
         throw new ConflictError(
           "context_changed",
           "Hội thoại đã thay đổi sau khi bạn xem; hãy đọc lại",
+        );
+      if (ctx.targetFingerprint !== replyTargetFingerprint(tgt))
+        throw new ConflictError(
+          "context_changed",
+          "Đích hội thoại đã thay đổi; hãy xem lại",
         );
 
       let inserted;
@@ -465,6 +458,8 @@ export function createActionService(deps: ActionServiceDeps) {
           });
           const base = {
             contextIncomingWatermark: incomingWatermarkSql(tgt.conversationId),
+            contextIncomingRevision: revisionRow.revision,
+            contextTargetFingerprint: ctx.targetFingerprint,
             workspaceId: input.workspaceId,
             draftId: draft.id,
             draftVersion: draft.currentVersion,
@@ -574,14 +569,25 @@ export function createActionService(deps: ActionServiceDeps) {
         if (!tgt) return failed("conversation_missing");
         // AC-RM-08: đích lấy lại từ CSDL phải khớp đích đã chốt lúc yêu cầu (id hội thoại bên nhà cung cấp); lệch thì
         // không gửi sang đích mới lấy được.
-        if (tgt.conversationRef !== a.recipientRef)
+        if (
+          tgt.conversationRef !== a.recipientRef ||
+          a.contextTargetFingerprint === null ||
+          replyTargetFingerprint(tgt) !== a.contextTargetFingerprint
+        )
           return failed("target_changed");
         // AC-RM-07: quyền của người yêu cầu được kiểm lại ngay trước khi gửi; bị thu hồi (rời workspace, đổi vai) sau
         // khi xếp hàng thì chặn tác động chưa phát sinh, không dùng quyền cũ.
         if (!can(await getRole(db, a.workspaceId, a.createdBy), "inbox.reply"))
           return failed("permission_revoked");
         // AC-RM-03: khách nhắn thêm sau khi người duyệt bấm gửi → nháp đã cũ; không gửi, buộc xem lại tin mới (ADR-0006).
-        if (await hasNewIncomingSince(a.id, tgt.conversationId))
+        // Action cũ thiếu phiên bản không chứng minh được người duyệt đã thấy tin: yêu cầu xem lại.
+        if (a.contextIncomingRevision === null)
+          return failed("context_changed");
+        const [current] = await db
+          .select({ revision: conversations.incomingRevision })
+          .from(conversations)
+          .where(eq(conversations.id, tgt.conversationId));
+        if (!current || current.revision !== a.contextIncomingRevision)
           return failed("context_changed");
         // AC-RM-07: module hộp thư có thể đã bị tắt sau khi xếp hàng; kiểm từ CSDL ngay trước tác động ra ngoài.
         try {

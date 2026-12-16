@@ -141,6 +141,9 @@ describe("đơn vị trong tên và hằng số đổi tập trung (XC-UNITS-009
       "current_version",
       "version",
       "draft_version",
+      // Phiên bản tin đến là bộ đếm thay đổi, không có đơn vị đo.
+      "incoming_revision",
+      "context_incoming_revision",
       "attempts",
       "failures",
       // Đếm dòng/món hàng (F-009): số nguyên không đơn vị đo.

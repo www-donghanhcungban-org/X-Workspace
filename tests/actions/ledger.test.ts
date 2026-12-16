@@ -60,7 +60,11 @@ describe("yêu cầu gửi và chính sách", () => {
       textBytes: Buffer.byteLength("Dạ còn ạ"),
       conversationId: e.conv,
     });
-    expect(JSON.stringify(row)).not.toContain("Dạ còn ạ");
+    expect(
+      JSON.stringify(row, (_key, value: unknown) =>
+        typeof value === "bigint" ? value.toString() : value,
+      ),
+    ).not.toContain("Dạ còn ạ");
   });
 
   it.each([
