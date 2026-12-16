@@ -1,10 +1,10 @@
 ---
-version: 5
-updated: 2026-12-10
+version: 6
+updated: 2026-12-16
 owner: chủ dự án
 ---
 
-# THREAT-MODEL — X-Workspace · phiên bản 5 · 2026-12-10
+# THREAT-MODEL — X-Workspace · phiên bản 6 · 2026-12-16
 
 > Chủ: chủ dự án · Duyệt: chưa có người duyệt riêng (phiên chính tự soạn theo ADR-0008 của khung; cần người chịu trách nhiệm bảo mật xem lại trước khi chạy thật) · Phạm vi: web app, CSDL, hàng đợi nền, kho bằng chứng, cổng AI, sổ hành động gửi tin, tích hợp nhà cung cấp mạng xã hội và GitHub · Ngoài phạm vi: hạ tầng host/reverse proxy của người triển khai, bảo mật phía nhà cung cấp (SocialAPI, GitHub, nhà cung cấp mô hình).
 
@@ -169,6 +169,12 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 | A09:2025 | Security Logging and Alerting Failures | log JSON che bí mật, ghi người thao tác; **chưa có cảnh báo tự động** (RUNBOOK §2) — việc mở mục 6                               | TM-15                                                       |
 | A10:2025 | Mishandling of Exceptional Conditions  | lỗi nhà cung cấp quy về mã chung, timeout mọi client, retry hữu hạn, `send_unknown` thay vì đoán, tắt êm                         | TM-12, TM-13, TM-25                                         |
 
+### Ngữ cảnh gửi tin theo ADR-0013
+
+Tin khách commit muộn hoặc thay đổi ánh xạ người nhận có thể làm nội dung đã duyệt không còn phù hợp. Phiên bản tin đến được tăng trong giao dịch ghi tin. Dấu đích và phiên bản được đối chiếu lúc yêu cầu và tại lần đọc cuối trước khi gửi. Action cũ thiếu dấu phải duyệt lại. Các test `tests/actions/dispatch-stale.test.ts` và `tests/actions/request-send.integration.test.ts` kiểm trường hợp này trên dữ liệu thử.
+
+Điểm kiểm không đồng bộ nguyên tử với nhà cung cấp. Thay đổi sau lần đọc cuối vẫn có thể xảy ra khi yêu cầu đang đi. Thứ tự khóa theo từng câu lệnh chưa loại trừ deadlock giữa nhiều câu lệnh trong hai giao dịch. Cần giữ outbound tắt khi rollback sang mã cũ và đối soát trạng thái không rõ. Trạng thái đồng bộ đổi sau khi duyệt và nhận biết nhân viên tiếp quản còn thuộc kế hoạch RM-02.
+
 ## 5. Giả định và chấp nhận rủi ro
 
 - Reverse proxy do người triển khai đặt và chịu trách nhiệm TLS, ghi đè header IP client — kiểm: README mục triển khai, `CLIENT_IP_HEADER`.
@@ -202,3 +208,4 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 | 3         | 2026-11-24 | thêm TM-26 (cache dùng chung làm lộ dữ liệu người dùng)                                                          | T-526, ADR-0008 (SEC-TM-001)                |
 | 4         | 2026-12-03 | rà theo ADR-0009 (đề xuất): chưa có mã nên chưa thêm dòng §4; ghi việc mở ở §6                                   | ADR-0009, D-062 (SEC-TM-001)                |
 | 5 | 2026-12-10 | bổ sung TM-33 cho guard và review vùng quan trọng | ADR-0012 |
+| 6 | 2026-12-16 | rà tin commit muộn, đổi đích và giới hạn checkpoint | ADR-0013, D-151, D-152 |
