@@ -312,7 +312,8 @@ export function createPostService({
         .returning();
       if (created) return view(created);
 
-      // Gửi lại cùng khoá: trả bài cũ nếu cùng nội dung và tài khoản, không thì xung đột.
+      // Bài tạo trước khi form chuẩn hoá xuống dòng có thể lưu CRLF/CR. So sánh theo LF ở cả hai phía để retry
+      // cùng nội dung vẫn nhận bài cũ; không ghi lại hay thay đổi nội dung đã được lưu.
       const [existing] = await db
         .select()
         .from(posts)
@@ -324,7 +325,8 @@ export function createPostService({
         );
       if (
         !existing ||
-        existing.text !== text ||
+        existing.text.replace(/\r\n?/g, "\n") !==
+          text.replace(/\r\n?/g, "\n") ||
         existing.socialAccountId !== input.accountId
       ) {
         throw new ConflictError(
