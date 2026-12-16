@@ -719,3 +719,10 @@
 - Lý do (tiêu chí chất lượng cuối): ID hội thoại nguồn không đủ nhận diện tài khoản, kết nối và provider; kiểm thử chứng minh đổi tài khoản sau xếp hàng vẫn gửi. Dấu tuple có miền tách biệt, lưu ít dữ liệu và so được trước tác động; version ngữ cảnh còn gắn trạng thái coverage người duyệt đã thấy.
 - Đường lùi: Revert cột dấu đích và kiểm tra, trả revision về lịch sử cũ; giữ test chứng minh nguy cơ, không hứa an toàn khi chạy xen hai phiên bản.
 - Trang phải hiển thị đích và 100 tin từ chính ngữ cảnh đã tạo dấu duyệt; không dùng danh sách đọc trước đó vì tin hoặc đích có thể đổi giữa hai lần đọc. Nếu thiếu ngữ cảnh do module tắt, trang chỉ hiển thị luồng cũ và không cho yêu cầu gửi.
+
+### D-156 · 2026-12-16T05:07:37+00:00 · Kiểm ngày giờ đăng bài ở client thế nào khi đồng hồ có thể sai và ô ngày giờ nhập dở?
+
+- Phương án: (1) Client tự dùng Date.now để chặn giờ quá khứ và bỏ qua badInput · (2) Client chặn badInput và kiểm cấu trúc; server dùng đồng hồ của mình để kiểm giờ tương lai · (3) Bỏ toàn bộ kiểm client và chỉ dựa vào server
+- Chọn: Client chặn badInput và kiểm cấu trúc; server dùng đồng hồ của mình để kiểm giờ tương lai
+- Lý do (tiêu chí chất lượng cuối): Chromium tái hiện ô nhập dở có value rỗng gây đăng ngay, và đồng hồ client nhanh chặn lịch hợp lệ; kiểm badInput giữ ý định, server quyết thời gian theo đồng hồ đáng tin hơn, vẫn giữ schema chung cho cấu trúc.
+- Đường lùi: Revert PR; server vẫn kiểm lịch và quyền, nhưng không kích hoạt gửi thật khi có nghi ngờ lịch nhập dở.
