@@ -24,6 +24,20 @@ beforeEach(() => {
 });
 
 describe("createPostAction (FE-FORM-001, FE-FORM-002)", () => {
+  it("server dùng đồng hồ của mình từ chối giờ quá khứ theo ô", async () => {
+    const r = await createPostAction(
+      "ws-1",
+      { error: null, created: 0 },
+      fd({
+        accountId: "acc-1",
+        text: "Nội dung",
+        idempotencyKey: "k1",
+        scheduledAt: "2020-01-01T12:00:00Z",
+      }),
+    );
+    expect(r.fieldErrors?.scheduledAt).toBe("Giờ hẹn phải ở tương lai");
+    expect(schedule).not.toHaveBeenCalled();
+  });
   it("accountId/text rỗng → fieldErrors theo trường, không gọi dịch vụ", async () => {
     const r = await createPostAction(
       "ws-1",

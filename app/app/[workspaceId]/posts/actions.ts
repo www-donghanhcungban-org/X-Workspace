@@ -9,6 +9,7 @@ import {
   NotFoundError,
 } from "@/src/auth/errors";
 import { ValidationError } from "@/src/providers/types";
+import { parseIsoWithOffset } from "@/src/providers/actions";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
 import {
@@ -45,6 +46,16 @@ export async function createPostAction(
       ...prev,
       error: "Vui lòng sửa các trường bị đánh dấu.",
       fieldErrors: fieldErrorsOf(parsed.error),
+    };
+  // Chỉ server quyết thời điểm tương lai: đồng hồ trình duyệt có thể lệch (D-156).
+  if (
+    parsed.data.scheduledAt &&
+    parseIsoWithOffset(parsed.data.scheduledAt)! <= Date.now()
+  )
+    return {
+      ...prev,
+      error: "Vui lòng sửa các trường bị đánh dấu.",
+      fieldErrors: { scheduledAt: "Giờ hẹn phải ở tương lai" },
     };
   try {
     await getContainer().services.posts.schedule({

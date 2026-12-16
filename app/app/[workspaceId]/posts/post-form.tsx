@@ -3,8 +3,14 @@
 import { useActionState, useRef, useState } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import { formString } from "@/app/_components/form-schema";
 
 import { createPostAction, type PostFormState } from "./actions";
+import {
+  fieldErrorsOf,
+  postFormSchema,
+  type PostFormFieldErrors,
+} from "./schema";
 
 const initial: PostFormState = { error: null, created: 0 };
 const field =
@@ -55,7 +61,10 @@ export function PostFields({
 }) {
   // Khoá được tạo lúc gửi lần đầu rồi giữ nguyên: bấm gửi lại do mạng chậm không đăng đôi bài.
   const keyRef = useRef<string | null>(null);
-  const fe = state.fieldErrors ?? {};
+  const [clientErrors, setClientErrors] = useState<PostFormFieldErrors | null>(
+    null,
+  );
+  const fe = clientErrors ?? (pending ? {} : (state.fieldErrors ?? {}));
   // AUD-CODE-009: input uncontrolled bị React tự xoá trắng sau MỌI lần chạy action (kể cả khi action trả
   // lỗi validate) — người dùng mất nội dung đã gõ. Chuyển sang controlled: React chỉ xoá giá trị của input
   // uncontrolled (defaultValue), không đụng input có `value`+`onChange` do component tự quản lý, nên state
@@ -66,6 +75,29 @@ export function PostFields({
   const [scheduledAtLocal, setScheduledAtLocal] = useState("");
   return (
     <form
+      noValidate
+      onSubmit={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const dateInput =
+          event.currentTarget.elements.namedItem("scheduledAtLocal");
+        const incompleteDate =
+          dateInput instanceof HTMLInputElement && dateInput.validity.badInput;
+        const fields = new FormData(event.currentTarget);
+        const scheduledAt = toIso(formString(fields, "scheduledAtLocal"));
+        const parsed = postFormSchema.safeParse({
+          accountId: formString(fields, "accountId"),
+          text: formString(fields, "text"),
+          scheduledAt: scheduledAt === "" ? undefined : scheduledAt,
+        });
+        if (!parsed.success || incompleteDate) {
+          event.preventDefault();
+          const errors = parsed.success ? {} : fieldErrorsOf(parsed.error);
+          if (incompleteDate) errors.scheduledAt = "Nhập đầy đủ ngày và giờ.";
+          setClientErrors(errors);
+          return;
+        }
+        setClientErrors(null);
+      }}
       action={(fd) => {
         keyRef.current ??= crypto.randomUUID();
         fd.set("idempotencyKey", keyRef.current);
@@ -127,13 +159,15 @@ export function PostFields({
       {/* Tóm tắt chung chỉ có role="alert" khi KHÔNG kèm lỗi theo trường — tránh 2 vùng alert
           cùng báo một lúc (mỗi FieldError đã là một role="alert" riêng, FE-FORM-002). */}
       <p
-        role={state.fieldErrors ? undefined : "alert"}
+        role={clientErrors || state.fieldErrors ? undefined : "alert"}
         aria-live="polite"
         className={
-          state.error && !state.fieldErrors ? "min-h-6 text-danger" : "min-h-6"
+          state.error && !state.fieldErrors && !clientErrors
+            ? "min-h-6 text-danger"
+            : "min-h-6"
         }
       >
-        {state.fieldErrors ? null : state.error}
+        {state.fieldErrors || clientErrors ? null : state.error}
       </p>
       <button
         type="submit"
