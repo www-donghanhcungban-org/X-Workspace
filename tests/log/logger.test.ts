@@ -74,6 +74,21 @@ describe("che bí mật (BASE-ERR-007)", () => {
     expect(last().message).toBe("a".repeat(4096));
   });
 
+  it("vẫn che bí mật ở đúng ngưỡng và bỏ chuỗi dài trong cấu trúc lồng nhau", () => {
+    const { log, lines, last } = setup();
+    const prefix = "https://example.test/?token=";
+    const secret = "s".repeat(4096 - prefix.length);
+    log.info("m", {
+      nested: [{ value: prefix + secret }, { value: `${prefix}${secret}x` }],
+    });
+
+    expect(last().nested).toEqual([
+      { value: `${prefix}[REDACTED]` },
+      { value: "[Truncated]" },
+    ]);
+    expect(lines[0]).not.toContain(secret);
+  });
+
   it("giữ nguyên UUID workspace nhưng vẫn che số điện thoại", () => {
     const { log, last } = setup();
     const workspaceId = "02331610-238a-426f-b189-de3682667c1a";
