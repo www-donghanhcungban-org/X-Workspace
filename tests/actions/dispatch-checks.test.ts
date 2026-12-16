@@ -1,7 +1,12 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { actionLedger, conversations, members } from "@/src/db/schema";
+import {
+  actionLedger,
+  conversations,
+  members,
+  socialAccounts,
+} from "@/src/db/schema";
 
 import { type Env, setup } from "./helpers";
 
@@ -30,6 +35,19 @@ const row = async (id: string) =>
   (await e.t.db.select().from(actionLedger).where(eq(actionLedger.id, id)))[0]!;
 
 describe("AC-RM-08 — đích đổi sau khi duyệt", () => {
+  it("tài khoản bên nhà cung cấp đổi sau xếp hàng → không gửi sang tài khoản khác", async () => {
+    const a = await queue();
+    await e.t.db
+      .update(socialAccounts)
+      .set({ externalId: "page-khac" })
+      .where(eq(socialAccounts.id, e.account));
+    expect(await e.actions.dispatch({ actionId: a.id })).toEqual({
+      status: "failed",
+    });
+    expect((await row(a.id)).errorCode).toBe("target_changed");
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
   it("id hội thoại bên nhà cung cấp đổi giữa lúc xếp hàng và lúc gửi → failed target_changed, không gọi API", async () => {
     const a = await queue();
     await e.t.db

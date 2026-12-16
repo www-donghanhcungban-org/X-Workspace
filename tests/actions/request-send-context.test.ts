@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ConflictError } from "@/src/auth/errors";
 import { createReplyContextBuilder } from "@/src/conversations/reply-context";
-import { actionLedger, messages } from "@/src/db/schema";
+import { actionLedger, conversations, messages } from "@/src/db/schema";
 import { ValidationError } from "@/src/providers/types";
 
 import { type Env, H, NOW, setup } from "./helpers";
@@ -73,6 +73,62 @@ describe("expectedContextRevision", () => {
       req(d, { expectedContextRevision: seen }),
     ).rejects.toMatchObject({ reason: "context_changed" });
     expect(await rows()).toHaveLength(0);
+  });
+
+  it("tin cũ đồng bộ muộn ngoài 100 tin hiển thị vẫn làm bản duyệt hết hiệu lực", async () => {
+    const d = await e.draft();
+    await e.t.db.insert(messages).values(
+      Array.from({ length: 100 }, (_, i) => ({
+        workspaceId: e.ws,
+        conversationId: e.conv,
+        socialAccountId: e.account,
+        externalId: `recent-${i}`,
+        direction: "incoming" as const,
+        author: "Lan",
+        text: `Tin gần đây ${i}`,
+        sentAt: new Date(NOW.getTime() - H / 4 + i),
+      })),
+    );
+    const seen = await seenRevision();
+    await e.addMessage({
+      text: "Tin cũ vừa được đồng bộ",
+      sentAt: new Date(NOW.getTime() - 2 * H),
+    });
+    await expect(
+      req(d, { expectedContextRevision: seen }),
+    ).rejects.toMatchObject({
+      reason: "context_changed",
+    });
+    expect(await rows()).toHaveLength(0);
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
+  it("đích hội thoại thay đổi sau khi xem → từ chối bản duyệt cũ [F-003/AC-11]", async () => {
+    const d = await e.draft();
+    const seen = await seenRevision();
+    await e.t.db
+      .update(conversations)
+      .set({ externalId: "dich-khac" })
+      .where(eq(conversations.id, e.conv));
+    await expect(
+      req(d, { expectedContextRevision: seen }),
+    ).rejects.toMatchObject({ reason: "context_changed" });
+    expect(await rows()).toHaveLength(0);
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
+  it("trạng thái lịch sử thay đổi sau khi xem → từ chối bản duyệt cũ", async () => {
+    const d = await e.draft();
+    const seen = await seenRevision();
+    await e.t.db
+      .update(conversations)
+      .set({ backfillCursor: "cursor-chua-lay" })
+      .where(eq(conversations.id, e.conv));
+    await expect(
+      req(d, { expectedContextRevision: seen }),
+    ).rejects.toMatchObject({ reason: "context_changed" });
+    expect(await rows()).toHaveLength(0);
+    expect(e.send).not.toHaveBeenCalled();
   });
 
   it("xem lại bản mới rồi gửi thì được", async () => {

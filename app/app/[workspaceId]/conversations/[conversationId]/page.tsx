@@ -83,7 +83,10 @@ export default async function ConversationPage({
     : undefined;
   // Khoá lũy đẳng cho lần gửi này: cùng một lần dựng trang thì cùng khoá, nên bấm đúp không gửi hai lần.
   const idempotencyKey = randomUUID();
-  const c = thread.conversation;
+  // Người duyệt phải nhìn chính đích và lịch sử đã tạo revision trên nút gửi, kể cả khi có tin đến giữa hai lần đọc.
+  const c = replyContext?.target ?? thread.conversation;
+  const visibleMessages = replyContext?.history ?? thread.messages;
+  const truncated = replyContext?.coverage.truncated ?? thread.truncated;
 
   return (
     <main className="flex flex-col gap-6">
@@ -100,16 +103,16 @@ export default async function ConversationPage({
         </p>
       </div>
 
-      {thread.truncated && (
+      {truncated && (
         <p className="text-muted-foreground">Chỉ hiện các tin mới nhất.</p>
       )}
-      {thread.messages.length === 0 ? (
+      {visibleMessages.length === 0 ? (
         <p className="text-muted-foreground">
           Chưa có tin nào trong hội thoại này.
         </p>
       ) : (
         <ol className="flex flex-col gap-2" aria-label="Tin nhắn">
-          {thread.messages.map((m) => (
+          {visibleMessages.map((m) => (
             <li
               key={m.id}
               className={`max-w-prose rounded border border-border p-3 ${m.direction === "outgoing" ? "self-end" : "self-start"}`}

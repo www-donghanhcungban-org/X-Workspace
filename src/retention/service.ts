@@ -109,7 +109,7 @@ export function createRetentionService({
 
       // Tin nhắn theo hội thoại (ADR-0002): cùng hạn, tính từ lúc tin được gửi.
       const msgIds = await db
-        .select({ id: messages.id })
+        .select({ id: messages.id, conversationId: messages.conversationId })
         .from(messages)
         .innerJoin(workspaces, eq(workspaces.id, messages.workspaceId))
         .where(and(purgeable, sql`${messages.sentAt} < ${cutoff}`))
@@ -119,10 +119,24 @@ export function createRetentionService({
       const deletedMessages =
         msgBatch.length === 0
           ? []
-          : await db
-              .delete(messages)
-              .where(inArray(messages.id, msgBatch))
-              .returning({ id: messages.id });
+          : await db.transaction(async (tx) => {
+              // Xóa hội thoại lấy khóa cha trước khi cascade tin. Cùng thứ tự để tránh khóa chéo với trigger phiên bản.
+              const parents = [
+                ...new Set(
+                  msgIds.slice(0, batchSize).map((row) => row.conversationId),
+                ),
+              ].sort();
+              await tx
+                .select({ id: conversations.id })
+                .from(conversations)
+                .where(inArray(conversations.id, parents))
+                .orderBy(conversations.id)
+                .for("update");
+              return tx
+                .delete(messages)
+                .where(inArray(messages.id, msgBatch))
+                .returning({ id: messages.id });
+            });
       // Hội thoại (giữ tên/id người nhắn) hết tin còn hạn thì xoá luôn; còn tin mới hơn hạn thì giữ.
       const convIds = await db
         .select({ id: conversations.id })

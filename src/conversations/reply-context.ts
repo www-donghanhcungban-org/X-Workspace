@@ -12,6 +12,7 @@ import {
   sourceCheckpoints,
 } from "../db/schema";
 import { requireFeature } from "../modules/require-feature";
+import { replyTargetFingerprint } from "./target-fingerprint";
 
 /**
  * Lý do phải có người xem trước khi dựa vào ngữ cảnh (working.md §3.3: "khi thiếu hoặc thay đổi").
@@ -60,6 +61,8 @@ export interface ReplyContext {
     platform: string;
     conversationId: string;
     participantId: string;
+    participantName: string;
+    accountName: string;
   };
   /**
    * Chỉ tin của CHÍNH hội thoại đích, xếp cũ → mới. Không bao giờ có tin của hội thoại khác dù cùng workspace, cùng
@@ -77,14 +80,15 @@ export interface ReplyContext {
     syncFailures: number;
   };
   needsHuman: NeedsHuman[];
+  /** Dấu danh tính đích do server dựng để kiểm lại trước tác động. */
+  targetFingerprint: string;
   /**
-   * Dấu vân tay nội dung ngữ cảnh (id, hướng, chữ, tệp, thời điểm của từng tin): đổi khi có tin mới, tin bị xoá hoặc
-   * sửa trong CSDL. Bản duyệt sau này gắn giá trị này để biết ngữ cảnh đã cũ.
+   * Dấu vân tay lịch sử hiển thị và phiên bản tin đến: cả tin đến cũ được đồng bộ ngoài trần lịch sử cũng làm đổi dấu.
    */
   revision: string;
 }
 
-const DEFAULT_LIMIT = 50;
+const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
 
 export function createReplyContextBuilder({
@@ -116,13 +120,19 @@ export function createReplyContextBuilder({
       const [conv] = await db
         .select({
           id: conversations.id,
+          conversationRef: conversations.externalId,
           participantId: conversations.participantId,
+          participantName: conversations.participantName,
           socialAccountId: conversations.socialAccountId,
           lastMessageAt: conversations.lastMessageAt,
           syncedThrough: conversations.syncedThrough,
           backfillCursor: conversations.backfillCursor,
+          incomingRevision: conversations.incomingRevision,
           platform: socialAccounts.platform,
+          accountRef: socialAccounts.externalId,
+          accountName: socialAccounts.displayName,
           connectionId: socialAccounts.connectionId,
+          provider: providerConnections.provider,
         })
         .from(conversations)
         .innerJoin(
@@ -202,6 +212,17 @@ export function createReplyContextBuilder({
         needs.push("history_incomplete");
       if (syncFailures > 0) needs.push("sync_failing");
 
+      const targetFingerprint = replyTargetFingerprint({
+        workspaceId: input.workspaceId,
+        conversationId: conv.id,
+        conversationRef: conv.conversationRef,
+        participantId: conv.participantId,
+        socialAccountId: conv.socialAccountId,
+        accountRef: conv.accountRef,
+        connectionId: conv.connectionId,
+        provider: conv.provider,
+        platform: conv.platform,
+      });
       return {
         target: {
           workspaceId: input.workspaceId,
@@ -210,6 +231,8 @@ export function createReplyContextBuilder({
           platform: conv.platform,
           conversationId: conv.id,
           participantId: conv.participantId,
+          participantName: conv.participantName,
+          accountName: conv.accountName,
         },
         history,
         replyTo: replyTo.map((m) => m.id),
@@ -222,19 +245,41 @@ export function createReplyContextBuilder({
           syncFailures,
         },
         needsHuman: needs,
-        revision: revisionOf(history),
+        targetFingerprint,
+        revision: revisionOf(
+          history,
+          conv.incomingRevision,
+          targetFingerprint,
+          [
+            truncated,
+            conv.backfillCursor,
+            conv.syncedThrough?.toISOString() ?? null,
+            conv.lastMessageAt?.toISOString() ?? null,
+            syncFailures,
+            conv.participantName,
+            conv.accountName,
+          ],
+        ),
       };
     },
   };
 }
 
-const revisionOf = (history: ReplyContextMessage[]) =>
-  rowsFingerprintOf(
-    history.map((m) => [
+const revisionOf = (
+  history: ReplyContextMessage[],
+  incomingRevision: bigint,
+  targetFingerprint: string,
+  coverage: readonly unknown[],
+) =>
+  rowsFingerprintOf([
+    ["incoming_revision", incomingRevision.toString()],
+    ["target", targetFingerprint],
+    ["coverage", ...coverage],
+    ...history.map((m) => [
       m.id,
       m.direction,
       m.text,
       m.attachmentType,
       m.sentAt.toISOString(),
     ]),
-  );
+  ]);

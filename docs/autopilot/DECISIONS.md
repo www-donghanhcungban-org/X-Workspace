@@ -704,6 +704,22 @@
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: cùng cơ chế đã được kiểm (khoá luỹ tiến, trần 15 phút, nguyên tử, đếm cả khi song song); không migration nên đường lùi rẻ; khoá theo tài khoản chứ không theo IP nên không bị né bằng nhiều IP; khoá riêng nên khoá đăng nhập theo email không chặn nhầm việc xoá và ngược lại. SỬA SAU REVIEW #181 (lỗi 🔴): "khoá riêng" PHẢI là miền HMAC riêng (tham số `purpose` đổi khoá HMAC), không chỉ tiền tố chuỗi `delete-account:` — hook đăng nhập đếm MỌI chuỗi 1-320 ký tự trong thân request bằng cùng khoá HMAC, nên với tiền tố chuỗi thì ai biết userId (đọc được từ get-session) gửi sign-in với "email" là chuỗi khoá để kích bộ đếm xoá từ xa, không cần phiên, và giữ khoá vô hạn (mỗi 15 phút một request). Khoá nay chỉ là userId trong miền `delete-account` có khoá HMAC dẫn xuất; hai miền không giao nhau (test hồi quy). Đánh đổi còn lại: kẻ ĐANG cầm phiên hợp lệ của chính tài khoản đó có thể cố tình sai mật khẩu để khoá người chủ khỏi việc xoá tài khoản; mỗi lần khoá tối đa 15 phút nhưng kẻ đó giữ được bằng cách sai lại mỗi 15 phút chừng nào phiên còn hiệu lực — chấp nhận vì phiên đó đã đủ quyền làm việc trong tài khoản, chủ thu hồi phiên/đổi mật khẩu thì kẻ đó mất đòn bẩy, và chỉ ảnh hưởng thao tác xoá.
 - Đường lùi: Revert PR: bỏ tham số throttle của createAccountRightsService và lời gọi trong deleteAccount; hàng của miền delete-account trong login_throttle tự hết hạn sau 24 giờ
 
+### D-151 · 2026-12-16T02:22:28+00:00 · Phát hiện tin đến được commit sau khi người duyệt đã xem nhưng có thời điểm tạo cũ hơn mốc hiện tại bằng cách nào?
+
+- Phương án: (1) Giữ mốc timestamp đọc sớm và chấp nhận lỗi thứ tự commit · (2) Tăng phiên bản tin đến trên hội thoại trong cùng giao dịch ghi tin, chốt trước khi dựng ngữ cảnh và kiểm lại trước khi gửi · (3) Lưu và so sánh toàn bộ tập tin đến đã quan sát
+- Chọn: Tăng phiên bản tin đến trên hội thoại trong cùng giao dịch ghi tin, chốt trước khi dựng ngữ cảnh và kiểm lại trước khi gửi
+- Lý do (tiêu chí chất lượng cuối): Timestamp của PostgreSQL là thời điểm bắt đầu giao dịch, không phản ánh thứ tự commit; phiên bản cập nhật cùng giao dịch cho phép checkpoint thấy tin đã commit mà không lưu tập tin không giới hạn. Cần migration, kiểm khóa và mô tả giới hạn sau checkpoint.
+- Đường lùi: Revert migration và mã đọc phiên bản; action cũ quay về kiểm watermark, giữ test chứng minh giới hạn cũ.
+- Action chưa gửi được tạo trước migration không có phiên bản: từ chối với `context_changed` để người duyệt xem lại. Không thể suy ra phiên bản đúng của chúng bằng backfill; action đã gửi/đang đối soát không được gửi lại.
+
+### D-152 · 2026-12-16T02:57:03+00:00 · Giữ đích gửi và trạng thái lịch sử gắn với bản duyệt thế nào khi mapping tài khoản hoặc hội thoại thay đổi?
+
+- Phương án: (1) Chỉ kiểm ID hội thoại nguồn tại lúc dispatch như hiện tại · (2) Băm tuple đích đầy đủ trong revision ngữ cảnh và action; so lại trước gửi, buộc duyệt lại nếu thiếu hoặc lệch · (3) Lưu riêng từng trường đích vào action và so từng trường
+- Chọn: Băm tuple đích đầy đủ trong revision ngữ cảnh và action; so lại trước gửi, buộc duyệt lại nếu thiếu hoặc lệch
+- Lý do (tiêu chí chất lượng cuối): ID hội thoại nguồn không đủ nhận diện tài khoản, kết nối và provider; kiểm thử chứng minh đổi tài khoản sau xếp hàng vẫn gửi. Dấu tuple có miền tách biệt, lưu ít dữ liệu và so được trước tác động; version ngữ cảnh còn gắn trạng thái coverage người duyệt đã thấy.
+- Đường lùi: Revert cột dấu đích và kiểm tra, trả revision về lịch sử cũ; giữ test chứng minh nguy cơ, không hứa an toàn khi chạy xen hai phiên bản.
+- Trang phải hiển thị đích và 100 tin từ chính ngữ cảnh đã tạo dấu duyệt; không dùng danh sách đọc trước đó vì tin hoặc đích có thể đổi giữa hai lần đọc. Nếu thiếu ngữ cảnh do module tắt, trang chỉ hiển thị luồng cũ và không cho yêu cầu gửi.
+
 ### D-156 · 2026-12-16T05:07:37+00:00 · Kiểm ngày giờ đăng bài ở client thế nào khi đồng hồ có thể sai và ô ngày giờ nhập dở?
 
 - Phương án: (1) Client tự dùng Date.now để chặn giờ quá khứ và bỏ qua badInput · (2) Client chặn badInput và kiểm cấu trúc; server dùng đồng hồ của mình để kiểm giờ tương lai · (3) Bỏ toàn bộ kiểm client và chỉ dựa vào server
