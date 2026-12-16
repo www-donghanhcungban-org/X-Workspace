@@ -143,7 +143,12 @@ test("nội dung chỉ có khoảng trắng bị từ chối", async ({ page }) 
   const form = page.locator("form", {
     has: page.getByRole("button", { name: "Đăng / hẹn giờ" }),
   });
-  // `required` của trình duyệt chấp nhận khoảng trắng; máy chủ phải từ chối.
+  // `required` của trình duyệt chấp nhận khoảng trắng; schema dùng chung phải chặn ở client.
+  let actionRequests = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.headers()["next-action"])
+      actionRequests += 1;
+  });
   await form.getByLabel("Nội dung").fill("   ");
   await form.getByRole("button", { name: "Đăng / hẹn giờ" }).click();
   await expect(form.locator("p[role=alert]")).toContainText(
@@ -157,6 +162,7 @@ test("nội dung chỉ có khoảng trắng bị từ chối", async ({ page }) 
   await expect(page.locator(`[id="${errorId}"]`)).toContainText(
     "Nội dung bài đăng không được rỗng",
   );
+  expect(actionRequests).toBe(0);
 });
 
 test("người ngoài workspace không xem được trang đăng bài", async ({
