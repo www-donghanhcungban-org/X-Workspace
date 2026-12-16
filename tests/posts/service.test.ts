@@ -179,6 +179,34 @@ describe("schedule", () => {
     expect(await t.db.select().from(posts)).toHaveLength(1);
   });
 
+  it("thử lại sau nâng cấp: bài cũ lưu CRLF/CR khớp LF mà không sửa dữ liệu cũ", async () => {
+    const original = await make().schedule(
+      input({ text: "Dòng 1\nDòng 2\nDòng 3" }),
+    );
+    // Mô phỏng dữ liệu do action trước nâng cấp lưu, không thông qua đường ghi mới.
+    await t.db
+      .update(posts)
+      .set({ text: "Dòng 1\r\nDòng 2\rDòng 3" })
+      .where(eq(posts.id, original.id));
+    const retried = await make().schedule(
+      input({ text: "Dòng 1\nDòng 2\nDòng 3" }),
+    );
+    expect(retried.id).toBe(original.id);
+    const stored = await t.db.select().from(posts);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]!.text).toBe("Dòng 1\r\nDòng 2\rDòng 3");
+    await expect(
+      make().schedule(input({ text: "Dòng 1\nDòng khác\nDòng 3" })),
+    ).rejects.toMatchObject({ reason: "idempotency_conflict" });
+  });
+
+  it("các cách xuống dòng của yêu cầu mới cùng khoá trả về một bài", async () => {
+    const first = await make().schedule(input({ text: "A\r\nB" }));
+    const retry = await make().schedule(input({ text: "A\nB" }));
+    expect(retry.id).toBe(first.id);
+    expect(await t.db.select().from(posts)).toHaveLength(1);
+  });
+
   it("cùng khoá nhưng nội dung khác là xung đột, không ghi đè [F-004/AC-04]", async () => {
     await make().schedule(input());
     await expect(

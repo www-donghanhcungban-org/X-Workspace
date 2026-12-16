@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { formString } from "@/app/_components/form-schema";
 import {
   ConflictError,
   ForbiddenError,
@@ -36,7 +37,7 @@ export async function createPostAction(
   const scheduledAtRaw = str(form, "scheduledAt").trim();
   const parsed = postFormSchema.safeParse({
     accountId: str(form, "accountId"),
-    text: str(form, "text"),
+    text: formString(form, "text"),
     scheduledAt: scheduledAtRaw === "" ? undefined : scheduledAtRaw,
   });
   if (!parsed.success)
