@@ -24,6 +24,16 @@ describe("nhãn", () => {
     expect(Object.keys(BLOCK_LABEL).sort()).toEqual([...BLOCK_REASONS].sort());
   });
 
+  it("khi thiếu dấu hoặc ngữ cảnh thay đổi, yêu cầu kiểm tra lại mà không khẳng định khách vừa nhắn", () => {
+    const context = errorLabel("context_changed");
+    expect(context).not.toContain("Khách đã nhắn thêm");
+    expect(context).toMatch(/chưa được gửi/);
+    expect(context).toMatch(/xem lại hội thoại/);
+    const target = errorLabel("target_changed");
+    expect(target).toMatch(/chưa được gửi/);
+    expect(target).toMatch(/người nhận/);
+  });
+
   it("mã lạ hoặc null có lời chung, không in lại mã (có thể là chuỗi từ nhà cung cấp)", () => {
     expect(blockLabel(null)).toMatch(/không được chấp nhận/);
     expect(blockLabel("postgres://u:pw@h/db")).not.toMatch(/postgres/);
@@ -55,6 +65,7 @@ describe("describeActionError", () => {
     const generic = describeActionError(new ConflictError("last_owner", "x"));
     for (const reason of [
       "version_conflict",
+      "context_changed",
       "draft_closed",
       "draft_send_pending",
       "action_not_cancellable",

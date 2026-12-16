@@ -1221,8 +1221,8 @@ export const actionLedger = pgTable(
      */
     requestFingerprint: text("request_fingerprint"),
     /**
-     * Mốc "đã thấy tin khách đến tới đâu" lúc xếp hàng: `max(messages.created_at)` của tin đến trong hội thoại, cùng đồng
-     * hồ CSDL với cột `messages.created_at` nên so được (RM-02, AC-RM-03). Có tin đến muộn hơn mốc → nháp cũ.
+     * Giữ mốc `max(messages.created_at)` cho mã cũ khi rollback. D-151 dùng phiên bản tin đến
+     * vì thời điểm tạo tin không phản ánh thứ tự commit.
      */
     contextIncomingWatermark: timestamp("context_incoming_watermark", {
       withTimezone: true,

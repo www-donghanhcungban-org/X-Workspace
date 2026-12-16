@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { actionLedger, messages } from "@/src/db/schema";
+import { createActionService } from "@/src/actions/ledger";
+import { actionLedger, conversations, messages } from "@/src/db/schema";
 
 import { type Env, NOW, setup } from "./helpers";
 
 // RM-02 (một phần), AC-RM-03: khách nhắn thêm sau khi người duyệt bấm gửi (được hệ thống quan sát trước lúc gửi) → nháp cũ,
-// không gửi, nêu nguyên nhân. Mốc so sánh là `messages.created_at` (đồng hồ CSDL) ghi lúc xếp hàng.
+// không gửi, nêu nguyên nhân. So phiên bản tin đến trên hội thoại, giữ timestamp cho đường lùi.
 let e: Env;
 beforeEach(async () => {
   e = await setup();
@@ -116,6 +117,44 @@ describe("AC-RM-03 — tin khách đến sau khi xếp hàng", () => {
     expect(e.send).not.toHaveBeenCalled();
   });
 
+  it.each(["incoming", "target"] as const)(
+    "thay đổi %s trước lần đọc cuối cùng khi dispatch → không gọi nhà cung cấp [F-003/AC-12]",
+    async (change) => {
+      const a = await queue();
+      const query = e.t.client.query.bind(e.t.client);
+      let committed = false;
+      const actions = createActionService({
+        db: e.t.db,
+        box: e.box,
+        live: () => true,
+        now: () => NOW,
+        resolveProvider: () => {
+          // Cho thay đổi commit sau khi đã chọn provider nhưng ngay trước lần đọc cuối của worker.
+          vi.spyOn(e.t.client, "query").mockImplementationOnce(
+            async (...args) => {
+              if (change === "incoming") await e.addMessage();
+              else
+                await e.t.db
+                  .update(conversations)
+                  .set({ participantId: "khach-khac" })
+                  .where(eq(conversations.id, e.conv));
+              committed = true;
+              return query(...args);
+            },
+          );
+          return e.state.provider;
+        },
+      });
+      const result = await actions.dispatch({ actionId: a.id });
+      expect(committed).toBe(true);
+      expect(e.send).not.toHaveBeenCalled();
+      expect(result).toEqual({ status: "failed" });
+      expect((await row(a.id)).errorCode).toBe(
+        change === "incoming" ? "context_changed" : "target_changed",
+      );
+    },
+  );
+
   it("không có tin đến mới → gửi bình thường", async () => {
     const a = await queue();
     expect(await e.actions.dispatch({ actionId: a.id })).toEqual({
@@ -154,6 +193,24 @@ describe("AC-RM-03 — tin khách đến sau khi xếp hàng", () => {
     });
   });
 
+  it.each([
+    ["phiên bản tin đến", { contextIncomingRevision: null }, "context_changed"],
+    ["dấu đích", { contextTargetFingerprint: null }, "target_changed"],
+  ] as const)(
+    "dòng sổ cũ thiếu %s vẫn bị chặn dù lịch sử và mốc thời gian còn nguyên [F-003/AC-12]",
+    async (_field, missing, error) => {
+      const a = await queue();
+      await e.t.db
+        .update(actionLedger)
+        .set(missing)
+        .where(eq(actionLedger.id, a.id));
+      expect(await e.actions.dispatch({ actionId: a.id })).toEqual({
+        status: "failed",
+      });
+      expect((await row(a.id)).errorCode).toBe(error);
+      expect(e.send).not.toHaveBeenCalled();
+    },
+  );
   it("dòng sổ cũ không có phiên bản → buộc người duyệt xem lại, không gửi", async () => {
     const a = await queue();
     await e.t.db

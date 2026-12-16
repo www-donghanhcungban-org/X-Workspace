@@ -45,6 +45,19 @@ Chọn phương án 1.
   (`actions.resolve`): `sent` hoặc `not_sent`; sau `not_sent` người có thể yêu cầu gửi MỚI với khoá mới.
 - **Huỷ**: `queued` → `cancelled`; đang gửi → `cancel_requested` (không rút lại được tin đã đi, kết quả thật vẫn ghi).
 
+### Bổ sung ngày 2026-12-16 (RM-02, D-151, D-152)
+
+Người duyệt phải nhìn thấy đúng người nhận và lịch sử gắn với lần gửi. Trang dùng cùng ngữ cảnh cho phần
+hiển thị và dấu duyệt. Server dựng lại ngữ cảnh khi xếp hàng. Nếu dấu khác, từ chối yêu cầu mới và giữ nháp
+để xem lại. Đích gồm workspace, hội thoại nội bộ và bên ngoài, người nhận, tài khoản nội bộ và bên ngoài,
+kết nối, nền tảng và nhà cung cấp. Sổ lưu dấu băm của các định danh này, không thêm bản sao tin nhắn.
+
+Một giao dịch có thể ghi tin sớm nhưng commit muộn. Mốc thời gian cũ chỉ còn dùng khi quay lui. Mỗi lệnh
+thêm, sửa hoặc xóa tin đến tăng phiên bản của các hội thoại liên quan trong cùng giao dịch. Lấy phiên bản
+trước khi dựng lại ngữ cảnh. Ở lần đọc cuối trước khi gọi nhà cung cấp, kiểm nháp còn mở, phiên bản tin đến
+và đích vẫn khớp. Thiếu dấu trên action cũ hoặc có sai lệch thì dừng gửi và yêu cầu duyệt lại. Không giữ
+khóa CSDL trong lúc gọi mạng. Thay đổi sau lần đọc cuối không thể thu hồi yêu cầu đã ra ngoài.
+
 ## Hệ quả
 
 - Tốt: không đường nào gọi `sendMessage` lần hai; tắt khẩn cấp bằng một cờ; mọi quyết định có dấu vết.
@@ -54,4 +67,5 @@ Chọn phương án 1.
 
 ## Đường lùi
 
-Đặt `OUTBOUND_LIVE=false` dừng mọi đường gửi; migration 0018, 0019 có `.down.sql`.
+Đặt `OUTBOUND_LIVE=false` và dừng worker trước khi lùi. Các migration 0018, 0019 và 0034–0036 có
+`.down.sql`. Giữ gửi thật tắt khi quay về mã chỉ kiểm thời gian. Xem [quy trình nâng và lùi](../RUNBOOK.md).
