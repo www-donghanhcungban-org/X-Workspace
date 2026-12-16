@@ -732,3 +732,10 @@
 - Chọn: Client chặn badInput và kiểm cấu trúc; server dùng đồng hồ của mình để kiểm giờ tương lai
 - Lý do (tiêu chí chất lượng cuối): Chromium tái hiện ô nhập dở có value rỗng gây đăng ngay, và đồng hồ client nhanh chặn lịch hợp lệ; kiểm badInput giữ ý định, server quyết thời gian theo đồng hồ đáng tin hơn, vẫn giữ schema chung cho cấu trúc.
 - Đường lùi: Revert PR; server vẫn kiểm lịch và quyền, nhưng không kích hoạt gửi thật khi có nghi ngờ lịch nhập dở.
+
+### D-161 · 2026-12-16T11:22:36+00:00 · Làm gì với thao tác đánh dấu chưa gửi khi executor hoặc nhà cung cấp vẫn có thể hoàn tất muộn?
+
+- Phương án: (1) Tiếp tục cho quản trị viên mở khoá theo kiểm tra lịch sử và thời gian chờ · (2) Giữ send_unknown, từ chối not_sent ở server và bỏ nút cho tới khi có bằng chứng xác thực không còn tác động muộn · (3) Tự gửi lại bằng khoá mới khi không tìm thấy tin
+- Chọn: Giữ send_unknown, từ chối not_sent ở server và bỏ nút cho tới khi có bằng chứng xác thực không còn tác động muộn
+- Lý do (tiêu chí chất lượng cuối): Test tái hiện hai lần gửi sau recover và not_sent; không thấy tin và hết hạn chờ không chứng minh được executor hoặc nhà cung cấp đã dừng. Giữ khoá bảo toàn an toàn, cho xác nhận sent thủ công nhưng chưa cung cấp đường gửi lại tự động.
+- Đường lùi: Revert thay đổi server và giao diện sau khi provider có hợp đồng idempotency hoặc bằng chứng kết thúc chắc chắn đã được kiểm thử; giữ OUTBOUND_LIVE=false nếu chưa chứng minh.

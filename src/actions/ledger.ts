@@ -902,8 +902,7 @@ export function createActionService(deps: ActionServiceDeps) {
     },
 
     /**
-     * Admin/owner quyết định số phận một `send_unknown` sau khi tự kiểm trên nền tảng: `sent` → confirmed; `not_sent` →
-     * failed (`confirmed_not_sent`), mở đường cho một yêu cầu MỚI. Hệ thống không tự quyết thay người.
+     * Admin/owner có thể ghi nhận đã gửi. Không mở khoá cho `not_sent`: executor hoặc nhà cung cấp vẫn có thể gửi muộn.
      */
     async resolveUnknown(input: {
       actorId: string;
@@ -930,15 +929,19 @@ export function createActionService(deps: ActionServiceDeps) {
           ),
         );
       if (!a) throw new NotFoundError();
-      const done =
-        input.outcome === "sent"
-          ? await confirmAndClose(a.id, ["send_unknown"], {
-              resolvedBy: input.actorId,
-            })
-          : await finish(a.id, ["send_unknown"], "failed", {
-              resolvedBy: input.actorId,
-              errorCode: "confirmed_not_sent",
-            });
+      if (a.state !== "send_unknown")
+        throw new ConflictError(
+          "action_not_unknown",
+          "Hành động không ở trạng thái chưa rõ kết quả",
+        );
+      if (input.outcome === "not_sent")
+        throw new ConflictError(
+          "unknown_not_sent_unproven",
+          "Chưa thể xác nhận an toàn để gửi lại; yêu cầu trước vẫn có thể hoàn tất muộn.",
+        );
+      const done = await confirmAndClose(a.id, ["send_unknown"], {
+        resolvedBy: input.actorId,
+      });
       if (!done)
         throw new ConflictError(
           "action_not_unknown",

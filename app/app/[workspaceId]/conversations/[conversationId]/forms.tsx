@@ -229,29 +229,14 @@ export function ResolveButtons({
     ),
     initial,
   );
-  const [s2, a2, p2] = useActionState(
-    resolveUnknownAction.bind(
-      null,
-      workspaceId,
-      conversationId,
-      actionId,
-      "not_sent",
-    ),
-    initial,
-  );
   return (
     <div className="flex flex-wrap items-center gap-3">
       <form action={a1}>
-        <button type="submit" disabled={p1 || p2} className={btn}>
+        <button type="submit" disabled={p1} className={btn}>
           Tin đã được gửi
         </button>
       </form>
-      <form action={a2}>
-        <button type="submit" disabled={p1 || p2} className={btn}>
-          Tin chưa được gửi
-        </button>
-      </form>
-      <Status state={s1.runs >= s2.runs ? s1 : s2} />
+      <Status state={s1} />
     </div>
   );
 }

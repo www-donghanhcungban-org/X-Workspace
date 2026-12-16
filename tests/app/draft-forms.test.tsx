@@ -14,7 +14,7 @@ vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
   resolveUnknownAction: vi.fn(),
 }));
 
-const { DraftEditor } =
+const { DraftEditor, ResolveButtons } =
   await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
 
 const submit = (el: HTMLElement) => {
@@ -144,4 +144,14 @@ describe("DraftEditor", () => {
     expect(screen.queryByText("Đã lưu nháp.")).toBeNull();
     expect(saveDraft).toHaveBeenCalledTimes(1);
   });
+});
+
+it("chỉ cho xác nhận đã gửi khi kết quả chưa rõ", () => {
+  render(
+    <ResolveButtons workspaceId="ws-1" conversationId="cv1" actionId="a1" />,
+  );
+  expect(screen.getByRole("button", { name: "Tin đã được gửi" })).toBeEnabled();
+  expect(
+    screen.queryByRole("button", { name: "Tin chưa được gửi" }),
+  ).toBeNull();
 });

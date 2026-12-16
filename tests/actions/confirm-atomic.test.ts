@@ -182,12 +182,14 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
     // Nháp đóng: không còn nút gửi, người không thể chọn "chưa gửi" rồi gửi trùng.
     expect(await draftStatus(draftId)).toBe("sent");
     // Kịch bản gửi trùng: người quản trị chọn "chưa gửi" (sai) rồi yêu cầu gửi lại cùng nháp → phải bị từ chối vì nháp đã đóng.
-    await e.actions.resolveUnknown({
-      actorId: "admin",
-      workspaceId: e.ws,
-      actionId: a.id,
-      outcome: "not_sent",
-    });
+    await expect(
+      e.actions.resolveUnknown({
+        actorId: "admin",
+        workspaceId: e.ws,
+        actionId: a.id,
+        outcome: "not_sent",
+      }),
+    ).rejects.toMatchObject({ reason: "unknown_not_sent_unproven" });
     await expect(
       e.actions.requestSend({
         expectedContextRevision: await e.rev(),

@@ -49,6 +49,7 @@ export class ConflictError extends Error {
       | "draft_send_pending"
       | "action_not_cancellable"
       | "action_not_unknown"
+      | "unknown_not_sent_unproven"
       | "agent_tasks_active"
       | "too_many_attempts",
     message: string,
