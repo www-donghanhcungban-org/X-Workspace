@@ -78,6 +78,10 @@ export function PostFields({
       noValidate
       onSubmit={(event) => {
         if (event.target !== event.currentTarget) return;
+        const dateInput =
+          event.currentTarget.elements.namedItem("scheduledAtLocal");
+        const incompleteDate =
+          dateInput instanceof HTMLInputElement && dateInput.validity.badInput;
         const fields = new FormData(event.currentTarget);
         const scheduledAt = toIso(formString(fields, "scheduledAtLocal"));
         const parsed = postFormSchema.safeParse({
@@ -85,9 +89,11 @@ export function PostFields({
           text: formString(fields, "text"),
           scheduledAt: scheduledAt === "" ? undefined : scheduledAt,
         });
-        if (!parsed.success) {
+        if (!parsed.success || incompleteDate) {
           event.preventDefault();
-          setClientErrors(fieldErrorsOf(parsed.error));
+          const errors = parsed.success ? {} : fieldErrorsOf(parsed.error);
+          if (incompleteDate) errors.scheduledAt = "Nhập đầy đủ ngày và giờ.";
+          setClientErrors(errors);
           return;
         }
         setClientErrors(null);

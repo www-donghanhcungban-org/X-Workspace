@@ -33,7 +33,7 @@ describe("PostFields (FE-FORM-002)", () => {
     expect(text).not.toHaveAttribute("aria-invalid");
   });
 
-  it("giờ hẹn trong quá khứ bị chặn ở client và giữ lại nội dung", async () => {
+  it("client chuyển giờ đúng cấu trúc cho server quyết, không dùng đồng hồ máy người dùng", async () => {
     const action = vi.fn();
     render(
       <PostFields
@@ -48,9 +48,31 @@ describe("PostFields (FE-FORM-002)", () => {
     const date = screen.getByLabelText(/Hẹn giờ/);
     fireEvent.change(date, { target: { value: "2020-01-01T12:00" } });
     fireEvent.click(screen.getByRole("button", { name: /Đăng/ }));
-    expect(await screen.findByText("Giờ hẹn phải ở tương lai")).toBeVisible();
-    expect(date).toHaveAttribute("aria-invalid", "true");
+    await waitFor(() => expect(action).toHaveBeenCalledOnce());
+    expect(date).not.toHaveAttribute("aria-invalid");
     expect(text).toHaveValue("Nội dung");
+  });
+
+  it("ngày giờ đang nhập dở có badInput thì chặn, không biến thành đăng ngay", async () => {
+    const action = vi.fn();
+    render(
+      <PostFields
+        state={{ error: null, created: 0 }}
+        action={action}
+        pending={false}
+        accounts={accounts}
+      />,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /Nội dung/ }), {
+      target: { value: "Nội dung" },
+    });
+    const date = screen.getByLabelText(/Hẹn giờ/) as HTMLInputElement;
+    vi.spyOn(date, "validity", "get").mockReturnValue({
+      badInput: true,
+    } as ValidityState);
+    fireEvent.click(screen.getByRole("button", { name: /Đăng/ }));
+    expect(await screen.findByText("Nhập đầy đủ ngày và giờ.")).toBeVisible();
+    expect(date).toHaveAttribute("aria-invalid", "true");
     expect(action).not.toHaveBeenCalled();
   });
 

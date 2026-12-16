@@ -44,15 +44,13 @@ describe("postFormSchema (FE-FORM-001)", () => {
     expect(fieldErrorsOf(r.error).scheduledAt).toMatch(/ISO 8601/);
   });
 
-  it("scheduledAt ở quá khứ → lỗi riêng trường scheduledAt", () => {
+  it("schema chung không dùng đồng hồ client để loại giờ hợp lệ với server", () => {
     const past = new Date(Date.now() - 60_000).toISOString();
     const r = postFormSchema.safeParse({
       accountId: "acc-1",
       text: "Nội dung",
       scheduledAt: past,
     });
-    expect(r.success).toBe(false);
-    if (r.success) return;
-    expect(fieldErrorsOf(r.error).scheduledAt).toMatch(/tương lai/);
+    expect(r.success).toBe(true);
   });
 });

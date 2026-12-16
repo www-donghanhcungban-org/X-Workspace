@@ -14,17 +14,14 @@ export const postFormSchema = z.object({
     z.minLength(1, "Nội dung bài đăng không được rỗng"),
   ),
   scheduledAt: z.optional(
-    z.string().check(
-      z.refine(
-        (v) => v === "" || parseIsoWithOffset(v) !== undefined,
-        "Giờ hẹn phải là ISO 8601 đầy đủ kèm múi giờ",
+    z
+      .string()
+      .check(
+        z.refine(
+          (v) => v === "" || parseIsoWithOffset(v) !== undefined,
+          "Giờ hẹn phải là ISO 8601 đầy đủ kèm múi giờ",
+        ),
       ),
-      z.refine((v) => {
-        if (v === "") return true;
-        const ms = parseIsoWithOffset(v);
-        return ms === undefined || ms > Date.now();
-      }, "Giờ hẹn phải ở tương lai"),
-    ),
   ),
 });
 

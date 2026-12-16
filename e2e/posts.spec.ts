@@ -165,6 +165,46 @@ test("nội dung chỉ có khoảng trắng bị từ chối", async ({ page }) 
   expect(actionRequests).toBe(0);
 });
 
+test("ngày giờ nhập dở không được hiểu thành đăng ngay", async ({ page }) => {
+  await setup(page);
+  await addAccount(page);
+  const form = page.locator("form", { has: page.getByLabel("Nội dung") });
+  await form.getByLabel("Nội dung").fill("Không đăng ngay");
+  const date = form.locator('input[type="datetime-local"]');
+  await date.click({ position: { x: 8, y: 9 } });
+  await page.keyboard.press("0");
+  await page.keyboard.press("3");
+  expect(
+    await date.evaluate((el: HTMLInputElement) => el.validity.badInput),
+  ).toBe(true);
+  await form.getByRole("button", { name: "Đăng / hẹn giờ" }).click();
+  await expect(form.getByText("Nhập đầy đủ ngày và giờ.")).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Danh sách bài đăng" })
+      .getByText("Không đăng ngay"),
+  ).toHaveCount(0);
+});
+
+test("đồng hồ trình duyệt chạy nhanh không chặn lịch còn tương lai trên server", async ({
+  page,
+}) => {
+  await setup(page);
+  await addAccount(page);
+  const actualNow = Date.now();
+  const futureUtc = new Date(actualNow + 5 * 60_000).toISOString().slice(0, 16);
+  await page.clock.setFixedTime(new Date(actualNow + 15 * 60_000));
+  const form = page.locator("form", { has: page.getByLabel("Nội dung") });
+  await form.getByLabel("Nội dung").fill("Lịch theo đồng hồ server");
+  await form.getByLabel(/Hẹn giờ/).fill(futureUtc);
+  await form.getByRole("button", { name: "Đăng / hẹn giờ" }).click();
+  await expect(
+    page
+      .getByRole("list", { name: "Danh sách bài đăng" })
+      .getByText("Lịch theo đồng hồ server"),
+  ).toBeVisible();
+});
+
 test("người ngoài workspace không xem được trang đăng bài", async ({
   browser,
 }) => {
