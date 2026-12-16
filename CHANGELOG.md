@@ -2,6 +2,18 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.5.1](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.5.0...v1.5.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **log:** giới hạn chuỗi trước khi che dữ liệu nhạy cảm ([#187](https://github.com/www-donghanhcungban-org/X-Workspace/issues/187)) ([4524035](https://github.com/www-donghanhcungban-org/X-Workspace/commit/4524035b323ebfa2ec8ac48de1468ee9319373bd))
+* **messaging:** chặn gửi khi ngữ cảnh hoặc đích đã đổi ([#191](https://github.com/www-donghanhcungban-org/X-Workspace/issues/191)) ([9b8ae0e](https://github.com/www-donghanhcungban-org/X-Workspace/commit/9b8ae0e0fb3c6d957de914e4ba9388592fd5d8d6))
+* **messaging:** kiểm trạng thái đồng bộ trước khi gửi ([#192](https://github.com/www-donghanhcungban-org/X-Workspace/issues/192)) ([08f34b1](https://github.com/www-donghanhcungban-org/X-Workspace/commit/08f34b1df1a40d8f9f87cb10bf64673e594f2dae))
+* **posts:** chuẩn hóa nội dung form đăng bài ([#189](https://github.com/www-donghanhcungban-org/X-Workspace/issues/189)) ([d3cc3ae](https://github.com/www-donghanhcungban-org/X-Workspace/commit/d3cc3ae789bb47925e8005921c46a9452205102c))
+* **posts:** dùng chung schema để kiểm form phía client ([#190](https://github.com/www-donghanhcungban-org/X-Workspace/issues/190)) ([a96260e](https://github.com/www-donghanhcungban-org/X-Workspace/commit/a96260e41e8213df5b6131a4bd9829165e06bbb7))
+* **retail:** bỏ lỗi loại cũ khi kiểm lại tệp CSV ([#188](https://github.com/www-donghanhcungban-org/X-Workspace/issues/188)) ([999a2c6](https://github.com/www-donghanhcungban-org/X-Workspace/commit/999a2c62504e9e8c85796a502ecbf1937bc43f5d))
+
 ## [1.5.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.4.0...v1.5.0) (2026-12-14)
 
 
