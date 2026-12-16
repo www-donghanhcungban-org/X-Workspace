@@ -151,7 +151,7 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     expect(e.send).toHaveBeenCalledTimes(1);
   });
 
-  it("sau khi gỡ: nháp còn khoá tới khi người quyết; member không quyết được; owner not_sent → yêu cầu MỚI được và gửi đúng một lần", async () => {
+  it("sau khi gỡ: member không được quyết; owner không thể mở khoá bằng not_sent", async () => {
     const { a, draftId } = await stuck();
     e.state.now = at(STUCK);
     await recover();
@@ -168,27 +168,24 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     await expect(
       e.actions.resolveUnknown({ ...M(), actionId: a.id, outcome: "not_sent" }),
     ).rejects.toBeInstanceOf(ForbiddenError);
-    expect(
-      await e.actions.resolveUnknown({
+    await expect(
+      e.actions.resolveUnknown({
         actorId: "owner",
         workspaceId: e.ws,
         actionId: a.id,
         outcome: "not_sent",
       }),
-    ).toMatchObject({ state: "failed", errorCode: "confirmed_not_sent" });
-    await e.addMessage({ sentAt: e.state.now });
-    const again = await e.actions.requestSend({
-      expectedContextRevision: await e.rev(),
-      expectedDraftVersion: 1,
-      ...M(),
-      draftId,
-      idempotencyKey: "k-moi",
-    });
-    expect(again.state).toBe("queued");
-    expect(await e.actions.dispatch({ actionId: again.id })).toEqual({
-      status: "sent",
-    });
-    expect(e.send).toHaveBeenCalledTimes(2); // lần MỚI do người chủ động yêu cầu
+    ).rejects.toMatchObject({ reason: "unknown_not_sent_unproven" });
+    await expect(
+      e.actions.requestSend({
+        expectedContextRevision: await e.rev(),
+        expectedDraftVersion: 1,
+        ...M(),
+        draftId,
+        idempotencyKey: "k-moi",
+      }),
+    ).rejects.toMatchObject({ reason: "idempotency_conflict" });
+    expect(e.send).toHaveBeenCalledTimes(1);
   });
 
   it("cancel_requested kẹt cũng được gỡ thành send_unknown (tin có thể đã đi, huỷ không rút lại được)", async () => {

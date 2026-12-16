@@ -85,13 +85,18 @@ describe("mức bằng chứng của action confirmed", () => {
       state: "send_unknown",
       evidence: null,
     });
-    const failed = await e.actions.resolveUnknown({
-      actorId: "admin",
-      workspaceId: e.ws,
-      actionId: u.id,
-      outcome: "not_sent",
+    await expect(
+      e.actions.resolveUnknown({
+        actorId: "admin",
+        workspaceId: e.ws,
+        actionId: u.id,
+        outcome: "not_sent",
+      }),
+    ).rejects.toMatchObject({ reason: "unknown_not_sent_unproven" });
+    expect(await get(u.id)).toMatchObject({
+      state: "send_unknown",
+      evidence: null,
     });
-    expect(failed).toMatchObject({ state: "failed", evidence: null });
   });
 
   it("nhãn provider_accepted nói rõ chưa có xác nhận giao/đọc; không nhãn nào khẳng định đã giao hay đã đọc", () => {

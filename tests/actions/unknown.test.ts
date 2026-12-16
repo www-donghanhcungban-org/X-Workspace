@@ -237,29 +237,26 @@ describe("người quyết định send_unknown", () => {
     expect(e.send).toHaveBeenCalledTimes(1);
   });
 
-  it("not_sent → failed confirmed_not_sent và mở đường cho yêu cầu MỚI (khoá mới), không tự gửi lại", async () => {
+  it("not_sent bị từ chối và không mở đường gửi lại", async () => {
     const { a, draftId } = await unknown();
-    const r = await e.actions.resolveUnknown({
-      actorId: "owner",
-      workspaceId: e.ws,
-      actionId: a.id,
-      outcome: "not_sent",
-    });
-    expect(r).toMatchObject({
-      state: "failed",
-      errorCode: "confirmed_not_sent",
-    });
+    await expect(
+      e.actions.resolveUnknown({
+        actorId: "owner",
+        workspaceId: e.ws,
+        actionId: a.id,
+        outcome: "not_sent",
+      }),
+    ).rejects.toMatchObject({ reason: "unknown_not_sent_unproven" });
+    await expect(
+      e.actions.requestSend({
+        expectedContextRevision: await e.rev(),
+        expectedDraftVersion: 1,
+        ...M(),
+        draftId,
+        idempotencyKey: "k-moi",
+      }),
+    ).rejects.toMatchObject({ reason: "idempotency_conflict" });
     expect(e.send).toHaveBeenCalledTimes(1);
-    const again = await e.actions.requestSend({
-      expectedContextRevision: await e.rev(),
-      expectedDraftVersion: 1,
-      ...M(),
-      draftId,
-      idempotencyKey: "k-moi",
-    });
-    expect(again.state).toBe("queued");
-    await e.actions.dispatch({ actionId: again.id });
-    expect(e.send).toHaveBeenCalledTimes(2); // lần gửi MỚI do người chủ động yêu cầu
   });
 
   it("đã quyết rồi hoặc không phải send_unknown là xung đột; kết quả lạ, id lạ, workspace khác bị từ chối", async () => {

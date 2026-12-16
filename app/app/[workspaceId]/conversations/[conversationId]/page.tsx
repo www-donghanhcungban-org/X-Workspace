@@ -236,7 +236,8 @@ export default async function ConversationPage({
                 {a.state === "send_unknown" && (
                   <p>
                     Hệ thống không chắc tin đã đi hay chưa nên sẽ không tự gửi
-                    lại, tránh gửi trùng cho khách.
+                    lại, tránh gửi trùng cho khách. Yêu cầu cũ vẫn có thể hoàn
+                    tất muộn; không gửi lại khi chưa xác minh được kết quả.
                     {a.reconcileResult === "not_found" &&
                       " Đã đối soát nhưng chưa thấy tin trong hội thoại."}
                     {a.reconcileResult === "incomplete" &&
