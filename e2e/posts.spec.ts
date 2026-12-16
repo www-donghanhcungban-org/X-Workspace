@@ -96,6 +96,47 @@ test("xếp lịch đăng ngay và hẹn giờ tương lai; giờ quá khứ b�
   await expect(list.getByText("Bài giờ quá khứ")).toHaveCount(0);
 });
 
+test("bấm gửi hai lần liên tiếp: nút vô hiệu, chỉ một bài được tạo [UX-STATE-006] [FE-FORM-007]", async ({
+  page,
+}) => {
+  await setup(page);
+  await addAccount(page);
+  const list = page.getByRole("list", { name: "Danh sách bài đăng" });
+  // Định vị theo ô nội dung, không theo nút: chữ trên nút đổi thành "Đang lưu…" khi đang gửi.
+  const form = page.locator("form", { has: page.getByLabel("Nội dung") });
+  const submit = form.getByRole("button", { name: /Đăng \/ hẹn giờ|Đang lưu/ });
+
+  // Làm chậm máy chủ để cửa sổ "đang gửi" đủ dài mà bấm lần hai; đếm các yêu cầu server action.
+  let actionRequests = 0;
+  await page.route(/\/posts$/, async (route) => {
+    const request = route.request();
+    if (request.method() === "POST" && request.headers()["next-action"]) {
+      actionRequests += 1;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    await route.continue();
+  });
+
+  await form.getByLabel("Nội dung").fill("Bài chỉ được đăng một lần");
+  // Hai lần bấm liên tiếp (chuột kép) trước khi lần gửi đầu kịp xong.
+  await submit.dblclick();
+  // Trong lúc chờ: nút vô hiệu và nêu trạng thái đang gửi.
+  await expect(form.getByRole("button", { name: "Đang lưu…" })).toBeDisabled();
+
+  await expect(
+    list.getByText("Bài chỉ được đăng một lần", { exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    form.getByRole("button", { name: "Đăng / hẹn giờ" }),
+  ).toBeEnabled();
+  // Chờ thêm để bắt yêu cầu muộn nếu có, rồi khẳng định: một yêu cầu, một bài.
+  await page.waitForTimeout(2000);
+  expect(actionRequests).toBe(1);
+  await expect(
+    list.getByText("Bài chỉ được đăng một lần", { exact: true }),
+  ).toHaveCount(1);
+});
+
 test("nội dung chỉ có khoảng trắng bị từ chối", async ({ page }) => {
   await setup(page);
   await addAccount(page);
@@ -106,6 +147,14 @@ test("nội dung chỉ có khoảng trắng bị từ chối", async ({ page }) 
   await form.getByLabel("Nội dung").fill("   ");
   await form.getByRole("button", { name: "Đăng / hẹn giờ" }).click();
   await expect(form.locator("p[role=alert]")).toContainText(
+    "Nội dung bài đăng không được rỗng",
+  );
+  // FE-FORM-002: ô nội dung gắn lỗi (aria-invalid) và aria-describedby trỏ đúng phần tử chứa thông điệp.
+  const textField = form.getByLabel("Nội dung");
+  await expect(textField).toHaveAttribute("aria-invalid", "true");
+  const errorId = await textField.getAttribute("aria-describedby");
+  expect(errorId).toBeTruthy();
+  await expect(page.locator(`[id="${errorId}"]`)).toContainText(
     "Nội dung bài đăng không được rỗng",
   );
 });

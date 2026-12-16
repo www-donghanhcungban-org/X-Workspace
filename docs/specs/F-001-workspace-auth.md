@@ -99,7 +99,7 @@ Là chủ cửa hàng hoặc thành viên nhóm marketing, tôi muốn đăng k�
 | `account`        | `password`                        | text      | PHC argon2id                                 | Better Auth                   |
 | `workspaces`     | `name`                            | text      | 1–100 ký tự, NFC                             | thành viên đọc; owner sửa     |
 | `members`        | `workspace_id`, `user_id`, `role` | uuid/text | duy nhất (workspace, user); role ∈ 3 giá trị | dịch vụ `src/auth/members.ts` |
-| `login_throttle` | `key_hash`                        | text      | HMAC của email, không lưu email rõ           | `src/auth/throttle.ts`        |
+| `login_throttle` | `key_hash`                        | text      | HMAC của email hoặc mã người dùng (xoá), không lưu email rõ | `src/auth/throttle.ts`        |
 
 - Migration: `drizzle/` (mỗi tệp có `.down.sql`).
 

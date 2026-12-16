@@ -1,10 +1,10 @@
 ---
-version: 3
-updated: 2026-12-06
+version: 5
+updated: 2026-12-10
 owner: chủ dự án
 ---
 
-# THREAT-MODEL — X-Workspace · phiên bản 3 · 2026-12-06
+# THREAT-MODEL — X-Workspace · phiên bản 5 · 2026-12-10
 
 > Chủ: chủ dự án · Duyệt: chưa có người duyệt riêng (phiên chính tự soạn theo ADR-0008 của khung; cần người chịu trách nhiệm bảo mật xem lại trước khi chạy thật) · Phạm vi: web app, CSDL, hàng đợi nền, kho bằng chứng, cổng AI, sổ hành động gửi tin, tích hợp nhà cung cấp mạng xã hội và GitHub · Ngoài phạm vi: hạ tầng host/reverse proxy của người triển khai, bảo mật phía nhà cung cấp (SocialAPI, GitHub, nhà cung cấp mô hình).
 
@@ -137,6 +137,8 @@ Mức = khả năng × tác động (Cao/TB/Thấp). Quyết định: mitigate /
 | TM-31 | F-008 | E Elevation of privilege | Hermes tool hoặc memory vượt phạm vi task hay vượt consent gateway | Cao | mitigate | tắt mặc định; một workspace/runtime chuyên dụng; owner consent có giới hạn rõ; chưa có tool broker per task hoặc kiểm toàn bộ model egress | `docs/specs/F-008-hermes-telegram-tasks.md`, `docs/runbooks/hermes-telegram.md`; các mục blueprint agent mở lại | một phần |
 | TM-32 | F-008 | I Information disclosure | prompt/output/token vào log hoặc kết quả gửi sai người | Cao | mitigate | lỗi persistence được thay bằng mã an toàn; output text trong UI owner; notification chỉ ID/status/link; receipt đúng chat; config secret được che | `tests/tasks/service.test.ts`, `tests/tasks/telegram.test.ts`, `tests/tasks/hermes.test.ts`, `tests/config/env.test.ts` | đã giảm |
 
+| TM-33 | Công cụ phát triển | T Tampering, E Elevation of privilege | Lệnh lồng hoặc chính sách merge cũ vượt guard, đưa thay đổi tài khoản hoặc dữ liệu thật qua CI mà thiếu review | Cao | mitigate | Guard kiểm đầu vào lệnh và nhánh đích; đường dẫn và nhãn quan trọng cần review đúng head; CI kiểm hồi quy chính sách và guard. Thay đổi guard/CI phải được review độc lập trước khi merge | `.xtemplates/tests/test_important_review.py`, `.claude/hooks/guard.py`, `docs/adr/0012-xtemplates-review-scope.md` | một phần |
+
 ### Hành vi bị cấm (CMP-AI-002)
 
 Đối chiếu danh mục hành vi AI bị cấm với các tính năng hiện có (cập nhật 2026-11-24, phiên chính; **chưa có chữ ký người chịu trách nhiệm** — ký ở `GO-NO-GO.md` §5):
@@ -175,6 +177,8 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 
 ## 6. Hành động còn mở
 
+- **TM-33 / ADR-0012:** hoàn thành cổng đầy đủ, review độc lập và kiểm CI trên head trước khi merge thay đổi guard/chính sách.
+
 - **TM-31 / F-008:** nghiệm thu runtime chuyên dụng, tool broker/grant theo task, model egress/budget, approval và retention bên Hermes trước rollout quyền thực thi rộng. Bản nền chưa giải quyết các mục này; không tick blueprint theo lời runtime.
 
 
@@ -197,3 +201,4 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 | 2         | 2026-11-23 | DFD Mermaid có ranh giới tin cậy, cột Quyết định, thêm kho bằng chứng/cổng AI/sổ gửi tin/GitHub, bảng OWASP 2025 | T-562 (SEC-TM-001/003/005/006, STD-SEC-003) |
 | 3         | 2026-11-24 | thêm TM-26 (cache dùng chung làm lộ dữ liệu người dùng)                                                          | T-526, ADR-0008 (SEC-TM-001)                |
 | 4         | 2026-12-03 | rà theo ADR-0009 (đề xuất): chưa có mã nên chưa thêm dòng §4; ghi việc mở ở §6                                   | ADR-0009, D-062 (SEC-TM-001)                |
+| 5 | 2026-12-10 | bổ sung TM-33 cho guard và review vùng quan trọng | ADR-0012 |

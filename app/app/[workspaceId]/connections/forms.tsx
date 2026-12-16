@@ -1,6 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import type { ZodMiniType } from "zod/mini";
+
+import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import {
+  useActionForm,
+  type ActionOutcome,
+} from "@/app/_components/use-action-form";
 
 import {
   addAccountAction,
@@ -8,6 +15,14 @@ import {
   setWebhookSecretAction,
   type ActionState,
 } from "./actions";
+import {
+  ADD_ACCOUNT_FORM_KEYS,
+  ADD_CONNECTION_FORM_KEYS,
+  WEBHOOK_SECRET_FORM_KEYS,
+  addAccountFormSchema,
+  addConnectionFormSchema,
+  webhookSecretFormSchema,
+} from "./connection-schema";
 
 const initial: ActionState = { error: null };
 const field =
@@ -15,14 +30,46 @@ const field =
 const submit =
   "self-start rounded bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60";
 
-function Status({ state }: { state: ActionState }) {
+/** Kết quả lần chạy action gần nhất ở dạng dùng chung của `useActionForm`. */
+const outcomeOf = (s: ActionState): ActionOutcome => ({
+  status: s.ok === true ? "ok" : s.error ? "error" : "idle",
+  error: s.error,
+  fieldErrors: s.fieldErrors,
+  formError: s.formError,
+});
+
+/**
+ * Trạng thái lỗi chung cho ba form: `useActionForm` (schema dùng chung với server action, lỗi theo ô, id duy nhất
+ * theo form, giữ giá trị đã gõ sau lỗi server — FE-FORM-001/002, D-149). "Đã lưu." chỉ hiện khi action báo thành
+ * công, không còn lỗi client và không đang chờ server.
+ */
+function useConnectionForm(
+  schema: ZodMiniType,
+  keys: readonly string[],
+  state: ActionState,
+  pending: boolean,
+) {
+  const f = useActionForm(schema, keys, outcomeOf(state), pending);
+  return { ...f, saved: f.settled && state.ok === true };
+}
+
+function Status({
+  id,
+  general,
+  saved,
+}: {
+  id: string;
+  general: string | null;
+  saved: boolean;
+}) {
   return (
     <p
+      id={id}
       role="alert"
       aria-live="polite"
-      className={state.error ? "min-h-6 text-danger" : "min-h-6"}
+      className={general ? "min-h-6 text-danger" : "min-h-6"}
     >
-      {state.error ?? (state.ok ? "Đã lưu." : "")}
+      {general ?? (saved ? "Đã lưu." : "")}
     </p>
   );
 }
@@ -38,11 +85,31 @@ export function AddConnectionForm({
     addConnectionAction.bind(null, workspaceId),
     initial,
   );
+  const f = useConnectionForm(
+    addConnectionFormSchema,
+    ADD_CONNECTION_FORM_KEYS,
+    state,
+    pending,
+  );
+  const fallback = f.general ? f.statusId : undefined;
   return (
-    <form action={action} className="flex max-w-md flex-col gap-3">
+    <form
+      action={action}
+      onSubmit={f.onSubmit}
+      className="flex max-w-md flex-col gap-3"
+    >
       <label className="block">
         Nguồn dữ liệu
-        <select name="provider" required className={field}>
+        <select
+          name="provider"
+          // React bỏ qua đổi `defaultValue` của <select> đã gắn vào trang: `key` buộc gắn lại với giá trị đã chọn,
+          // nếu không lần đặt lại form đưa nó về lựa chọn đầu tiên.
+          key={f.kept?.provider ?? ""}
+          defaultValue={f.kept?.provider}
+          required
+          className={field}
+          {...fieldErrorProps(f.idOf("provider"), f.fe.provider, fallback)}
+        >
           {providers.map((p) => (
             <option key={p.id} value={p.id}>
               {p.label}
@@ -50,10 +117,19 @@ export function AddConnectionForm({
           ))}
         </select>
       </label>
+      <FieldError id={f.idOf("provider")} message={f.fe.provider} />
       <label className="block">
         Nhãn (để phân biệt các kết nối)
-        <input name="label" required maxLength={200} className={field} />
+        <input
+          name="label"
+          defaultValue={f.kept?.label}
+          required
+          maxLength={200}
+          className={field}
+          {...fieldErrorProps(f.idOf("label"), f.fe.label, fallback)}
+        />
       </label>
+      <FieldError id={f.idOf("label")} message={f.fe.label} />
       <label className="block">
         Khoá API
         <input
@@ -62,13 +138,19 @@ export function AddConnectionForm({
           required
           autoComplete="off"
           className={field}
+          {...fieldErrorProps(
+            f.idOf("credentials"),
+            f.fe.credentials,
+            fallback,
+          )}
         />
         <span className="mt-1 block text-sm text-muted-foreground">
           Được mã hoá khi lưu và không hiển thị lại. Với chế độ demo nhập bất kỳ
           giá trị nào.
         </span>
       </label>
-      <Status state={state} />
+      <FieldError id={f.idOf("credentials")} message={f.fe.credentials} />
+      <Status id={f.statusId} general={f.general} saved={f.saved} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Thêm kết nối"}
       </button>
@@ -87,8 +169,18 @@ export function WebhookSecretForm({
     setWebhookSecretAction.bind(null, workspaceId, connectionId),
     initial,
   );
+  const f = useConnectionForm(
+    webhookSecretFormSchema,
+    WEBHOOK_SECRET_FORM_KEYS,
+    state,
+    pending,
+  );
   return (
-    <form action={action} className="flex max-w-md flex-col gap-3">
+    <form
+      action={action}
+      onSubmit={f.onSubmit}
+      className="flex max-w-md flex-col gap-3"
+    >
       <label className="block">
         Secret webhook
         <input
@@ -99,13 +191,19 @@ export function WebhookSecretForm({
           maxLength={256}
           autoComplete="off"
           className={field}
+          {...fieldErrorProps(
+            f.idOf("secret"),
+            f.fe.secret,
+            f.general ? f.statusId : undefined,
+          )}
         />
         <span className="mt-1 block text-sm text-muted-foreground">
           Dán secret mà SocialAPI hiển thị một lần khi tạo endpoint. Được mã hoá
           khi lưu và không hiển thị lại.
         </span>
       </label>
-      <Status state={state} />
+      <FieldError id={f.idOf("secret")} message={f.fe.secret} />
+      <Status id={f.statusId} general={f.general} saved={f.saved} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Lưu secret"}
       </button>
@@ -126,11 +224,30 @@ export function AddAccountForm({
     addAccountAction.bind(null, workspaceId, connectionId),
     initial,
   );
+  const f = useConnectionForm(
+    addAccountFormSchema,
+    ADD_ACCOUNT_FORM_KEYS,
+    state,
+    pending,
+  );
+  const fallback = f.general ? f.statusId : undefined;
   return (
-    <form action={action} className="flex max-w-md flex-col gap-3">
+    <form
+      action={action}
+      onSubmit={f.onSubmit}
+      className="flex max-w-md flex-col gap-3"
+    >
       <label className="block">
         Nền tảng
-        <select name="platform" required className={field}>
+        <select
+          name="platform"
+          // Xem ghi chú ở ô nguồn dữ liệu: <select> cần `key` để nhận `defaultValue` mới.
+          key={f.kept?.platform ?? ""}
+          defaultValue={f.kept?.platform}
+          required
+          className={field}
+          {...fieldErrorProps(f.idOf("platform"), f.fe.platform, fallback)}
+        >
           {platforms.map((p) => (
             <option key={p} value={p}>
               {p}
@@ -138,15 +255,36 @@ export function AddAccountForm({
           ))}
         </select>
       </label>
+      <FieldError id={f.idOf("platform")} message={f.fe.platform} />
       <label className="block">
         Mã tài khoản (id bên nhà cung cấp)
-        <input name="externalId" required maxLength={200} className={field} />
+        <input
+          name="externalId"
+          defaultValue={f.kept?.externalId}
+          required
+          maxLength={200}
+          className={field}
+          {...fieldErrorProps(f.idOf("externalId"), f.fe.externalId, fallback)}
+        />
       </label>
+      <FieldError id={f.idOf("externalId")} message={f.fe.externalId} />
       <label className="block">
         Tên hiển thị
-        <input name="displayName" required maxLength={200} className={field} />
+        <input
+          name="displayName"
+          defaultValue={f.kept?.displayName}
+          required
+          maxLength={200}
+          className={field}
+          {...fieldErrorProps(
+            f.idOf("displayName"),
+            f.fe.displayName,
+            fallback,
+          )}
+        />
       </label>
-      <Status state={state} />
+      <FieldError id={f.idOf("displayName")} message={f.fe.displayName} />
+      <Status id={f.statusId} general={f.general} saved={f.saved} />
       <button type="submit" disabled={pending} className={submit}>
         {pending ? "Đang lưu…" : "Thêm tài khoản"}
       </button>

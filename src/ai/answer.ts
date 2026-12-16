@@ -8,9 +8,10 @@ import { requireFeature } from "../modules/require-feature";
 import type { SearchHit, SearchService } from "../search/service";
 import type { AiGateway } from "./gateway";
 import { checkInput, checkOutput } from "./guard";
+import { MAX_QUESTION_CHARS, QUESTION_MESSAGE } from "./limits";
 import { AiDisabledError } from "./port";
 
-const MAX_QUESTION = 1000;
+const MAX_QUESTION = MAX_QUESTION_CHARS;
 const MAX_SOURCES = 8;
 const PER_SOURCE_CHARS = 1500;
 const TOTAL_SOURCE_CHARS = 12_000;
@@ -110,7 +111,7 @@ export function createAnswerService({
       if (!ai.enabled) throw new AiDisabledError();
       const question = (input.question ?? "").normalize("NFC").trim();
       if (question === "" || question.length > MAX_QUESTION)
-        throw new ValidationError(`Câu hỏi phải dài 1-${MAX_QUESTION} ký tự`);
+        throw new ValidationError(QUESTION_MESSAGE);
       // Guardrail tất định chạy ở server TRƯỚC tìm kiếm và mô hình; không có cách tắt từ phía gọi (AI-GUARD-001/005).
       const verdict = checkInput(question);
       if (!verdict.ok)

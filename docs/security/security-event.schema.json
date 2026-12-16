@@ -32,7 +32,7 @@
     "outcome": { "enum": ["success", "denied", "error"] },
     "source_ip": { "type": ["string", "null"] },
     "user_agent": { "type": ["string", "null"], "maxLength": 256 },
-    "request_id": { "type": ["string", "null"] },
+    "request_id": { "type": ["string", "null"], "maxLength": 128 },
     "security_event": { "const": true }
   }
 }

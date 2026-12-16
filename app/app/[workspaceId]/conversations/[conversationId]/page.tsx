@@ -52,8 +52,9 @@ export default async function ConversationPage({
     workspaceId,
   });
 
-  // Ngữ cảnh chỉ để cảnh báo. Quyền và sự tồn tại hội thoại đã được kiểm ở `threads.get`; lỗi duy nhất chấp nhận được ở
-  // đây là module tắt (không có khối cảnh báo). Mọi lỗi khác ném tiếp, không nuốt.
+  // Ngữ cảnh vừa để cảnh báo vừa cấp `revision` cho nút gửi (D-142): không có ngữ cảnh thì không có nút gửi. Quyền và sự
+  // tồn tại hội thoại đã được kiểm ở `threads.get`; lỗi duy nhất chấp nhận được ở đây là module tắt. Mọi lỗi khác ném
+  // tiếp, không nuốt.
   let replyContext: ReplyContext | null = null;
   try {
     replyContext = await services.replyContext.build({
@@ -161,6 +162,12 @@ export default async function ConversationPage({
               hệ thống cho phép gửi thật.
             </p>
           )}
+          {replyContext === null && open && !live && (
+            <p role="note" className="rounded border border-border p-3">
+              Hộp thư chưa được bật cho workspace này nên chưa thể yêu cầu gửi:
+              bạn vẫn lưu hoặc bỏ nháp được.
+            </p>
+          )}
           {open === null && (
             <ProposeDraftButton
               workspaceId={workspaceId}
@@ -181,14 +188,17 @@ export default async function ConversationPage({
           />
           {open && !live && (
             <div className="flex flex-wrap gap-4">
-              <SendButton
-                workspaceId={workspaceId}
-                conversationId={conversationId}
-                draftId={open.id}
-                draftVersion={open.currentVersion}
-                contextRevision={replyContext?.revision ?? null}
-                idempotencyKey={idempotencyKey}
-              />
+              {/* Không có ngữ cảnh (module tắt) thì không có gì để người duyệt xem, nên không có nút gửi (D-142). */}
+              {replyContext && (
+                <SendButton
+                  workspaceId={workspaceId}
+                  conversationId={conversationId}
+                  draftId={open.id}
+                  draftVersion={open.currentVersion}
+                  contextRevision={replyContext.revision}
+                  idempotencyKey={idempotencyKey}
+                />
+              )}
               <DiscardButton
                 workspaceId={workspaceId}
                 conversationId={conversationId}

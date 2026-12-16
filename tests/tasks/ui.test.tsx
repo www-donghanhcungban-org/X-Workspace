@@ -205,6 +205,84 @@ describe("Giao việc UI: kết quả, trạng thái và liên kết [F-008/AC-1
     expect((data as FormData).get("consent")).toBe("yes");
   });
 
+  describe("ConfirmBindingForm: lỗi hiện đúng ô (FE-FORM-001/002)", () => {
+    const consentText = "Tôi xác nhận đúng tài khoản Telegram.";
+    const confirmBtn = () =>
+      screen.getByRole("button", { name: "Xác nhận và cho phép giao việc" });
+    const checkbox = () =>
+      screen.getByRole("checkbox", { name: consentText }) as HTMLInputElement;
+    const renderForm = () =>
+      render(
+        <ConfirmBindingForm
+          workspaceId={WS}
+          bindingId={BINDING}
+          consentText={consentText}
+        />,
+      );
+
+    it("chưa có lỗi: ô không có aria-invalid / aria-describedby", () => {
+      renderForm();
+      expect(checkbox()).not.toHaveAttribute("aria-invalid");
+      expect(checkbox()).not.toHaveAttribute("aria-describedby");
+    });
+
+    it("schema chặn ở CLIENT khi giá trị ô không phải 'yes' (jsdom bỏ qua `required` khi gửi bằng sự kiện submit): action KHÔNG được gọi, lỗi hiện đúng ô", async () => {
+      renderForm();
+      // Giá trị ô bị đổi khỏi "yes" (vd DOM bị can thiệp): luật dùng chung phải chặn trước khi gửi.
+      // Đặt SAU click: React khôi phục `value` của ô theo props sau mỗi sự kiện change.
+      fireEvent.click(checkbox());
+      checkbox().value = "on";
+      const form = checkbox().form;
+      expect(form).not.toBeNull();
+      fireEvent.submit(form!);
+      await waitFor(() =>
+        expect(checkbox()).toHaveAttribute("aria-invalid", "true"),
+      );
+      expect(checkbox()).toHaveAccessibleDescription(
+        "Hãy kiểm tra danh tính và xác nhận phạm vi giao việc trước khi liên kết.",
+      );
+      expect(mock.confirmBinding).not.toHaveBeenCalled();
+    });
+
+    it("server từ chối theo ô: ô đánh dấu sai và được mô tả bởi đúng thông điệp", async () => {
+      const MSG = "Hãy kiểm tra danh tính và xác nhận phạm vi giao việc.";
+      mock.confirmBinding.mockResolvedValueOnce({
+        error: MSG,
+        fieldErrors: { consent: MSG },
+      });
+      renderForm();
+      fireEvent.click(checkbox());
+      fireEvent.click(confirmBtn());
+      await waitFor(() =>
+        expect(checkbox()).toHaveAttribute("aria-invalid", "true"),
+      );
+      expect(checkbox()).toHaveAccessibleDescription(MSG);
+      // đồng ý là hành động chủ động: sau lỗi server phải tích lại, không giữ ô tích
+      expect(checkbox().checked).toBe(false);
+    });
+
+    it("lỗi chung từ server (liên kết đã hết hạn): ô chỉ được MÔ TẢ, không đánh dấu sai", async () => {
+      const MSG = "Không tìm thấy công việc hoặc liên kết này.";
+      mock.confirmBinding.mockResolvedValueOnce({ error: MSG });
+      renderForm();
+      fireEvent.click(checkbox());
+      fireEvent.click(confirmBtn());
+      await waitFor(() => expect(checkbox()).toHaveAccessibleDescription(MSG));
+      expect(checkbox()).not.toHaveAttribute("aria-invalid");
+      expect(screen.getByRole("status")).toHaveTextContent(MSG);
+    });
+
+    it("thành công: hiện 'Đã ghi nhận.' và không có lỗi", async () => {
+      renderForm();
+      fireEvent.click(checkbox());
+      fireEvent.click(confirmBtn());
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent("Đã ghi nhận."),
+      );
+      expect(checkbox()).not.toHaveAttribute("aria-invalid");
+    });
+  });
+
   it("member không đọc trang owner dù biết task ID; không gọi dịch vụ lấy kết quả", async () => {
     mock.requireWorkspace.mockResolvedValue({
       user: { id: "member" },

@@ -4,6 +4,7 @@ import { vi } from "vitest";
 
 import { createActionService } from "@/src/actions/ledger";
 import { createDraftService } from "@/src/actions/drafts";
+import { createReplyContextBuilder } from "@/src/conversations/reply-context";
 import {
   conversations,
   members,
@@ -43,6 +44,8 @@ export interface Env {
   /** Tạo nháp mới ở hội thoại chính và trả id. */
   draft(text?: string): Promise<string>;
   addMessage(over?: Partial<typeof messages.$inferInsert>): Promise<void>;
+  /** `revision` ngữ cảnh phản hồi HIỆN TẠI của hội thoại chính, như người duyệt vừa mở trang (RM-05, D-142). */
+  rev(actorId?: string): Promise<string>;
 }
 
 /** Dựng môi trường thử: workspace bật gửi, một hội thoại Facebook có tin đến 1 giờ trước, nhà cung cấp giả đếm lần gọi. */
@@ -135,6 +138,15 @@ export async function setup(
           text,
         })
       ).id;
+    },
+    async rev(actorId = "owner") {
+      return (
+        await createReplyContextBuilder({ db: t.db }).build({
+          actorId,
+          workspaceId: ws,
+          conversationId: cv!.id,
+        })
+      ).revision;
     },
     async addMessage(over = {}) {
       await t.db.insert(messages).values({

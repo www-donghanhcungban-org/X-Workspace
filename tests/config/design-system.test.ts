@@ -194,15 +194,19 @@ describe("nhãn ô nhập (UX-A11Y-011, FE-FORM-002)", () => {
   });
 
   it("form đăng nhập và tạo workspace nối lỗi với ô nhập bằng aria-invalid + aria-describedby", () => {
-    for (const [f, id] of [
-      ["app/login/auth-form.tsx", "auth-error"],
-      ["app/app/create-workspace-form.tsx", "workspace-error"],
-    ] as const) {
-      const t = read(f);
-      expect(t, f).toContain('"aria-invalid": true');
-      expect(t, f).toContain(`id="${id}"`);
-      expect(t, f).toContain(id);
-    }
+    const auth = read("app/login/auth-form.tsx");
+    expect(auth).toContain('"aria-invalid": true');
+    expect(auth).toContain('id="auth-error"');
+
+    // Form tạo workspace có lỗi theo ô (fieldErrorProps: aria-invalid + aria-describedby tới FieldError) và dòng
+    // lỗi chung `workspace-error` cho lỗi không thuộc ô nào (vd quá giới hạn workspace): ô chỉ được MÔ TẢ bởi
+    // lỗi chung, không bị đánh dấu aria-invalid khi tên hợp lệ (AUD-A11Y-007, review #155).
+    const ws = read("app/app/create-workspace-form.tsx");
+    expect(ws).toContain("fieldErrorProps(");
+    expect(ws).toContain("<FieldError");
+    expect(ws).toContain('id="workspace-error"');
+    expect(ws).toContain('"workspace-error"');
+    expect(ws).not.toContain('"aria-invalid": true');
   });
 });
 

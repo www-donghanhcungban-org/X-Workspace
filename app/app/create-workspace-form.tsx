@@ -2,7 +2,16 @@
 
 import { useActionState } from "react";
 
+import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import { shownFormErrors } from "@/app/_components/form-schema";
+import { useValidatedForm } from "@/app/_components/use-validated-form";
+
 import { createWorkspaceAction, type FormState } from "./actions";
+import {
+  WORKSPACE_FORM_KEYS,
+  WORKSPACE_NAME_MAX,
+  workspaceFormSchema,
+} from "./workspace-schema";
 
 const initial: FormState = { error: null };
 
@@ -11,27 +20,46 @@ export function CreateWorkspaceForm() {
     createWorkspaceAction,
     initial,
   );
+  // Cùng schema với server action: sai thì báo ngay theo từng ô, không gọi action và không đặt lại form.
+  const { onSubmit, clientErrors, values } = useValidatedForm(
+    workspaceFormSchema,
+    WORKSPACE_FORM_KEYS,
+  );
+  // Lỗi không thuộc ô nào (lỗi cấp form, hoặc dịch vụ từ chối vì quá giới hạn workspace) hiện ở dòng chung.
+  // Lỗi client mới hơn lỗi server; trong lúc server xử lý không hiện lỗi server cũ.
+  const { fieldErrors: fe, general: generalError } = shownFormErrors({
+    client: clientErrors,
+    server: state,
+    pending,
+    displayKeys: WORKSPACE_FORM_KEYS,
+  });
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form action={action} onSubmit={onSubmit} className="flex flex-col gap-3">
       <label className="block">
         Tên workspace (ví dụ: tên cửa hàng hoặc thương hiệu)
         <input
+          id="workspace-name"
           name="name"
+          // Giữ tên đã gõ khi server từ chối (React đặt lại form khi action xong, kể cả khi trả lỗi).
+          defaultValue={values?.name}
           required
-          maxLength={100}
+          maxLength={WORKSPACE_NAME_MAX}
           className="mt-1 w-full rounded border border-border bg-background px-3 py-2"
-          {...(state.error
-            ? { "aria-invalid": true, "aria-describedby": "workspace-error" }
-            : {})}
+          {...fieldErrorProps(
+            "workspace-name",
+            fe.name,
+            generalError ? "workspace-error" : undefined,
+          )}
         />
       </label>
+      <FieldError id="workspace-name" message={fe.name} />
       <p
         id="workspace-error"
         role="alert"
         aria-live="polite"
         className="min-h-6 text-danger"
       >
-        {state.error}
+        {generalError}
       </p>
       <button
         type="submit"

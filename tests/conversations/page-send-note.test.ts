@@ -1,0 +1,187 @@
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import ConversationPage from "@/app/app/[workspaceId]/conversations/[conversationId]/page";
+import {
+  actionLedger,
+  conversations,
+  messages,
+  providerConnections,
+  socialAccounts,
+  workspaceFeatures,
+} from "@/src/db/schema";
+
+import { createWorld, type World } from "../security/attack/world";
+
+/**
+ * Nút "Yêu cầu gửi" cần `revision` của ngữ cảnh (D-142). Khi `core.inbox` tắt thì không có ngữ cảnh → không có nút gửi, và
+ * trang phải nói lý do (chỉ khi người dùng còn lưu/bỏ nháp được: nháp đang có hành động chạy dở thì không hứa "bỏ nháp").
+ * Trang thật render trên Postgres (PGlite) thật; chỉ thay `headers()`/`revalidatePath` và gốc ghép nối như `world.ts`.
+ */
+const live = vi.hoisted(() => ({
+  world: undefined as unknown as World,
+  headers: new Headers(),
+}));
+vi.mock("next/headers", () => ({ headers: async () => live.headers }));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("@/src/server/container", () => ({
+  createContainer: () => live.world.container,
+}));
+vi.mock("@/src/auth/server", () => ({ getAuth: () => live.world.auth }));
+vi.mock("@/src/config/env", async (orig) => ({
+  ...(await orig<typeof import("@/src/config/env")>()),
+  loadEnv: () => ({}),
+}));
+
+const NOTE = "chưa thể yêu cầu gửi";
+// Khớp cả thẻ nút: "Yêu cầu gửi" còn là đầu câu báo mặc định của `blockLabel`, chuỗi con trần dễ khớp nhầm.
+const SEND = ">Yêu cầu gửi</button>";
+const DISCARD = "Bỏ nháp";
+
+let w: World;
+let owner: { id: string; headers: Headers };
+
+/** Một workspace + hội thoại có tin khách; tuỳ ca: tắt `core.inbox`, có nháp mở, nháp đang có hành động chạy dở. */
+async function scenario(opts: {
+  inboxOff: boolean;
+  draft: boolean;
+  /** Trạng thái hành động chạy dở của nháp (nếu có). */
+  liveState?: "queued" | "dispatching" | "send_unknown" | "cancel_requested";
+}) {
+  const ws = (
+    await w.services.workspaces.create({
+      actorId: owner.id,
+      name: `W-${crypto.randomUUID().slice(0, 6)}`,
+    })
+  ).id;
+  const [c] = await w.db
+    .insert(providerConnections)
+    .values({
+      workspaceId: ws,
+      provider: "demo",
+      label: "c",
+      credentialsEnc: w.box.encrypt("K"),
+    })
+    .returning();
+  const [a] = await w.db
+    .insert(socialAccounts)
+    .values({
+      connectionId: c!.id,
+      platform: "facebook",
+      externalId: `p-${ws}`,
+      displayName: "Trang",
+    })
+    .returning();
+  const [cv] = await w.db
+    .insert(conversations)
+    .values({
+      workspaceId: ws,
+      socialAccountId: a!.id,
+      externalId: "conv",
+      participantId: "khach",
+      participantName: "Khách",
+    })
+    .returning();
+  await w.db.insert(messages).values({
+    workspaceId: ws,
+    conversationId: cv!.id,
+    socialAccountId: a!.id,
+    externalId: "m1",
+    direction: "incoming",
+    author: "Khách",
+    text: "Còn hàng không?",
+    sentAt: new Date(Date.now() - 3_600_000),
+  });
+  let draftId: string | null = null;
+  if (opts.draft) {
+    const d = await w.services.drafts.create({
+      actorId: owner.id,
+      workspaceId: ws,
+      conversationId: cv!.id,
+      text: "Dạ còn ạ",
+    });
+    draftId = d.id;
+  }
+  if (opts.liveState && draftId) {
+    await w.db.insert(actionLedger).values({
+      workspaceId: ws,
+      state: opts.liveState,
+      draftId,
+      draftVersion: 1,
+      conversationId: cv!.id,
+      recipientRef: "conv",
+      textHash: "a".repeat(64),
+      textBytes: 8,
+      idempotencyKey: "k-live",
+      createdBy: owner.id,
+    });
+  }
+  if (opts.inboxOff)
+    await w.db.insert(workspaceFeatures).values({
+      workspaceId: ws,
+      featureKey: "core.inbox",
+      enabled: false,
+      updatedBy: owner.id,
+    });
+  return { ws, conversationId: cv!.id };
+}
+
+const render = async (s: { ws: string; conversationId: string }) => {
+  const page: ReactElement = await ConversationPage({
+    params: Promise.resolve({
+      workspaceId: s.ws,
+      conversationId: s.conversationId,
+    }),
+  });
+  return renderToStaticMarkup(page);
+};
+
+beforeAll(async () => {
+  w = await createWorld();
+  live.world = w;
+  owner = await w.login("chu-ghi-chu@example.com");
+  live.headers = owner.headers;
+});
+afterAll(async () => {
+  await w.t.client.close();
+});
+
+describe("ghi chú khi không có nút gửi (D-142)", () => {
+  it("module bật, có nháp: có nút gửi và bỏ nháp, không có ghi chú", async () => {
+    const html = await render(await scenario({ inboxOff: false, draft: true }));
+    expect(html).toContain(SEND);
+    expect(html).toContain(DISCARD);
+    expect(html).not.toContain(NOTE);
+  });
+
+  it("module tắt, có nháp: ghi chú và vẫn bỏ nháp được, không có nút gửi", async () => {
+    const html = await render(await scenario({ inboxOff: true, draft: true }));
+    expect(html).toContain(NOTE);
+    expect(html).toContain(DISCARD);
+    expect(html).not.toContain(SEND);
+  });
+
+  it("module tắt, chưa có nháp: không ghi chú (chưa có gì để gửi)", async () => {
+    const html = await render(await scenario({ inboxOff: true, draft: false }));
+    expect(html).not.toContain(NOTE);
+    expect(html).not.toContain(SEND);
+  });
+
+  it.each([
+    "queued",
+    "dispatching",
+    "send_unknown",
+    "cancel_requested",
+  ] as const)(
+    "module tắt, nháp có hành động %s: không hứa bỏ nháp (nút bị ẩn)",
+    async (liveState) => {
+      const html = await render(
+        await scenario({ inboxOff: true, draft: true, liveState }),
+      );
+      expect(html).not.toContain(NOTE);
+      expect(html).not.toContain(DISCARD);
+      expect(html).not.toContain(SEND);
+    },
+  );
+});

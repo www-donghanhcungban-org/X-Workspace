@@ -2,19 +2,21 @@
 
 import { revalidatePath } from "next/cache";
 
-import { describeActionError } from "@/src/actions/labels";
+import {
+  failedActionState,
+  invalidActionState,
+  type FormActionState,
+} from "@/app/_components/action-state";
+import { formFields, parseForm } from "@/app/_components/form-schema";
+import {
+  ALIAS_FORM_KEYS,
+  aliasFormSchema,
+} from "@/app/app/[workspaceId]/documents/document-schema";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
-export interface ProjectState {
-  message: string | null;
-  error: boolean;
-  runs: number;
-}
+import { DECISION_FORM_KEYS, decisionFormSchema } from "./decision-schema";
 
-const field = (f: FormData, n: string) => {
-  const v = f.get(n);
-  return typeof v === "string" ? v : "";
-};
+export type ProjectState = FormActionState;
 
 const refresh = (workspaceId: string, projectId: string) =>
   revalidatePath(`/app/${workspaceId}/projects/${projectId}`);
@@ -27,17 +29,22 @@ export async function addAliasAction(
 ): Promise<ProjectState> {
   const { user } = await requireWorkspace(workspaceId);
   const runs = prev.runs + 1;
+  const parsed = parseForm(
+    aliasFormSchema,
+    formFields(formData, ALIAS_FORM_KEYS),
+  );
+  if (!parsed.ok) return invalidActionState(runs, parsed);
   try {
     await getContainer().services.knowledge.addAlias({
       actorId: user.id,
       workspaceId,
       projectId,
-      alias: field(formData, "alias"),
+      alias: parsed.data.alias,
     });
     refresh(workspaceId, projectId);
     return { message: "Đã thêm bí danh.", error: false, runs };
   } catch (e) {
-    return { message: describeActionError(e), error: true, runs };
+    return failedActionState(runs, e, { alias_taken: "alias" });
   }
 }
 
@@ -58,7 +65,7 @@ export async function removeAliasAction(
     refresh(workspaceId, projectId);
     return { message: "Đã bỏ bí danh.", error: false, runs };
   } catch (e) {
-    return { message: describeActionError(e), error: true, runs };
+    return failedActionState(runs, e);
   }
 }
 
@@ -71,19 +78,24 @@ export async function recordDecisionAction(
 ): Promise<ProjectState> {
   const { user } = await requireWorkspace(workspaceId);
   const runs = prev.runs + 1;
+  const parsed = parseForm(
+    decisionFormSchema,
+    formFields(formData, DECISION_FORM_KEYS),
+  );
+  if (!parsed.ok) return invalidActionState(runs, parsed);
   try {
-    const supersedes = field(formData, "supersedes");
+    const { text, source, supersedes } = parsed.data;
     await getContainer().services.knowledge.recordDecision({
       actorId: user.id,
       workspaceId,
       projectId,
-      text: field(formData, "text"),
-      sourceEvidenceItemId: field(formData, "source"),
+      text,
+      sourceEvidenceItemId: source,
       ...(supersedes !== "" ? { supersedesId: supersedes } : {}),
     });
     refresh(workspaceId, projectId);
     return { message: "Đã ghi quyết định.", error: false, runs };
   } catch (e) {
-    return { message: describeActionError(e), error: true, runs };
+    return failedActionState(runs, e, { decision_not_active: "supersedes" });
   }
 }

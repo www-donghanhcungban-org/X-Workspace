@@ -8,6 +8,7 @@ import { providerConnections } from "../db/schema";
 import type { ProviderRegistry } from "../providers/registry";
 import { ValidationError } from "../providers/types";
 import type { SecretBox } from "../security/secret-box";
+import { isValidWebhookSecret, WEBHOOK_SECRET_MESSAGE } from "./limits";
 
 /** Dạng trả ra ngoài: KHÔNG bao giờ có khoá (cả bản mã). */
 export interface ConnectionView {
@@ -32,8 +33,6 @@ const view = (r: typeof providerConnections.$inferSelect): ConnectionView => ({
   createdAt: r.createdAt,
 });
 
-const MIN_WEBHOOK_SECRET = 16;
-const MAX_WEBHOOK_SECRET = 256;
 const WEBHOOK_SECRET_GRACE_MS = 86_400_000;
 
 /** Drizzle bọc lỗi của driver trong `cause`: kiểm cả hai tầng. */
@@ -176,18 +175,8 @@ export function createConnectionService({
         "connections.manage",
       );
       if (!UUID.test(input.connectionId)) throw new NotFoundError();
-      if (input.secret !== null) {
-        const s = input.secret;
-        if (
-          s.length < MIN_WEBHOOK_SECRET ||
-          s.length > MAX_WEBHOOK_SECRET ||
-          s !== s.trim() ||
-          /\s/.test(s)
-        )
-          throw new ValidationError(
-            `Secret webhook phải dài ${MIN_WEBHOOK_SECRET}-${MAX_WEBHOOK_SECRET} ký tự, không có khoảng trắng`,
-          );
-      }
+      if (input.secret !== null && !isValidWebhookSecret(input.secret))
+        throw new ValidationError(WEBHOOK_SECRET_MESSAGE);
       const [row] = await db
         .update(providerConnections)
         .set({

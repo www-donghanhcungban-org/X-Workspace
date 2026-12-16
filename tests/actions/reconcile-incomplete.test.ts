@@ -43,6 +43,7 @@ async function unknown(text = "Dạ còn ạ") {
   e.send.mockRejectedValueOnce(new SocialApiError("x", 0, "client.timeout"));
   const draftId = await e.draft(text);
   const a = await e.actions.requestSend({
+    expectedContextRevision: await e.rev(),
     expectedDraftVersion: 1,
     ...M(),
     draftId,

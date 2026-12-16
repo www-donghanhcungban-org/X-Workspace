@@ -10,9 +10,11 @@ import { changeRole, removeMember, type Db } from "@/src/auth/members";
 import * as schema from "@/src/db/schema";
 import { account, members, user, workspaces } from "@/src/db/schema";
 import { hashPassword } from "@/src/auth/password";
+import { createLoginThrottle } from "@/src/auth/throttle";
 import { createAccountRightsService } from "@/src/retention/account";
 
 import { MIGRATIONS } from "../db/helpers";
+import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // Cần Postgres thật vì PGlite chạy transaction tuần tự, không tái hiện được race. Đặt
 // TEST_DATABASE_URL để chạy; không đặt thì bỏ qua cục bộ. Ở CI, job `gate` cấp service Postgres và biến này
@@ -40,10 +42,7 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
 
   afterAll(async () => {
     await pool.end();
-    const admin = new pg.Client({ connectionString: ADMIN_URL });
-    await admin.connect();
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await dropTestDatabase(ADMIN_URL, dbName);
   });
 
   async function freshWorkspace() {
@@ -143,6 +142,11 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
           releaseFiles: async () => ({ files: 0 }),
           sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
         },
+        throttle: createLoginThrottle({
+          db,
+          secret: "k".repeat(40),
+          purpose: "delete-account",
+        }),
       });
       const results = await Promise.allSettled(
         ids

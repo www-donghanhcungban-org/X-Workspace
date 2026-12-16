@@ -2,6 +2,8 @@
 
 import { useActionState, useRef, useState } from "react";
 
+import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+
 import { createPostAction, type PostFormState } from "./actions";
 
 const initial: PostFormState = { error: null, created: 0 };
@@ -37,29 +39,6 @@ export function PostForm({
       pending={pending}
       accounts={accounts}
     />
-  );
-}
-
-/** Lỗi của một trường gắn vào ô nhập tương ứng — FE-FORM-002 (`aria-invalid` + `aria-describedby`). */
-function fieldErrorProps(id: string, message: string | undefined) {
-  return {
-    "aria-invalid": message !== undefined ? true : undefined,
-    "aria-describedby": message !== undefined ? `${id}-error` : undefined,
-  } as const;
-}
-
-function FieldError({
-  id,
-  message,
-}: {
-  id: string;
-  message: string | undefined;
-}) {
-  if (message === undefined) return null;
-  return (
-    <p id={`${id}-error`} role="alert" className="mt-1 text-sm text-danger">
-      {message}
-    </p>
   );
 }
 

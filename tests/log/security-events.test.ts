@@ -44,6 +44,9 @@ function validate(line: Record<string, unknown>) {
     if (def.enum && v !== undefined) expect(def.enum, k).toContain(v);
     if (def.pattern && typeof v === "string")
       expect(v, k).toMatch(new RegExp(def.pattern));
+    const max = (def as { maxLength?: number }).maxLength;
+    if (max !== undefined && typeof v === "string")
+      expect(v.length, `${k} dài quá maxLength`).toBeLessThanOrEqual(max);
   }
 }
 
@@ -119,6 +122,112 @@ describe("sự kiện bảo mật (SEC-LOG-001/002)", () => {
       userAgent: "x\ny",
     });
     expect(l2[0]!.user_agent).toBe("x\\ny");
+  });
+
+  it("trần độ dài tính trên chuỗi ĐÃ GHI: UA nhiều tab/xuống dòng không nở quá 256; request_id do client gửi bị cắt ở 128 (AUD-SEC-020)", () => {
+    const { lines, log } = capture();
+    logSecurityEvent(log, {
+      event: "input.invalid",
+      outcome: "denied",
+      userAgent: "\t".repeat(300),
+      requestId: "r".repeat(8000),
+    });
+    const l = lines[0]!;
+    expect((l.user_agent as string).length).toBe(256);
+    expect(l.user_agent).toBe("\\t".repeat(128));
+    expect((l.request_id as string).length).toBe(128);
+    validate(l);
+    // Thoát xuống dòng trong request_id (log injection) và không còn ký tự điều khiển thật nào trong dòng.
+    const inj = capture();
+    logSecurityEvent(inj.log, {
+      event: "input.invalid",
+      outcome: "denied",
+      requestId: 'a\n{"level":"fatal"}',
+    });
+    expect(inj.lines[0]!.request_id).toBe('a\\n{"level":"fatal"}');
+    expect(inj.lines).toHaveLength(1);
+    // UUID do server cấp được giữ nguyên, kể cả khi trông giống số điện thoại.
+    const u = capture();
+    logSecurityEvent(u.log, {
+      event: "input.invalid",
+      outcome: "denied",
+      requestId: "01234567-89ab-4234-8234-123456789012",
+    });
+    expect(u.lines[0]!.request_id).toBe("01234567-89ab-4234-8234-123456789012");
+    validate(u.lines[0]!);
+  });
+
+  it("đầu vào đối kháng: dòng log THẬT (qua logger) luôn ≤ trần, không đổi sau lần thoát thứ hai, UA/mã yêu cầu cùng quy tắc (review #185)", () => {
+    const cases: string[] = [
+      "&sig=\t".repeat(50), // thoát tab xong thì lần che sau nuốt thành [REDACTED] và nở ra
+      "a".repeat(250) + "?sig=x", // cắt giữa cụm che
+      "a".repeat(120) + "?sig=x",
+      "a".repeat(253) + "\u0001", // cắt giữa chuỗi thoát \u0001
+      "a" + "😀".repeat(200), // cắt giữa cặp surrogate
+      "\t".repeat(200),
+      "x@example.com ".repeat(40),
+      "0912 345 678 ".repeat(40),
+    ];
+    for (const raw of cases) {
+      const { lines, log } = capture();
+      logSecurityEvent(log, {
+        event: "input.invalid",
+        outcome: "denied",
+        userAgent: raw,
+        requestId: raw,
+      });
+      const l = lines[0]!;
+      validate(l); // gồm maxLength 256 / 128
+      for (const k of ["user_agent", "request_id"] as const) {
+        const v = l[k] as string;
+        // Đứng yên: log thêm một lần nữa chính giá trị đã ghi thì không đổi gì.
+        const again = capture();
+        again.log.info("x", { [k]: v });
+        expect(again.lines[0]![k], `${k} đổi ở lần thoát thứ hai`).toBe(v);
+        // Đường lùi `[TRUNCATED]` chỉ là phao cứu sinh: các ca này phải được xử lý bằng đường thường.
+        expect(v).not.toBe("[TRUNCATED]");
+        expect(v.length).toBeGreaterThan(0);
+        // Không còn ký tự điều khiển thật, không còn email/số điện thoại thô.
+        expect(v).not.toMatch(/[\u0000-\u001f\u007f]/);
+        expect(v).not.toMatch(/@example\.com|0912 345 678/);
+        // Không còn surrogate lẻ.
+        expect(v).not.toMatch(
+          /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/,
+        );
+      }
+    }
+    // Phần sau một bí mật trong query bị che theo, không giữ lại đuôi.
+    const t = capture();
+    logSecurityEvent(t.log, {
+      event: "input.invalid",
+      outcome: "denied",
+      userAgent: "?token=abc\tMozilla-rest",
+    });
+    expect(t.lines[0]!.user_agent).toBe("?token=[REDACTED]");
+  });
+
+  it("chi phí không phụ thuộc độ dài đầu vào: UA 16000 ký tự không đắt hơn UA 4000 (regex che email của logger là bình phương; webhook không cần đăng nhập, review #185)", () => {
+    const cost = (n: number) => {
+      const ua = "a".repeat(n);
+      const { log } = capture();
+      let best = Infinity;
+      for (let i = 0; i < 6; i++) {
+        const t = performance.now();
+        logSecurityEvent(log, {
+          event: "webhook.signature_invalid",
+          outcome: "denied",
+          userAgent: ua,
+          requestId: ua,
+        });
+        best = Math.min(best, performance.now() - t);
+      }
+      return best;
+    };
+    cost(4000); // làm nóng
+    const small = cost(4000);
+    const big = cost(16000);
+    // Bản không cắt thô trước: big ≈ 16 × small (≈ 240 ms so với 15 ms). Có cắt thô: hai số ngang nhau.
+    expect(big).toBeLessThan(small * 4 + 5);
   });
 
   it("handleError: 403 ghi authz.denied, 422 ghi input.invalid, lỗi khác không ghi sự kiện bảo mật", () => {

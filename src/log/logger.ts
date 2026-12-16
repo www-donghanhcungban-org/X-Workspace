@@ -61,7 +61,7 @@ const CORE = new Set([
 ]);
 
 /** Escape ký tự điều khiển thành dạng nhìn thấy được; giữ nguyên Unicode hợp lệ. */
-function escapeString(s: string, preserveUuid = false): string {
+export function escapeString(s: string, preserveUuid = false): string {
   const redacted = s
     .replace(CONNECTION_PASSWORD, `$1${REDACTED}$2`)
     .replace(QUERY_SECRET, `$1${REDACTED}`)

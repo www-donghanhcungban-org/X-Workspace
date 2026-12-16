@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { waitHydrated } from "./helpers/hydration";
+
 test.skip(!process.env.E2E_DATABASE_URL, "cần E2E_DATABASE_URL");
 
 const PASSWORD = "mat-khau-du-dai-123";
@@ -68,4 +70,75 @@ test("hội thoại → soạn nháp → sửa tạo phiên bản mới → yêu
   ).toBeVisible();
   const history = page.getByRole("region", { name: "Lịch sử gửi" });
   await expect(history).toContainText("Bị chặn, chưa gửi");
+});
+
+test("FE-FORM-001: nháp chỉ khoảng trắng bị chặn ngay theo ô; nháp bị sửa ở tab khác báo xung đột và giữ bản đang soạn", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Danh sách hội thoại" })
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/conversations\/[0-9a-f-]{36}$/);
+
+  const draft = page.getByLabel("Soạn trả lời");
+  await draft.fill("   ");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByText("Nội dung phải dài 1-4000 ký tự")).toBeVisible();
+  await expect(draft).toHaveAttribute("aria-invalid", "true");
+
+  await draft.fill("Bản đầu");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 1)")).toHaveValue("Bản đầu");
+
+  // tab thứ hai cùng phiên đăng nhập, cùng thấy phiên bản 1
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await expect(other.getByLabel("Nháp (phiên bản 1)")).toHaveValue("Bản đầu");
+  // Trang tải đầy đủ: chờ hydrate xong rồi mới điền, kẻo `fill` (chọn hết → chèn) bị hydrate chen giữa.
+  await waitHydrated(other.getByLabel("Nháp (phiên bản 1)"));
+
+  // tab đầu lưu phiên bản 2 trước
+  await page.getByLabel("Nháp (phiên bản 1)").fill("Bản của tab một");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 2)")).toHaveValue(
+    "Bản của tab một",
+  );
+
+  // tab hai còn dựa vào phiên bản 1: xung đột, và chữ đang soạn KHÔNG bị mất
+  await other.getByLabel("Nháp (phiên bản 1)").fill("Bản của tab hai");
+  await other.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(
+    other
+      .getByRole("status")
+      .filter({ hasText: "Nháp vừa được người khác sửa" }),
+  ).toBeVisible();
+  await expect(other.getByLabel("Nháp (phiên bản 1)")).toHaveValue(
+    "Bản của tab hai",
+  );
+});
+
+test("FE-FORM-001: nháp nhiều dòng sát trần 4000 ký tự lưu được (multipart đổi LF thành CRLF, server vẫn đếm theo LF)", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Danh sách hội thoại" })
+    .getByRole("link")
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/conversations\/[0-9a-f-]{36}$/);
+
+  // 3999 ký tự theo LF (qua kiểm client và maxlength); nếu server đếm theo CRLF thì thành 5998 và bị từ chối.
+  const text = "a\n".repeat(1999) + "a";
+  const draft = page.getByLabel("Soạn trả lời");
+  await waitHydrated(draft);
+  await draft.fill(text);
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 1)")).toHaveValue(text);
+  await expect(page.getByText("Nội dung phải dài 1-4000 ký tự")).toHaveCount(0);
 });

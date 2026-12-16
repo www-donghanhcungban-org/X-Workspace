@@ -1,6 +1,19 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { readdirSync, readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Đếm số lần so mật khẩu thật (chuyển tiếp nguyên vẹn sang hàm gốc) để chứng minh "đang khoá thì không so".
+const verifyCalls = vi.hoisted(() => ({ n: 0 }));
+vi.mock("@/src/auth/password", async (importOriginal) => {
+  const m = await importOriginal<typeof import("@/src/auth/password")>();
+  return {
+    ...m,
+    verifyPassword: (a: Parameters<typeof m.verifyPassword>[0]) => {
+      verifyCalls.n++;
+      return m.verifyPassword(a);
+    },
+  };
+});
 
 import { createAiGateway } from "@/src/ai/gateway";
 import { AiNotAllowedError, type ModelPort } from "@/src/ai/port";
@@ -11,6 +24,7 @@ import {
   auditEvents,
   consents,
   evidenceItems,
+  loginThrottle,
   members,
   session,
   user,
@@ -18,6 +32,7 @@ import {
 } from "@/src/db/schema";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
+import { createLoginThrottle, throttleKeyHash } from "@/src/auth/throttle";
 import { createAccountRightsService } from "@/src/retention/account";
 import {
   CONSENT_POLICY_VERSION,
@@ -35,8 +50,18 @@ let t: Awaited<ReturnType<typeof createTestDb>>;
 let store: ReturnType<typeof createMemoryBlobStore>;
 let evidence: ReturnType<typeof createEvidenceService>;
 
+const SECRET = "k".repeat(40);
+// Đúng như container: bộ đếm xoá tài khoản có MIỀN khoá riêng; `loginThrottle` mô phỏng hook đăng nhập (không purpose).
+const throttle = () =>
+  createLoginThrottle({ db: t.db, secret: SECRET, purpose: "delete-account" });
+const loginStyle = () => createLoginThrottle({ db: t.db, secret: SECRET });
 const rights = () =>
-  createAccountRightsService({ db: t.db, evidence, now: () => NOW });
+  createAccountRightsService({
+    db: t.db,
+    evidence,
+    throttle: throttle(),
+    now: () => NOW,
+  });
 const wsSvc = () => createWorkspaceService({ db: t.db, now: () => NOW });
 
 async function makeUser(id: string, email: string) {
@@ -138,6 +163,111 @@ describe("rights-delete: xoá tài khoản tự phục vụ, lan mọi bản sao
         rights().deleteAccount({ userId: "u1", password }),
       ).rejects.toBeInstanceOf(ForbiddenError);
     expect(await t.db.select().from(user)).toHaveLength(2);
+  });
+
+  describe("giới hạn thử mật khẩu (BE-AUTH-003, AUD-SEC-016)", () => {
+    const wrong = (userId: string) =>
+      rights().deleteAccount({ userId, password: "sai-mat-khau-1234" });
+    const lockedUntil = (userId: string) =>
+      t.db
+        .update(loginThrottle)
+        .set({ lockedUntil: sql`now() + interval '1 hour'` })
+        .where(
+          eq(
+            loginThrottle.keyHash,
+            throttleKeyHash(
+              { secret: SECRET, purpose: "delete-account" },
+              userId,
+            ),
+          ),
+        );
+
+    it("sai quá ngưỡng thì bị khoá: mật khẩu ĐÚNG cũng bị từ chối khi còn khoá và tài khoản còn nguyên", async () => {
+      // 5 lần sai đầu vẫn được kiểm (4 lần miễn phí, lần 5 đặt khoá), mỗi lần là Forbidden.
+      for (let i = 0; i < 5; i++)
+        await expect(wrong("u1")).rejects.toBeInstanceOf(ForbiddenError);
+      await lockedUntil("u1");
+      await expect(
+        rights().deleteAccount({ userId: "u1", password: PASSWORD }),
+      ).rejects.toMatchObject({
+        name: "ConflictError",
+        reason: "too_many_attempts",
+      });
+      expect(await t.db.select().from(user)).toHaveLength(2);
+    });
+
+    it("khoá không kiểm mật khẩu: lần bị chặn không tăng thêm đếm, và hết khoá thì mật khẩu đúng xoá được", async () => {
+      for (let i = 0; i < 5; i++)
+        await expect(wrong("u1")).rejects.toBeInstanceOf(ForbiddenError);
+      await lockedUntil("u1");
+      const before = await t.db.select().from(loginThrottle);
+      await expect(wrong("u1")).rejects.toMatchObject({
+        reason: "too_many_attempts",
+      });
+      expect(await t.db.select().from(loginThrottle)).toEqual(before);
+      // Hết khoá (đặt về quá khứ): mật khẩu đúng đi qua.
+      await t.db
+        .update(loginThrottle)
+        .set({ lockedUntil: sql`now() - interval '1 second'` });
+      await rights().deleteAccount({ userId: "u1", password: PASSWORD });
+      expect(await t.db.select().from(user)).toHaveLength(1);
+    });
+
+    it("đúng mật khẩu thì xoá bộ đếm; khoá theo từng tài khoản (u1 bị khoá không chặn u2)", async () => {
+      for (let i = 0; i < 3; i++)
+        await expect(wrong("u2")).rejects.toBeInstanceOf(ForbiddenError);
+      expect(await t.db.select().from(loginThrottle)).toHaveLength(1);
+      for (let i = 0; i < 5; i++)
+        await expect(wrong("u1")).rejects.toBeInstanceOf(ForbiddenError);
+      await lockedUntil("u1");
+      await expect(
+        rights().deleteAccount({ userId: "u1", password: PASSWORD }),
+      ).rejects.toMatchObject({ reason: "too_many_attempts" });
+      await rights().deleteAccount({ userId: "u2", password: PASSWORD });
+      expect(await t.db.select().from(user)).toHaveLength(1);
+      // Còn lại đúng một hàng đếm (của u1); hàng của u2 đã bị xoá khi thành công.
+      expect(await t.db.select().from(loginThrottle)).toHaveLength(1);
+    });
+
+    it("không dùng chung bộ đếm đăng nhập theo email (miền khoá khác nhau)", async () => {
+      for (let i = 0; i < 8; i++)
+        await loginStyle().recordFailure("lan@example.com");
+      expect(await loginStyle().isLocked("lan@example.com")).toBe(true);
+      // Đăng nhập bị khoá theo email nhưng xoá tài khoản (miền riêng) vẫn kiểm mật khẩu bình thường.
+      await expect(wrong("u1")).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it("hook đăng nhập đếm MỌI chuỗi trong thân request: gửi đúng chuỗi khoá cũ (kể cả HOA) không kích được bộ đếm xoá của người khác (hồi quy review #181)", async () => {
+      // Kẻ tấn công biết userId của nạn nhân gửi sign-in với "email" là các chuỗi mà bản đầu của PR dùng làm khoá.
+      for (const forged of [
+        "delete-account:u1",
+        "DELETE-ACCOUNT:U1",
+        "u1",
+        " Delete-Account:u1 ",
+      ])
+        for (let i = 0; i < 25; i++) await loginStyle().recordFailure(forged);
+      // Bộ đếm xoá của u1 không bị chạm: mật khẩu đúng vẫn xoá được ngay.
+      expect(await t.db.select().from(loginThrottle)).not.toHaveLength(0);
+      await rights().deleteAccount({ userId: "u1", password: PASSWORD });
+      expect(await t.db.select().from(user)).toHaveLength(1);
+    });
+
+    it("đang khoá thì KHÔNG so mật khẩu (không gọi verifyPassword), kể cả mật khẩu đúng", async () => {
+      for (let i = 0; i < 5; i++)
+        await expect(wrong("u1")).rejects.toBeInstanceOf(ForbiddenError);
+      await lockedUntil("u1");
+      verifyCalls.n = 0;
+      await expect(
+        rights().deleteAccount({ userId: "u1", password: PASSWORD }),
+      ).rejects.toMatchObject({ reason: "too_many_attempts" });
+      expect(verifyCalls.n).toBe(0);
+      // Đối chứng: khi không khoá thì có so mật khẩu.
+      await t.db
+        .update(loginThrottle)
+        .set({ lockedUntil: sql`now() - interval '1 second'` });
+      await expect(wrong("u1")).rejects.toBeInstanceOf(ForbiddenError);
+      expect(verifyCalls.n).toBe(1);
+    });
   });
 
   it("workspace chỉ có mình: xoá cùng bằng chứng, blob, đồng ý; workspace còn người khác: chỉ gỡ khỏi danh sách; audit còn", async () => {

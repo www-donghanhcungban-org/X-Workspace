@@ -7,11 +7,21 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "@/src/auth/errors";
+import { formFields, parseForm } from "@/app/_components/form-schema";
+import type { FieldErrors } from "@/app/_components/form-schema";
 import { ValidationError } from "@/src/providers/types";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
+import {
+  CONSENT_KEYS,
+  CONSENT_MESSAGE,
+  bindingConsentSchema,
+} from "./consent-schema";
+
 export interface TaskActionState {
   error: string | null;
+  /** Lỗi theo ô (form xác nhận liên kết): thông điệp gắn vào ô đồng ý. */
+  fieldErrors?: FieldErrors;
   ok?: boolean;
   token?: string;
   expiresAt?: string;
@@ -59,11 +69,13 @@ export async function confirmBindingAction(
 ): Promise<TaskActionState> {
   void _state;
   const { user } = await requireWorkspace(workspaceId);
-  if (form.get("consent") !== "yes")
-    return {
-      error:
-        "Hãy kiểm tra danh tính và xác nhận phạm vi giao việc trước khi liên kết.",
-    };
+  // Schema dùng chung với client (FE-FORM-001); sai thì KHÔNG chạm dịch vụ và lỗi gắn đúng ô đồng ý.
+  const parsed = parseForm(
+    bindingConsentSchema,
+    formFields(form, CONSENT_KEYS),
+  );
+  if (!parsed.ok)
+    return { error: CONSENT_MESSAGE, fieldErrors: parsed.fieldErrors };
   try {
     await getContainer().services.tasks.confirmBinding({
       actorId: user.id,

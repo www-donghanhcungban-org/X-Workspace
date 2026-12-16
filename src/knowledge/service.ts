@@ -30,8 +30,15 @@ import {
 } from "../db/schema";
 import type { EvidenceService } from "../evidence/service";
 import { ValidationError } from "../providers/types";
+import {
+  DECISION_TEXT_MESSAGE,
+  MAX_DECISION_TEXT,
+  MAX_NAME,
+  nameLengthMessage,
+  normalizeDecisionText,
+  normalizeName,
+} from "./limits";
 
-const MAX_NAME = 100;
 /** Trần để một workspace không tạo dự án/bí danh vô hạn (chặn lạm dụng, giữ truy vấn gợi ý rẻ). */
 export const MAX_PROJECTS_PER_WORKSPACE = 200;
 export const MAX_ALIASES_PER_PROJECT = 20;
@@ -63,9 +70,9 @@ const decisionView = (r: typeof decisions.$inferSelect): DecisionView => ({
 });
 
 function cleanName(raw: string, what: string): { text: string; key: string } {
-  const text = raw.normalize("NFC").trim().replace(/\s+/g, " ");
+  const text = normalizeName(raw);
   if (text === "" || text.length > MAX_NAME)
-    throw new ValidationError(`${what} phải dài 1-${MAX_NAME} ký tự`);
+    throw new ValidationError(nameLengthMessage(what));
   return { text, key: nameKeyOf(text) };
 }
 
@@ -539,9 +546,9 @@ export function createKnowledgeService({
         input.workspaceId,
         "projects.write",
       );
-      const text = input.text.normalize("NFC").trim();
-      if (text === "" || text.length > 2000)
-        throw new ValidationError("Nội dung quyết định phải dài 1-2000 ký tự");
+      const text = normalizeDecisionText(input.text);
+      if (text === "" || text.length > MAX_DECISION_TEXT)
+        throw new ValidationError(DECISION_TEXT_MESSAGE);
       if (input.decidedAt && Number.isNaN(input.decidedAt.getTime()))
         throw new ValidationError("Thời điểm quyết định không hợp lệ");
       await requireProject(input.workspaceId, input.projectId);

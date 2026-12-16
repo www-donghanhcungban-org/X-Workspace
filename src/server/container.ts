@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 
 import type { Db } from "../auth/members";
+import { createLoginThrottle } from "../auth/throttle";
 import type { Env } from "../config/env";
 import { poolConfig } from "../db/client";
 import * as schema from "../db/schema";
@@ -148,7 +149,17 @@ export function createContainer(cfg: Env) {
       }) => setModuleState(db, input),
     },
     erasure: createErasureService({ db, evidence }),
-    accountRights: createAccountRightsService({ db, evidence }),
+    // Xoá tài khoản tự kiểm mật khẩu nên có bộ đếm riêng, cùng bảng và luật khoá với đăng nhập nhưng KHÁC MIỀN khoá
+    // (`purpose`): hook đăng nhập đếm mọi chuỗi trong thân request, không được chạm tới bộ đếm xoá (AUD-SEC-016).
+    accountRights: createAccountRightsService({
+      db,
+      evidence,
+      throttle: createLoginThrottle({
+        db,
+        secret: cfg.BETTER_AUTH_SECRET,
+        purpose: "delete-account",
+      }),
+    }),
     evidence,
     drafts,
     // `live` đọc mỗi lần gọi: cờ OUTBOUND_LIVE là khoá hệ thống, mặc định tắt.

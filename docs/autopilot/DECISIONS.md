@@ -638,3 +638,68 @@
 - Chọn: Miễn hẹp đúng hai tệp của trang nhập CSV kèm test riêng khoá điều kiện (một ô .csv, chặn cỡ trước khi đọc, không lưu tệp, không tải xuống)
 - Lý do (tiêu chí chất lượng cuối): Cách dán 5 MB / 20.000 dòng vào textarea không dùng được với chủ cửa hàng xuất từ Excel; nhập từ tệp là nhu cầu cốt lõi của F-009. Tệp chỉ đọc vào bộ nhớ, parse UTF-8 nghiêm ngặt, không lưu đĩa/blob nên các rủi ro BE-FILE (lưu, thực thi, đường dẫn) không phát sinh; miễn theo đúng mẫu xuất dữ liệu cá nhân đã có (có test khoá phạm vi). Tải mẫu qua data: URI/route bị bỏ để không mở thêm đường tải xuống (FE-SEC-002), mẫu hiển thị trong trang.
 - Đường lùi: Xoá hai tệp app/.../retail/import, bỏ miễn RETAIL_CSV_UPLOAD trong web-security.test.ts và đưa csrf-origin.test.ts về cấm serverActions.
+
+### D-142 · 2026-12-14T17:04:55+00:00 · expectedContextRevision của requestSend vẫn tuỳ chọn: bắt buộc hay giữ tuỳ chọn?
+
+- Phương án: (1) Giữ tuỳ chọn (người gọi cũ không phải đổi) · (2) Bắt buộc: thiếu hoặc sai dạng là ValidationError; nút gửi chỉ hiện khi dựng được ngữ cảnh
+- Chọn: Bắt buộc: thiếu hoặc sai dạng là ValidationError; nút gửi chỉ hiện khi dựng được ngữ cảnh
+- Lý do (tiêu chí chất lượng cuối): Chỉ một người gọi thật (Server Action) và nó luôn gửi trường này; tuỳ chọn nghĩa là mọi đường gọi tương lai (API, agent) có thể gửi mà không kiểm ngữ cảnh người duyệt đã xem — fail-open ở đúng chỗ an toàn của RM-05. Bắt buộc khoá bước đó lại và tsc liệt kê mọi chỗ gọi.
+- Đường lùi: Đưa trường về tuỳ chọn (?:) và khôi phục nhánh bỏ qua khi thiếu; không có dữ liệu cần lùi.
+
+### D-143 · 2026-12-14T18:58:32+00:00 · Xác thực cam kết thương mại (giao hàng/hoàn tiền/bảo hành/giảm giá/quà) trong nháp AI thế nào, khi chưa có nguồn chính sách ngoài hội thoại?
+
+- Phương án: (1) Chỉ dựa từ khoá rủi ro cao hiện có (giữ nguyên) · (2) Bộ nhóm cam kết tất định: nháp chỉ được nêu nhóm mà cửa hàng đã tự nói trong hội thoại, còn lại loại với lý do unsupported_commitment · (3) Đợi nguồn chính sách rồi mới làm
+- Chọn: Bộ nhóm cam kết tất định: nháp chỉ được nêu nhóm mà cửa hàng đã tự nói trong hội thoại, còn lại loại với lý do unsupported_commitment
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: mô hình không có nguồn chính sách nên mọi cam kết mới đều là bịa; lời khách không cho phép cửa hàng cam kết. Khớp rộng chấp nhận loại nhầm (người tự soạn) hơn để lọt lời hứa bịa. Không phụ thuộc mô hình, không cần nguồn mới.
+- Đường lùi: Gỡ lời gọi unbackedCommitments và nhãn unsupported_commitment; không có dữ liệu cần lùi.
+
+### D-144 · 2026-12-14T20:10:57+00:00 · Xác nhận hành động gửi và đóng nháp (finish confirmed + markDraftSent) làm thế nào để không còn trạng thái confirmed mà nháp còn mở?
+
+- Phương án: (1) Giữ hai lệnh riêng, thêm job vá nháp mở dù hành động đã confirmed · (2) Gộp thành một giao dịch (confirmAndClose); lỗi thì rút lại và đi đường send_unknown/đối soát sẵn có
+- Chọn: Gộp thành một giao dịch (confirmAndClose); lỗi thì rút lại và đi đường send_unknown/đối soát sẵn có
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: trạng thái nửa vời làm giao diện hiện lại nút gửi nên có thể gửi trùng; một giao dịch loại bỏ hẳn cửa sổ thay vì vá sau. Tin đã đi thật nên rút lại về send_unknown rồi đối soát xác nhận là hướng an toàn, không gửi lại.
+- Đường lùi: Trả confirmAndClose về hai lệnh finish + markDraftSent riêng; không có dữ liệu cần lùi.
+
+### D-145 · 2026-12-14T23:33:37+00:00 · Làm cổng hợp đồng API (lint + phát hiện thay đổi phá vỡ) bằng cách nào khi repo chưa có parser OpenAPI?
+
+- Phương án: (1) Tự viết bộ so sánh trong vitest · (2) Job CI độc lập: Spectral (npm, ghim) + oasdiff (go install, ghim), cho vào quality.needs · (3) Dùng oasdiff-action của bên thứ ba ghim SHA
+- Chọn: Job CI độc lập: Spectral (npm, ghim) + oasdiff (go install, ghim), cho vào quality.needs
+- Lý do (tiêu chí chất lượng cuối): Đúng và chuẩn: công cụ chuẩn ngành thay vì tự viết bộ so sánh dễ sót ca; oasdiff-action cần tra SHA ở repo ngoài phạm vi truy cập của phiên, còn go install kiểm checksum bằng sumdb và Go có sẵn trên runner. Gói npm oasdiff là tên giữ chỗ bảo mật nên không dùng. Spectral sửa luôn 3 cảnh báo thật của spec thay vì nới luật.
+- Đường lùi: Gỡ job api-contract và dòng needs; trả 3 test cấu hình về needs cũ; hợp đồng vẫn còn test BASELINE.
+
+### D-146 · 2026-12-15T02:40:32+00:00 · Form có một thông điệp lỗi chung: đánh dấu aria-invalid lên mọi ô nhập khi có lỗi, hay chỉ ô thật sự sai?
+
+- Phương án: (1) Chấp nhận quy ước hiện có (useFormError): lỗi chung gắn aria-invalid + aria-describedby lên mọi ô của form; ghi nợ nâng lên lỗi theo trường · (2) Action trả field hoặc kind=validation, chỉ ô liên quan có aria-invalid, lỗi dịch vụ/quyền/mạng chỉ gắn aria-describedby
+- Chọn: Chấp nhận quy ước hiện có (useFormError): lỗi chung gắn aria-invalid + aria-describedby lên mọi ô của form; ghi nợ nâng lên lỗi theo trường
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: aria-describedby trỏ thông điệp lỗi giúp người dùng trình đọc màn hình nghe được lỗi ở mọi form ngay; gắn aria-invalid thừa có thể nói sai ô nhưng không che mất lỗi, còn lỗi theo trường cần đổi hợp đồng của 14 action (src, quyền, kiểm thử) nên là lát riêng có review. Cùng quy ước với CreateWorkspaceForm đã chạy từ trước; PostForm đã có lỗi theo trường. Nợ ghi ở AUD-A11Y-007 (review #150).
+- Đường lùi: Bỏ spread aria-invalid khỏi useFormError (chỉ giữ aria-describedby) bằng một dòng ở app/_components/form-error.ts; test hành vi và hàng rào sẽ đổi theo.
+
+### D-147 · 2026-12-15T04:11:35+00:00 · Làm FE-FORM-001 (một schema dùng chung client và server) và AUD-A11Y-007 (lỗi theo từng ô) cho 13 form còn lại theo cách nào?
+
+- Phương án: (1) Một PR lớn chuyển cả 13 form cùng lúc · (2) Hạ tầng dùng chung (parseForm, FieldError, hook kiểm trước khi gửi) rồi chuyển từng họ form, mỗi họ một PR có review độc lập · (3) Bỏ qua, giữ lỗi chung (D-146) và miễn FE-FORM-001 cho form còn lại
+- Chọn: Hạ tầng dùng chung (parseForm, FieldError, hook kiểm trước khi gửi) rồi chuyển từng họ form, mỗi họ một PR có review độc lập
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: đổi hành vi action ở 13 chỗ thì diff lớn khó review, mỗi họ một PR giữ đường lùi nhỏ; miễn FE-FORM-001 hạ chất lượng cuối trong khi làm được bằng mã
+- Đường lùi: Mỗi PR revert độc lập; form chưa chuyển vẫn dùng lỗi chung của useFormError
+- Điều chỉnh sau review #155 (2026-12-15): (a) schema form viết bằng `zod/mini` — zod classic chiếm khoảng 31 kB gzip ở gói client trong khi `perf-budget.json` (js-total 260 kB) chỉ còn dư khoảng 11 kB; sau khi đổi, tổng 234,8 kB (dư 25 kB); (b) hook kiểm client gắn vào `onSubmit` và gọi `preventDefault()` khi sai, KHÔNG bọc `action` — giữ progressive enhancement của server action và không để React đặt lại form; (c) client lấy đầu vào bằng `formFields` giống server; (d) lỗi cấp form (không thuộc ô nào) luôn hiện (`formError`); (e) độ dài đếm theo UTF-16 như dịch vụ, hằng số ở `src/workspaces/limits.ts` dùng chung; (f) lỗi dịch vụ không thuộc ô (vd quá giới hạn workspace) chỉ gắn `aria-describedby`, không `aria-invalid`.
+
+### D-148 · 2026-12-15T05:21:41+00:00 · Schema dùng chung client/server cho form viết bằng zod classic hay zod/mini?
+
+- Phương án: (1) zod classic (import { z } from zod) · (2) zod/mini (API hàm, cây import nhỏ) · (3) Tự viết kiểm tra, không dùng thư viện schema ở client
+- Chọn: zod/mini (API hàm, cây import nhỏ)
+- Lý do (tiêu chí chất lượng cuối): Chất lượng cuối: zod classic thêm khoảng 31 kB gzip vào gói client trong khi perf-budget js-total 260 kB chỉ còn dư khoảng 11 kB; zod/mini cùng lõi, cùng flattenError và thông điệp tiếng Việt qua tuỳ chọn error mỗi lần parse, đo thực tế tổng 234,8 kB. Tự viết kiểm tra làm lệch luật giữa client và server
+- Đường lùi: Đổi import sang zod và viết lại hai schema form bằng API classic; hợp đồng parseForm và test giữ nguyên
+
+### D-149 · 2026-12-15T07:31:49+00:00 · Giữ giá trị đã gõ thế nào khi server action trả lỗi (React 19 đặt lại form khi action xong)?
+
+- Phương án: (1) Hook dùng chung lưu giá trị đã gửi phía client (trừ ô mật khẩu), form đặt làm defaultValue · (2) Trả giá trị đã gửi trong state của server action rồi dùng làm defaultValue · (3) Bọc action trong onSubmit và gọi bằng startTransition (không đặt lại form)
+- Chọn: Hook dùng chung lưu giá trị đã gửi phía client (trừ ô mật khẩu), form đặt làm defaultValue
+- Lý do (tiêu chí chất lượng cuối): Đo được: E2E trùng nhãn mất nhãn sau lỗi server (WCAG 3.3.7). Phương án 1 giữ progressive enhancement, không đưa dữ liệu qua mạng lần nữa, không giữ mật khẩu trong DOM; phương án 2 phải echo bí mật qua RSC hoặc tách riêng từng form; phương án 3 mất progressive enhancement của server action.
+- Đường lùi: Bỏ defaultValue (và `key` của hai `<select>`) ở bốn form giữ giá trị (tạo workspace, thời hạn lưu tin, thêm kết nối, thêm tài khoản) và trường values của hook; hành vi quay lại xoá trắng form sau lỗi server.
+- Điều chỉnh sau review #160: React bỏ qua đổi `defaultValue` của `<select>` đã gắn vào trang nên select cần `key` theo giá trị đã chọn, nếu không lần đặt lại đưa về lựa chọn đầu (gửi sai nền tảng/nguồn). Hook chỉ lọc ô `type="password"`: ô bí mật dạng khác phải được form tự loại.
+
+### D-150 · 2026-12-15T19:37:38+00:00 · Giới hạn số lần thử mật khẩu khi xoá tài khoản (AUD-SEC-016) làm thế nào?
+
+- Phương án: (1) Dùng lại createLoginThrottle (bảng login_throttle, không migration) với khoá riêng delete-account:<userId>, giữ chỗ nguyên tử trước khi so mật khẩu · (2) Bảng/cột đếm riêng cho xoá tài khoản (cần migration) · (3) Thêm customRules cho Better Auth (chỉ giới hạn theo IP, không áp được cho server action tự kiểm mật khẩu)
+- Chọn: Dùng lại createLoginThrottle (bảng login_throttle, không migration) với khoá riêng delete-account:<userId>, giữ chỗ nguyên tử trước khi so mật khẩu
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: cùng cơ chế đã được kiểm (khoá luỹ tiến, trần 15 phút, nguyên tử, đếm cả khi song song); không migration nên đường lùi rẻ; khoá theo tài khoản chứ không theo IP nên không bị né bằng nhiều IP; khoá riêng nên khoá đăng nhập theo email không chặn nhầm việc xoá và ngược lại. SỬA SAU REVIEW #181 (lỗi 🔴): "khoá riêng" PHẢI là miền HMAC riêng (tham số `purpose` đổi khoá HMAC), không chỉ tiền tố chuỗi `delete-account:` — hook đăng nhập đếm MỌI chuỗi 1-320 ký tự trong thân request bằng cùng khoá HMAC, nên với tiền tố chuỗi thì ai biết userId (đọc được từ get-session) gửi sign-in với "email" là chuỗi khoá để kích bộ đếm xoá từ xa, không cần phiên, và giữ khoá vô hạn (mỗi 15 phút một request). Khoá nay chỉ là userId trong miền `delete-account` có khoá HMAC dẫn xuất; hai miền không giao nhau (test hồi quy). Đánh đổi còn lại: kẻ ĐANG cầm phiên hợp lệ của chính tài khoản đó có thể cố tình sai mật khẩu để khoá người chủ khỏi việc xoá tài khoản; mỗi lần khoá tối đa 15 phút nhưng kẻ đó giữ được bằng cách sai lại mỗi 15 phút chừng nào phiên còn hiệu lực — chấp nhận vì phiên đó đã đủ quyền làm việc trong tài khoản, chủ thu hồi phiên/đổi mật khẩu thì kẻ đó mất đòn bẩy, và chỉ ảnh hưởng thao tác xoá.
+- Đường lùi: Revert PR: bỏ tham số throttle của createAccountRightsService và lời gọi trong deleteAccount; hàng của miền delete-account trong login_throttle tự hết hạn sau 24 giờ

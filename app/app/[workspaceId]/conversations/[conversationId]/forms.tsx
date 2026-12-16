@@ -2,6 +2,13 @@
 
 import { useActionState } from "react";
 
+import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import {
+  outcomeOfRuns,
+  useActionForm,
+} from "@/app/_components/use-action-form";
+import { MAX_DRAFT_CHARS } from "@/src/actions/limits";
+
 import {
   cancelActionAction,
   discardDraftAction,
@@ -11,12 +18,14 @@ import {
   saveDraftAction,
   type FormState,
 } from "../actions";
+import { DRAFT_FORM_KEYS, draftFormSchema } from "./draft-schema";
 
 const initial: FormState = { message: null, error: false, runs: 0 };
 
-function Status({ state }: { state: FormState }) {
+function Status({ state, id }: { state: FormState; id?: string }) {
   return (
     <span
+      id={id}
       role="status"
       aria-live="polite"
       className={state.error ? "text-danger" : "text-muted-foreground"}
@@ -42,8 +51,14 @@ export function DraftEditor({
     saveDraftAction.bind(null, workspaceId, conversationId),
     initial,
   );
+  const f = useActionForm(
+    draftFormSchema,
+    DRAFT_FORM_KEYS,
+    outcomeOfRuns(state),
+    pending,
+  );
   return (
-    <form action={action} className="flex flex-col gap-2">
+    <form action={action} onSubmit={f.onSubmit} className="flex flex-col gap-2">
       <input type="hidden" name="draftId" value={draft?.id ?? ""} />
       <input
         type="hidden"
@@ -57,16 +72,31 @@ export function DraftEditor({
         id="draft-text"
         name="text"
         required
-        maxLength={4000}
+        maxLength={MAX_DRAFT_CHARS}
         rows={4}
-        defaultValue={draft?.text ?? ""}
+        // Giữ chữ đã gõ khi server từ chối (vd nháp vừa bị người khác sửa): React đặt lại form khi action xong, kể cả
+        // khi trả lỗi, nên không giữ thì người dùng mất cả bản đang soạn. Thành công thì về nội dung nháp mới của trang.
+        defaultValue={f.kept?.text ?? draft?.text ?? ""}
         className="rounded border border-border p-2"
+        {...fieldErrorProps(
+          f.idOf("text"),
+          f.fe.text,
+          f.general ? f.statusId : undefined,
+        )}
       />
+      <FieldError id={f.idOf("text")} message={f.fe.text} />
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className={btn}>
           {pending ? "Đang lưu…" : "Lưu nháp"}
         </button>
-        <Status state={state} />
+        <span
+          id={f.statusId}
+          role="status"
+          aria-live="polite"
+          className={f.general ? "text-danger" : "text-muted-foreground"}
+        >
+          {f.general ?? (f.settled && !state.error ? state.message : null)}
+        </span>
       </div>
     </form>
   );
@@ -108,8 +138,8 @@ export function SendButton({
   draftId: string;
   /** Phiên bản nháp đang hiển thị: server so với bản hiện hành, lệch thì bắt xem lại (không gửi bản chưa xem). */
   draftVersion: number;
-  /** `revision` của ngữ cảnh đang hiển thị (null = trang không dựng được): lệch lúc gửi thì bắt đọc lại. */
-  contextRevision: string | null;
+  /** `revision` của ngữ cảnh đang hiển thị (bắt buộc, D-142): lệch lúc gửi thì bắt đọc lại. */
+  contextRevision: string;
   idempotencyKey: string;
 }) {
   const [state, action, pending] = useActionState(
@@ -119,13 +149,11 @@ export function SendButton({
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <input type="hidden" name="expectedDraftVersion" value={draftVersion} />
-      {contextRevision !== null && (
-        <input
-          type="hidden"
-          name="expectedContextRevision"
-          value={contextRevision}
-        />
-      )}
+      <input
+        type="hidden"
+        name="expectedContextRevision"
+        value={contextRevision}
+      />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <button type="submit" disabled={pending} className={btn}>
         {pending ? "Đang yêu cầu…" : "Yêu cầu gửi"}

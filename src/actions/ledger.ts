@@ -272,8 +272,9 @@ export function createActionService(deps: ActionServiceDeps) {
     from: ActionState[],
     to: ActionState,
     extra: Partial<typeof actionLedger.$inferInsert> = {},
+    q: Db = db,
   ) {
-    const [row] = await db
+    const [row] = await q
       .update(actionLedger)
       .set({ state: to, finishedAt: now(), ...extra })
       .where(and(eq(actionLedger.id, id), inArray(actionLedger.state, from)))
@@ -289,12 +290,29 @@ export function createActionService(deps: ActionServiceDeps) {
     return d?.status ?? null;
   }
 
-  async function markDraftSent(draftId: string | null) {
+  async function markDraftSent(draftId: string | null, q: Db = db) {
     if (draftId === null) return;
-    await db
+    await q
       .update(drafts)
       .set({ status: "sent", updatedAt: now() })
       .where(and(eq(drafts.id, draftId), eq(drafts.status, "open")));
+  }
+
+  /**
+   * Xác nhận hành động VÀ đóng nháp trong MỘT giao dịch: không bao giờ có hành động `confirmed` mà nháp còn mở (giao diện
+   * sẽ hiện lại nút gửi và người có thể gửi trùng). Một trong hai lệnh lỗi thì cả hai rút lại; hành động giữ nguyên trạng
+   * thái cũ để đường `send_unknown`/đối soát xử lý tiếp. Trả `null` nếu hành động không còn ở `from` (đã có người kết thúc).
+   */
+  async function confirmAndClose(
+    id: string,
+    from: ActionState[],
+    extra: Partial<typeof actionLedger.$inferInsert>,
+  ) {
+    return db.transaction(async (tx) => {
+      const done = await finish(id, from, "confirmed", extra, tx);
+      if (done) await markDraftSent(done.draftId, tx);
+      return done;
+    });
   }
 
   const api = {
@@ -314,13 +332,13 @@ export function createActionService(deps: ActionServiceDeps) {
       /** Phiên bản nháp hiển thị cho người duyệt; server tự đọc phiên bản thật và so, không tin client. */
       expectedDraftVersion: number;
       /**
-       * `revision` của ngữ cảnh phản hồi mà người duyệt đã thấy (RM-05). Có thì server dựng lại ngữ cảnh ngay trước khi
-       * xếp hàng và lệch → xung đột `context_changed` (khách nhắn thêm hay tin bị đổi sau khi người duyệt mở trang). Bỏ
-       * trống = không kiểm (người gọi cũ); giao diện luôn gửi. Còn một cửa sổ rất hẹp giữa lúc so và lúc ghi dòng sổ:
+       * `revision` của ngữ cảnh phản hồi mà người duyệt đã thấy (RM-05), BẮT BUỘC: server dựng lại ngữ cảnh ngay trước
+       * khi xếp hàng và lệch → xung đột `context_changed` (khách nhắn thêm hay tin bị đổi sau khi người duyệt mở trang).
+       * Thiếu hoặc sai dạng là `ValidationError` — không có đường gửi nào bỏ qua bước này (D-142). Còn một cửa sổ rất hẹp giữa lúc so và lúc ghi dòng sổ:
        * tin đến TRONG khoảng đó không bị bắt (mốc tin đến lấy lúc ghi), chỉ tin đến SAU khi ghi dòng sổ mới bị
        * `dispatch.precheck` bắt (AC-RM-03).
        */
-      expectedContextRevision?: string;
+      expectedContextRevision: string;
       idempotencyKey: string;
     }): Promise<ActionView & { created: boolean }> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
@@ -336,10 +354,12 @@ export function createActionService(deps: ActionServiceDeps) {
       )
         throw new ValidationError("Thiếu phiên bản nháp người duyệt đã xem");
       if (
-        input.expectedContextRevision !== undefined &&
+        typeof input.expectedContextRevision !== "string" ||
         !/^[0-9a-f]{64}$/.test(input.expectedContextRevision)
       )
-        throw new ValidationError("Mã phiên bản ngữ cảnh không hợp lệ");
+        throw new ValidationError(
+          "Thiếu mã phiên bản ngữ cảnh người duyệt đã xem",
+        );
       if (!UUID.test(input.draftId)) throw new NotFoundError();
       const [draft] = await db
         .select()
@@ -413,20 +433,18 @@ export function createActionService(deps: ActionServiceDeps) {
         .where(eq(workspaces.id, input.workspaceId));
       if (!w) throw new NotFoundError();
 
-      if (input.expectedContextRevision !== undefined) {
-        // Dựng lại ngữ cảnh người duyệt đáng lẽ đã thấy (ngoài giao dịch, không giữ khoá trong lúc đọc); lệch = có thay đổi
-        // họ chưa xem, không xếp hàng.
-        const ctx = await replyContext.build({
-          actorId: input.actorId,
-          workspaceId: input.workspaceId,
-          conversationId: tgt.conversationId,
-        });
-        if (ctx.revision !== input.expectedContextRevision)
-          throw new ConflictError(
-            "context_changed",
-            "Hội thoại đã thay đổi sau khi bạn xem; hãy đọc lại",
-          );
-      }
+      // Dựng lại ngữ cảnh người duyệt đáng lẽ đã thấy (ngoài giao dịch, không giữ khoá trong lúc đọc); lệch = có thay đổi
+      // họ chưa xem, không xếp hàng.
+      const ctx = await replyContext.build({
+        actorId: input.actorId,
+        workspaceId: input.workspaceId,
+        conversationId: tgt.conversationId,
+      });
+      if (ctx.revision !== input.expectedContextRevision)
+        throw new ConflictError(
+          "context_changed",
+          "Hội thoại đã thay đổi sau khi bạn xem; hãy đọc lại",
+        );
 
       let inserted;
       try {
@@ -627,6 +645,8 @@ export function createActionService(deps: ActionServiceDeps) {
       const { provider, tgt, text } = ready;
 
       // ---- Từ đây mọi lỗi KHÔNG CHẮC (tin có thể đã đi) trừ khi nhà cung cấp từ chối chắc chắn. ----
+      // Mã tin nhà cung cấp đã trả: giữ lại để KHÔNG vứt bằng chứng "đã nhận" nếu bước ghi kết quả lỗi.
+      let acked: string[] | null = null;
       try {
         const r = await sendMessage(provider, {
           platform: tgt.platform as Platform,
@@ -634,11 +654,25 @@ export function createActionService(deps: ActionServiceDeps) {
           conversationId: tgt.conversationRef,
           text,
         });
-        await finish(a.id, open, "confirmed", {
-          providerMessageIds: r.messageIds,
-          errorCode: null,
-        });
-        await markDraftSent(a.draftId);
+        acked = r.messageIds;
+        const confirm = { providerMessageIds: r.messageIds, errorCode: null };
+        if (!(await confirmAndClose(a.id, open, confirm))) {
+          // Đua với `recoverStuck`: dòng đã bị gỡ sang `send_unknown` trong lúc đang gửi. Giữ nguyên `send_unknown` (đối
+          // soát/người quyết xác nhận sau, không đè trạng thái đã gỡ) nhưng nhà cung cấp VỪA nhận tin, nên ghi mã tin và
+          // ĐÓNG nháp cùng lúc: nháp còn mở sẽ cho gửi trùng nếu người chọn "chưa gửi".
+          await db.transaction(async (tx) => {
+            await tx
+              .update(actionLedger)
+              .set({ providerMessageIds: r.messageIds })
+              .where(
+                and(
+                  eq(actionLedger.id, a.id),
+                  eq(actionLedger.state, "send_unknown"),
+                ),
+              );
+            await markDraftSent(a.draftId, tx);
+          });
+        }
         return { status: "sent" };
       } catch (e) {
         // Lỗi của wrapper TRƯỚC khi chạm mạng: chắc chắn chưa gửi.
@@ -649,7 +683,15 @@ export function createActionService(deps: ActionServiceDeps) {
           return failed(safeCodeOf(e));
         }
         // Hết giờ, mất kết nối, 5xx, phản hồi đọc không được, lỗi lạ: KHÔNG gửi lại.
-        await finish(a.id, open, "send_unknown", { errorCode: safeCodeOf(e) });
+        // Nếu nhà cung cấp ĐÃ trả mã tin (lỗi nằm ở bước ghi kết quả), giữ mã để đối soát/người quyết biết tin đã được nhận.
+        await finish(
+          a.id,
+          open,
+          "send_unknown",
+          acked
+            ? { errorCode: "confirm_write_failed", providerMessageIds: acked }
+            : { errorCode: safeCodeOf(e) },
+        );
         return { status: "send_unknown" };
       }
     },
@@ -765,12 +807,11 @@ export function createActionService(deps: ActionServiceDeps) {
         }
         if (matches.length === 1) {
           const m = matches[0];
-          const done = await finish(a.id, ["send_unknown"], "confirmed", {
+          await confirmAndClose(a.id, ["send_unknown"], {
             providerMessageIds: m ? [m] : [],
             reconcileResult: "found",
             reconciledAt: now(),
           });
-          if (done) await markDraftSent(a.draftId);
           return { status: "confirmed" };
         }
         // Không có tin khớp: chỉ ghi `not_found` khi đã quét đủ tới mốc; còn thiếu dữ liệu thì `incomplete`. Cả hai đều
@@ -813,20 +854,20 @@ export function createActionService(deps: ActionServiceDeps) {
           ),
         );
       if (!a) throw new NotFoundError();
-      const done = await finish(
-        a.id,
-        ["send_unknown"],
-        input.outcome === "sent" ? "confirmed" : "failed",
+      const done =
         input.outcome === "sent"
-          ? { resolvedBy: input.actorId }
-          : { resolvedBy: input.actorId, errorCode: "confirmed_not_sent" },
-      );
+          ? await confirmAndClose(a.id, ["send_unknown"], {
+              resolvedBy: input.actorId,
+            })
+          : await finish(a.id, ["send_unknown"], "failed", {
+              resolvedBy: input.actorId,
+              errorCode: "confirmed_not_sent",
+            });
       if (!done)
         throw new ConflictError(
           "action_not_unknown",
           "Hành động không ở trạng thái chưa rõ kết quả",
         );
-      if (input.outcome === "sent") await markDraftSent(done.draftId);
       return view(done);
     },
 

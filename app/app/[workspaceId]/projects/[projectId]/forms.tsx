@@ -2,23 +2,44 @@
 
 import { useActionState } from "react";
 
+import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import {
+  outcomeOfRuns as outcomeOf,
+  useActionForm,
+} from "@/app/_components/use-action-form";
+import {
+  ALIAS_FORM_KEYS,
+  aliasFormSchema,
+} from "@/app/app/[workspaceId]/documents/document-schema";
+
 import {
   addAliasAction,
   recordDecisionAction,
   removeAliasAction,
   type ProjectState,
 } from "./actions";
+import { DECISION_FORM_KEYS, decisionFormSchema } from "./decision-schema";
 
 const initial: ProjectState = { message: null, error: false, runs: 0 };
 
-function Status({ state }: { state: ProjectState }) {
+/** Lời nhắn của form: lỗi chung (mô tả các ô) hoặc, khi đã xong và không còn lỗi, lời báo thành công. */
+function Status({
+  id,
+  text,
+  isError,
+}: {
+  id?: string;
+  text: string | null;
+  isError: boolean;
+}) {
   return (
     <span
+      id={id}
       role="status"
       aria-live="polite"
-      className={state.error ? "text-danger" : "text-muted-foreground"}
+      className={isError ? "text-danger" : "text-muted-foreground"}
     >
-      {state.message}
+      {text}
     </span>
   );
 }
@@ -34,17 +55,34 @@ export function AliasForm({
     addAliasAction.bind(null, workspaceId, projectId),
     initial,
   );
+  const f = useActionForm(
+    aliasFormSchema,
+    ALIAS_FORM_KEYS,
+    outcomeOf(state),
+    pending,
+  );
   return (
-    <form action={action} className="flex flex-wrap items-end gap-3">
+    <form
+      action={action}
+      onSubmit={f.onSubmit}
+      className="flex flex-wrap items-end gap-3"
+    >
       <div className="flex flex-col gap-1">
         <label htmlFor="alias">Bí danh mới</label>
         <input
           id="alias"
           name="alias"
+          defaultValue={f.kept?.alias}
           required
           maxLength={100}
           className="rounded border border-border p-2"
+          {...fieldErrorProps(
+            f.idOf("alias"),
+            f.fe.alias,
+            f.general ? f.statusId : undefined,
+          )}
         />
+        <FieldError id={f.idOf("alias")} message={f.fe.alias} />
       </div>
       <button
         type="submit"
@@ -53,7 +91,11 @@ export function AliasForm({
       >
         Thêm bí danh
       </button>
-      <Status state={state} />
+      <Status
+        id={f.statusId}
+        text={f.general ?? (f.settled && !state.error ? state.message : null)}
+        isError={f.general !== null}
+      />
     </form>
   );
 }
@@ -83,7 +125,7 @@ export function RemoveAliasButton({
       >
         Bỏ
       </button>
-      <Status state={state} />
+      <Status text={state.message} isError={state.error} />
     </form>
   );
 }
@@ -108,23 +150,38 @@ export function DecisionForm({
     recordDecisionAction.bind(null, workspaceId, projectId),
     initial,
   );
+  const f = useActionForm(
+    decisionFormSchema,
+    DECISION_FORM_KEYS,
+    outcomeOf(state),
+    pending,
+  );
+  const fallback = f.general ? f.statusId : undefined;
   return (
-    <form action={action} className="flex flex-col gap-2">
+    <form action={action} onSubmit={f.onSubmit} className="flex flex-col gap-2">
       <label htmlFor="decision-text">Nội dung quyết định</label>
       <textarea
         id="decision-text"
         name="text"
+        defaultValue={f.kept?.text}
         required
         rows={3}
         maxLength={2000}
         className="rounded border border-border p-2"
+        {...fieldErrorProps(f.idOf("text"), f.fe.text, fallback)}
       />
+      <FieldError id={f.idOf("text")} message={f.fe.text} />
       <label htmlFor="decision-source">Bằng chứng nguồn</label>
       <select
         id="decision-source"
         name="source"
+        key={f.kept?.source ?? ""}
+        // React bỏ qua đổi `defaultValue` của <select> đã gắn vào trang: `key` buộc gắn lại với giá trị đã chọn,
+        // nếu không lần đặt lại form đưa nó về lựa chọn đầu tiên và quyết định có thể gắn nhầm bằng chứng.
+        defaultValue={f.kept?.source}
         required
         className="rounded border border-border p-2"
+        {...fieldErrorProps(f.idOf("source"), f.fe.source, fallback)}
       >
         {sources.map((s) => (
           <option key={s.id} value={s.id}>
@@ -132,6 +189,7 @@ export function DecisionForm({
           </option>
         ))}
       </select>
+      <FieldError id={f.idOf("source")} message={f.fe.source} />
       {active.length > 0 && (
         <>
           <label htmlFor="decision-supersedes">
@@ -140,7 +198,14 @@ export function DecisionForm({
           <select
             id="decision-supersedes"
             name="supersedes"
+            key={f.kept?.supersedes ?? ""}
+            defaultValue={f.kept?.supersedes}
             className="rounded border border-border p-2"
+            {...fieldErrorProps(
+              f.idOf("supersedes"),
+              f.fe.supersedes,
+              fallback,
+            )}
           >
             <option value="">Không thay quyết định nào</option>
             {active.map((a) => (
@@ -149,6 +214,7 @@ export function DecisionForm({
               </option>
             ))}
           </select>
+          <FieldError id={f.idOf("supersedes")} message={f.fe.supersedes} />
         </>
       )}
       <div className="flex flex-wrap items-center gap-3">
@@ -159,7 +225,11 @@ export function DecisionForm({
         >
           Ghi quyết định
         </button>
-        <Status state={state} />
+        <Status
+          id={f.statusId}
+          text={f.general ?? (f.settled && !state.error ? state.message : null)}
+          isError={f.general !== null}
+        />
       </div>
     </form>
   );

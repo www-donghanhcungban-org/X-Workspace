@@ -11,24 +11,59 @@ import { createContainer, type Container } from "./container";
 
 let container: Container | undefined;
 
+interface RequestWhere {
+  sourceIp: string | null;
+  userAgent: string | null;
+  requestId: string | null;
+}
+
+/**
+ * Nguồn duy nhất của "ở đâu" (IP tin cậy, user-agent, mã yêu cầu) cho audit trail và sự kiện bảo mật. IP chỉ lấy từ
+ * header proxy đã cấu hình (`CLIENT_IP_HEADER`); không cấu hình thì null (không tin `X-Forwarded-For` do client gửi).
+ * Ngoài phạm vi request (job nền) thì `undefined`.
+ */
+async function readRequestWhere(
+  ipHeader: string | undefined,
+): Promise<RequestWhere | undefined> {
+  try {
+    const h = await headers();
+    return {
+      sourceIp: trustedClientIp(h, ipHeader),
+      userAgent: h.get("user-agent"),
+      requestId: h.get("x-request-id"),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * "Ở đâu" của request đang chạy cho sự kiện bảo mật phát từ server action (SEC-LOG-002). Ngoài phạm vi request thì trả
+ * null cả ba. Đọc cấu hình mỗi lần (~30 µs, đo ở review #182) để không bắt buộc dựng container chỉ để ghi log.
+ */
+export async function requestSecurityInfo(): Promise<RequestWhere> {
+  let ipHeader: string | undefined;
+  try {
+    ipHeader = loadEnv(processEnv()).CLIENT_IP_HEADER;
+  } catch {
+    // Cấu hình hỏng: vẫn giữ UA và mã yêu cầu, bỏ IP (thất bại đóng).
+  }
+  return (
+    (await readRequestWhere(ipHeader)) ?? {
+      sourceIp: null,
+      userAgent: null,
+      requestId: null,
+    }
+  );
+}
+
 /** Một container dùng chung trong tiến trình; dựng lúc có request đầu tiên, không phải lúc import. */
 export function getContainer(): Container {
   if (!container) {
     const config = loadEnv(processEnv());
     container = createContainer(config);
     // Audit trail cần "ở đâu" (IP, user-agent) của request đang chạy; dịch vụ không biết framework nên đăng ký ở đây.
-    setAuditContextProvider(async () => {
-      try {
-        const h = await headers();
-        return {
-          sourceIp: trustedClientIp(h, config.CLIENT_IP_HEADER),
-          userAgent: h.get("user-agent"),
-          requestId: h.get("x-request-id"),
-        };
-      } catch {
-        return undefined; // ngoài phạm vi request (job nền)
-      }
-    });
+    setAuditContextProvider(() => readRequestWhere(config.CLIENT_IP_HEADER));
   }
   return container;
 }

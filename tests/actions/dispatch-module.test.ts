@@ -23,6 +23,7 @@ afterEach(async () => {
 const queue = async () => {
   const draftId = await e.draft("Dạ còn ạ");
   return e.actions.requestSend({
+    expectedContextRevision: await e.rev(),
     actorId: "member",
     workspaceId: e.ws,
     draftId,

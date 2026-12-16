@@ -92,6 +92,8 @@ describe("kiểu kiến trúc và ADR (ARC-STYLE-001/002/003, ARC-ADR-001..004)"
   it("ARC-STYLE-002: đúng một deployable (một Dockerfile, một service build: trong compose) trừ khi ADR tách được trỏ tới", () => {
     const dockerfiles = walk(".")
       .filter((f) => !/node_modules|\.git\/|\.next/.test(f))
+      // Starter của khung chỉ là mẫu, không được compose của ứng dụng triển khai.
+      .filter((f) => !f.startsWith(".xtemplates/framework/templates/"))
       .filter((f) => /(^|\/)Dockerfile(\.|$)/.test(f));
     expect(dockerfiles).toEqual(["Dockerfile"]);
     const builds = (read("docker-compose.yml").match(/^\s{4}build:/gm) ?? [])
@@ -135,6 +137,8 @@ describe("ranh giới module (ARC-MOD-003/004/005/008)", () => {
     "src/ai/redact.ts",
     "src/providers/types.ts",
     ...srcFiles.filter((f) => /^src\/(log|security)\//.test(f)),
+    // hằng/giới hạn dùng chung client + server (schema form import chúng): không được kéo hạ tầng vào bundle
+    ...srcFiles.filter((f) => /^src\/[^/]+\/limits\.ts$/.test(f)),
   ];
 
   it("ARC-MOD-003: src/ không import next/react ngoài điểm nối khung; pg/pg-boss/better-auth chỉ ở thư mục hạ tầng; không import app/", () => {

@@ -82,6 +82,11 @@ jobs:
         env:
           FRAMEWORK_PYTHON: ${{ steps.framework-python.outputs.python-path }}
         run: printf 'XT_FRAMEWORK_PYTHON=%s\n' "$FRAMEWORK_PYTHON" >> "$GITHUB_ENV"
+      # Review quan trọng phải được kiểm bằng máy ở mọi PR. Một shard đủ vì test không phụ thuộc CSDL.
+      - name: Kiểm chính sách review vùng quan trọng
+        if: matrix.shard == 1
+        run: |
+          "$XT_FRAMEWORK_PYTHON" -m unittest discover -s .xtemplates/tests -p 'test_important_review.py'
       # D-096: `dev-task.sh gate-par` bỏ qua (`skip`, xanh) task để rỗng → `quality` xanh mà không chạy gì. Bước này đỏ (mọi
       # `delivery_phase`) tới khi xt.yaml khai lệnh thật cho `lint` và `test`; typecheck/build rỗng vẫn được. Đặt trước
       # `setup` để đỏ sớm, không tốn thời gian cài phụ thuộc.
@@ -292,7 +297,9 @@ jobs:
   # `npx playwright test --shard=${XT_SHARD:-1/1}`) → mỗi shard một phần; `whole` → shard 1 chạy cả suite.
   e2e:
     name: e2e ${{ matrix.shard }}/${{ strategy.job-total }}
-    runs-on: ubuntu-latest
+    # Image ubuntu-26.04 20261207.23.1 thiếu nguồn gói Ubuntu; Playwright --with-deps thất bại trước test.
+    # Ghim 24.04 để vẫn cài đủ dependency và chạy nguyên suite E2E (CI run 48599437935).
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false # shard khác vẫn chạy hết để thấy mọi chỗ đỏ; kết quả gộp của job vẫn là `failure`
@@ -361,6 +368,51 @@ jobs:
           TOTAL: ${{ strategy.job-total }}
         run: bash .xtemplates/scripts/dev-task.sh e2e "$SHARD" "$TOTAL"
 
+  # Hợp đồng HTTP `docs/openapi.yaml` (BE-API-001, STD-API-008, STD-PROC-003, QA-INT-007): lint bằng Spectral (luật
+  # `spectral:oas`, cảnh báo cũng đỏ) và, ở PR, so với bản ở nhánh đích bằng `oasdiff breaking`. Thay đổi phá vỡ chỉ qua khi
+  # PR có nhãn `breaking` VÀ `info.version` tăng major. Job độc lập nên nằm trong `quality.needs` (không thêm required check).
+  # Phiên bản ghim: Spectral 6.17.1 (npm, 2026-11-06), oasdiff v1.42.0 (Go proxy, 2026-12-04; không dùng gói npm `oasdiff`
+  # vì đó là tên giữ chỗ bảo mật). Go có sẵn trên runner `ubuntu-latest`; `go install` kiểm checksum qua sumdb.
+  api-contract:
+    name: api-contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SPECTRAL_VERSION: "6.17.1"
+      OASDIFF_VERSION: "v1.42.0"
+      NPM_CONFIG_IGNORE_SCRIPTS: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Lint hợp đồng (Spectral, spectral:oas, --fail-severity warn)
+        run: npx --yes "@stoplight/spectral-cli@${SPECTRAL_VERSION}" lint docs/openapi.yaml --fail-severity warn
+      - name: Thay đổi phá vỡ so với nhánh đích (oasdiff breaking)
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          if ! git cat-file -e "$BASE:docs/openapi.yaml" 2>/dev/null; then
+            echo "Nhánh đích chưa có docs/openapi.yaml — không có gì để so."; exit 0
+          fi
+          go install "github.com/oasdiff/oasdiff@${OASDIFF_VERSION}"
+          git show "$BASE:docs/openapi.yaml" > "$RUNNER_TEMP/base.yaml"
+          if "$(go env GOPATH)/bin/oasdiff" breaking "$RUNNER_TEMP/base.yaml" docs/openapi.yaml --fail-on ERR; then
+            exit 0
+          fi
+          major() { grep -m1 -E '^  version:' "$1" | sed -E 's/^  version:[[:space:]]*"?([0-9]+)\..*/\1/'; }
+          base_major=$(major "$RUNNER_TEMP/base.yaml")
+          head_major=$(major docs/openapi.yaml)
+          if printf '%s' "$LABELS" | grep -q '"breaking"' && [ "$head_major" -gt "$base_major" ]; then
+            echo "::notice::Có thay đổi phá vỡ hợp đồng nhưng PR có nhãn 'breaking' và major $base_major → $head_major."
+            exit 0
+          fi
+          echo "::error::Thay đổi phá vỡ hợp đồng HTTP (xem ở trên). Cho qua chỉ khi PR có nhãn 'breaking' VÀ info.version tăng major (hiện $base_major → $head_major); nếu không, giữ tương thích hoặc thêm bản mới song song."
+          exit 1
+
   # Required check `quality` (ruleset `.github/rulesets/main.json`): TỔNG HỢP mọi job con (WF-CI-001). `always()` — không
   # phải `!cancelled()`: run bị huỷ thì `quality` vẫn chạy và ĐỎ (job con `cancelled`/`skipped` ≠ `success`). Với
   # `!cancelled()`, run bị huỷ làm `quality` thành `skipped`, mà required check `skipped` được GitHub tính là ĐẠT →
@@ -371,7 +423,7 @@ jobs:
   # `rules/branches` chỉ cần quyền đọc metadata mà GITHUB_TOKEN luôn có — `contents: read` của workflow là đủ.
   quality:
     name: quality
-    needs: [gate, e2e, coverage]
+    needs: [gate, e2e, coverage, api-contract]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
