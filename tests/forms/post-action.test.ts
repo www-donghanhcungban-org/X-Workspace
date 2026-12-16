@@ -24,6 +24,20 @@ beforeEach(() => {
 });
 
 describe("createPostAction (FE-FORM-001, FE-FORM-002)", () => {
+  it("server dùng đồng hồ của mình từ chối giờ quá khứ theo ô", async () => {
+    const r = await createPostAction(
+      "ws-1",
+      { error: null, created: 0 },
+      fd({
+        accountId: "acc-1",
+        text: "Nội dung",
+        idempotencyKey: "k1",
+        scheduledAt: "2020-01-01T12:00:00Z",
+      }),
+    );
+    expect(r.fieldErrors?.scheduledAt).toBe("Giờ hẹn phải ở tương lai");
+    expect(schedule).not.toHaveBeenCalled();
+  });
   it("accountId/text rỗng → fieldErrors theo trường, không gọi dịch vụ", async () => {
     const r = await createPostAction(
       "ws-1",
@@ -54,6 +68,34 @@ describe("createPostAction (FE-FORM-001, FE-FORM-002)", () => {
       }),
     );
     expect(r).toEqual({ error: null, fieldErrors: undefined, created: 1 });
+  });
+
+  it("chuẩn hoá xuống dòng multipart trước khi chuyển nội dung cho dịch vụ", async () => {
+    schedule.mockResolvedValue({ id: "post-1" });
+    await createPostAction(
+      "ws-1",
+      { error: null, created: 0 },
+      fd({
+        accountId: "acc-1",
+        text: "dòng một\r\ndòng hai\rdòng ba",
+        idempotencyKey: "k1",
+      }),
+    );
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "dòng một\ndòng hai\ndòng ba" }),
+    );
+  });
+
+  it("tệp ở trường nội dung không được chuyển thành chuỗi và đăng bài", async () => {
+    const form = fd({ accountId: "acc-1", idempotencyKey: "k1" });
+    form.set("text", new File(["không phải văn bản"], "input.txt"));
+    const result = await createPostAction(
+      "ws-1",
+      { error: null, created: 0 },
+      form,
+    );
+    expect(result.fieldErrors?.text).toBe("Nội dung bài đăng không được rỗng");
+    expect(schedule).not.toHaveBeenCalled();
   });
 
   it("dịch vụ ném ValidationError (vd trùng idempotency key) → lỗi chung, không fieldErrors", async () => {

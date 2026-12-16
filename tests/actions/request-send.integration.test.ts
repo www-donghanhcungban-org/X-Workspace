@@ -20,6 +20,7 @@ import {
 } from "@/src/db/schema";
 import * as schema from "@/src/db/schema";
 import type { SocialProvider } from "@/src/providers/types";
+import { createRetentionService } from "@/src/retention/service";
 import { createSecretBox } from "@/src/security/secret-box";
 
 import { MIGRATIONS } from "../db/helpers";
@@ -531,6 +532,42 @@ d("requestSend trên Postgres thật", () => {
       right.release();
       await pool.query("drop trigger qa_pause on conversations");
       await pool.query("drop function qa_pause_revision()");
+    }
+  });
+  it("dọn tin hết hạn đồng thời xóa hội thoại không khóa chéo", async () => {
+    await newWorkspace(100);
+    await pool.query(`create function qa_pause_parent_delete() returns trigger language plpgsql as $$
+      begin perform pg_sleep(2); return old; end $$`);
+    await pool.query(
+      `create trigger qa_pause_parent before delete on conversations for each row execute function qa_pause_parent_delete()`,
+    );
+    const parent = await pool.connect();
+    try {
+      await parent.query("set statement_timeout = '8s'");
+      const pid = (
+        await parent.query<{ pid: number }>("select pg_backend_pid() as pid")
+      ).rows[0]!.pid;
+      const removal = parent.query("delete from conversations where id = $1", [
+        conv,
+      ]);
+      for (let i = 0; i < 100; i++) {
+        const result = await pool.query(
+          "select wait_event from pg_stat_activity where pid = $1",
+          [pid],
+        );
+        if (result.rows[0]?.wait_event === "PgSleep") break;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        if (i === 99) throw new Error("không quan sát được lệnh xóa cha");
+      }
+      const purge = createRetentionService({ db }).purgeExpired({
+        now: new Date(NOW.getTime() + 366 * 86_400_000),
+      });
+      const results = await Promise.allSettled([removal, purge]);
+      expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+    } finally {
+      parent.release();
+      await pool.query("drop trigger qa_pause_parent on conversations");
+      await pool.query("drop function qa_pause_parent_delete()");
     }
   });
 });

@@ -173,7 +173,7 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 
 Tin khách commit muộn hoặc thay đổi ánh xạ người nhận có thể làm nội dung đã duyệt không còn phù hợp. Phiên bản tin đến được tăng trong giao dịch ghi tin. Dấu đích và phiên bản được đối chiếu lúc yêu cầu và tại lần đọc cuối trước khi gửi. Action cũ thiếu dấu phải duyệt lại. Các test `tests/actions/dispatch-stale.test.ts` và `tests/actions/request-send.integration.test.ts` kiểm trường hợp này trên dữ liệu thử.
 
-Điểm kiểm không đồng bộ nguyên tử với nhà cung cấp. Thay đổi sau lần đọc cuối vẫn có thể xảy ra khi yêu cầu đang đi. Thứ tự khóa theo từng câu lệnh chưa loại trừ deadlock giữa nhiều câu lệnh trong hai giao dịch. Cần giữ outbound tắt khi rollback sang mã cũ và đối soát trạng thái không rõ. ADR-0014 bổ sung dấu tình trạng đồng bộ, tên hiển thị và phạm vi lịch sử tại lần đọc cuối. Thiếu dấu hoặc sai lệch thì yêu cầu duyệt lại. Nhận biết nhân viên tiếp quản còn thuộc kế hoạch RM-02.
+Điểm kiểm không đồng bộ nguyên tử với nhà cung cấp. Thay đổi sau lần đọc cuối vẫn có thể xảy ra khi yêu cầu đang đi. Dọn tin hết hạn khóa hội thoại trước tin để tránh deadlock với xóa hội thoại. Thứ tự khóa theo từng câu lệnh chưa loại trừ mọi deadlock giữa nhiều câu lệnh trong hai giao dịch. Cần giữ outbound tắt khi rollback sang mã cũ và đối soát trạng thái không rõ. ADR-0014 bổ sung dấu tình trạng đồng bộ, tên hiển thị và phạm vi lịch sử tại lần đọc cuối. Thiếu dấu hoặc sai lệch thì yêu cầu duyệt lại. Nhận biết nhân viên tiếp quản còn thuộc kế hoạch RM-02.
 
 ## 5. Giả định và chấp nhận rủi ro
 

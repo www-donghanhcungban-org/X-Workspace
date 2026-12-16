@@ -726,3 +726,9 @@
 - Chọn: Lưu dấu coverage đã duyệt, dựng lại và so trước khi gửi; action cũ thiếu dấu phải duyệt lại
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: tái hiện backfillCursor đổi mà dispatch vẫn gửi; dấu coverage phát hiện thay đổi đã đưa vào ngữ cảnh duyệt, giữ hành vi echo hiện tại đến khi phân biệt takeover; thiếu dấu thì không đủ bằng chứng.
 - Đường lùi: Dừng gửi outbound trước khi rollback runtime; bỏ so dấu mới, giữ cột để bản cũ đọc được; không xóa hàng sổ hay tự gửi lại.
+### D-156 · 2026-12-16T05:07:37+00:00 · Kiểm ngày giờ đăng bài ở client thế nào khi đồng hồ có thể sai và ô ngày giờ nhập dở?
+
+- Phương án: (1) Client tự dùng Date.now để chặn giờ quá khứ và bỏ qua badInput · (2) Client chặn badInput và kiểm cấu trúc; server dùng đồng hồ của mình để kiểm giờ tương lai · (3) Bỏ toàn bộ kiểm client và chỉ dựa vào server
+- Chọn: Client chặn badInput và kiểm cấu trúc; server dùng đồng hồ của mình để kiểm giờ tương lai
+- Lý do (tiêu chí chất lượng cuối): Chromium tái hiện ô nhập dở có value rỗng gây đăng ngay, và đồng hồ client nhanh chặn lịch hợp lệ; kiểm badInput giữ ý định, server quyết thời gian theo đồng hồ đáng tin hơn, vẫn giữ schema chung cho cấu trúc.
+- Đường lùi: Revert PR; server vẫn kiểm lịch và quyền, nhưng không kích hoạt gửi thật khi có nghi ngờ lịch nhập dở.
