@@ -88,7 +88,7 @@ Là thành viên workspace, tôi muốn thấy tin nhắn, bình luận, đánh 
 
 - Given thành viên có quyền trả lời mở hội thoại có nháp
 - When có tin mới hoặc tên người nhận thay đổi trong lúc tải trang
-- Then trang hiển thị đích và tối đa 100 tin mới nhất từ cùng ngữ cảnh tạo dấu duyệt. Nếu ngữ cảnh thay đổi sau đó, server từ chối yêu cầu mới với `context_changed`, không xếp hàng
+- Then trang hiển thị đích và tối đa 100 tin mới nhất từ cùng ngữ cảnh tạo dấu duyệt. Nếu lần kiểm lúc xếp hàng thấy tin đến đã thay đổi, server từ chối với `context_changed`, không xếp hàng. Thay đổi sau lần kiểm được kiểm lại trước khi gửi
 
 ### AC-12 — Tin đến hoặc đích thay đổi trước khi gửi (ca lỗi)
 

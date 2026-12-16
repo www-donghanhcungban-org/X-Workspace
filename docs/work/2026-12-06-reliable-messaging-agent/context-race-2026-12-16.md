@@ -16,3 +16,6 @@ commit. Nay cùng một truy vấn đọc nháp, tài khoản, kết nối, hộ
 với bản duyệt và kết nối vừa giải mã trước khi gọi mạng. Test `tests/actions/dispatch-stale.test.ts`
 kiểm số lần gọi bằng 0 và mã nguyên nhân. Chưa xử lý biến động trạng thái đồng bộ sau khi xếp hàng ở
 lát này. Giới hạn về thay đổi sau lần đọc cuối và về khóa giữa nhiều câu lệnh vẫn còn.
+
+
+Review #191 tái hiện deadlock PostgreSQL giữa xóa hội thoại và dọn tin hết hạn. Retention nay khóa hội thoại theo thứ tự trước khi xóa tin. Test hai kết nối đỏ trước sửa và đạt sau sửa. Thay đổi tin đã commit trước checkpoint xếp hàng nay trả lỗi thay vì xếp hàng, còn worker vẫn kiểm lại trước tác động.

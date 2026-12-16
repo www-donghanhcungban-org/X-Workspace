@@ -443,6 +443,17 @@ export function createActionService(deps: ActionServiceDeps) {
           await tx.execute(
             sql`select pg_advisory_xact_lock(hashtextextended(${"ledger:" + input.workspaceId}, 0))`,
           );
+          // Tin đến commit trước checkpoint xếp hàng phải làm yêu cầu xung đột.
+          // Không khóa hội thoại qua giao dịch khác chưa commit; worker tiếp tục kiểm lại trước gửi.
+          const [current] = await tx
+            .select({ revision: conversations.incomingRevision })
+            .from(conversations)
+            .where(eq(conversations.id, tgt.conversationId));
+          if (!current || current.revision !== tgt.incomingRevision)
+            throw new ConflictError(
+              "context_changed",
+              "Hội thoại đã thay đổi; hãy xem lại",
+            );
           const verdict = evaluateSendPolicy({
             live: live(),
             workspace: { outboundEnabled: w.on, maxPerHour: w.max },

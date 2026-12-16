@@ -57,19 +57,16 @@ describe("AC-RM-03 — tin khách đến sau khi xếp hàng", () => {
         return transaction(fn, config);
       },
     );
-    const action = await e.actions.requestSend({
-      expectedContextRevision: seen,
-      actorId: "member",
-      workspaceId: e.ws,
-      draftId,
-      expectedDraftVersion: 1,
-      idempotencyKey: "race-context",
-    });
-
-    expect(await e.actions.dispatch({ actionId: action.id })).toEqual({
-      status: "failed",
-    });
-    expect((await row(action.id)).errorCode).toBe("context_changed");
+    await expect(
+      e.actions.requestSend({
+        expectedContextRevision: seen,
+        actorId: "member",
+        workspaceId: e.ws,
+        draftId,
+        expectedDraftVersion: 1,
+        idempotencyKey: "race-context",
+      }),
+    ).rejects.toMatchObject({ reason: "context_changed" });
     expect(e.send).not.toHaveBeenCalled();
   });
 
@@ -84,18 +81,16 @@ describe("AC-RM-03 — tin khách đến sau khi xếp hàng", () => {
         return transaction(fn, config);
       },
     );
-    const action = await e.actions.requestSend({
-      expectedContextRevision: seen,
-      actorId: "member",
-      workspaceId: e.ws,
-      draftId,
-      expectedDraftVersion: 1,
-      idempotencyKey: "race-empty-context",
-    });
-    expect(await e.actions.dispatch({ actionId: action.id })).toEqual({
-      status: "failed",
-    });
-    expect((await row(action.id)).errorCode).toBe("context_changed");
+    await expect(
+      e.actions.requestSend({
+        expectedContextRevision: seen,
+        actorId: "member",
+        workspaceId: e.ws,
+        draftId,
+        expectedDraftVersion: 1,
+        idempotencyKey: "race-empty-context",
+      }),
+    ).rejects.toMatchObject({ reason: "context_changed" });
     expect(e.send).not.toHaveBeenCalled();
   });
 
