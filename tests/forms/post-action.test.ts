@@ -56,6 +56,34 @@ describe("createPostAction (FE-FORM-001, FE-FORM-002)", () => {
     expect(r).toEqual({ error: null, fieldErrors: undefined, created: 1 });
   });
 
+  it("chuẩn hoá xuống dòng multipart trước khi chuyển nội dung cho dịch vụ", async () => {
+    schedule.mockResolvedValue({ id: "post-1" });
+    await createPostAction(
+      "ws-1",
+      { error: null, created: 0 },
+      fd({
+        accountId: "acc-1",
+        text: "dòng một\r\ndòng hai\rdòng ba",
+        idempotencyKey: "k1",
+      }),
+    );
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "dòng một\ndòng hai\ndòng ba" }),
+    );
+  });
+
+  it("tệp ở trường nội dung không được chuyển thành chuỗi và đăng bài", async () => {
+    const form = fd({ accountId: "acc-1", idempotencyKey: "k1" });
+    form.set("text", new File(["không phải văn bản"], "input.txt"));
+    const result = await createPostAction(
+      "ws-1",
+      { error: null, created: 0 },
+      form,
+    );
+    expect(result.fieldErrors?.text).toBe("Nội dung bài đăng không được rỗng");
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
   it("dịch vụ ném ValidationError (vd trùng idempotency key) → lỗi chung, không fieldErrors", async () => {
     const { ValidationError } = await import("@/src/auth/errors");
     schedule.mockRejectedValue(new ValidationError("Khoá idempotency đã dùng"));
