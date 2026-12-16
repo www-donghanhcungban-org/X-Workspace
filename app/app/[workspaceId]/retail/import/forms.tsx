@@ -54,10 +54,9 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
     if (msg !== null) e.preventDefault();
   }
   const fileMessage = fileError ?? f.fe.file;
-  // Lỗi tệp ở client mới hơn kết quả server về TỆP: lỗi chung và bảng lỗi dòng của lần gửi trước đã lỗi thời, không hiện
-  // (bảng cũng chỉ hiện khi `settled`: không hiện lúc đang chờ lần gửi kế hay khi schema client đang báo lỗi). Lỗi theo
-  // ô `kind` do server trả vẫn hiện đến khi gửi lại: nó thuộc ô khác, client chưa kiểm lại được ngoài schema.
+  // Kiểm client ở lần gửi mới thay kết quả server cũ, kể cả lỗi loại; giữ lỗi loại thực sự do schema vừa báo.
   const stale = fileError !== undefined;
+  const kindMessage = stale ? f.clientFieldErrors?.kind : f.fe.kind;
   const general = stale ? undefined : f.general;
   const describedBy = general ? f.statusId : undefined;
   const kind = f.kept?.kind ?? "sales";
@@ -73,12 +72,12 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
           required
           defaultValue={kind}
           className="rounded border border-border p-2"
-          {...fieldErrorProps(f.idOf("kind"), f.fe.kind, describedBy)}
+          {...fieldErrorProps(f.idOf("kind"), kindMessage, describedBy)}
         >
           <option value="sales">Doanh số theo ngày</option>
           <option value="stock">Tồn kho theo ngày</option>
         </select>
-        <FieldError id={f.idOf("kind")} message={f.fe.kind} />
+        <FieldError id={f.idOf("kind")} message={kindMessage} />
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="retail-import-file">Tệp CSV (UTF-8, tối đa 5 MB)</label>

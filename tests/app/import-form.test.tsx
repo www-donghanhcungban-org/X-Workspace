@@ -104,6 +104,40 @@ describe("ImportForm", () => {
     expect(file()).not.toHaveAttribute("aria-invalid");
   });
 
+  it("loại đã hợp lệ ở lần thử tệp rỗng: không hiện lại lỗi loại cũ từ server", async () => {
+    importAction.mockResolvedValueOnce({
+      status: "error",
+      message: "Loại cũ không hợp lệ",
+      fieldErrors: { kind: "Loại cũ không hợp lệ" },
+      ...idle,
+    });
+    render(<ImportForm workspaceId="ws-1" />);
+    choose(csv());
+    submit();
+    await waitFor(() =>
+      expect(kind()).toHaveAccessibleDescription("Loại cũ không hợp lệ"),
+    );
+    fireEvent.change(kind(), { target: { value: "stock" } });
+    choose(new File([], "rong.csv"));
+    submit();
+    await waitFor(() => expect(file()).toHaveAttribute("aria-invalid", "true"));
+    expect(kind()).not.toHaveAttribute("aria-invalid");
+    expect(kind()).not.toHaveAttribute("aria-describedby");
+    expect(kind().value).toBe("stock");
+    expect(importAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("loại và tệp cùng sai ở lần thử mới: vẫn hiện cả hai lỗi client", async () => {
+    render(<ImportForm workspaceId="ws-1" />);
+    fireEvent.change(kind(), { target: { value: "bogus" } });
+    choose(new File([], "rong.csv"));
+    submit();
+    await waitFor(() => expect(file()).toHaveAttribute("aria-invalid", "true"));
+    expect(kind()).toHaveAttribute("aria-invalid", "true");
+    expect(kind()).toHaveAccessibleDescription("Chọn loại dữ liệu cần nhập.");
+    expect(importAction).not.toHaveBeenCalled();
+  });
+
   it("tệp có dòng không hợp lệ: lỗi gắn ô tệp, bảng lỗi theo dòng hiện, ô loại giữ nguyên lựa chọn", async () => {
     const MSG = "Tệp có dòng không hợp lệ nên chưa nhập gì.";
     importAction.mockResolvedValue({
