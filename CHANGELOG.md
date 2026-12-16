@@ -2,6 +2,13 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.5.2](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.5.1...v1.5.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **messaging:** chặn gửi lại khi kết quả chưa rõ ([#194](https://github.com/www-donghanhcungban-org/X-Workspace/issues/194)) ([60c44b6](https://github.com/www-donghanhcungban-org/X-Workspace/commit/60c44b609bb526ed9b2146c38af5a250c46a379f))
+
 ## [1.5.1](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.5.0...v1.5.1) (2026-12-16)
 
 
