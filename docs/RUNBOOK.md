@@ -91,7 +91,7 @@ Lưu ý (phát hiện T-580, chờ quyết cách xử lý): lùi sâu hơn mốc
 
 **Trước migration chạm dữ liệu production (DB-MIG-011):** kiểm có bản sao lưu mới (`ls -t backups/db-*.dump | head -1`, mốc UTC trong vòng 24 giờ; không có thì chạy `scripts/backup.sh`), ghi link/mốc vào mục "Backup trước migrate" của PR, và ghi kế hoạch lùi (xem Rollback). Migration đã phát hành **bất biến** (băm ở `drizzle/applied.sha256`, `scripts/check-migrations.mjs` chạy ở CI); migration mới chỉ mở rộng, đổi/xoá cột theo hai bước expand rồi contract ở phát hành sau (`-- contract: <phát-hành-trước>`).
 
-**Nâng qua 0034–0035 (D-151/D-152):** không chạy song song worker gửi của bản cũ và bản mới. Dừng nhận/gửi mới và dừng mọi worker bản cũ trước migration; kiểm các yêu cầu đang gửi, đối soát trạng thái chưa rõ trước khi bật lại. Migration chạy xong mới khởi động bản mới. Action chưa gửi tạo bởi bản cũ thiếu dấu bảo vệ sẽ bị yêu cầu duyệt lại. Nếu rollback mã về bản cũ, giữ gửi thật tắt (`OUTBOUND_LIVE=false`) vì bản cũ không kiểm đủ thứ tự tin và đích; quyết định bật lại chỉ sau khi xử lý nguy cơ. Không giả định việc tắt có thể thu hồi request đã đi.
+**Nâng qua 0034–0037 (D-151/D-152/D-155):** không chạy song song worker gửi của bản cũ và bản mới. Dừng nhận/gửi mới và dừng mọi worker bản cũ trước migration; kiểm các yêu cầu đang gửi, đối soát trạng thái chưa rõ trước khi bật lại. Migration chạy xong mới khởi động bản mới. Action chưa gửi tạo bởi bản cũ thiếu dấu bảo vệ sẽ bị yêu cầu duyệt lại. Nếu rollback mã về bản cũ, giữ gửi thật tắt (`OUTBOUND_LIVE=false`) vì bản cũ không kiểm đủ thứ tự tin, đích và coverage; quyết định bật lại chỉ sau khi xử lý nguy cơ. Không giả định việc tắt có thể thu hồi request đã đi.
 
 Áp: tự động khi `app` khởi động; chạy tay:
 

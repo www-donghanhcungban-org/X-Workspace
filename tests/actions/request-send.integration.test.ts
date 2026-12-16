@@ -38,6 +38,8 @@ d("requestSend trên Postgres thật", () => {
   let db: ReturnType<typeof drizzle<typeof schema>>;
   let actions: ReturnType<typeof createActionService>;
   let drafts: ReturnType<typeof createDraftService>;
+  // Mọi kết nối thử được mã hóa với chính khóa của worker, kể cả trong ca phải chặn gửi.
+  const box = createSecretBox(randomBytes(32).toString("base64"));
   let sendCalls = 0;
   let conv: string;
   let account: string;
@@ -55,7 +57,6 @@ d("requestSend trên Postgres thật", () => {
     await db
       .insert(members)
       .values([{ workspaceId: ws, userId: "member", role: "member" }]);
-    const box = createSecretBox(randomBytes(32).toString("base64"));
     const [c] = await db
       .insert(providerConnections)
       .values({
@@ -96,7 +97,7 @@ d("requestSend trên Postgres thật", () => {
       text: "Còn hàng không?",
       sentAt: new Date(NOW.getTime() - 3_600_000),
     });
-    return { ws, box };
+    return { ws };
   }
 
   /** `revision` ngữ cảnh hiện tại của hội thoại vừa tạo (RM-05, D-142): người duyệt vừa mở trang. */
@@ -120,7 +121,6 @@ d("requestSend trên Postgres thật", () => {
     pool = new pg.Pool({ connectionString: u.toString(), max: 12 });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: MIGRATIONS });
-    const box = createSecretBox(randomBytes(32).toString("base64"));
     const provider = {
       id: "fake",
       label: "Fake",
@@ -217,7 +217,7 @@ d("requestSend trên Postgres thật", () => {
   });
 
   it("mốc tin đến giữ nguyên micro giây PostgreSQL, không báo nhầm tin cũ thành tin mới", async () => {
-    const { ws, box } = await newWorkspace(100);
+    const { ws } = await newWorkspace(100);
     await db
       .update(messages)
       .set({
@@ -230,26 +230,8 @@ d("requestSend trên Postgres thật", () => {
       conversationId: conv,
       text: "Một tin",
     });
-    let calls = 0;
-    const provider = {
-      id: "fake",
-      label: "Fake",
-      support: { facebook: ["dm"] },
-      sendMessage: async () => {
-        calls++;
-        return { messageIds: ["sent"] };
-      },
-      listConversations: async () => ({ items: [], nextCursor: null }),
-      listMessages: async () => ({ items: [], nextCursor: null }),
-    } as unknown as SocialProvider;
-    const service = createActionService({
-      db,
-      box,
-      resolveProvider: () => provider,
-      live: () => true,
-      now: () => NOW,
-    });
-    const action = await service.requestSend({
+    const before = sendCalls;
+    const action = await actions.requestSend({
       expectedContextRevision: await revisionOf(ws),
       actorId: "member",
       workspaceId: ws,
@@ -264,18 +246,18 @@ d("requestSend trên Postgres thật", () => {
       .from(actionLedger)
       .where(eq(actionLedger.id, action.id));
     expect(match?.equal).toBe(true);
-    expect(await service.dispatch({ actionId: action.id })).toEqual({
+    expect(await actions.dispatch({ actionId: action.id })).toEqual({
       status: "sent",
     });
-    expect(calls).toBe(1);
+    expect(sendCalls).toBe(before + 1);
   });
 
-  it("tin từ giao dịch bắt đầu trước nhưng commit sau khi xếp hàng phải chặn gửi", async () => {
+  it("tin từ giao dịch bắt đầu trước nhưng commit sau khi xếp hàng phải chặn gửi [F-003/AC-12]", async () => {
     const writer = await pool.connect();
     try {
       await writer.query("begin");
       await writer.query("select pg_sleep(0.02)");
-      const { ws, box } = await newWorkspace(100);
+      const { ws } = await newWorkspace(100);
       const order = await writer.query<{ earlier: boolean }>(
         "select transaction_timestamp() < created_at as earlier from messages where conversation_id = $1",
         [conv],
@@ -292,26 +274,8 @@ d("requestSend trên Postgres thật", () => {
         conversationId: conv,
         text: "Một tin",
       });
-      let calls = 0;
-      const provider = {
-        id: "fake",
-        label: "Fake",
-        support: { facebook: ["dm"] },
-        sendMessage: async () => {
-          calls++;
-          return { messageIds: ["sent"] };
-        },
-        listConversations: async () => ({ items: [], nextCursor: null }),
-        listMessages: async () => ({ items: [], nextCursor: null }),
-      } as unknown as SocialProvider;
-      const service = createActionService({
-        db,
-        box,
-        resolveProvider: () => provider,
-        live: () => true,
-        now: () => NOW,
-      });
-      const action = await service.requestSend({
+      const before = sendCalls;
+      const action = await actions.requestSend({
         expectedContextRevision: await revisionOf(ws),
         actorId: "member",
         workspaceId: ws,
@@ -320,10 +284,15 @@ d("requestSend trên Postgres thật", () => {
         idempotencyKey: "late-commit",
       });
       await writer.query("commit");
-      expect(await service.dispatch({ actionId: action.id })).toEqual({
+      expect(await actions.dispatch({ actionId: action.id })).toEqual({
         status: "failed",
       });
-      expect(calls).toBe(0);
+      const [stored] = await db
+        .select({ errorCode: actionLedger.errorCode })
+        .from(actionLedger)
+        .where(eq(actionLedger.id, action.id));
+      expect(stored?.errorCode).toBe("context_changed");
+      expect(sendCalls).toBe(before);
     } finally {
       await writer.query("rollback");
       writer.release();
@@ -353,6 +322,46 @@ d("requestSend trên Postgres thật", () => {
       .from(conversations)
       .where(eq(conversations.id, conv));
     expect(after?.revision).toBe(before?.revision);
+  });
+
+  it("coverage đổi ở kết nối khác sau khi xếp hàng thì không gọi nhà cung cấp [F-003/AC-13]", async () => {
+    const { ws } = await newWorkspace(100);
+    const draft = await drafts.create({
+      actorId: "member",
+      workspaceId: ws,
+      conversationId: conv,
+      text: "Một tin",
+    });
+    const action = await actions.requestSend({
+      expectedContextRevision: await revisionOf(ws),
+      actorId: "member",
+      workspaceId: ws,
+      draftId: draft.id,
+      expectedDraftVersion: 1,
+      idempotencyKey: "changed-coverage",
+    });
+    const before = sendCalls;
+    const writer = await pool.connect();
+    try {
+      await writer.query("begin");
+      await writer.query(
+        "update conversations set backfill_cursor = $1 where id = $2",
+        ["gap-moi", conv],
+      );
+      await writer.query("commit");
+    } finally {
+      await writer.query("rollback");
+      writer.release();
+    }
+    expect(await actions.dispatch({ actionId: action.id })).toEqual({
+      status: "failed",
+    });
+    const [stored] = await db
+      .select({ errorCode: actionLedger.errorCode })
+      .from(actionLedger)
+      .where(eq(actionLedger.id, action.id));
+    expect(stored?.errorCode).toBe("context_changed");
+    expect(sendCalls).toBe(before);
   });
 
   it("đổi tài khoản nền tảng sau khi xếp hàng thì không gọi nhà cung cấp", async () => {

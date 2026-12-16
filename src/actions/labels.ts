@@ -39,11 +39,11 @@ const ERROR_LABEL: Record<string, string> = {
   draft_changed: "Nội dung nháp đã đổi sau khi yêu cầu gửi.",
   confirmed_not_sent: "Người quản trị xác nhận tin chưa được gửi.",
   target_changed:
-    "Hội thoại nhận đã đổi sau khi yêu cầu gửi; tin chưa được gửi. Hãy mở lại hội thoại và yêu cầu gửi lại.",
+    "Tin chưa được gửi vì không xác minh được đích đã duyệt. Hãy kiểm tra lại tài khoản và người nhận trước khi gửi.",
   permission_revoked:
     "Người yêu cầu không còn quyền trả lời trong workspace; tin chưa được gửi.",
   context_changed:
-    "Khách đã nhắn thêm sau khi bạn bấm gửi nên nháp có thể đã cũ; tin chưa được gửi. Hãy đọc tin mới rồi yêu cầu gửi lại.",
+    "Tin chưa được gửi vì không xác minh được hội thoại còn như lúc bạn duyệt. Hãy xem lại hội thoại và nháp trước khi gửi.",
   module_disabled:
     "Module hộp thư đã bị tắt sau khi yêu cầu gửi; tin chưa được gửi. Bật lại module rồi yêu cầu gửi lại.",
   provider_declined: "Nhà cung cấp từ chối gửi tin.",
@@ -73,7 +73,7 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
   draft_version_mismatch:
     "Nháp đã được sửa sau khi bạn xem. Hãy xem lại bản mới nhất rồi yêu cầu gửi lại.",
   context_changed:
-    "Hội thoại có thay đổi (tin mới hoặc tin bị đổi) sau khi bạn xem. Hãy đọc lại hội thoại rồi yêu cầu gửi lại.",
+    "Hội thoại đã thay đổi. Hãy tải lại trang, kiểm tra người nhận và đọc lại tin nhắn trước khi gửi.",
   draft_send_pending:
     "Nháp đang được gửi hoặc chưa rõ đã gửi hay chưa nên chưa bỏ được. Chờ kết quả hoặc nhờ quản trị xác nhận.",
   action_not_cancellable: "Hành động này không còn huỷ được.",

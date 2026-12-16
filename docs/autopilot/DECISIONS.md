@@ -719,3 +719,10 @@
 - Lý do (tiêu chí chất lượng cuối): ID hội thoại nguồn không đủ nhận diện tài khoản, kết nối và provider; kiểm thử chứng minh đổi tài khoản sau xếp hàng vẫn gửi. Dấu tuple có miền tách biệt, lưu ít dữ liệu và so được trước tác động; version ngữ cảnh còn gắn trạng thái coverage người duyệt đã thấy.
 - Đường lùi: Revert cột dấu đích và kiểm tra, trả revision về lịch sử cũ; giữ test chứng minh nguy cơ, không hứa an toàn khi chạy xen hai phiên bản.
 - Trang phải hiển thị đích và 100 tin từ chính ngữ cảnh đã tạo dấu duyệt; không dùng danh sách đọc trước đó vì tin hoặc đích có thể đổi giữa hai lần đọc. Nếu thiếu ngữ cảnh do module tắt, trang chỉ hiển thị luồng cũ và không cho yêu cầu gửi.
+
+### D-155 · 2026-12-16T04:59:36+00:00 · Chặn gửi khi trạng thái coverage đổi sau lúc duyệt bằng cách nào?
+
+- Phương án: (1) Chỉ so phiên bản tin đến và đích như hiện tại · (2) Lưu dấu coverage đã duyệt, dựng lại và so trước khi gửi; action cũ thiếu dấu phải duyệt lại · (3) So toàn bộ lịch sử và chặn mọi tin đi mới, kể cả echo chưa phân biệt
+- Chọn: Lưu dấu coverage đã duyệt, dựng lại và so trước khi gửi; action cũ thiếu dấu phải duyệt lại
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: tái hiện backfillCursor đổi mà dispatch vẫn gửi; dấu coverage phát hiện thay đổi đã đưa vào ngữ cảnh duyệt, giữ hành vi echo hiện tại đến khi phân biệt takeover; thiếu dấu thì không đủ bằng chứng.
+- Đường lùi: Dừng gửi outbound trước khi rollback runtime; bỏ so dấu mới, giữ cột để bản cũ đọc được; không xóa hàng sổ hay tự gửi lại.

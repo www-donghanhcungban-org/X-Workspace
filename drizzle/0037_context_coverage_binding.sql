@@ -1,0 +1,1 @@
+ALTER TABLE "action_ledger" ADD COLUMN "context_coverage_fingerprint" text;

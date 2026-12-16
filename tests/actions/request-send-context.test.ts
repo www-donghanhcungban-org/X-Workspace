@@ -103,7 +103,7 @@ describe("expectedContextRevision", () => {
     expect(e.send).not.toHaveBeenCalled();
   });
 
-  it("đích hội thoại thay đổi sau khi xem → từ chối bản duyệt cũ", async () => {
+  it("đích hội thoại thay đổi sau khi xem → từ chối bản duyệt cũ [F-003/AC-11]", async () => {
     const d = await e.draft();
     const seen = await seenRevision();
     await e.t.db

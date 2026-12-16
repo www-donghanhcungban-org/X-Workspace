@@ -149,7 +149,7 @@ afterAll(async () => {
 });
 
 describe("ghi chú khi không có nút gửi (D-142)", () => {
-  it("tin đến giữa lúc tải luồng và dựng dấu duyệt phải hiện trong trang", async () => {
+  it("tin đến giữa lúc tải luồng và dựng dấu duyệt phải hiện trong trang [F-003/AC-11]", async () => {
     const s = await scenario({ inboxOff: false, draft: true });
     const [conv] = await w.db
       .select()
@@ -180,7 +180,7 @@ describe("ghi chú khi không có nút gửi (D-142)", () => {
     }
   });
 
-  it("tên đích đổi giữa hai lần đọc: hiển thị cùng bản được gắn dấu duyệt", async () => {
+  it("tên đích đổi giữa hai lần đọc: hiển thị cùng bản được gắn dấu duyệt [F-003/AC-11]", async () => {
     const s = await scenario({ inboxOff: false, draft: true });
     const [conv] = await w.db
       .select()

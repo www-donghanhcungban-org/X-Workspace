@@ -28,12 +28,17 @@ import {
   messages,
   providerConnections,
   socialAccounts,
+  sourceCheckpoints,
   workspaces,
   type ActionState,
 } from "../db/schema";
 import { getRole } from "../auth/members";
 import { can } from "../auth/permissions";
-import { createReplyContextBuilder } from "../conversations/reply-context";
+import {
+  createReplyContextBuilder,
+  REPLY_HISTORY_LIMIT,
+  replyCoverage,
+} from "../conversations/reply-context";
 import { replyTargetFingerprint } from "../conversations/target-fingerprint";
 import {
   FeatureDisabledError,
@@ -166,21 +171,24 @@ export function createActionService(deps: ActionServiceDeps) {
     moduleAvailabilityConfig: deps.moduleAvailabilityConfig,
   });
 
+  const targetFields = {
+    conversationId: conversations.id,
+    conversationRef: conversations.externalId,
+    participantId: conversations.participantId,
+    socialAccountId: conversations.socialAccountId,
+    workspaceId: conversations.workspaceId,
+    connectionWorkspaceId: providerConnections.workspaceId,
+    platform: socialAccounts.platform,
+    accountRef: socialAccounts.externalId,
+    connectionId: socialAccounts.connectionId,
+    provider: providerConnections.provider,
+    credentialsEnc: providerConnections.credentialsEnc,
+    incomingRevision: conversations.incomingRevision,
+  };
+
   async function target(conversationId: string) {
     const [row] = await db
-      .select({
-        conversationId: conversations.id,
-        conversationRef: conversations.externalId,
-        participantId: conversations.participantId,
-        socialAccountId: conversations.socialAccountId,
-        workspaceId: conversations.workspaceId,
-        connectionWorkspaceId: providerConnections.workspaceId,
-        platform: socialAccounts.platform,
-        accountRef: socialAccounts.externalId,
-        connectionId: socialAccounts.connectionId,
-        provider: providerConnections.provider,
-        credentialsEnc: providerConnections.credentialsEnc,
-      })
+      .select(targetFields)
       .from(conversations)
       .innerJoin(
         socialAccounts,
@@ -414,13 +422,6 @@ export function createActionService(deps: ActionServiceDeps) {
         .where(eq(workspaces.id, input.workspaceId));
       if (!w) throw new NotFoundError();
 
-      // Chốt phiên bản trước khi dựng ngữ cảnh; mọi thay đổi tin đến đã commit sau mốc đều buộc xem lại.
-      const [revisionRow] = await db
-        .select({ revision: conversations.incomingRevision })
-        .from(conversations)
-        .where(eq(conversations.id, tgt.conversationId));
-      if (!revisionRow) throw new NotFoundError();
-
       // Dựng lại ngữ cảnh người duyệt đáng lẽ đã thấy (ngoài giao dịch, không giữ khoá trong lúc đọc); lệch = có thay đổi
       // họ chưa xem, không xếp hàng.
       const ctx = await replyContext.build({
@@ -458,8 +459,10 @@ export function createActionService(deps: ActionServiceDeps) {
           });
           const base = {
             contextIncomingWatermark: incomingWatermarkSql(tgt.conversationId),
-            contextIncomingRevision: revisionRow.revision,
+            // Phiên bản đã đọc cùng đích trước khi dựng ngữ cảnh.
+            contextIncomingRevision: tgt.incomingRevision,
             contextTargetFingerprint: ctx.targetFingerprint,
+            contextCoverageFingerprint: ctx.coverageFingerprint,
             workspaceId: input.workspaceId,
             draftId: draft.id,
             draftVersion: draft.currentVersion,
@@ -581,13 +584,10 @@ export function createActionService(deps: ActionServiceDeps) {
           return failed("permission_revoked");
         // AC-RM-03: khách nhắn thêm sau khi người duyệt bấm gửi → nháp đã cũ; không gửi, buộc xem lại tin mới (ADR-0006).
         // Action cũ thiếu phiên bản không chứng minh được người duyệt đã thấy tin: yêu cầu xem lại.
-        if (a.contextIncomingRevision === null)
-          return failed("context_changed");
-        const [current] = await db
-          .select({ revision: conversations.incomingRevision })
-          .from(conversations)
-          .where(eq(conversations.id, tgt.conversationId));
-        if (!current || current.revision !== a.contextIncomingRevision)
+        if (
+          a.contextIncomingRevision === null ||
+          tgt.incomingRevision !== a.contextIncomingRevision
+        )
           return failed("context_changed");
         // AC-RM-07: module hộp thư có thể đã bị tắt sau khi xếp hàng; kiểm từ CSDL ngay trước tác động ra ngoài.
         try {
@@ -601,14 +601,16 @@ export function createActionService(deps: ActionServiceDeps) {
             return failed("module_disabled");
           throw e;
         }
-        // AC-RM-05/08: hội thoại và kết nối nhà cung cấp (nơi giữ khoá) phải cùng workspace với action. Ánh xạ lệch
-        // tenant thì không gửi, dù id hội thoại bên nhà cung cấp vẫn khớp.
+        // AC-RM-05/08: hội thoại và kết nối nhà cung cấp (nơi giữ khoá) phải cùng workspace với action.
         if (
           tgt.workspaceId !== a.workspaceId ||
           tgt.connectionWorkspaceId !== a.workspaceId
         )
           return failed("target_changed");
-
+        // Coverage có thể đổi mà không ghi tin đến (ví dụ backfill mới có gap hoặc sync lỗi).
+        // Dòng cũ thiếu dấu không chứng minh được điều người dùng đã duyệt.
+        if (a.contextCoverageFingerprint === null)
+          return failed("context_changed");
         // Kiểm lại chính sách lúc gửi (cờ workspace có thể đã tắt, cửa sổ có thể đã đóng). Hạn mức đã tính lúc xếp hàng.
         const verdict = evaluateSendPolicy({
           live: live(),
@@ -634,8 +636,65 @@ export function createActionService(deps: ActionServiceDeps) {
           return failed("credentials_unreadable");
         }
         if (!provider) return failed("provider_unavailable");
-        // Đọc lại ngay trước khi gửi: nháp có thể vừa bị bỏ trong lúc kiểm tra.
-        if ((await draftStatus(a.draftId)) !== "open") return cancelled();
+        // Cùng một ảnh chụp CSDL cho nháp, đích và tin đến ở lần đọc cuối.
+        // Không giữ khóa qua mạng. Thay đổi sau mốc này không thu hồi được yêu cầu đã đi.
+        const [current] = await db
+          .select({
+            ...targetFields,
+            draftStatus: drafts.status,
+            participantName: conversations.participantName,
+            accountName: socialAccounts.displayName,
+            backfillCursor: conversations.backfillCursor,
+            syncedThrough: conversations.syncedThrough,
+            lastMessageAt: conversations.lastMessageAt,
+            syncFailures: sourceCheckpoints.consecutiveFailures,
+            // Chỉ cần biết có tin thứ 101 trong đúng phạm vi lịch sử, không tải nội dung tin.
+            truncated: sql<boolean>`exists (
+              select 1 from ${messages}
+              where ${messages.conversationId} = ${conversations.id}
+                and ${messages.workspaceId} = ${conversations.workspaceId}
+                and ${messages.socialAccountId} = ${conversations.socialAccountId}
+              offset ${REPLY_HISTORY_LIMIT}
+            )`,
+          })
+          .from(drafts)
+          .innerJoin(conversations, eq(drafts.conversationId, conversations.id))
+          .innerJoin(
+            socialAccounts,
+            eq(conversations.socialAccountId, socialAccounts.id),
+          )
+          .innerJoin(
+            providerConnections,
+            eq(socialAccounts.connectionId, providerConnections.id),
+          )
+          .leftJoin(
+            sourceCheckpoints,
+            and(
+              eq(sourceCheckpoints.workspaceId, conversations.workspaceId),
+              eq(
+                sourceCheckpoints.socialAccountId,
+                conversations.socialAccountId,
+              ),
+            ),
+          )
+          .where(
+            and(
+              eq(drafts.id, a.draftId),
+              eq(drafts.workspaceId, a.workspaceId),
+            ),
+          );
+        if (!current || current.draftStatus !== "open") return cancelled();
+        if (
+          current.connectionWorkspaceId !== a.workspaceId ||
+          current.credentialsEnc !== tgt.credentialsEnc ||
+          replyTargetFingerprint(current) !== a.contextTargetFingerprint
+        )
+          return failed("target_changed");
+        if (
+          current.incomingRevision !== a.contextIncomingRevision ||
+          replyCoverage(current).fingerprint !== a.contextCoverageFingerprint
+        )
+          return failed("context_changed");
         return { provider, tgt, text };
       };
 
