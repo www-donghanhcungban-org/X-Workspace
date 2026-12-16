@@ -386,4 +386,142 @@ d("requestSend trên Postgres thật", () => {
     expect(stored?.errorCode).toBe("target_changed");
     expect(sendCalls).toBe(before);
   });
+
+  it("phiên bản tin đến đổi đúng khi thêm, chuyển, sửa và xóa tin", async () => {
+    const { ws } = await newWorkspace(100);
+    const [second] = await db
+      .insert(conversations)
+      .values({
+        workspaceId: ws,
+        socialAccountId: account,
+        externalId: "revision-second",
+        participantId: "second",
+        participantName: "Khách thứ hai",
+      })
+      .returning();
+    const revisions = async () => {
+      const rows = await db
+        .select({
+          id: conversations.id,
+          revision: conversations.incomingRevision,
+        })
+        .from(conversations)
+        .where(sql`${conversations.id} in (${conv}, ${second!.id})`);
+      return new Map(rows.map((row) => [row.id, row.revision]));
+    };
+    const before = await revisions();
+    const [message] = await db
+      .insert(messages)
+      .values({
+        workspaceId: ws,
+        conversationId: conv,
+        socialAccountId: account,
+        externalId: `revision-${ws}`,
+        direction: "outgoing",
+        author: "Cửa hàng",
+        text: "Chào",
+        sentAt: NOW,
+      })
+      .returning({ id: messages.id });
+    expect(await revisions()).toEqual(before);
+    await db
+      .update(messages)
+      .set({ direction: "incoming" })
+      .where(eq(messages.id, message!.id));
+    let current = await revisions();
+    expect(current.get(conv)).toBe(before.get(conv)! + BigInt(1));
+    expect(current.get(second!.id)).toBe(before.get(second!.id));
+    await db
+      .update(messages)
+      .set({ conversationId: second!.id })
+      .where(eq(messages.id, message!.id));
+    const moved = await revisions();
+    expect(moved.get(conv)).toBe(current.get(conv)! + BigInt(1));
+    expect(moved.get(second!.id)).toBe(current.get(second!.id)! + BigInt(1));
+    await db
+      .update(messages)
+      .set({ text: "Đã sửa" })
+      .where(eq(messages.id, message!.id));
+    current = await revisions();
+    expect(current.get(second!.id)).toBe(moved.get(second!.id)! + BigInt(1));
+    await db.delete(messages).where(eq(messages.id, message!.id));
+    const deleted = await revisions();
+    expect(deleted.get(second!.id)).toBe(current.get(second!.id)! + BigInt(1));
+    expect(deleted.get(conv)).toBe(current.get(conv));
+  });
+
+  it("hai lô xóa tin khác nhau qua cùng hai hội thoại không khóa ngược", async () => {
+    const { ws } = await newWorkspace(100);
+    const [second] = await db
+      .insert(conversations)
+      .values({
+        workspaceId: ws,
+        socialAccountId: account,
+        externalId: "conv-thu-hai",
+        participantId: "khach-thu-hai",
+        participantName: "Khách thứ hai",
+      })
+      .returning();
+    const ids: string[] = [];
+    // Thứ tự vật lý A, B, B, A khiến hai lô cũ nắm khóa theo thứ tự ngược.
+    for (const [i, conversationId] of [
+      conv,
+      second!.id,
+      second!.id,
+      conv,
+    ].entries()) {
+      const [m] = await db
+        .insert(messages)
+        .values({
+          workspaceId: ws,
+          conversationId,
+          socialAccountId: account,
+          externalId: `batch-${ws}-${i}`,
+          direction: "incoming",
+          author: "Lan",
+          text: "tin",
+          sentAt: NOW,
+        })
+        .returning({ id: messages.id });
+      ids.push(m!.id);
+    }
+    // Chỉ thêm độ trễ vào database tổng hợp để hai trigger thực sự chồng nhau.
+    await pool.query(`create function qa_pause_revision() returns trigger language plpgsql as $$
+      begin perform pg_sleep(0.1); return new; end $$`);
+    await pool.query(
+      "create trigger qa_pause after update on conversations for each row execute function qa_pause_revision()",
+    );
+    const left = await pool.connect();
+    const right = await pool.connect();
+    const remove = async (client: pg.PoolClient, batch: string[]) => {
+      await client.query("begin");
+      try {
+        await client.query("set local statement_timeout = '5s'");
+        await client.query("set local enable_indexscan = off");
+        await client.query("set local enable_bitmapscan = off");
+        await client.query("delete from messages where id = any($1::uuid[])", [
+          batch,
+        ]);
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
+    };
+    try {
+      const results = await Promise.allSettled([
+        remove(left, [ids[0]!, ids[2]!]),
+        remove(right, [ids[1]!, ids[3]!]),
+      ]);
+      expect(results.map((result) => result.status)).toEqual([
+        "fulfilled",
+        "fulfilled",
+      ]);
+    } finally {
+      left.release();
+      right.release();
+      await pool.query("drop trigger qa_pause on conversations");
+      await pool.query("drop function qa_pause_revision()");
+    }
+  });
 });
