@@ -2,6 +2,14 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.5.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.4.0...v1.5.0) (2026-12-14)
+
+
+### Features
+
+* **modules:** trang Module và mở retail.stores bật/tắt được (F-006, D-139) ([#130](https://github.com/www-donghanhcungban-org/X-Workspace/issues/130)) ([d30a65a](https://github.com/www-donghanhcungban-org/X-Workspace/commit/d30a65a456a295c852eae396cf2eaba22989188c))
+* **retail:** trang nhập CSV doanh số và tồn kho (RET-02, F-009) ([#131](https://github.com/www-donghanhcungban-org/X-Workspace/issues/131)) ([e290cef](https://github.com/www-donghanhcungban-org/X-Workspace/commit/e290cef24827f8588d6657f72dbd5a653728e882))
+
 ## [1.4.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.3.0...v1.4.0) (2026-12-14)
 
 

@@ -6,20 +6,20 @@ Liệt kê gói dùng license cần ghi công hoặc ngoại lệ có hạn; cá
 | Gói | Phiên bản | License | Ghi chú |
 | --- | --- | --- | --- |
 | `@axe-core/playwright` | 4.14.1 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-darwin-arm64` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-darwin-x64` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-linux-arm` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-linux-arm64` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-linux-ppc64` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-linux-riscv64` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-linux-s390x` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-linux-x64` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-linuxmusl-arm64` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-libvips-linuxmusl-x64` | 1.3.4 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-wasm32` | 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later AND MIT | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-win32-arm64` | 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-win32-ia32` | 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
-| `@img/sharp-win32-x64` | 0.35.5 | Apache-2.0 AND LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-darwin-arm64` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-darwin-x64` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-linux-arm` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-linux-arm64` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-linux-ppc64` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-linux-riscv64` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-linux-s390x` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-linux-x64` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-linuxmusl-arm64` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-libvips-linuxmusl-x64` | 1.3.5 | LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-wasm32` | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later AND MIT | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-win32-arm64` | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-win32-ia32` | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
+| `@img/sharp-win32-x64` | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
 | `axe-core` | 4.14.1 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
 | `axe-core` | 4.14.0 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
 | `caniuse-lite` | 1.0.30001815 | CC-BY-4.0 | ngoại lệ đến 2027-06-30 |
