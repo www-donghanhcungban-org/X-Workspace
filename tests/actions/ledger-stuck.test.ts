@@ -303,6 +303,76 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     });
     expect(e.send).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ["rejected", "http.400", "failed"],
+    ["window_closed", "window_closed", "blocked"],
+  ] as const)(
+    "từ chối chắc chắn muộn %s cập nhật sổ sau recover",
+    async (reason, code, expected) => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => {
+        release = r;
+      });
+      e.send.mockImplementationOnce(async () => {
+        await gate;
+        throw new SendRejectedError(code, reason);
+      });
+      const draftId = await e.draft();
+      const a = await e.actions.requestSend({
+        expectedContextRevision: await e.rev(),
+        expectedDraftVersion: 1,
+        ...M(),
+        draftId,
+        idempotencyKey: "late-rejection",
+      });
+      const running = e.actions.dispatch({ actionId: a.id });
+      await vi.waitFor(() => expect(e.send).toHaveBeenCalledTimes(1));
+      e.state.now = at(STUCK);
+      expect(await recover()).toBe(1);
+      release();
+      expect(await running).toEqual({ status: expected });
+      expect(await row(a.id)).toMatchObject({
+        state: expected,
+        errorCode: expected === "failed" ? code : null,
+      });
+      expect(await draftStatus(draftId)).toBe("open");
+    },
+  );
+
+  it("không ghi đè xác nhận của người khi từ chối đến muộn", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    e.send.mockImplementationOnce(async () => {
+      await gate;
+      throw new SendRejectedError("http.400", "rejected");
+    });
+    const a = await e.actions.requestSend({
+      expectedContextRevision: await e.rev(),
+      expectedDraftVersion: 1,
+      ...M(),
+      draftId: await e.draft(),
+      idempotencyKey: "late-resolved",
+    });
+    const running = e.actions.dispatch({ actionId: a.id });
+    await vi.waitFor(() => expect(e.send).toHaveBeenCalledTimes(1));
+    e.state.now = at(STUCK);
+    await recover();
+    await e.actions.resolveUnknown({
+      actorId: "admin",
+      workspaceId: e.ws,
+      actionId: a.id,
+      outcome: "sent",
+    });
+    release();
+    expect(await running).toEqual({ status: "skipped" });
+    expect(await row(a.id)).toMatchObject({
+      state: "confirmed",
+      resolvedBy: "admin",
+    });
+  });
 });
 
 describe("lỗi CSDL trước khi gọi nhà cung cấp → failed (chắc chắn chưa gửi), không kẹt", () => {
