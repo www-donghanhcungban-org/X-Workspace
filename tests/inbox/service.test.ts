@@ -23,7 +23,7 @@ import {
 } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const box = createSecretBox(randomBytes(32).toString("base64"));
 let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -86,6 +86,7 @@ async function seedAccount(workspaceId: string, ext: string) {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["member", "outsider"]);
   credsSeen = [];
   listFn = vi.fn(async (q: InboxQuery) =>
     q.kind === "dm" ? [item()] : ([] as InboxItem[]),

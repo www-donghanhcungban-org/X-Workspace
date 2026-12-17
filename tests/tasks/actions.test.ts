@@ -27,7 +27,7 @@ import { createTaskService } from "@/src/tasks/service";
 import { parseTelegramUpdate } from "@/src/tasks/telegram";
 import { currentConsent } from "@/src/workspaces/consent";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const WS = "20000000-0000-4000-8000-000000000001";
 const BINDING = "20000000-0000-4000-8000-000000000002";
@@ -156,6 +156,7 @@ describe("Task Server Actions: actor và consent ở server", () => {
   it("member gọi thẳng action với actor owner giả vẫn bị TaskService thật từ chối, không cấp consent [F-008/AC-02]", async () => {
     const t = await createTestDb();
     try {
+      await seedTestUsers(t.db, [OWNER, "member"]);
       await t.db.insert(workspaces).values({ id: WS, name: "Action RBAC" });
       await t.db.insert(members).values([
         { workspaceId: WS, userId: OWNER, role: "owner" },

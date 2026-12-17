@@ -11,7 +11,7 @@ import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
 import { rebuildSearchIndex } from "@/src/search/reindex-core";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let store: ReturnType<typeof createMemoryBlobStore>;
@@ -19,6 +19,7 @@ let wsA: string;
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin"]);
   store = createMemoryBlobStore();
   const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   wsA = a!.id;

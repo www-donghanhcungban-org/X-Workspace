@@ -8,6 +8,7 @@ import type { ProviderMessage } from "@/src/providers/types";
 import { ValidationError } from "@/src/providers/types";
 
 import { type Env, H, NOW, setup } from "./helpers";
+import { seedTestUsers } from "../db/helpers";
 
 let e: Env;
 beforeEach(async () => {
@@ -330,6 +331,7 @@ describe("huỷ", () => {
 
   it("chỉ người tạo hoặc admin/owner huỷ được; người khác bị từ chối", async () => {
     const a = await request("k1", "member");
+    await seedTestUsers(e.t.db, ["other"]);
     await e.t.db
       .insert((await import("@/src/db/schema")).members)
       .values({ workspaceId: e.ws, userId: "other", role: "member" });

@@ -12,7 +12,7 @@ import { createEvidenceService } from "@/src/evidence/service";
 import type { Logger } from "@/src/log/logger";
 import { createSearchService } from "@/src/search/service";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 /** Số di động mẫu ghép từ hai nửa để không có chuỗi số thật trong mã (QA-DATA-002). */
 const PHONE = ["091", "2345678"].join("");
@@ -69,6 +69,7 @@ const doc = (ext: string, content: string) =>
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["member"]);
   prompts.length = 0;
   logs.length = 0;
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();

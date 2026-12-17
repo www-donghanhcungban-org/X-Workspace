@@ -95,6 +95,14 @@ Lưu ý (phát hiện T-580, chờ quyết cách xử lý): lùi sâu hơn mốc
 
 **Nâng qua 0034–0037 (D-151/D-152/D-155):** không chạy song song worker gửi của bản cũ và bản mới. Dừng nhận/gửi mới và dừng mọi worker bản cũ trước migration; kiểm các yêu cầu đang gửi, đối soát trạng thái chưa rõ trước khi bật lại. Migration chạy xong mới khởi động bản mới. Action chưa gửi tạo bởi bản cũ thiếu dấu bảo vệ sẽ bị yêu cầu duyệt lại. Nếu rollback mã về bản cũ, giữ gửi thật tắt (`OUTBOUND_LIVE=false`) vì bản cũ không kiểm đủ thứ tự tin, đích và coverage; quyết định bật lại chỉ sau khi xử lý nguy cơ. Không giả định việc tắt có thể thu hồi request đã đi.
 
+**Trước 0038 (D-160):** dừng tạo workspace, thêm thành viên và xóa tài khoản; backup trước rồi kiểm số membership không có user bằng truy vấn dưới. Nếu khác 0, dừng migration và đối soát với chủ dữ liệu; không tự xóa membership hoặc workspace. Migration sẽ từ chối dữ liệu mồ côi. Sau khi ràng buộc được áp thành công mới bật lại. Khi lùi 0038, tiếp tục giữ các thao tác trên dừng cho tới khi có hàng rào tương đương.
+
+```sql
+SELECT count(*) AS orphan_memberships
+FROM members m LEFT JOIN "user" u ON u.id = m.user_id
+WHERE u.id IS NULL;
+```
+
 Áp: tự động khi `app` khởi động; chạy tay:
 
 ```bash

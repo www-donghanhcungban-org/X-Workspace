@@ -23,7 +23,7 @@ import type { SocialProvider } from "@/src/providers/types";
 import { createRetentionService } from "@/src/retention/service";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { MIGRATIONS } from "../db/helpers";
+import { MIGRATIONS, seedTestUsers } from "../db/helpers";
 import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // RM-01 AC-RM-10/11 trên Postgres thật: khoá tư vấn theo workspace phải tuần tự hoá phần nhận yêu cầu giữa các kết nối
@@ -46,6 +46,7 @@ d("requestSend trên Postgres thật", () => {
   let account: string;
 
   async function newWorkspace(maxPerHour: number) {
+    await seedTestUsers(db, ["member"]);
     const [w] = await db
       .insert(workspaces)
       .values({

@@ -30,7 +30,7 @@ import { createErasureService } from "@/src/retention/erasure";
 import { createSecretBox } from "@/src/security/secret-box";
 import { createWorkspaceService } from "@/src/workspaces/service";
 
-import { createTestDb, MIGRATIONS } from "../db/helpers";
+import { createTestDb, MIGRATIONS, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let ws: string;
@@ -52,6 +52,7 @@ const rows = () =>
 beforeEach(async () => {
   setAuditContextProvider(async () => undefined);
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "owner", "newbie"]);
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   ws = w!.id;
   await t.db.insert(members).values([

@@ -23,7 +23,7 @@ import { createKnowledgeService } from "@/src/knowledge/service";
 import { ValidationError } from "@/src/providers/types";
 import { createErasureService } from "@/src/retention/erasure";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const T0 = Date.UTC(2026, 10, 22, 8, 0, 0);
 const at = (s: number) => new Date(T0 + s * 1000);
@@ -88,6 +88,7 @@ const count = async (table: PgTable) =>
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["owner", "admin", "member", "ownerB"]);
   store = createMemoryBlobStore();
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();

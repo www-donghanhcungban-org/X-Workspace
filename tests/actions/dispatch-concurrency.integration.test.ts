@@ -22,7 +22,7 @@ import * as schema from "@/src/db/schema";
 import type { SocialProvider } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { MIGRATIONS } from "../db/helpers";
+import { MIGRATIONS, seedTestUsers } from "../db/helpers";
 import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // RM-02, AC-RM-09 trên Postgres thật: nhiều worker cùng nhận một action phải chỉ có MỘT bên gọi nhà cung cấp. PGlite chỉ
@@ -53,6 +53,7 @@ d("dispatch song song trên Postgres thật", () => {
     pool = new pg.Pool({ connectionString: u.toString(), max: 12 });
     db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: MIGRATIONS });
+    await seedTestUsers(db, ["member"]);
     const box = createSecretBox(randomBytes(32).toString("base64"));
 
     const [w] = await db

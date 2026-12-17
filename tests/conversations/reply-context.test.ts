@@ -20,6 +20,7 @@ import {
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 
 import { type Env, H, NOW, setup } from "../actions/helpers";
+import { seedTestUsers } from "../db/helpers";
 
 // RM-05 (docs/work/2026-12-06-reliable-messaging-agent §3.3/§3.4): ngữ cảnh phản hồi do server dựng từ CSDL, chỉ gồm
 // hội thoại đích, kèm cờ "cần người" khi thiếu/không chắc. Chưa có mô hình nào trong đường này.
@@ -27,6 +28,7 @@ let e: Env;
 let b: ReturnType<typeof createReplyContextBuilder>;
 beforeEach(async () => {
   e = await setup();
+  await seedTestUsers(e.t.db, ["other"]);
   b = createReplyContextBuilder({ db: e.t.db });
 });
 afterEach(async () => {

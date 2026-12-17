@@ -30,6 +30,7 @@ import {
 } from "@/src/db/schema";
 
 import { createWorld, outcome, type World } from "./world";
+import { seedTestUsers } from "../../db/helpers";
 
 /**
  * Tấn công BOLA/BFLA (OWASP API1/API5 2023) qua ĐÚNG đường người dùng đi: Server Action thật → `requireWorkspace` thật →
@@ -503,6 +504,7 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
   });
 
   it("leo thang vai trò: member tự nâng mình, admin nâng người khác lên owner, người ngoài thêm mình → Forbidden", async () => {
+    await seedTestUsers(w.t.db, ["admin-v"]);
     const [admin] = await w.db
       .insert(members)
       .values({ workspaceId: wsV, userId: "admin-v", role: "admin" })

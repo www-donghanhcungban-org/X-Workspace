@@ -18,7 +18,7 @@ import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
 import { ValidationError } from "@/src/providers/types";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const TOKEN = "ghp_SECRET_TOKEN_1234567890";
 const NOW = new Date("2026-11-22T10:00:00Z");
@@ -104,6 +104,7 @@ const items = async () =>
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "other"]);
   const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();
   ws = a!.id;

@@ -32,7 +32,7 @@ import {
 } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const T0 = new Date("2026-12-01T00:00:00.000Z");
 const HOUR = 3_600_000;
@@ -114,6 +114,7 @@ async function account(workspaceId: string, label: string, enc?: string) {
 
 beforeAll(async () => {
   ({ db } = await createTestDb());
+  await seedTestUsers(db, [USER, "user-w2"]);
   const [w1, w2] = await db
     .insert(workspaces)
     .values([{ name: "W1" }, { name: "W2" }])

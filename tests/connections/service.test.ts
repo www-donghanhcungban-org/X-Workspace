@@ -17,7 +17,7 @@ import { createRegistry } from "@/src/providers/registry";
 import { ValidationError } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let svc: ConnectionService;
@@ -32,6 +32,7 @@ async function newWs(name: string) {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "outsider", "owner"]);
   const registry = createRegistry();
   registry.register(createDemoProvider({ now: () => new Date() }));
   svc = createConnectionService({ db: t.db, box, registry });

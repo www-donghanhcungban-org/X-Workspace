@@ -11,7 +11,7 @@ import {
 } from "@/src/auth/members";
 import { members, workspaces } from "@/src/db/schema";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 async function newWorkspace(name: string): Promise<string> {
   const [row] = await t.db.insert(workspaces).values({ name }).returning();
@@ -24,6 +24,17 @@ let ws: string;
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, [
+    "owner1",
+    "admin1",
+    "member1",
+    "a2",
+    "m2",
+    "x",
+    "u9",
+    "admin2",
+    "bOwner",
+  ]);
   ws = await newWorkspace("Shop");
   await t.db.insert(members).values([
     { workspaceId: ws, userId: "owner1", role: "owner" },
@@ -253,6 +264,7 @@ describe("changeRole", () => {
     ])("%s", async (_name, run) => {
       const queries: string[] = [];
       const t2 = await createTestDb(queries);
+      await seedTestUsers(t2.db, ["owner1", "member1", "u9"]);
       await t2.db
         .insert(workspaces)
         .values({ id: ws, name: "Shop" })

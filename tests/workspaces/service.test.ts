@@ -5,13 +5,22 @@ import { createWorkspaceService } from "@/src/workspaces/service";
 import { ValidationError } from "@/src/providers/types";
 import { members, workspaces } from "@/src/db/schema";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 const svc = () => createWorkspaceService({ db: t.db });
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, [
+    "u1",
+    "u2",
+    "u3",
+    "boom",
+    "owner",
+    "admin",
+    "member",
+  ]);
 });
 afterEach(async () => {
   await t.client.close();

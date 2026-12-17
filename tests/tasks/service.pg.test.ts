@@ -16,7 +16,7 @@ import type {
 import { createTaskService } from "@/src/tasks/service";
 import { recordGrant } from "@/src/workspaces/consent";
 
-import { MIGRATIONS } from "../db/helpers";
+import { MIGRATIONS, seedTestUsers } from "../db/helpers";
 import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // PGlite serializes transactions. This test exercises independent PostgreSQL connections;
@@ -39,6 +39,7 @@ suite("task admission đồng thời trên PostgreSQL thật", () => {
     const real = drizzle(pool, { schema });
     await migrate(real, { migrationsFolder: MIGRATIONS });
     db = real as unknown as Db;
+    await seedTestUsers(db, ["owner"]);
   });
   afterAll(async () => {
     await pool?.end();

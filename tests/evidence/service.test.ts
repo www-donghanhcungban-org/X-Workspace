@@ -27,7 +27,7 @@ import {
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { ValidationError } from "@/src/providers/types";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const sha = (s: string | Uint8Array) =>
   createHash("sha256")
@@ -54,6 +54,7 @@ const base = (over = {}) => ({
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "other"]);
   store = createMemoryBlobStore();
   const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();

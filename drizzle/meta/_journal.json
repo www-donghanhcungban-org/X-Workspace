@@ -267,6 +267,20 @@
       "when": 1797397224297,
       "tag": "0037_context_coverage_binding",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797415888907,
+      "tag": "0038_member_user_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797436969782,
+      "tag": "0039_members_user_index",
+      "breakpoints": true
     }
   ]
 }

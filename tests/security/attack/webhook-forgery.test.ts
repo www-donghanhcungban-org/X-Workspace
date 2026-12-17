@@ -21,6 +21,7 @@ import {
 } from "@/src/db/schema";
 
 import { createWorld, type World } from "./world";
+import { seedTestUsers } from "../../db/helpers";
 
 /**
  * Giả mạo và phát lại webhook SocialAPI qua ROUTE THẬT (`POST /api/webhooks/socialapi/[connectionId]`): byte thô → kiểm chữ
@@ -92,6 +93,7 @@ const rows = async () => ({
 
 beforeAll(async () => {
   w = await createWorld({ now: () => NOW_MS });
+  await seedTestUsers(w.t.db, ["owner-a"]);
   live.world = w;
   const [ws] = await w.db.insert(workspaces).values({ name: "A" }).returning();
   await w.db

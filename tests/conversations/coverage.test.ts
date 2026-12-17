@@ -18,7 +18,7 @@ import { SocialApiError } from "@/src/providers/socialapi";
 import type { SocialProvider } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const box = createSecretBox(randomBytes(32).toString("base64"));
 const T1 = new Date("2026-11-22T08:00:00Z");
@@ -56,6 +56,7 @@ async function addAccount(workspaceId: string, ext: string, name: string) {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["member", "other"]);
   clock = T1;
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   ws = w!.id;

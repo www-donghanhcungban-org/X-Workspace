@@ -45,6 +45,12 @@ async function seedItem(ext: string, receivedAt: Date) {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await t.db.insert(user).values({
+    id: "u1",
+    name: "Lan",
+    email: "lan@example.com",
+    emailVerified: false,
+  });
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   ws = w!.id;
   await t.db
@@ -304,17 +310,7 @@ describe("thời hạn lưu theo workspace (D-010)", () => {
 });
 
 describe("phiên và dữ liệu xác thực hết hạn", () => {
-  async function seedUser() {
-    await t.db.insert(user).values({
-      id: "u1",
-      name: "Lan",
-      email: "lan@example.com",
-      emailVerified: false,
-    });
-  }
-
   it("xoá phiên đã hết hạn quá 1 ngày, giữ phiên còn hạn và phiên vừa hết", async () => {
-    await seedUser();
     const base = {
       userId: "u1",
       createdAt: ago(10),
