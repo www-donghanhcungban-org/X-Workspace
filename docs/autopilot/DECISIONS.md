@@ -817,3 +817,10 @@
 - Chọn: Trong cùng workspace so UUID hoặc recipientRef đã lưu
 - Lý do (tiêu chí chất lượng cuối): Một đích có thể đi qua nhiều kết nối, UUID bị xóa nhưng mã đích còn trong sổ. Chấp nhận chặn dư khi các tài khoản trùng mã ngoài vì sổ cũ không có đủ định danh ổn định.
 - Đường lùi: Dừng outbound và worker trước khi hoàn nguyên. Chỉ thu hẹp khi chứng minh được danh tính đích ổn định.
+
+### D-174 · 2026-12-17T10:59:34+00:00 · Nâng khung xw-4 lên X-Templates v3.43.0 thế nào?
+
+- Phương án: (1) Chỉ lấy các bản vá guard · (2) Ghép ba chiều từ v3.40.0, giữ chính sách riêng và Vite 8.4.4, bật quét ký tự ẩn
+- Chọn: Ghép ba chiều từ v3.40.0, giữ chính sách riêng và Vite 8.4.4, bật quét ký tự ẩn
+- Lý do (tiêu chí chất lượng cuối): Tag 2505dce9 có attestation hợp lệ. Ghép ba chiều giữ ADR-0003 và ADR-0012 đồng thời nhận kiểm tra schema và QA-STATIC-022.
+- Đường lùi: Revert PR nâng khung về xw-4.

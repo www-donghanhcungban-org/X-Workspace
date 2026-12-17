@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import xt_evidence
+
 Doc = dict[str, Any]
 
 
@@ -12,7 +14,7 @@ def release_rows(core: Any, doc: Any) -> dict[str, Doc]:
     """Kiểm schema, đủ các hàng nền và kết luận từ cùng một snapshot. Caller đối chiếu ứng viên riêng."""
     if (
         not isinstance(doc, dict)
-        or doc.get("schema") not in core.RELEASE_SCHEMAS
+        or xt_evidence.release_doc_problem(doc, core.RELEASE_SCHEMAS)
         or not isinstance(doc.get("rows"), list)
         or core._deploy_utc(doc.get("at")) is None
     ):
