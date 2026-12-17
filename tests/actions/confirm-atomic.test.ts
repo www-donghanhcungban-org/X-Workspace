@@ -202,7 +202,7 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
     expect(e.send).toHaveBeenCalledTimes(1);
   });
 
-  it("nhà cung cấp trả lời muộn SAU khi đối soát đã xác nhận: không đè mã tin đã xác nhận (ghim bộ lọc trạng thái)", async () => {
+  it("nhà cung cấp trả lời muộn SAU khi đối soát đã xác nhận: giữ cả mã lịch sử và mã trả muộn", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     e.send.mockImplementationOnce(async () => {
@@ -237,7 +237,7 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
     await running;
     expect(await row(a.id)).toMatchObject({
       state: "confirmed",
-      providerMessageIds: ["mid-found"],
+      providerMessageIds: ["mid-found", "late"],
     });
     expect(await draftStatus(draftId)).toBe("sent");
   });

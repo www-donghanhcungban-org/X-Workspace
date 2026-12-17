@@ -16,6 +16,8 @@ import {
   workspaces,
 } from "@/src/db/schema";
 import type { Db } from "@/src/db/types";
+import { createRetailImportService } from "@/src/retail/csv-import";
+import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { setRetailGrant } from "@/src/retail/grants";
 import { MIGRATIONS, seedTestUsers } from "../db/helpers";
 import { dropTestDatabase } from "../helpers/drop-test-db";
@@ -171,4 +173,74 @@ realDb("gỡ thành viên cạnh tranh cấp phạm vi", () => {
       client.release();
     }
   }, 15_000);
+
+  it("[F-007/AC-19] chặn nhập CSV chờ sau giao dịch tắt module", async () => {
+    const [ws] = await db
+      .insert(workspaces)
+      .values({ name: "CSV" })
+      .returning();
+    const workspaceId = ws!.id;
+    await db
+      .insert(members)
+      .values({ workspaceId, userId: "owner", role: "owner" });
+    await db.insert(schema.workspaceFeatures).values({
+      workspaceId,
+      featureKey: "retail.stores",
+      enabled: true,
+      updatedBy: "owner",
+    });
+    await db
+      .insert(retailStores)
+      .values({ workspaceId, code: "shop", name: "Shop" });
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      const pid = (
+        await client.query<{ pid: number }>(
+          "select pg_backend_pid() as pid from workspaces where id=$1 for no key update",
+          [workspaceId],
+        )
+      ).rows[0]!.pid;
+      await client.query(
+        "update workspace_features set enabled=false where workspace_id=$1",
+        [workspaceId],
+      );
+      const attempt = createRetailImportService({ db }).importCsv({
+        actorId: "owner",
+        workspaceId,
+        kind: "stock",
+        bytes: new TextEncoder().encode(
+          "store_code,date,sku,on_hand\nshop,2026-01-01,abc,0\n",
+        ),
+      });
+      const denied =
+        expect(attempt).rejects.toBeInstanceOf(FeatureDisabledError);
+      let waiting = false;
+      try {
+        for (let i = 0; i < 100; i++) {
+          const result = await pool.query(
+            "select 1 from pg_stat_activity where $1 = any(pg_blocking_pids(pid))",
+            [pid],
+          );
+          if (result.rows.length) {
+            waiting = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 30));
+        }
+      } finally {
+        await client.query("commit");
+      }
+      await denied;
+      expect(waiting).toBe(true);
+      expect(
+        await db
+          .select()
+          .from(schema.retailImportBatches)
+          .where(eq(schema.retailImportBatches.workspaceId, workspaceId)),
+      ).toEqual([]);
+    } finally {
+      client.release(true);
+    }
+  }, 15000);
 });

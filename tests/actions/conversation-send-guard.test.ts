@@ -108,6 +108,11 @@ it("xác nhận đã gửi không mở khóa khi worker cũ vẫn có thể gử
     actionId: first.id,
     outcome: "sent",
   });
+  // Mã lịch sử đã lưu từ lần đối soát cũ phải còn khi phản hồi gửi tới.
+  await e.t.db
+    .update(actionLedger)
+    .set({ providerMessageIds: ["history"] })
+    .where(eq(actionLedger.id, first.id));
   const nextDraft = await e.draft();
   try {
     await expect(request(nextDraft, "new")).rejects.toMatchObject({
@@ -117,6 +122,17 @@ it("xác nhận đã gửi không mở khóa khi worker cũ vẫn có thể gử
     release();
     await running;
   }
+  expect(
+    await e.actions.get({
+      actorId: "admin",
+      workspaceId: e.ws,
+      actionId: first.id,
+    }),
+  ).toMatchObject({
+    state: "confirmed",
+    providerMessageIds: ["history", "late"],
+    errorCode: null,
+  });
   expect((await request(nextDraft, "after-return")).state).toBe("queued");
 });
 
@@ -150,4 +166,80 @@ it("từ chối muộn gỡ khóa sau khi người đã xác nhận gửi", asyn
     await running;
   }
   expect((await request(nextDraft, "after-rejection")).state).toBe("queued");
+});
+
+it.each([true, false])(
+  "kiểm lại khóa sau khi chờ giao dịch, cùng nháp: %s",
+  async (same) => {
+    const other = await request(await e.draft(), "other");
+    const draft = await e.draft();
+    const winner = same ? draft : await e.draft();
+    const transaction = e.t.db.transaction.bind(e.t.db);
+    let winnerId: string | undefined;
+    vi.spyOn(e.t.db, "transaction").mockImplementationOnce(
+      async (fn, config) => {
+        // Lượt khác ghi cùng khóa sau lần đọc đầu. Một việc cũ cũng vừa mất phản hồi.
+        winnerId = (await request(winner, "shared")).id;
+        await e.t.db
+          .update(actionLedger)
+          .set({ state: "send_unknown" })
+          .where(eq(actionLedger.id, other.id));
+        return transaction(fn, config);
+      },
+    );
+    const retry = request(draft, "shared");
+    if (same) {
+      const action = await retry;
+      expect(action).toMatchObject({ id: winnerId, created: false });
+    } else {
+      await expect(retry).rejects.toMatchObject({
+        reason: "idempotency_conflict",
+      });
+    }
+    expect(e.send).not.toHaveBeenCalled();
+  },
+);
+
+it("giữ khóa theo đích ngoài khi hội thoại cũ đã bị xóa", async () => {
+  const first = await request(await e.draft(), "before");
+  const queued = await request(await e.draft(), "waiting");
+  await e.t.db
+    .update(actionLedger)
+    .set({ conversationId: null, draftId: null, state: "send_unknown" })
+    .where(eq(actionLedger.id, first.id));
+  await expect(request(await e.draft(), "after")).rejects.toMatchObject({
+    reason: "conversation_send_pending",
+  });
+  expect(await e.actions.dispatch({ actionId: queued.id })).toEqual({
+    status: "deferred",
+  });
+  expect(await e.actions.dispatchDue({ limit: 1 })).toMatchObject({
+    deferred: 0,
+  });
+  expect(e.send).not.toHaveBeenCalled();
+});
+
+it("worker dừng trước mạng sau recover không để khóa treo", async () => {
+  const first = await request(await e.draft(), "old");
+  const transaction = e.t.db.transaction.bind(e.t.db);
+  vi.spyOn(e.t.db, "transaction").mockImplementationOnce(async (fn, config) => {
+    const result = await transaction(fn, config);
+    // Claim đã commit, precheck chưa chạy.
+    e.state.now = new Date(NOW.getTime() + 600_000);
+    expect(await e.actions.recoverStuck({ olderThanMs: 600_000 })).toBe(1);
+    await e.addMessage({ sentAt: e.state.now });
+    return result;
+  });
+  expect(await e.actions.dispatch({ actionId: first.id })).toEqual({
+    status: "failed",
+  });
+  expect(
+    await e.actions.get({
+      actorId: "admin",
+      workspaceId: e.ws,
+      actionId: first.id,
+    }),
+  ).toMatchObject({ state: "failed", errorCode: "context_changed" });
+  expect((await request(await e.draft(), "new")).state).toBe("queued");
+  expect(e.send).not.toHaveBeenCalled();
 });

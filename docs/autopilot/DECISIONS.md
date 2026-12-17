@@ -803,3 +803,17 @@
 - Chọn: Một Facebook Page thử tại Việt Nam, chỉ đọc tin văn bản sau khi có hồ sơ quyền, lịch sử, loại nội dung, webhook và thu hồi
 - Lý do (tiêu chí chất lượng cuối): D-066 cho phép phát triển cục bộ. Quyền Page chưa được xác minh. Khoanh phạm vi giúp đối chiếu bản trùng và hành vi khi thu hồi. Quyền gửi vẫn thuộc MC-07.
 - Đường lùi: Giữ kết nối tắt và hoàn nguyên tài liệu MC-01 bằng PR.
+
+### D-170 · 2026-12-17T07:22:47+00:00 · Ghép danh mục cũ vào luồng nhập CSV và cấp quyền thế nào?
+
+- Phương án: (1) Dùng bảng hiện tại, quyền trực tiếp và theo vùng đã có, danh sách phân trang, kiểm lại module và vai dưới khóa workspace · (2) Nhập nguyên bản vá cũ kèm migration CSV và hệ thống module cũ
+- Chọn: Dùng bảng hiện tại, quyền trực tiếp và theo vùng đã có, danh sách phân trang, kiểm lại module và vai dưới khóa workspace
+- Lý do (tiêu chí chất lượng cuối): F-009 đã nhập CSV. Mã cửa hàng cần được tạo ngay trong workspace. Chỉ quản trị cấp quyền trực tiếp, thành viên đọc phạm vi được gán. Không thay migration đã áp hay tạo luồng CSV thứ hai.
+- Đường lùi: Tắt retail.stores và hoàn nguyên PR. Giữ danh mục và dữ liệu đã nhập.
+
+### D-173 · 2026-12-17T09:22:04+00:00 · D-163 giữ khóa qua thay đổi kết nối và xóa hội thoại như thế nào?
+
+- Phương án: (1) Chỉ so UUID hội thoại cục bộ · (2) Trong cùng workspace so UUID hoặc recipientRef đã lưu
+- Chọn: Trong cùng workspace so UUID hoặc recipientRef đã lưu
+- Lý do (tiêu chí chất lượng cuối): Một đích có thể đi qua nhiều kết nối, UUID bị xóa nhưng mã đích còn trong sổ. Chấp nhận chặn dư khi các tài khoản trùng mã ngoài vì sổ cũ không có đủ định danh ổn định.
+- Đường lùi: Dừng outbound và worker trước khi hoàn nguyên. Chỉ thu hẹp khi chứng minh được danh tính đích ổn định.

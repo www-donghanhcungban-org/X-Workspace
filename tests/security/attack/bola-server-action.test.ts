@@ -12,6 +12,10 @@ import {
 } from "@/app/app/[workspaceId]/conversations/actions";
 import { setAiCloudAction } from "@/app/app/[workspaceId]/actions";
 import { setModuleAction } from "@/app/app/[workspaceId]/modules/actions";
+import {
+  createStoreAction,
+  setStoreGrantAction,
+} from "@/app/app/[workspaceId]/retail/actions";
 import { importRetailCsvAction } from "@/app/app/[workspaceId]/retail/import/actions";
 import { PROPOSAL_REJECTION_LABEL } from "@/src/ai/labels";
 import { ForbiddenError } from "@/src/auth/errors";
@@ -352,6 +356,39 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
     expect(
       await setModuleAction(wsV, "retail.stores", false, initial),
     ).toMatchObject({ error: false, message: "Đã tắt module." });
+  });
+
+  it("RET-01: thành viên không thể giả actor hoặc tự cấp quyền qua server action", async () => {
+    const state = { status: "idle" as const, error: null };
+    const data = form({ code: "hn-2", name: "Hà Nội 2", actorId: victim.id });
+    as(victim);
+    await setModuleAction(wsV, "retail.stores", true, initial);
+    as(member);
+    expect(await createStoreAction(wsV, state, data)).toMatchObject({
+      status: "error",
+    });
+    as(victim);
+    const shop = await createStoreAction(wsV, state, data);
+    expect(shop.status).toBe("ok");
+    as(member);
+    expect(
+      await setStoreGrantAction(wsV, shop.storeId!, member.id, true),
+    ).toMatchObject({ status: "error" });
+    as(victim);
+    expect(
+      await setStoreGrantAction(wsV, shop.storeId!, attacker.id, true),
+    ).toMatchObject({ status: "error" });
+    expect(
+      await setStoreGrantAction(wsV, shop.storeId!, member.id, true),
+    ).toMatchObject({ status: "ok" });
+    expect(
+      await setStoreGrantAction(wsV, shop.storeId!, member.id, false),
+    ).toMatchObject({ status: "ok" });
+    await setModuleAction(wsV, "retail.stores", false, initial);
+    expect(await createStoreAction(wsV, state, data)).toMatchObject({
+      status: "error",
+      error: "Module cửa hàng đang tắt.",
+    });
   });
 
   it("nhập CSV bán lẻ: module tắt và member bị từ chối, không ghi gì; owner nhập được, nhập lại không trùng", async () => {

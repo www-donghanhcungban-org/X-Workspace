@@ -448,14 +448,18 @@ export function createActionService(deps: ActionServiceDeps) {
           await tx.execute(
             sql`select pg_advisory_xact_lock(hashtextextended(${"ledger:" + input.workspaceId}, 0))`,
           );
+          // Một yêu cầu cùng khóa có thể đã ghi trong lúc chờ. Dùng lại replayOf sau giao dịch.
+          if (await byKey(tx)) return undefined;
           const [pending] = await tx
             .select({ draftId: actionLedger.draftId })
             .from(actionLedger)
             .where(
               and(
                 eq(actionLedger.workspaceId, input.workspaceId),
-                eq(actionLedger.conversationId, tgt.conversationId),
-                ne(actionLedger.idempotencyKey, input.idempotencyKey),
+                or(
+                  eq(actionLedger.conversationId, tgt.conversationId),
+                  eq(actionLedger.recipientRef, tgt.conversationRef),
+                ),
                 or(
                   eq(actionLedger.state, "send_unknown"),
                   and(
@@ -576,7 +580,10 @@ export function createActionService(deps: ActionServiceDeps) {
             .where(
               and(
                 eq(actionLedger.workspaceId, candidate.workspaceId),
-                eq(actionLedger.conversationId, candidate.conversationId),
+                or(
+                  eq(actionLedger.conversationId, candidate.conversationId),
+                  eq(actionLedger.recipientRef, candidate.recipientRef),
+                ),
                 ne(actionLedger.id, candidate.id),
                 or(
                   inArray(actionLedger.state, [...IN_FLIGHT, "send_unknown"]),
@@ -611,19 +618,46 @@ export function createActionService(deps: ActionServiceDeps) {
       const a = claim.row;
       const open = IN_FLIGHT;
 
-      const blocked = async (reason: BlockReason) => {
-        await finish(a.id, open, "blocked", { blockedReason: reason });
-        return { status: "blocked" as const };
+      // Chỉ worker đã nhận việc biết precheck dừng trước mạng hoặc provider từ chối chắc chắn.
+      const notSent = async (
+        state: "blocked" | "failed" | "cancelled",
+        extra: { errorCode: string | null; blockedReason?: BlockReason },
+      ) => {
+        const [done] = await db
+          .update(actionLedger)
+          .set({ state, finishedAt: now(), ...extra })
+          .where(
+            and(
+              eq(actionLedger.id, a.id),
+              or(
+                inArray(actionLedger.state, open),
+                and(
+                  eq(actionLedger.state, "send_unknown"),
+                  eq(actionLedger.errorCode, "interrupted"),
+                ),
+              ),
+            ),
+          )
+          .returning({ id: actionLedger.id });
+        if (done) return { status: state };
+        // Giữ quyết định đã hoàn tất của người dùng.
+        await db
+          .update(actionLedger)
+          .set({ errorCode: null })
+          .where(
+            and(
+              eq(actionLedger.id, a.id),
+              eq(actionLedger.state, "confirmed"),
+              eq(actionLedger.errorCode, "interrupted"),
+            ),
+          );
+        return { status: "skipped" as const };
       };
-      const failed = async (code: string) => {
-        await finish(a.id, open, "failed", { errorCode: code });
-        return { status: "failed" as const };
-      };
-      // Nháp đã bị bỏ/đóng: người dùng không còn muốn gửi — huỷ, không gửi (ADR-0006: thà không gửi).
-      const cancelled = async () => {
-        await finish(a.id, open, "cancelled", { errorCode: "draft_closed" });
-        return { status: "cancelled" as const };
-      };
+      const blocked = (reason: BlockReason) =>
+        notSent("blocked", { blockedReason: reason, errorCode: null });
+      const failed = (code: string) => notSent("failed", { errorCode: code });
+      const cancelled = () =>
+        notSent("cancelled", { errorCode: "draft_closed" });
 
       /** Mọi kiểm tra chắc-chắn-chưa-gửi; trả nơi gửi khi được phép, hoặc kết quả cuối khi không. */
       const precheck = async () => {
@@ -802,24 +836,25 @@ export function createActionService(deps: ActionServiceDeps) {
           // soát/người quyết xác nhận sau, không đè trạng thái đã gỡ) nhưng nhà cung cấp VỪA nhận tin, nên ghi mã tin và
           // ĐÓNG nháp cùng lúc: nháp còn mở sẽ cho gửi trùng nếu người chọn "chưa gửi".
           await db.transaction(async (tx) => {
+            // Giữ cả mã lịch sử cũ lẫn mã trả muộn. Không thay quyết định xác nhận của người.
             await tx
               .update(actionLedger)
-              .set({ providerMessageIds: r.messageIds, errorCode: null })
+              .set({
+                providerMessageIds: sql`array(select receipt from unnest(
+                ${actionLedger.providerMessageIds} || ${sql.param(r.messageIds, actionLedger.providerMessageIds)}::text[]
+              ) with ordinality as receipts(receipt, pos) group by receipt order by min(pos))`,
+                errorCode: null,
+              })
               .where(
                 and(
                   eq(actionLedger.id, a.id),
-                  eq(actionLedger.state, "send_unknown"),
-                ),
-              );
-            // Nếu đã xác nhận khi worker còn chạy, chỉ phản hồi thực của worker mới xóa dấu gián đoạn.
-            await tx
-              .update(actionLedger)
-              .set({ errorCode: null })
-              .where(
-                and(
-                  eq(actionLedger.id, a.id),
-                  eq(actionLedger.state, "confirmed"),
-                  eq(actionLedger.errorCode, "interrupted"),
+                  or(
+                    eq(actionLedger.state, "send_unknown"),
+                    and(
+                      eq(actionLedger.state, "confirmed"),
+                      eq(actionLedger.errorCode, "interrupted"),
+                    ),
+                  ),
                 ),
               );
             await markDraftSent(a.draftId, tx);
@@ -828,36 +863,13 @@ export function createActionService(deps: ActionServiceDeps) {
         return { status: "sent" };
       } catch (e) {
         // Lỗi của wrapper TRƯỚC khi chạm mạng: chắc chắn chưa gửi.
-        if (e instanceof ValidationError) return failed("validation");
-        if (e instanceof UnsupportedError) return failed(e.code);
-        if (e instanceof SendRejectedError && acked === null) {
-          // Một phản hồi từ chối chắc chắn của chính lần gửi này vẫn có giá trị sau recoverStuck.
-          // Chỉ chuyển từ trạng thái đang gửi hoặc chưa rõ; không ghi đè quyết định đã hoàn tất.
-          const isWindow = e.reason === "window_closed";
-          const done = await finish(
-            a.id,
-            [...open, "send_unknown"],
-            isWindow ? "blocked" : "failed",
-            isWindow
-              ? { blockedReason: "window_closed", errorCode: null }
-              : { errorCode: safeCodeOf(e) },
-          );
-          if (!done) {
-            // Worker đã kết thúc: giữ quyết định của người, chỉ gỡ dấu còn chạy của lượt này.
-            await db
-              .update(actionLedger)
-              .set({ errorCode: null })
-              .where(
-                and(
-                  eq(actionLedger.id, a.id),
-                  eq(actionLedger.state, "confirmed"),
-                  eq(actionLedger.errorCode, "interrupted"),
-                ),
-              );
-          }
-          return {
-            status: done ? (isWindow ? "blocked" : "failed") : "skipped",
-          };
+        if (acked === null) {
+          if (e instanceof ValidationError) return failed("validation");
+          if (e instanceof UnsupportedError) return failed(e.code);
+          if (e instanceof SendRejectedError)
+            return e.reason === "window_closed"
+              ? blocked("window_closed")
+              : failed(safeCodeOf(e));
         }
         // Hết giờ, mất kết nối, 5xx, phản hồi đọc không được, lỗi lạ: KHÔNG gửi lại.
         // Nếu nhà cung cấp ĐÃ trả mã tin (lỗi nằm ở bước ghi kết quả), giữ mã để đối soát/người quyết biết tin đã được nhận.
@@ -1125,7 +1137,8 @@ export function createActionService(deps: ActionServiceDeps) {
             sql`not exists (
             select 1 from action_ledger as pending
             where pending.workspace_id = ${actionLedger.workspaceId}
-              and pending.conversation_id = ${actionLedger.conversationId}
+              and (pending.conversation_id = ${actionLedger.conversationId}
+                or pending.recipient_ref = ${actionLedger.recipientRef})
               and pending.id <> ${actionLedger.id}
               and (pending.state in ('dispatching', 'cancel_requested', 'send_unknown')
                 or (pending.state = 'confirmed' and pending.error_code = 'interrupted')

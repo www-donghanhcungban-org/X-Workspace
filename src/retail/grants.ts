@@ -16,7 +16,7 @@ import {
 } from "../db/schema";
 import type { Db } from "../db/types";
 
-/** Nội bộ: route chưa được nối. Thay đổi phạm vi, thành viên và trạng thái vùng/cửa hàng phải cùng khóa workspace. */
+/** Nội bộ: route dùng qua createStoreService sau khi kiểm module. Thay đổi phạm vi, thành viên và trạng thái vùng/cửa hàng phải cùng khóa workspace. */
 export async function setRetailGrant(
   db: Db,
   input: {

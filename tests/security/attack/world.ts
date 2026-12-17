@@ -21,6 +21,7 @@ import { createDemoProvider } from "@/src/providers/demo";
 import { createRegistry } from "@/src/providers/registry";
 import { createSocialApiProvider } from "@/src/providers/socialapi";
 import { createRetailImportService } from "@/src/retail/csv-import";
+import { createStoreService } from "@/src/retail/stores";
 import { createSecretBox } from "@/src/security/secret-box";
 import type { Container } from "@/src/server/container";
 import { createWorkspaceService } from "@/src/workspaces/service";
@@ -85,6 +86,7 @@ export async function createWorld(opts: { now?: () => number } = {}) {
         enabled: boolean;
       }) => setModuleState(db, i),
     },
+    retailStores: createStoreService(db),
     retailImport: createRetailImportService({ db }),
     drafts,
     aiDrafts: createAiDraftService({

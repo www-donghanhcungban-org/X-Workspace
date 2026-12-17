@@ -13,9 +13,9 @@ export default async function WorkspaceLayout({
 }) {
   const { workspaceId } = await params;
   const { user, workspace } = await requireWorkspace(workspaceId);
-  // Mục nhập CSV chỉ hiện khi module bán lẻ bật và người xem được phép nhập (owner/admin).
+  // Thành viên xem danh sách đã lọc. Chỉ quản trị nhập CSV.
   const retailOpen =
-    can(workspace.role, "retail.scope_manage") &&
+    can(workspace.role, "retail.store_read") &&
     (
       await getContainer().services.modules.read({
         workspaceId,
@@ -55,6 +55,11 @@ export default async function WorkspaceLayout({
           Module
         </Link>
         {retailOpen && (
+          <Link href={`${base}/retail`} className="text-primary underline">
+            Cửa hàng
+          </Link>
+        )}
+        {retailOpen && can(workspace.role, "retail.scope_manage") && (
           <Link
             href={`${base}/retail/import`}
             className="text-primary underline"
