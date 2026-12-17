@@ -448,6 +448,32 @@ export function createActionService(deps: ActionServiceDeps) {
           await tx.execute(
             sql`select pg_advisory_xact_lock(hashtextextended(${"ledger:" + input.workspaceId}, 0))`,
           );
+          const [pending] = await tx
+            .select({ draftId: actionLedger.draftId })
+            .from(actionLedger)
+            .where(
+              and(
+                eq(actionLedger.workspaceId, input.workspaceId),
+                eq(actionLedger.conversationId, tgt.conversationId),
+                ne(actionLedger.idempotencyKey, input.idempotencyKey),
+                or(
+                  eq(actionLedger.state, "send_unknown"),
+                  and(
+                    eq(actionLedger.state, "confirmed"),
+                    eq(actionLedger.errorCode, "interrupted"),
+                  ),
+                  eq(actionLedger.errorCode, "confirmed_not_sent"),
+                ),
+              ),
+            )
+            .limit(1);
+          if (pending)
+            throw new ConflictError(
+              pending.draftId === draft.id
+                ? "idempotency_conflict"
+                : "conversation_send_pending",
+              "Hội thoại có yêu cầu gửi đang xử lý hoặc chưa rõ kết quả",
+            );
           // Tin đến commit trước checkpoint xếp hàng phải làm yêu cầu xung đột.
           // Không khóa hội thoại qua giao dịch khác chưa commit; worker tiếp tục kiểm lại trước gửi.
           const [current] = await tx
@@ -529,21 +555,60 @@ export function createActionService(deps: ActionServiceDeps) {
     }): Promise<{ status: DispatchStatus }> {
       // Cờ hệ thống tắt: giữ nguyên việc đã xếp hàng, không gửi.
       if (!live()) return { status: "deferred" };
-      const [a] = await db
-        .update(actionLedger)
-        .set({
-          state: "dispatching",
-          dispatchedAt: now(),
-          attempts: sql`${actionLedger.attempts} + 1`,
-        })
+      const [candidate] = await db
+        .select()
+        .from(actionLedger)
         .where(
           and(
             eq(actionLedger.id, input.actionId),
             eq(actionLedger.state, "queued"),
           ),
-        )
-        .returning();
-      if (!a) return { status: "skipped" };
+        );
+      if (!candidate) return { status: "skipped" };
+      const claim = await db.transaction(async (tx) => {
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${"ledger:" + candidate.workspaceId}, 0))`,
+        );
+        if (candidate.conversationId !== null) {
+          const [pending] = await tx
+            .select({ id: actionLedger.id })
+            .from(actionLedger)
+            .where(
+              and(
+                eq(actionLedger.workspaceId, candidate.workspaceId),
+                eq(actionLedger.conversationId, candidate.conversationId),
+                ne(actionLedger.id, candidate.id),
+                or(
+                  inArray(actionLedger.state, [...IN_FLIGHT, "send_unknown"]),
+                  and(
+                    eq(actionLedger.state, "confirmed"),
+                    eq(actionLedger.errorCode, "interrupted"),
+                  ),
+                  eq(actionLedger.errorCode, "confirmed_not_sent"),
+                ),
+              ),
+            )
+            .limit(1);
+          if (pending) return { status: "deferred" as const };
+        }
+        const [row] = await tx
+          .update(actionLedger)
+          .set({
+            state: "dispatching",
+            dispatchedAt: now(),
+            attempts: sql`${actionLedger.attempts} + 1`,
+          })
+          .where(
+            and(
+              eq(actionLedger.id, input.actionId),
+              eq(actionLedger.state, "queued"),
+            ),
+          )
+          .returning();
+        return row ? { row } : { status: "skipped" as const };
+      });
+      if (claim.status) return { status: claim.status };
+      const a = claim.row;
       const open = IN_FLIGHT;
 
       const blocked = async (reason: BlockReason) => {
@@ -739,11 +804,22 @@ export function createActionService(deps: ActionServiceDeps) {
           await db.transaction(async (tx) => {
             await tx
               .update(actionLedger)
-              .set({ providerMessageIds: r.messageIds })
+              .set({ providerMessageIds: r.messageIds, errorCode: null })
               .where(
                 and(
                   eq(actionLedger.id, a.id),
                   eq(actionLedger.state, "send_unknown"),
+                ),
+              );
+            // Nếu đã xác nhận khi worker còn chạy, chỉ phản hồi thực của worker mới xóa dấu gián đoạn.
+            await tx
+              .update(actionLedger)
+              .set({ errorCode: null })
+              .where(
+                and(
+                  eq(actionLedger.id, a.id),
+                  eq(actionLedger.state, "confirmed"),
+                  eq(actionLedger.errorCode, "interrupted"),
                 ),
               );
             await markDraftSent(a.draftId, tx);
@@ -766,6 +842,19 @@ export function createActionService(deps: ActionServiceDeps) {
               ? { blockedReason: "window_closed", errorCode: null }
               : { errorCode: safeCodeOf(e) },
           );
+          if (!done) {
+            // Worker đã kết thúc: giữ quyết định của người, chỉ gỡ dấu còn chạy của lượt này.
+            await db
+              .update(actionLedger)
+              .set({ errorCode: null })
+              .where(
+                and(
+                  eq(actionLedger.id, a.id),
+                  eq(actionLedger.state, "confirmed"),
+                  eq(actionLedger.errorCode, "interrupted"),
+                ),
+              );
+          }
           return {
             status: done ? (isWindow ? "blocked" : "failed") : "skipped",
           };
@@ -1029,7 +1118,21 @@ export function createActionService(deps: ActionServiceDeps) {
       const due = await db
         .select({ id: actionLedger.id })
         .from(actionLedger)
-        .where(eq(actionLedger.state, "queued"))
+        .where(
+          and(
+            eq(actionLedger.state, "queued"),
+            // Không để các việc đang chờ hội thoại chiếm hết giới hạn lô và làm đói hội thoại khác.
+            sql`not exists (
+            select 1 from action_ledger as pending
+            where pending.workspace_id = ${actionLedger.workspaceId}
+              and pending.conversation_id = ${actionLedger.conversationId}
+              and pending.id <> ${actionLedger.id}
+              and (pending.state in ('dispatching', 'cancel_requested', 'send_unknown')
+                or (pending.state = 'confirmed' and pending.error_code = 'interrupted')
+                or pending.error_code = 'confirmed_not_sent')
+          )`,
+          ),
+        )
         .orderBy(asc(actionLedger.createdAt), asc(actionLedger.id))
         .limit(input.limit);
       for (const r of due)

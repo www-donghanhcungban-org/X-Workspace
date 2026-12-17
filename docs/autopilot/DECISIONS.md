@@ -754,6 +754,14 @@
 - Lý do (tiêu chí chất lượng cuối): Phản hồi xác định tin chưa gửi; cập nhật có điều kiện giữ nguyên quyết định đã hoàn tất và không mở khóa khi kết quả còn mơ hồ.
 - Đường lùi: Hoàn nguyên thay đổi ledger; các hành động chưa rõ tiếp tục được giữ để đối soát.
 
+### D-163 · 2026-12-16T15:19:14+00:00 · Làm gì khi một hội thoại có lần gửi đang xử lý hoặc kết quả chưa chắc chắn?
+
+- Phương án: (1) Chỉ khóa nháp của hành động cũ · (2) Khóa xếp hàng và nhận việc theo hội thoại; giữ khóa cho bản ghi confirmed_not_sent cũ
+- Chọn: Khóa xếp hàng và nhận việc theo hội thoại; giữ khóa cho bản ghi confirmed_not_sent cũ
+- Lý do (tiêu chí chất lượng cuối): Nháp khác và việc đã xếp hàng vẫn có thể gửi trùng; khóa giao dịch chung cho yêu cầu và worker giữ bất biến khi cạnh tranh.
+- Cụ thể: cho phép xếp nhiều nháp khi chưa có kết quả mơ hồ, nhưng chỉ một worker được gửi trong hội thoại; chặn cả `confirmed` còn `interrupted` vì xác nhận không chứng minh worker cũ đã dừng. Phản hồi muộn của worker xóa dấu gián đoạn; dữ liệu cũ `confirmed_not_sent` giữ khóa vì chưa có bằng chứng an toàn để mở.
+- Đường lùi: Hoàn nguyên kiểm tra và giữ OUTBOUND_LIVE tắt cho tới khi có giải pháp an toàn tương đương.
+
 ### D-164 · 2026-12-16T16:04:10+00:00 · Điều chỉnh fixture nghiệm thu khi áp khóa ngoại thành viên thế nào?
 
 - Phương án: (1) Bỏ hoặc giảm kiểm tra nghiệm thu khi fixture lỗi · (2) Tạo người dùng thử tương ứng trước khi tạo membership và giữ nguyên mọi khẳng định

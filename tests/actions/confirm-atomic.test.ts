@@ -176,7 +176,7 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
     expect(await running).toEqual({ status: "sent" });
     expect(await row(a.id)).toMatchObject({
       state: "send_unknown",
-      errorCode: "interrupted",
+      errorCode: null,
       providerMessageIds: ["sapi-1"],
     });
     // Nháp đóng: không còn nút gửi, người không thể chọn "chưa gửi" rồi gửi trùng.

@@ -51,9 +51,10 @@ export interface Env {
 /** Dựng môi trường thử: workspace bật gửi, một hội thoại Facebook có tin đến 1 giờ trước, nhà cung cấp giả đếm lần gọi. */
 export async function setup(
   opts: { platform?: string; outboundEnabled?: boolean } = {},
+  database?: Awaited<ReturnType<typeof createTestDb>>,
 ): Promise<Env> {
   const box = createSecretBox(randomBytes(32).toString("base64"));
-  const t = await createTestDb();
+  const t = database ?? (await createTestDb());
   await seedTestUsers(t.db, ["owner", "admin", "member"]);
   const [w] = await t.db
     .insert(workspaces)

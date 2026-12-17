@@ -47,6 +47,7 @@ export class ConflictError extends Error {
       | "draft_version_mismatch"
       | "context_changed"
       | "draft_send_pending"
+      | "conversation_send_pending"
       | "action_not_cancellable"
       | "action_not_unknown"
       | "unknown_not_sent_unproven"

@@ -381,15 +381,16 @@ describe("huỷ", () => {
     await expect(
       e.actions.cancel({ ...M(), actionId: done.id }),
     ).rejects.toMatchObject({ reason: "action_not_cancellable" });
-    const { a } = await unknown("khác");
-    await expect(
-      e.actions.cancel({ ...M(), actionId: a.id }),
-    ).rejects.toMatchObject({ reason: "action_not_cancellable" });
     e.state.live = false;
     const blocked = await request("k3");
     expect(blocked.state).toBe("blocked");
     await expect(
       e.actions.cancel({ ...M(), actionId: blocked.id }),
+    ).rejects.toMatchObject({ reason: "action_not_cancellable" });
+    e.state.live = true;
+    const { a } = await unknown("khác");
+    await expect(
+      e.actions.cancel({ ...M(), actionId: a.id }),
     ).rejects.toMatchObject({ reason: "action_not_cancellable" });
   });
 });
