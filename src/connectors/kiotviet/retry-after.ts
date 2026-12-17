@@ -54,19 +54,25 @@ function httpDate(value: string, now: Date): number | null {
   const hour = Number(asc ? asc[4] : (imf ?? old)![5]);
   const minute = Number(asc ? asc[5] : (imf ?? old)![6]);
   const second = Number(asc ? asc[6] : (imf ?? old)![7]);
+  // RFC 9110 §5.6.7 cho phép 23:59:60. Date không biểu diễn được giây
+  // nhuận nên kiểm ngày và thứ tại giây 59 trước khi cộng thêm một giây.
+  const leap = second === 60;
+  if (leap && (hour !== 23 || minute !== 59)) return null;
+  const offset = leap ? 1000 : 0;
+  const baseSecond = leap ? 59 : second;
   if (old) {
     const boundary = new Date(now.getTime());
     boundary.setUTCFullYear(now.getUTCFullYear() + 50);
     const candidate = new Date(0);
-    candidate.setUTCHours(hour, minute, second, 0);
+    candidate.setUTCHours(hour, minute, baseSecond, 0);
     candidate.setUTCFullYear(year, month, day);
-    if (candidate.getTime() > boundary.getTime()) year -= 100;
+    if (candidate.getTime() + offset > boundary.getTime()) year -= 100;
   }
 
-  if (year < 1601 || month < 0 || hour > 23 || minute > 59 || second > 59)
+  if (year < 1601 || month < 0 || hour > 23 || minute > 59 || second > 60)
     return null;
   const date = new Date(0);
-  date.setUTCHours(hour, minute, second, 0);
+  date.setUTCHours(hour, minute, baseSecond, 0);
   date.setUTCFullYear(year, month, day);
   const weekday = old
     ? LONG_DAYS.indexOf(old[1] as (typeof LONG_DAYS)[number])
@@ -78,7 +84,9 @@ function httpDate(value: string, now: Date): number | null {
     date.getUTCDay() !== weekday
   )
     return null;
-  return date.getTime();
+  const at = date.getTime() + offset;
+  if (leap && new Date(at).getUTCDate() !== 1) return null;
+  return at;
 }
 
 /** now phải do DB cấp dưới khóa; cần lưu trạng thái manual bền vững trước khi ngừng job. */

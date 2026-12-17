@@ -60,3 +60,23 @@ describe("Retry-After KiotViet", () => {
     });
   });
 });
+
+it("tính giây nhuận theo ngày gốc, từ chối giây 60 ngoài cuối tháng UTC", () => {
+  const now = new Date("2016-12-31T23:59:58.000Z");
+  for (const value of [
+    "Sat, 31 Dec 2016 23:59:60 GMT",
+    "Saturday, 31-Dec-16 23:59:60 GMT",
+    "Sat Dec 31 23:59:60 2016",
+  ]) {
+    expect(parseRetryAfter(value, now)).toEqual({ kind: "wait", seconds: 2 });
+  }
+  for (const value of [
+    "Sun, 31 Dec 2016 23:59:60 GMT",
+    "Sat, 31 Dec 2016 22:59:60 GMT",
+    "Sat, 31 Dec 2016 23:58:60 GMT",
+    "Fri, 30 Dec 2016 23:59:60 GMT",
+    "Sat, 31 Dec 2016 23:59:61 GMT",
+  ]) {
+    expect(parseRetryAfter(value, now)).toEqual({ kind: "manual" });
+  }
+});
