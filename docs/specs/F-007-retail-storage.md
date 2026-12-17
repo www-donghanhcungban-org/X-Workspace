@@ -1,7 +1,7 @@
 ---
 status: approved
-approved_by: phiên chính (D-071)
-approved_at: 2026-12-05
+approved_by: phiên chính (D-170)
+approved_at: 2026-12-17
 feature: F-007
 requirements: [R-008]
 ---
@@ -10,7 +10,7 @@ requirements: [R-008]
 
 Trạng thái: Approved for implementation
 
-Lát lưu trữ chuẩn bị cho RET-01 sau MVP. Không có route, giao diện hay quyền truy cập dữ liệu bán hàng; `retail.stores` vẫn chưa được bật. Quyền đọc/ghi thực tế phải được bổ sung và kiểm riêng trước khi coi RET-01 hoàn thành. D-071 chọn phân quyền tường minh theo vùng/cửa hàng và mặc định không có phạm vi.
+Khi bật `retail.stores`, chủ và quản trị viên tạo mã cửa hàng cho F-009, quản lý quyền trực tiếp và xem toàn bộ danh mục của workspace. Thành viên chỉ xem cửa hàng đang hoạt động được cấp trực tiếp hoặc qua vùng đang hoạt động. Mặc định không có phạm vi. Tắt module giữ dữ liệu. Chưa có giao diện quản lý vùng, kênh hoặc báo cáo bán hàng.
 
 Mã lưu trong DB gồm 1–64 ký tự ASCII chữ thường, chữ số hoặc dấu gạch; ký tự đầu là chữ hoặc số. Tên dài 1–120 ký tự và phải có ít nhất một ký tự không phải khoảng trắng. Dịch vụ sau chịu trách nhiệm chuẩn hoá đầu vào và giải thích lỗi; DB chỉ bảo vệ định dạng lưu trữ.
 
@@ -116,6 +116,24 @@ Thao tác gán, thay đổi thành viên và thay đổi trạng thái hoạt đ
 - When gỡ thành viên cạnh tranh với thay đổi gán
 - Then cả hai dùng cùng khóa workspace; sau khi gỡ không còn gán mồ côi và không thể cấp lại cho người không là thành viên.
 
+### AC-17 — Tạo cửa hàng và nhập CSV
+
+- Given chủ hoặc quản trị viên đã bật module
+- When tạo mã mới và nhập CSV cùng mã
+- Then cửa hàng và audit được ghi cùng giao dịch, CSV dùng được mã mới và mã trùng trong workspace bị từ chối.
+
+### AC-18 — Xem danh sách và cấp quyền trực tiếp
+
+- Given thành viên chưa được cấp phạm vi
+- When quản trị cấp rồi thu hồi quyền trực tiếp
+- Then danh sách phân trang phản ánh quyền mới, vẫn giữ quyền vùng hợp lệ và không lộ người dùng hoặc cửa hàng của workspace khác.
+
+### AC-19 — Tắt module (ca lỗi)
+
+- Given người dùng đã mở trang khi module bật
+- When quản trị tắt module trước khi thao tác tiếp theo lấy khóa workspace
+- Then chặn đọc danh mục, tạo, gán quyền và ghi lô CSV mới.
+
 ## 3. Ca biên
 
 | Nhóm | Ca | Hành vi | AC |
@@ -134,8 +152,14 @@ Thao tác gán, thay đổi thành viên và thay đổi trạng thái hoạt đ
 - [x] Phạm vi thành viên mặc định và cách cấp quyền — Đã quyết: D-071.
 - [x] Dấu vết audit không phụ thuộc độ dài định danh người nhận — Đã quyết: D-096.
 
-Các chính sách route, đổi vùng và xử lý tác động đang chạy chưa thuộc phạm vi lát lưu trữ này.
+- [x] Phạm vi giao diện và nhập CSV — Đã quyết: D-170. Cấp trực tiếp độc lập với quyền theo vùng.
 
 ## 12. Truy vết
 
-AC-01..08: `tests/retail/storage.test.ts`; AC-09..11: `tests/retail/scope.test.ts` và `tests/retail/scope.pg.test.ts`; AC-12..16: `tests/retail/grants.test.ts` và `tests/retail/grants.pg.test.ts`. Dịch vụ chỉ dùng nội bộ, chưa có route hoặc UI và không bật module bán lẻ; nhánh đọc chỉ nhận bản ghi đã lọc. Các thao tác ghi phải chọn quyền quản lý và không thực hiện tác động mạng trong giao dịch.
+AC-01..08: `tests/retail/storage.test.ts`; AC-09..11: `tests/retail/scope.test.ts` và `tests/retail/scope.pg.test.ts`; AC-12..16: `tests/retail/grants.test.ts` và `tests/retail/grants.pg.test.ts`. AC-17..19: `tests/retail/stores.test.ts`, `tests/retail/grants.pg.test.ts` và `e2e/retail-import.spec.ts`. Các thao tác ghi phải chọn quyền quản lý và không thực hiện tác động mạng trong giao dịch.
+
+## Thay đổi
+
+| Phiên bản | Ngày | Gì | Vì sao | Duyệt |
+| --- | --- | --- | --- | --- |
+| 2 | 2026-12-17 | Danh mục, phân quyền trực tiếp và kiểm lại CSV dưới khóa | RET-01 và F-009 | D-170 |

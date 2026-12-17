@@ -32,6 +32,7 @@ Mỗi dòng: `who` (`actor_id`), `what` (`action`), `target` (`target_type`, `ta
 | `workspace.outbound_changed`        | owner bật/tắt gửi tin và hạn mức giờ                                      |
 | `feature.enabled`                   | bật cờ module trong workspace                                             |
 | `feature.disabled`                  | tắt cờ module trong workspace                                             |
+| `retail.store_created` | tạo cửa hàng, chỉ ghi ID cửa hàng |
 | `retail.scope_granted`              | cấp phạm vi cửa hàng hoặc vùng                                            |
 | `retail.scope_revoked`              | thu hồi phạm vi cửa hàng hoặc vùng                                        |
 | `retail.data_imported`              | nhập CSV doanh số/tồn (F-009): loại, số dòng, băm tệp; không ghi nội dung |

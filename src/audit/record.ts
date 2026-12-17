@@ -24,6 +24,7 @@ export const AUDIT_ACTIONS = [
   "workspace.outbound_changed",
   "feature.enabled",
   "feature.disabled",
+  "retail.store_created",
   "retail.scope_granted",
   "retail.scope_revoked",
   "retail.data_imported",

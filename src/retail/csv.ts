@@ -1,3 +1,4 @@
+import { STORE_CODE } from "./store-schema";
 import { z } from "zod";
 
 import type { RetailImportKind } from "../db/schema";
@@ -155,7 +156,7 @@ const storeCode = z
   .string()
   .trim()
   .regex(
-    /^[a-z0-9][a-z0-9-]{0,63}$/,
+    STORE_CODE,
     "mã cửa hàng không đúng định dạng (chữ thường, số, gạch ngang; tối đa 64 ký tự)",
   );
 

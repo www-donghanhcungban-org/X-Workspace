@@ -91,6 +91,18 @@ export function createRetailImportService({
           .for("no key update");
         if (!ws) throw new ForbiddenError();
 
+        // Quyền và module có thể thay đổi khi phân tích tệp hoặc chờ khóa.
+        await requireAction(
+          tx,
+          input.actorId,
+          input.workspaceId,
+          "retail.scope_manage",
+        );
+        await requireFeature(tx, {
+          workspaceId: input.workspaceId,
+          id: "retail.stores",
+          availabilityConfig: moduleAvailabilityConfig,
+        });
         const existing = await findBatch(tx, input, sha);
         if (existing)
           return {

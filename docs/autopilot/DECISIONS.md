@@ -795,3 +795,10 @@
 - Chọn: Một Facebook Page thử tại Việt Nam, chỉ đọc tin văn bản sau khi có hồ sơ quyền, lịch sử, loại nội dung, webhook và thu hồi
 - Lý do (tiêu chí chất lượng cuối): D-066 cho phép phát triển cục bộ. Quyền Page chưa được xác minh. Khoanh phạm vi giúp đối chiếu bản trùng và hành vi khi thu hồi. Quyền gửi vẫn thuộc MC-07.
 - Đường lùi: Giữ kết nối tắt và hoàn nguyên tài liệu MC-01 bằng PR.
+
+### D-170 · 2026-12-17T07:22:47+00:00 · Ghép danh mục cũ vào luồng nhập CSV và cấp quyền thế nào?
+
+- Phương án: (1) Dùng bảng hiện tại, quyền trực tiếp và theo vùng đã có, danh sách phân trang, kiểm lại module và vai dưới khóa workspace · (2) Nhập nguyên bản vá cũ kèm migration CSV và hệ thống module cũ
+- Chọn: Dùng bảng hiện tại, quyền trực tiếp và theo vùng đã có, danh sách phân trang, kiểm lại module và vai dưới khóa workspace
+- Lý do (tiêu chí chất lượng cuối): F-009 đã nhập CSV. Mã cửa hàng cần được tạo ngay trong workspace. Chỉ quản trị cấp quyền trực tiếp, thành viên đọc phạm vi được gán. Không thay migration đã áp hay tạo luồng CSV thứ hai.
+- Đường lùi: Tắt retail.stores và hoàn nguyên PR. Giữ danh mục và dữ liệu đã nhập.
