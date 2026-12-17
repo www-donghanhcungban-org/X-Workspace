@@ -16,16 +16,25 @@
  */
 import { createHmac, randomUUID } from "node:crypto";
 
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAccountService } from "@/src/accounts/service";
+import { createDraftService } from "@/src/actions/drafts";
+import { errorLabel } from "@/src/actions/labels";
+import { createActionService } from "@/src/actions/ledger";
 import { ForbiddenError, NotFoundError } from "@/src/auth/errors";
 import { addMember } from "@/src/auth/members";
 import { createConnectionService } from "@/src/connections/service";
+import { createCoverageService } from "@/src/conversations/coverage";
+import { createReplyContextBuilder } from "@/src/conversations/reply-context";
+import { createThreadService } from "@/src/conversations/threads";
 import {
+  actionLedger,
   conversations,
   inboxItems,
   messages,
+  socialAccounts,
   type InboxStatus,
 } from "@/src/db/schema";
 import { createInboxService } from "@/src/inbox/service";
@@ -43,6 +52,7 @@ import {
   ValidationError,
   type InboxItem,
   type InboxKind,
+  type SendMessageInput,
   type SocialProvider,
 } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
@@ -1154,5 +1164,260 @@ describe("F-003 người ngoài và ID lạ", () => {
     expect(
       (await w.listA()).items.find((i) => i.id === target.id)?.status,
     ).toBe("open");
+  });
+});
+
+describe("F-003 duyệt và gửi nháp trả lời", () => {
+  const reply = "Cửa hàng mở lúc 8 giờ.";
+  const now = () => NOW;
+
+  /** Chỉ thay nhà cung cấp ở biên mạng. Nhập tin, duyệt, xếp hàng và gửi qua các dịch vụ thật. */
+  async function prepare(messageCount = 1) {
+    const w = await world();
+    const db = t.db;
+    const actor = { actorId: "own", workspaceId: w.A.id };
+    const socialAccountId = w.accSa.id;
+    const sent: SendMessageInput[] = [];
+    w.providers.set("socialapi", {
+      id: "socialapi",
+      label: "Trang thử nghiệm",
+      support: { facebook: ["dm"] },
+      async listConversations() {
+        return {
+          items: [
+            {
+              id: "conv-1",
+              participantId: "u1",
+              participantName: "An",
+              lastMessageAt: ago(1).toISOString(),
+            },
+          ],
+          nextCursor: null,
+        };
+      },
+      async listMessages() {
+        return {
+          items: Array.from({ length: messageCount }, (_, i) => ({
+            id: `p-${i}`,
+            providerMessageId: `m-${i}`,
+            identityWeak: false,
+            direction: "incoming" as const,
+            author: "An",
+            text: `Tin ${i}`,
+            sentAt: ago(i + 1).toISOString(),
+          })),
+          nextCursor: null,
+        };
+      },
+      async sendMessage(input) {
+        sent.push(input);
+        return { messageIds: ["gui-1"] };
+      },
+    });
+    await createWorkspaceService({ db, now }).setOutbound({
+      ...actor,
+      enabled: true,
+    });
+    const sync = await w.inbox.sync({ ...actor, accountId: socialAccountId });
+    expect(sync.messages).toBe(messageCount);
+    const threads = await createThreadService({ db }).list(actor);
+    const conversationId = threads.items[0]!.id;
+    const drafts = createDraftService({ db, now });
+    const draft = await drafts.create({
+      ...actor,
+      conversationId,
+      text: reply,
+    });
+    const contexts = createReplyContextBuilder({ db });
+    const actions = createActionService({
+      db,
+      box: w.box,
+      resolveProvider: (id) => w.providers.get(id),
+      live: () => true,
+      now,
+    });
+    const review = () => contexts.build({ ...actor, conversationId });
+    const request = (revision: string) =>
+      actions.requestSend({
+        ...actor,
+        draftId: draft.id,
+        expectedDraftVersion: draft.currentVersion,
+        expectedContextRevision: revision,
+        idempotencyKey: randomUUID(),
+      });
+    async function queue() {
+      const action = await request((await review()).revision);
+      expect(action.state).toBe("queued");
+      expect(sent).toHaveLength(0);
+      return action.id;
+    }
+    async function expectStopped(
+      actionId: string,
+      errorCode: "context_changed" | "target_changed",
+    ) {
+      expect((await actions.dispatch({ actionId })).status).toBe("failed");
+      expect(sent).toHaveLength(0);
+      const action = await actions.get({ ...actor, actionId });
+      expect(action).toMatchObject({ state: "failed", errorCode });
+      expect(errorLabel(action.errorCode)).toMatch(/lại/iu);
+      expect(await drafts.get({ ...actor, draftId: draft.id })).toMatchObject({
+        status: "open",
+        text: reply,
+        currentVersion: draft.currentVersion,
+      });
+    }
+    return {
+      w,
+      actor,
+      conversationId,
+      socialAccountId,
+      actions,
+      review,
+      request,
+      queue,
+      expectStopped,
+      sent,
+    };
+  }
+
+  // Phần render của trang cần trình duyệt. Ở đây kiểm đích, lịch sử và dấu duyệt do dịch vụ cung cấp.
+  it("F-003/AC-11: duyệt đúng đích và 100 tin mới nhất, từ chối xếp hàng nếu có tin đến muộn ngoài 100 tin đó", async () => {
+    const s = await prepare(101);
+    const seen = await s.review();
+    expect(seen.target).toMatchObject({
+      workspaceId: s.actor.workspaceId,
+      socialAccountId: s.socialAccountId,
+      conversationId: s.conversationId,
+      participantId: "u1",
+      participantName: "An",
+      accountName: "fb-page-1",
+    });
+    expect(seen.coverage.truncated).toBe(true);
+    expect(seen.history.map((m) => m.text)).toEqual(
+      Array.from({ length: 100 }, (_, i) => `Tin ${99 - i}`),
+    );
+    const late = dmEvent("late", "p-late", ago(120), "Tin cũ vừa đồng bộ");
+    expect((await s.w.post(s.w.connSa.id, late)).status).toBe(200);
+    const latest = await s.review();
+    expect(latest.history).toEqual(seen.history);
+    expect(latest.revision).not.toBe(seen.revision);
+    await expect(s.request(seen.revision)).rejects.toMatchObject({
+      code: "conflict",
+      reason: "context_changed",
+    });
+    expect(await s.actions.list(s.actor)).toEqual([]);
+    expect(s.sent).toHaveLength(0);
+  });
+
+  it("F-003/AC-12: tin ghi sau khi xếp hàng vẫn chặn gửi dù mốc tạo tin sớm hơn yêu cầu gửi", async () => {
+    const s = await prepare();
+    const id = await s.queue();
+    // Tái hiện trạng thái sau commit muộn trên PGlite một kết nối, không đua theo đồng hồ.
+    await t.db.insert(messages).values({
+      workspaceId: s.actor.workspaceId,
+      socialAccountId: s.socialAccountId,
+      conversationId: s.conversationId,
+      externalId: "p-late",
+      direction: "incoming",
+      author: "An",
+      text: "Tôi đổi ý rồi",
+      sentAt: ago(3),
+      createdAt: ago(2),
+    });
+    await s.expectStopped(id, "context_changed");
+  });
+
+  it("F-003/AC-12: đổi định danh người nhận dù tên không đổi thì không gọi gửi", async () => {
+    const s = await prepare();
+    const id = await s.queue();
+    await t.db
+      .update(conversations)
+      .set({ participantId: "u2" })
+      .where(eq(conversations.id, s.conversationId));
+    await s.expectStopped(id, "target_changed");
+  });
+
+  it.each([
+    ["F-003/AC-12", "contextIncomingRevision", "context_changed"],
+    ["F-003/AC-12", "contextTargetFingerprint", "target_changed"],
+    ["F-003/AC-13", "contextCoverageFingerprint", "context_changed"],
+  ] as const)("%s: chặn hành động cũ thiếu %s", async (_, field, code) => {
+    const s = await prepare();
+    const id = await s.queue();
+    await t.db
+      .update(actionLedger)
+      .set({ [field]: null })
+      .where(eq(actionLedger.id, id));
+    await s.expectStopped(id, code);
+  });
+
+  it.each([
+    ["tên người nhận", { participantName: "Bình" }],
+    ["mốc đồng bộ", { syncedThrough: ago(5) }],
+    ["thời điểm tin cuối", { lastMessageAt: NOW }],
+    ["phạm vi lịch sử", { backfillCursor: "trang-2" }],
+  ] as const)("F-003/AC-13: dừng gửi khi thay đổi %s", async (_, change) => {
+    const s = await prepare();
+    const id = await s.queue();
+    await t.db
+      .update(conversations)
+      .set(change)
+      .where(eq(conversations.id, s.conversationId));
+    await s.expectStopped(id, "context_changed");
+  });
+
+  it("F-003/AC-13: đổi con trỏ dù vẫn còn lịch sử chưa tải thì dừng gửi", async () => {
+    const s = await prepare();
+    const setCursor = (backfillCursor: string) =>
+      t.db
+        .update(conversations)
+        .set({ backfillCursor })
+        .where(eq(conversations.id, s.conversationId));
+    await setCursor("trang-2");
+    const id = await s.queue();
+    await setCursor("trang-3");
+    await s.expectStopped(id, "context_changed");
+  });
+
+  it("F-003/AC-13: dừng gửi khi đồng bộ phát sinh lỗi dù chưa thấy tin mới", async () => {
+    const s = await prepare();
+    const id = await s.queue();
+    await createCoverageService({ db: t.db, now }).record({
+      workspaceId: s.actor.workspaceId,
+      socialAccountId: s.socialAccountId,
+      ok: false,
+      errorCode: "upstream_error",
+    });
+    await s.expectStopped(id, "context_changed");
+  });
+
+  it("F-003/AC-13: đổi tên tài khoản thì dừng, sau khi duyệt lại gửi đúng một lần đến đúng đích", async () => {
+    const s = await prepare();
+    const id = await s.queue();
+    await t.db
+      .update(socialAccounts)
+      .set({ displayName: "Trang mới" })
+      .where(eq(socialAccounts.id, s.socialAccountId));
+    await s.expectStopped(id, "context_changed");
+    const fresh = await s.review();
+    expect(fresh.target.accountName).toBe("Trang mới");
+    const next = await s.request(fresh.revision);
+    expect(next.state).toBe("queued");
+    expect(next.id).not.toBe(id);
+    expect(s.sent).toHaveLength(0);
+    const actionId = next.id;
+    expect((await s.actions.dispatch({ actionId })).status).toBe("sent");
+    expect(await s.actions.get({ ...s.actor, actionId })).toMatchObject({
+      state: "confirmed",
+      providerMessageIds: ["gui-1"],
+    });
+    expect(s.sent).toEqual([
+      {
+        platform: "facebook",
+        accountId: "fb-page-1",
+        conversationId: "conv-1",
+        text: reply,
+      },
+    ]);
   });
 });

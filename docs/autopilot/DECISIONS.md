@@ -739,3 +739,10 @@
 - Chọn: Giữ send_unknown, từ chối not_sent ở server và bỏ nút cho tới khi có bằng chứng xác thực không còn tác động muộn
 - Lý do (tiêu chí chất lượng cuối): Test tái hiện hai lần gửi sau recover và not_sent; không thấy tin và hết hạn chờ không chứng minh được executor hoặc nhà cung cấp đã dừng. Giữ khoá bảo toàn an toàn, cho xác nhận sent thủ công nhưng chưa cung cấp đường gửi lại tự động.
 - Đường lùi: Revert thay đổi server và giao diện sau khi provider có hợp đồng idempotency hoặc bằng chứng kết thúc chắc chắn đã được kiểm thử; giữ OUTBOUND_LIVE=false nếu chưa chứng minh.
+
+### D-166 · 2026-12-17T02:30:21+00:00 · Bổ sung khóa A-003 khi F-003 có thêm AC-11, AC-12 và AC-13 thế nào?
+
+- Phương án: (1) Chỉ dựa vào test phát triển hiện có · (2) Bổ sung 13 ca nghiệm thu dịch vụ độc lập và giữ 29 ca đã khóa
+- Chọn: Bổ sung 13 ca nghiệm thu dịch vụ độc lập và giữ 29 ca đã khóa
+- Lý do (tiêu chí chất lượng cuối): Khóa A-003 thiếu ba tiêu chí. Rà độc lập xác nhận 42 ca F-003 đạt, giữ đủ danh tính cũ. Kiểm dịch vụ trên PGlite, gửi qua nhà cung cấp giả. Phần render và hai giao dịch PostgreSQL cần kiểm riêng.
+- Đường lùi: Hoàn nguyên đồng thời bộ ca và thay đổi khóa bằng PR. Nếu giữ spec hiện tại, cổng lại báo thiếu AC-11 đến AC-13.
