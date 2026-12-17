@@ -32,7 +32,10 @@ describe("vitest-ci.sh xếp hàng qua devq", () => {
       "devq",
       `if [ "$1" = status ]; then exit ${devqStatus}; fi\necho "devq $*" >>"${dir}/calls"\nexit 0`,
     );
-    fake("node", `echo "node $*" >>"${dir}/calls"\nexit 0`);
+    fake(
+      "node",
+      `echo "node $* workers=\${VITEST_MAX_WORKERS:-}" >>"${dir}/calls"\nexit 0`,
+    );
     const clean: NodeJS.ProcessEnv = {
       ...process.env,
       PATH: `${dir}:${process.env.PATH}`,
@@ -44,6 +47,8 @@ describe("vitest-ci.sh xếp hàng qua devq", () => {
       "XT_DEVQ",
       "XT_CI_SHARD_INDEX",
       "XT_CI_COVERAGE_SHARD",
+      "XT_JOBS",
+      "VITEST_MAX_WORKERS",
     ])
       if (!(key in env)) delete clean[key];
     const result = spawnSync("bash", [script, "--coverage"], {
@@ -91,4 +96,32 @@ describe("vitest-ci.sh xếp hàng qua devq", () => {
     const { calls } = run({ XT_DEVQ_MEMORY: "3G", XT_DEVQ_TIMEOUT: "60" });
     expect(calls).toContain("devq run --memory 3G --timeout 60 --");
   });
+
+  it("truyền ngân sách worker cho Vitest và giữ các đối số khác", () => {
+    const { status, calls } = run({ CI: "1", XT_JOBS: "2" });
+    expect(status).toBe(0);
+    expect(calls).toContain("run --coverage workers=2");
+  });
+
+  it.each([
+    ["1", "1"],
+    ["8", "2"],
+  ])("giới hạn worker khi đã đặt %s", (limit, expected) => {
+    const { calls } = run({
+      CI: "1",
+      XT_JOBS: "2",
+      VITEST_MAX_WORKERS: limit,
+      XT_CI_SHARD_INDEX: "3",
+    });
+    expect(calls).toContain(`run --shard=3/8 --coverage workers=${expected}`);
+  });
+
+  it.each(["0", "-1", "abc", "1.5"])(
+    "từ chối XT_JOBS không hợp lệ: %s",
+    (jobs) => {
+      const { status, calls } = run({ CI: "1", XT_JOBS: jobs });
+      expect(status).toBe(2);
+      expect(calls).not.toContain("node ");
+    },
+  );
 });
