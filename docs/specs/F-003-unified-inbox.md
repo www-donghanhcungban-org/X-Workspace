@@ -1,7 +1,7 @@
 ---
 status: approved
-approved_by: phiên chính (tự duyệt, ADR-0008, D-151, D-152, D-155)
-approved_at: 2026-12-16
+approved_by: phiên chính (tự duyệt, ADR-0008, D-169)
+approved_at: 2026-12-17
 feature: F-003
 requirements: [R-004]
 ---
@@ -13,14 +13,18 @@ Trạng thái: Approved for implementation
 | Trường       | Giá trị                                                          |
 | ------------ | ---------------------------------------------------------------- |
 | ID tính năng | F-003 (yêu cầu gốc: R-004)                                       |
-| Phiên bản    | 4 — thay đổi: xem cuối file                                      |
-| Chủ spec     | phiên chính · Duyệt bởi phiên chính (D-151, D-152, D-155) ngày 2026-12-16      |
+| Phiên bản    | 5 — thay đổi: xem cuối file                                      |
+| Chủ spec     | phiên chính · Duyệt bởi phiên chính (D-169) ngày 2026-12-17 |
 | Hồ sơ/quy mô | web-app / M                                                      |
 | Quy ước ID   | `AC-xx` là ID scenario; test ghi `F-003/AC-xx` (xem `README.md`) |
 
 ## 1. User story
 
 Là thành viên workspace, tôi muốn thấy tin nhắn, bình luận, đánh giá và lượt nhắc từ mọi trang đã kết nối ở một chỗ, lọc được và đánh dấu đã xử lý, để không bỏ sót khách và không trả lời trùng.
+
+### Pilot Facebook Page sau MVP (MC-01)
+
+Phạm vi pilot là hội thoại Messenger của Page thử, với tin văn bản nhận qua webhook và lịch sử do API trả về. Webhook và lượt nhập lịch sử cùng nhận một tin phải hội tụ về một bản ghi đúng workspace và Page; UI nêu phạm vi lịch sử đã lấy và phần thiếu. Nếu gặp tin chỉ có tệp hoặc nội dung chưa hỗ trợ, hiển thị trạng thái tương ứng và giữ định danh nguồn. Khi API trả lỗi quyền, báo lỗi đồng bộ thay vì hiển thị hộp thư rỗng. Kiểm theo [hồ sơ MC-01 và AC-MC-01–07](../work/2026-12-01-multichannel-messaging-plan/working.md#hồ-sơ-quyền-mc-01).
 
 ## 2. Tiêu chí chấp nhận
 
@@ -156,6 +160,7 @@ Là thành viên workspace, tôi muốn thấy tin nhắn, bình luận, đánh 
 
 ## 10. Câu hỏi mở
 
+- [x] Thử kết nối Page đến đâu? — [không chặn] — Đã quyết: D-169 (phiên chính, 2026-12-17) — chỉ đọc trong phạm vi MC-01 sau khi đủ bằng chứng.
 - [x] Spec cũ ghi lọc theo tài khoản và từ khoá; code lọc theo loại và trạng thái, tìm theo từ khoá nằm ở trang Tìm kiếm riêng. — [không chặn] — Đã quyết: D-032 (phiên chính, 2026-11-24) — spec theo code (AC-04); lọc theo tài khoản để backlog nếu người dùng cần.
 - [x] Spec cũ không nói số phận mục đã xử lý khi tin cũ đến lại. — [không chặn] — Đã quyết: D-032 (phiên chính, 2026-11-24) — theo code: tin cũ không mở lại mục, tin mới hơn qua webhook mở lại (AC-06).
 
@@ -192,3 +197,4 @@ Là thành viên workspace, tôi muốn thấy tin nhắn, bình luận, đánh 
 | 2         | 2026-11-24 | viết lại theo mẫu khung, AC có ID, theo code | WF-SDD-001..003, PM-SPEC-001..020 | D-032 |
 | 3 | 2026-12-16 | Gắn ngữ cảnh và đích với bản duyệt | RM-02, phát hiện thay đổi trước lúc gửi | D-151, D-152 |
 | 4 | 2026-12-16 | Kiểm tình trạng đồng bộ và tên hiển thị trước khi gửi | RM-02, không gửi theo thông tin cũ | D-155 |
+| 5 | 2026-12-17 | Giới hạn đọc, chống trùng và hiển thị loại tin chưa hỗ trợ | MC-01 sau MVP | D-169 |

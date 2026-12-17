@@ -14,3 +14,4 @@ Phạm vi MVP (bảng MoSCoW trong `PROJECT.md` §2) đóng băng ở cổng G1.
 | 2026-12-04 | phiên chính (D-062) | Thêm F-006 sau MVP: nền module theo workspace, triển khai theo lát | không đẩy mục Must MVP; hoãn module nghiệp vụ sau nền |
 | 2026-12-05 | phiên chính (D-071) | Thêm F-007 sau MVP: lưu trữ nền danh mục và phạm vi RET-01; chưa mở truy cập | không đẩy mục Must MVP; các lát RET-01 sau phụ thuộc quyền và UI |
 | 2026-12-06 | chủ dự án xác nhận triển khai ngay; phiên chính D-074 | Thêm F-008: nền Telegram DM → task ledger → Hermes Runs API cho owner, một workspace/runtime; tắt mặc định | không đẩy Must MVP; hoãn group, Zalo live, sửa task/rerun, approval bridge và tool broker tới lát sau có nghiệm thu |
+| 2026-12-17 | phiên chính (D-066) | MC-01 sau MVP, đọc tin Messenger của một Facebook Page thử tại Việt Nam (F-002/F-003) | Hoãn gửi đến MC-07, giữ nguyên phạm vi MVP |

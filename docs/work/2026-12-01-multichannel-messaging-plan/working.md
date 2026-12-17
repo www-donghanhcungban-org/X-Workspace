@@ -189,6 +189,20 @@ Rollout theo connector và workspace: đọc trước, nháp sau, gửi cuối. 
 - Chính sách lưu dữ liệu của pilot và lựa chọn AI đã có trong workspace. Không tạo API key, thuê dịch vụ hoặc bật cloud từ bản kế hoạch này.
 - Nếu nghiên cứu client cá nhân: chốt lại scope và điều kiện dùng tài khoản thử trước mọi thực nghiệm; không tự mở rộng D-039/D-040.
 
+## Hồ sơ quyền MC-01
+
+Theo [kế hoạch D-066](../../autopilot/PLAN-harden-2026-12-03-facebook.md), thử đọc tin Messenger cho một Facebook Page tại Việt Nam. Chưa xác minh trên app và Page thật. Có thể kiểm thử cục bộ với dữ liệu giả. Không lưu token, nội dung tin hay thông tin định danh vào hồ sơ.
+
+| Hạng mục | Bằng chứng cần có trước khi bật | Trạng thái |
+| --- | --- | --- |
+| Quyền đọc | Phiên bản API, vai trò người cấp, phạm vi quyền đã cấp và kết quả kiểm tra đúng Page | Chưa xác minh |
+| Lịch sử | Khoảng thời gian đọc được, phân trang, cách báo thiếu quyền và giới hạn dữ liệu | Chưa xác minh |
+| Loại nội dung | Ghi nhận loại tin API trả về. Kiểm tin văn bản, tin chỉ có tệp và loại chưa hỗ trợ. Xác nhận giao diện giữ định danh nguồn và báo đúng trạng thái. | Chưa xác minh |
+| Webhook | Đăng ký trên Page thử, kiểm chữ ký trên dữ liệu gốc, nhận lặp và đối chiếu với lịch sử theo workspace và Page | Đã kiểm chữ ký cục bộ ở T-635, chưa thử nhận thật |
+| Thu hồi quyền | Dừng việc đang chờ, kết nối lại không tạo bản sao | Chưa xác minh |
+
+Theo D-169, chỉ mở đọc khi hoàn tất các mục trên và đạt cổng MC-01. Quyền gửi thuộc MC-07 và phải được xét riêng.
+
 ## 9. Hoàn thành lát tài liệu này
 
 Kế hoạch được coi là đã đưa vào repo khi: tệp nghiên cứu có nguồn/ngày và mức xác minh; roadmap bám nền code hiện tại; README/kế hoạch nền có liên kết; quyết định và CHANGELOG được cập nhật; kiểm tài liệu và cổng của repo được ghi nhận trung thực; commit được đẩy lên nhánh và có PR nháp để xem thay đổi. Việc này không chứng nhận các connector đã hoạt động.
