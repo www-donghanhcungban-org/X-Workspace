@@ -1,5 +1,16 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+  symlinkSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -12,11 +23,16 @@ import { describe, expect, it } from "vitest";
  */
 const read = (f: string) => readFileSync(f, "utf-8");
 
-function walk(dir: string): string[] {
+function terraformFiles(dir: string) {
+  return walk(dir, "node_modules").filter((f) => f.endsWith(".tf"));
+}
+
+function walk(dir: string, exclude?: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((n) => {
+    if (n === exclude) return [];
     const p = join(dir, n);
-    return statSync(p).isDirectory() ? walk(p) : [p];
+    return statSync(p).isDirectory() ? walk(p, exclude) : [p];
   });
 }
 
@@ -174,14 +190,26 @@ describe("không bí mật/tài khoản mặc định trong compose và mã (OPS
     .filter((l) => /(PASSWORD|SECRET|TOKEN|API_KEY)\b/.test(l))
     .filter((l) => !/^\s*#/.test(l));
 
+  it("OPS-IAC-004: bỏ qua cache biến động nhưng vẫn phát hiện Terraform trong thư mục có tên gần giống", () => {
+    const root = mkdtempSync(join(tmpdir(), "iac-scan-"));
+    try {
+      mkdirSync(join(root, "pkg", "node_modules"), { recursive: true });
+      symlinkSync("gone", join(root, "pkg", "node_modules", "temporary"));
+      mkdirSync(join(root, "node_modules_backup"));
+      const tf = join(root, "node_modules_backup", "infra.tf");
+      writeFileSync(tf, "");
+      expect(terraformFiles(root)).toEqual([tf]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("OPS-IAC-004: mọi giá trị nhạy cảm trong compose lấy từ biến, không có literal", () => {
     expect(envLines.length).toBeGreaterThan(0);
     for (const l of envLines) expect(l, l).toMatch(/\$\{[A-Z_]+/);
     // Không có thư mục IaC riêng (infra/, *.tf) chứa `password = "…"`.
     expect(existsSync("infra")).toBe(false);
-    expect(
-      walk(".").filter((f) => f.endsWith(".tf") && !f.includes("node_modules")),
-    ).toEqual([]);
+    expect(terraformFiles(".")).toEqual([]);
   });
 
   it("SEC-INFRA-010: mật khẩu CSDL bắt buộc đặt (`:?`), CSDL không publish cổng, không dịch vụ quản trị", () => {
