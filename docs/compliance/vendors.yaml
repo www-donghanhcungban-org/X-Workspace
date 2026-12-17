@@ -41,3 +41,25 @@
   certification: (chưa xác minh)
   risk: thấp — dữ liệu đi vào, token chỉ đọc
   reviewed: 2026-11-24
+
+- id: kiotviet
+  service: KiotViet (thử nghiệm cục bộ)
+  code: src/connectors/kiotviet
+  host: chưa kết nối
+  data: dữ liệu kiểm thử giả lập để đọc Retry-After
+  location: (chưa xác minh)
+  dpa: (chưa xác minh)
+  certification: (chưa xác minh)
+  risk: chưa có luồng mạng, cần đánh giá trước khi tích hợp
+  reviewed: 2026-12-17
+
+- id: haravan
+  service: Haravan (thử nghiệm cục bộ)
+  code: src/connectors/haravan
+  host: chưa kết nối
+  data: dữ liệu kiểm thử giả lập để kiểm HMAC trên byte gốc
+  location: (chưa xác minh)
+  dpa: (chưa xác minh)
+  certification: (chưa xác minh)
+  risk: chưa có luồng mạng, cần đánh giá trước khi tích hợp
+  reviewed: 2026-12-17

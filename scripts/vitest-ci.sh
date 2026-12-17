@@ -19,4 +19,15 @@ case "$shard" in
   [1-8]) set -- "--shard=$shard/8" "$@" ;;
   *) echo 'XT_CI_SHARD_INDEX phải là số từ 1 đến 8' >&2; exit 2 ;;
 esac
+# Cổng cấp XT_JOBS theo số ô CPU giữ được; Vitest không tự đọc biến này.
+if [ -n "${XT_JOBS:-}" ]; then
+  if [[ ! "$XT_JOBS" =~ ^[1-9][0-9]{0,5}$ ]]; then
+    echo 'XT_JOBS phải là số nguyên dương' >&2
+    exit 2
+  fi
+  # Vitest ưu tiên biến môi trường hơn CLI. Giữ giới hạn thấp hơn nếu đã đặt.
+  if [[ ! "${VITEST_MAX_WORKERS:-}" =~ ^[1-9][0-9]{0,5}$ ]] || (( VITEST_MAX_WORKERS > XT_JOBS )); then
+    export VITEST_MAX_WORKERS="$XT_JOBS"
+  fi
+fi
 node node_modules/vitest/vitest.mjs run "$@"

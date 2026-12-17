@@ -2,6 +2,12 @@
   "name": "x-workspace",
   "version": "1.5.2",
   "private": true,
+  "imports": {
+    "#startup": {
+      "edge-light": "./src/server/instrumentation-edge.ts",
+      "default": "./src/server/instrumentation-node.ts"
+    }
+  },
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
