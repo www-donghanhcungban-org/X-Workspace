@@ -13,6 +13,7 @@ import {
 import { parseIsoWithOffset } from "../actions";
 import {
   createSocialApiClient,
+  isUnsentRateLimit,
   SocialApiError,
   type SocialApiClientOptions,
 } from "./client";
@@ -124,9 +125,11 @@ const SendResponse = z.object({
   message_ids: z.array(z.string()).nullish(),
 });
 
-/** Lỗi 4xx (trừ 408) = nhà cung cấp từ chối trước khi xử lý: chắc chắn chưa gửi. */
+/** Retry-After cho biết thời gian chờ, tự nó không đủ để kết luận chưa gửi. */
 const isDefiniteRejection = (e: SocialApiError) =>
-  e.status >= 400 && e.status < 500 && e.status !== 408;
+  e.status === 429
+    ? isUnsentRateLimit(e.code)
+    : e.status >= 400 && e.status < 500 && e.status !== 408;
 /** (chưa xác minh) tên mã khi hết cửa sổ nhắn tin; nhận theo từ khoá để không phụ thuộc đúng một chuỗi. */
 const isWindowClosed = (code: string) => /window|expired|24/i.test(code);
 
@@ -247,7 +250,8 @@ export function createSocialApiProvider(
         // `client.invalid_path`: bị chặn trước khi gọi mạng, nên chắc chắn chưa gửi gì.
         if (
           e instanceof SocialApiError &&
-          (isDefiniteRejection(e) || e.code === "client.invalid_path")
+          (isDefiniteRejection(e) ||
+            (e.status === 0 && e.code === "client.invalid_path"))
         ) {
           const safe = /^[A-Za-z0-9_.-]{1,64}$/.test(e.code)
             ? e.code
