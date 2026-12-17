@@ -4,3 +4,4 @@ Mỗi dòng: ngày · hồ sơ đổi · lý do. Hồ sơ gồm: `../DPIA.md`, `
 
 - 2026-11-24 · DPIA v1, transfers, processors, vendors · bản đầu của T-530; chưa nộp cơ quan (chưa có dữ liệu thật)
 - 2026-11-24 · data-inventory.csv · sổ kiểm kê một tệp, đối chiếu migration (T-529)
+- 2026-12-17 · transfers, vendors · ghi nhận hai hàm xử lý đầu vào KiotViet và Haravan chạy cục bộ, chưa có luồng truyền dữ liệu
