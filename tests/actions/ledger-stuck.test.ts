@@ -234,15 +234,6 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
       idempotencyKey: "k3",
     });
     await e.actions.dispatch({ actionId: bad.id });
-    e.send.mockRejectedValueOnce(new SocialApiError("x", 0, "client.timeout"));
-    const unk = await e.actions.requestSend({
-      expectedContextRevision: await e.rev(),
-      expectedDraftVersion: 1,
-      ...M(),
-      draftId: await e.draft("bốn"),
-      idempotencyKey: "k4",
-    });
-    await e.actions.dispatch({ actionId: unk.id });
     e.state.live = false;
     const blk = await e.actions.requestSend({
       expectedContextRevision: await e.rev(),
@@ -252,6 +243,15 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
       idempotencyKey: "k5",
     });
     e.state.live = true;
+    e.send.mockRejectedValueOnce(new SocialApiError("x", 0, "client.timeout"));
+    const unk = await e.actions.requestSend({
+      expectedContextRevision: await e.rev(),
+      expectedDraftVersion: 1,
+      ...M(),
+      draftId: await e.draft("bốn"),
+      idempotencyKey: "k4",
+    });
+    await e.actions.dispatch({ actionId: unk.id });
 
     e.state.now = at(48 * H);
     expect(await recover()).toBe(0);
@@ -268,7 +268,18 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
 
   it("nhiều worker gỡ song song: mỗi dòng chỉ được gỡ một lần", async () => {
     await stuck("một");
-    await stuck("hai");
+    // Dữ liệu cũ có thể đã cho hai hành động cùng hội thoại vào dispatching.
+    const second = await e.actions.requestSend({
+      expectedContextRevision: await e.rev(),
+      expectedDraftVersion: 1,
+      ...M(),
+      draftId: await e.draft("hai"),
+      idempotencyKey: "old-second",
+    });
+    await e.t.db
+      .update(actionLedger)
+      .set({ state: "dispatching", dispatchedAt: NOW, attempts: 1 })
+      .where(eq(actionLedger.id, second.id));
     e.state.now = at(STUCK);
     const counts = await Promise.all([recover(), recover(), recover()]);
     expect(counts.reduce((x, y) => x + y, 0)).toBe(2);
@@ -302,7 +313,8 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     await running;
     expect(await row(a.id)).toMatchObject({
       state: "send_unknown",
-      errorCode: "interrupted",
+      errorCode: null,
+      providerMessageIds: ["late"],
     });
     expect(e.send).toHaveBeenCalledTimes(1);
   });
@@ -412,6 +424,7 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
     expect(await row(a.id)).toMatchObject({
       state: "confirmed",
       resolvedBy: "admin",
+      errorCode: null,
     });
   });
 });
@@ -421,7 +434,7 @@ describe("lỗi CSDL trước khi gọi nhà cung cấp → failed (chắc chắ
   it.each([1, 2, 3, 4, 5, 6])(
     "lần đọc thứ %i lỗi tạm thời → failed `precheck_failed`; nhà cung cấp chưa bị gọi; nháp mở cho yêu cầu mới",
     async (k) => {
-      const { svc, seen } = worker({ select: (n) => n === k });
+      const { svc, seen } = worker({ select: (n) => n === k + 1 });
       const draftId = await e.draft();
       const a = await e.actions.requestSend({
         expectedContextRevision: await e.rev(),
@@ -456,7 +469,7 @@ describe("lỗi CSDL trước khi gọi nhà cung cấp → failed (chắc chắ
   );
 
   it("CSDL sập hẳn sau khi nhận việc (đọc lẫn ghi kết quả đều lỗi): dòng kẹt dispatching, quá ngưỡng thì gỡ thành send_unknown; không gửi", async () => {
-    const { svc } = worker({ select: () => true, update: (n) => n > 1 });
+    const { svc } = worker({ select: (n) => n > 1, update: () => true });
     const a = await e.actions.requestSend({
       expectedContextRevision: await e.rev(),
       expectedDraftVersion: 1,

@@ -120,7 +120,7 @@ describe("bỏ nháp đã yêu cầu gửi", () => {
     expect(await draftStatus(draftId)).toBe("sent");
   });
 
-  it("send_unknown hoặc cancel_requested → từ chối draft_send_pending (không huỷ được an toàn)", async () => {
+  it("send_unknown → từ chối draft_send_pending (không huỷ được an toàn)", async () => {
     e.send.mockRejectedValueOnce(new SocialApiError("x", 0, "client.timeout"));
     const dU = await e.draft("một");
     const u = await request(dU, "kU");
@@ -130,12 +130,14 @@ describe("bỏ nháp đã yêu cầu gửi", () => {
       reason: "draft_send_pending",
     });
     expect(await draftStatus(dU)).toBe("open");
+  });
 
+  it("cancel_requested → từ chối draft_send_pending (không huỷ được an toàn)", async () => {
     const release = holdSend();
     const dC = await e.draft("hai");
     const c = await request(dC, "kC");
     const running = e.actions.dispatch({ actionId: c.id });
-    await vi.waitFor(() => expect(e.send).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(e.send).toHaveBeenCalledTimes(1));
     await e.actions.cancel({ ...M(), actionId: c.id });
     expect((await row(c.id)).state).toBe("cancel_requested");
     await expect(discard(dC)).rejects.toMatchObject({
