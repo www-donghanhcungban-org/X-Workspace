@@ -46,7 +46,7 @@ describe("RUNBOOK.md (BASE-DOC-004)", () => {
   it("thông điệp log được dẫn trong playbook có trong mã", () => {
     const logs = [...runbook.matchAll(/log `([^`]+)`/g)].map((m) => m[1]!);
     expect(logs.length).toBeGreaterThan(0);
-    const src = ["src/jobs/start.ts", "instrumentation.ts"]
+    const src = ["src/jobs/start.ts", "src/server/instrumentation-node.ts"]
       .map((f) => readFileSync(f, "utf-8"))
       .join("\n");
     for (const l of logs) expect(src, l).toContain(l);
