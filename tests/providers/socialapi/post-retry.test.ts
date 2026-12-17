@@ -7,10 +7,13 @@ import { createSocialApiClient } from "@/src/providers/socialapi/client";
 // chính sách, không suy ra từ số lần claim ở sổ hành động.
 const Ok = z.object({ ok: z.boolean() });
 const r429 = (retryAfter?: string) =>
-  new Response("{}", {
-    status: 429,
-    headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter },
-  });
+  Response.json(
+    { error: { code: "messaging.velocity_limit" } },
+    {
+      status: 429,
+      headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter },
+    },
+  );
 const okRes = () =>
   new Response(JSON.stringify({ ok: true }), {
     status: 200,
@@ -43,6 +46,24 @@ describe("POST gửi tin bị 429", () => {
     expect(sleep).toHaveBeenCalledWith(2000);
     const bodies = fetchMock.mock.calls.map((x) => x[1]?.body);
     expect(bodies).toEqual(['{"t":"x"}', '{"t":"x"}']);
+  });
+
+  it.each([
+    "{}",
+    "not JSON",
+    JSON.stringify({ error: { code: "platform.facebook.rate_limit" } }),
+  ])("không thử lại POST nếu 429 chưa xác nhận từ chối (%s)", async (body) => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(body, { status: 429, headers: { "Retry-After": "1" } }),
+    );
+    const sleep = vi.fn(async () => {});
+    const c = createSocialApiClient({ apiKey: "k", fetch, sleep });
+    await expect(c.post("/send", {}, Ok)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
   });
 
   it("429 không có Retry-After: không thử lại (đúng 1 request)", async () => {
