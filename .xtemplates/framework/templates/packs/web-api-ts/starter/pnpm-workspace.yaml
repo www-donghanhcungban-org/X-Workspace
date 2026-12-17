@@ -3,3 +3,6 @@
 # `--audit-level`. Danh sách rỗng là trạng thái bình thường; gỡ ngoại lệ ngay khi có bản vá hoặc advisory bị rút.
 auditConfig:
   ignoreGhsas: []
+# Giữ bản vá Vite của X-Workspace (#197) khi đồng bộ khung.
+overrides:
+  vite: 8.4.4

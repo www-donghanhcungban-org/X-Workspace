@@ -241,7 +241,7 @@ export function parseRetailCsv(
   } catch {
     return reject("Tệp không phải UTF-8 hợp lệ.");
   }
-  if (text.startsWith("﻿")) text = text.slice(1);
+  if (text.startsWith("\uFEFF")) text = text.slice(1);
 
   const split = splitCsv(text);
   if ("error" in split)
