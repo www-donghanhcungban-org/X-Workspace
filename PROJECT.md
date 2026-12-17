@@ -54,6 +54,10 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 | R-008 | Dữ liệu danh mục và gán phạm vi bán lẻ không được liên kết xuyên workspace                                                                              | F-007     |
 | R-009 | Chỉ owner đã xác nhận danh tính chat được giao việc; replay hoặc lỗi thông báo không tạo lại run; trạng thái chưa rõ không bị báo là đã xong hay đã huỷ | F-008     |
 
+### Thử nghiệm Facebook Page sau MVP
+
+Theo D-066, F-002 và F-003 giới hạn lần thử đầu ở một Page được ủy quyền tại Việt Nam. Chỉ nhận tin văn bản và đọc lịch sử trong phạm vi được cấp. Chưa bật kết nối thật khi thiếu [bằng chứng MC-01](docs/work/2026-12-01-multichannel-messaging-plan/working.md#hồ-sơ-quyền-mc-01).
+
 ## 3. Yêu cầu phi chức năng
 
 Bảng chất lượng theo đặc tính ISO/IEC 25010:2023 (số đo và ngưỡng; nguồn đo ghi ở cột cuối, chưa đo = nêu rõ):

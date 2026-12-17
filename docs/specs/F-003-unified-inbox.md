@@ -22,6 +22,10 @@ Trạng thái: Approved for implementation
 
 Là thành viên workspace, tôi muốn thấy tin nhắn, bình luận, đánh giá và lượt nhắc từ mọi trang đã kết nối ở một chỗ, lọc được và đánh dấu đã xử lý, để không bỏ sót khách và không trả lời trùng.
 
+### Pilot Facebook Page sau MVP (MC-01)
+
+Phạm vi pilot là hội thoại Messenger của Page thử, với tin văn bản nhận qua webhook và lịch sử do API trả về. Webhook và lượt nhập lịch sử cùng nhận một tin phải hội tụ về một bản ghi đúng workspace và Page; UI nêu phạm vi lịch sử đã lấy và phần thiếu. Nếu gặp tin chỉ có tệp hoặc nội dung chưa hỗ trợ, hiển thị trạng thái tương ứng và giữ định danh nguồn. Khi API trả lỗi quyền, báo lỗi đồng bộ thay vì hiển thị hộp thư rỗng. Kiểm theo [hồ sơ MC-01 và AC-MC-01–07](../work/2026-12-01-multichannel-messaging-plan/working.md#hồ-sơ-quyền-mc-01).
+
 ## 2. Tiêu chí chấp nhận
 
 ### AC-01 — Đồng bộ nhập tin mới

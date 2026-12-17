@@ -22,6 +22,10 @@ Trạng thái: Approved for implementation
 
 Là owner hoặc admin của workspace, tôi muốn dán khoá của nhà cung cấp (SocialAPI hoặc demo) và thêm các trang mạng xã hội của mình, để hộp thư và đăng bài chạy được mà khoá không bao giờ hiện lại hay lọt vào log.
 
+### Pilot Facebook Page sau MVP (MC-01)
+
+Owner/admin ủy quyền một Page thử tại Việt Nam. Khi nghiệm thu pilot, hồ sơ phải chỉ ra phiên bản API, Page đã chọn, vai trò quản trị cần thiết và quyền đọc/webhook thực cấp trên app/Page. Khi đăng nhập thành công nhưng thiếu một quyền bắt buộc, kết nối phải hiển thị thiếu quyền và dừng năng lực tương ứng. Khi quyền bị thu hồi, job chờ phải dừng các thao tác cần quyền đó. Quyền gửi được xác minh riêng ở MC-07. Điều kiện mở và tiêu chí kiểm theo [hồ sơ MC-01, AC-MC-01/02/05](../work/2026-12-01-multichannel-messaging-plan/working.md#hồ-sơ-quyền-mc-01).
+
 ## 2. Tiêu chí chấp nhận
 
 ### AC-01 — Khoá nhà cung cấp mã hoá khi lưu
