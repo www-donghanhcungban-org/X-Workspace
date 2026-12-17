@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- 2026-12-17 đã rà AUD-SEC-024 sau #187, 62 ca log và HTTP đạt. Xem `docs/ops/AUDIT-STATUS.md`.
+
 - **2026-12-14:** đã MERGED #105–#127 (không kể #111, #123 chỉ là tài liệu này). Công cụ khung: v3.40.0 (#105, #112, #115). Nhắn tin tin cậy (kế hoạch `docs/work/2026-12-06-reliable-messaging-agent/working.md`, trạng thái ở §12):
   - RM-01 (#106, migration 0030): `requestSend` đòi `expectedDraftVersion`, dấu vân tay yêu cầu, khoá tư vấn.
   - RM-02: kiểm đích/quyền (#110), module và tenant (#116), đồng thời trên PG thật (#117), tin khách mới sau lúc duyệt (#118, migration 0031).
@@ -21,7 +23,7 @@
 1. RM-05 còn lại: nguồn ngoài hội thoại (knowledge/evidence/chính sách) qua bộ lọc audience; gắn phiên bản nguồn/chính sách vào bản duyệt (revision đã bắt buộc, D-142); (xác thực cam kết: mới có lớp tất định đầu, D-143 `src/ai/commitments.ts`; độ phủ thật đo ở eval RM-08). Rồi RM-07 (UI so bản/nguồn; quyết chặn hay cảnh báo với lý do needs-human), RM-08 (eval, fault injection).
    1b. Đã tái hiện và sửa (D-144): `finish(confirmed)` + `markDraftSent` nay là một giao dịch (`confirmAndClose`). Còn nghi ngờ (chưa tái hiện, có từ trước): cửa sổ so revision/ghi mốc tin đến (D-135) còn hẹp: nên đọc mốc TRƯỚC khi dựng ngữ cảnh. Hai yêu cầu cùng khoá song song có thể nhận `context_changed` thay vì hành động của yêu cầu kia (chỉ lời nhắn, không gửi trùng).
 2. Còn dở của RM-02/03/04: takeover (cần phân biệt tin gửi lại của chính mình với nhân viên), đọc `status` tin đi để nâng mức bằng chứng delivery, `dm.deleted` (chỉ Instagram, hình dạng payload chưa xác minh), biên nhận đối chiếu (id lúc gửi ≠ id lúc liệt kê).
-   2b. FE-FORM-001/AUD-A11Y-007 XONG (D-147..D-149, #155–#180). Giới hạn thử mật khẩu khi xoá tài khoản XONG (AUD-SEC-016, D-150, #181–#185: bộ đếm riêng miền `purpose`, sự kiện an ninh `authz.denied`/`auth.login_locked`, `requestSecurityInfo`, trần độ dài log; review độc lập bắt 🔴 ở #181 và #185). Nợ nhỏ, mỗi mục một PR: (a) `useActionForm` cần tuỳ chọn giữ giá trị tường minh (AskForm mượn `status: "error"`); lỗi ô `kind` của server còn hiện khi ô tệp có lỗi client (`retail/import/forms.tsx`, hiếm); (b) 🟠 AUD-SEC-024: regex che của logger chậm bình phương với chuỗi dài từ client — rà chỗ gọi logger, đặt trần trong `escapeString`; (c) AUD-A11Y-011, `displayKeys` form quyết định, `noValidate` cho họ form; form bài đăng (`posts/actions.ts`) đọc `FormData` riêng, chưa chuẩn hoá CRLF. MUST làm được bằng mã: UX-STATE-001, FE-FORM-007, FE-BUILD-004, CMP-LIC-004, BE-INT-007.
+   2b. FE-FORM-001/AUD-A11Y-007 XONG (D-147..D-149, #155–#180). Giới hạn thử mật khẩu khi xoá tài khoản XONG (AUD-SEC-016, D-150, #181–#185: bộ đếm riêng miền `purpose`, sự kiện an ninh `authz.denied`/`auth.login_locked`, `requestSecurityInfo`, trần độ dài log; review độc lập bắt 🔴 ở #181 và #185). Nợ nhỏ, mỗi mục một PR: (a) `useActionForm` cần tuỳ chọn giữ giá trị tường minh (AskForm mượn `status: "error"`); lỗi ô `kind` của server còn hiện khi ô tệp có lỗi client (`retail/import/forms.tsx`, hiếm); (b) AUD-A11Y-011, `displayKeys` form quyết định, `noValidate` cho họ form; form bài đăng (`posts/actions.ts`) đọc `FormData` riêng, chưa chuẩn hoá CRLF. MUST làm được bằng mã: UX-STATE-001, FE-FORM-007, FE-BUILD-004, CMP-LIC-004, BE-INT-007.
 3. RET-04 Haravan (chỉ hàm HMAC), race xuất/xoá tài khoản: làm lại theo kế hoạch, kiểm `git log` so với `main` trước. RET-02 đã xong (CSV + giao diện).
 4. F-008: acceptance cần khoá bot thật (đang `loop defer`).
 
