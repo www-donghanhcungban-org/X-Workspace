@@ -28,9 +28,8 @@ export interface SocialApiClientOptions {
   /** Số lần thử lại tối đa khi 429 có Retry-After. */
   maxRetries?: number;
   /**
-   * Số lần thử lại tối đa cho POST (gửi tin: có tác động ra ngoài). Chặt hơn GET: chính sách retry 429 của SocialAPI
-   * cho POST chưa xác minh (chưa xác minh), nên mặc định chỉ thử lại một lần và chỉ khi API nói rõ Retry-After. Một
-   * lượt claim ở sổ hành động có thể ứng với 1 + giá trị này request mạng (AC-RM-12) — đừng suy số request từ `attempts`.
+   * AC-RM-12, D-165: POST chỉ thử lại nếu 429 xác nhận chưa có tác động và có Retry-After.
+   * Một lượt claim có thể tạo tới 1 + maxPostRetries yêu cầu mạng.
    */
   maxPostRetries?: number;
   /** Trần thời gian chờ mỗi lần thử lại. */
@@ -74,7 +73,7 @@ async function toApiError(res: Response): Promise<SocialApiError> {
       error?: { code?: string; message?: string };
       request_id?: string;
     };
-    code = env.error?.code ?? code;
+    if (typeof env.error?.code === "string") code = env.error.code;
     message = env.error?.message ?? message;
     requestId = env.request_id;
   } catch {
@@ -85,6 +84,18 @@ async function toApiError(res: Response): Promise<SocialApiError> {
   const retryAfter =
     raw !== undefined && /^\d{1,9}$/.test(raw) ? Number(raw) : undefined;
   return new SocialApiError(message, res.status, code, requestId, retryAfter);
+}
+
+/** D-165: cùng một điều kiện cho cả thử lại POST và kết luận chưa gửi ở lần cuối.
+ * https://docs.social-api.ai/guides/rate-limits.md (2026-12-17). Không bao gồm platform.*.rate_limit.
+ */
+export function isUnsentRateLimit(code: string): boolean {
+  return (
+    code === "ratelimit.exceeded" ||
+    code === "publishing.velocity_limit" ||
+    /^platform\.[a-z0-9_]+\.throttled$/.test(code) ||
+    /^messaging\.[a-z0-9_]+$/.test(code)
+  );
 }
 
 export function createSocialApiClient(
@@ -159,6 +170,7 @@ export function createSocialApiClient(
         if (
           res.status === 429 &&
           err.retryAfter !== undefined &&
+          (method === "GET" || isUnsentRateLimit(err.code)) &&
           attempt < retryLimit
         ) {
           await sleep(Math.min(secondsToMs(err.retryAfter), maxWaitMs));

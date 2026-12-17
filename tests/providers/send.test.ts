@@ -77,7 +77,7 @@ describe("sendMessage qua SocialAPI", () => {
     });
   });
 
-  it.each([400, 401, 403, 404, 422, 429])(
+  it.each([400, 401, 403, 404, 422])(
     "HTTP %i là từ chối chắc chắn (chưa gửi)",
     async (status) => {
       const err = await send(
@@ -89,6 +89,34 @@ describe("sendMessage qua SocialAPI", () => {
       expect((err as SendRejectedError).reason).toBe("rejected");
     },
   );
+
+  it.each([
+    "messaging.velocity_limit",
+    "messaging.recipient_limit",
+    "platform.facebook.throttled",
+    "ratelimit.exceeded",
+    "publishing.velocity_limit",
+  ])("429 %s xác nhận chưa gửi", async (code) => {
+    await expect(
+      send(socialapi(vi.fn(async () => json({ error: { code } }, 429)))),
+    ).rejects.toBeInstanceOf(SendRejectedError);
+  });
+
+  it.each(
+    [
+      "bad_request",
+      "client.invalid_path",
+      "platform.facebook.rate_limit",
+      "platform.facebook.throttled.extra",
+      "messaging.",
+      ["messaging.velocity_limit"],
+      null,
+    ].map((code) => ({ code })),
+  )("429 mã $code chưa đủ bằng chứng từ chối", async ({ code }) => {
+    await expect(
+      send(socialapi(vi.fn(async () => json({ error: { code } }, 429)))),
+    ).rejects.toBeInstanceOf(SocialApiError);
+  });
 
   it("lỗi cửa sổ nhắn tin được nhận ra: reason window_closed", async () => {
     for (const code of [

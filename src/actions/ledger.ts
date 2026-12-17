@@ -754,9 +754,21 @@ export function createActionService(deps: ActionServiceDeps) {
         // Lỗi của wrapper TRƯỚC khi chạm mạng: chắc chắn chưa gửi.
         if (e instanceof ValidationError) return failed("validation");
         if (e instanceof UnsupportedError) return failed(e.code);
-        if (e instanceof SendRejectedError) {
-          if (e.reason === "window_closed") return blocked("window_closed");
-          return failed(safeCodeOf(e));
+        if (e instanceof SendRejectedError && acked === null) {
+          // Một phản hồi từ chối chắc chắn của chính lần gửi này vẫn có giá trị sau recoverStuck.
+          // Chỉ chuyển từ trạng thái đang gửi hoặc chưa rõ; không ghi đè quyết định đã hoàn tất.
+          const isWindow = e.reason === "window_closed";
+          const done = await finish(
+            a.id,
+            [...open, "send_unknown"],
+            isWindow ? "blocked" : "failed",
+            isWindow
+              ? { blockedReason: "window_closed", errorCode: null }
+              : { errorCode: safeCodeOf(e) },
+          );
+          return {
+            status: done ? (isWindow ? "blocked" : "failed") : "skipped",
+          };
         }
         // Hết giờ, mất kết nối, 5xx, phản hồi đọc không được, lỗi lạ: KHÔNG gửi lại.
         // Nếu nhà cung cấp ĐÃ trả mã tin (lỗi nằm ở bước ghi kết quả), giữ mã để đối soát/người quyết biết tin đã được nhận.

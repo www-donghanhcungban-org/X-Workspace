@@ -1,10 +1,10 @@
 ---
-version: 6
-updated: 2026-12-16
+version: 7
+updated: 2026-12-17
 owner: chủ dự án
 ---
 
-# THREAT-MODEL — X-Workspace · phiên bản 6 · 2026-12-16
+# THREAT-MODEL — X-Workspace · phiên bản 7 · 2026-12-17
 
 > Chủ: chủ dự án · Duyệt: chưa có người duyệt riêng (phiên chính tự soạn theo ADR-0008 của khung; cần người chịu trách nhiệm bảo mật xem lại trước khi chạy thật) · Phạm vi: web app, CSDL, hàng đợi nền, kho bằng chứng, cổng AI, sổ hành động gửi tin, tích hợp nhà cung cấp mạng xã hội và GitHub · Ngoài phạm vi: hạ tầng host/reverse proxy của người triển khai, bảo mật phía nhà cung cấp (SocialAPI, GitHub, nhà cung cấp mô hình).
 
@@ -175,6 +175,12 @@ Tin khách commit muộn hoặc thay đổi ánh xạ người nhận có thể 
 
 Điểm kiểm không đồng bộ nguyên tử với nhà cung cấp. Thay đổi sau lần đọc cuối vẫn có thể xảy ra khi yêu cầu đang đi. Dọn tin hết hạn khóa hội thoại trước tin để tránh deadlock với xóa hội thoại. Thứ tự khóa theo từng câu lệnh chưa loại trừ mọi deadlock giữa nhiều câu lệnh trong hai giao dịch. Cần giữ outbound tắt khi rollback sang mã cũ và đối soát trạng thái không rõ. ADR-0014 bổ sung dấu tình trạng đồng bộ, tên hiển thị và phạm vi lịch sử tại lần đọc cuối. Thiếu dấu hoặc sai lệch thì yêu cầu duyệt lại. Nhận biết nhân viên tiếp quản còn thuộc kế hoạch RM-02.
 
+### TM-23 — Phản hồi muộn và thử lại khi bị giới hạn gửi
+
+Nếu lần gửi đầu đã có tác động, một POST tiếp theo có thể gửi trùng. Theo [ADR-0015](adr/0015-outbound-rate-limit.md), worker chỉ thử lại POST khi có mã 429 xác nhận chưa gửi, thời gian chờ hợp lệ và còn lượt thử. Sau khi thu hồi tác vụ kẹt, chỉ một phản hồi từ chối chắc chắn của chính lượt gửi mới có thể giải phóng nháp. Mã thiếu, sai kiểu hoặc chưa rõ tác động giữ hành động ở `send_unknown`. Một phản hồi muộn không được thay đổi quyết định cuối cùng.
+
+Kiểm bằng `tests/actions/ledger-stuck.test.ts` và `tests/providers/socialapi/post-retry.test.ts`. Vẫn cần kiểm việc gửi nháp khác trong cùng hội thoại và phân biệt tin thủ công trùng nội dung trước khi bật gửi thật.
+
 ## 5. Giả định và chấp nhận rủi ro
 
 - Reverse proxy do người triển khai đặt và chịu trách nhiệm TLS, ghi đè header IP client — kiểm: README mục triển khai, `CLIENT_IP_HEADER`.
@@ -209,3 +215,4 @@ Tin khách commit muộn hoặc thay đổi ánh xạ người nhận có thể 
 | 4         | 2026-12-03 | rà theo ADR-0009 (đề xuất): chưa có mã nên chưa thêm dòng §4; ghi việc mở ở §6                                   | ADR-0009, D-062 (SEC-TM-001)                |
 | 5 | 2026-12-10 | bổ sung TM-33 cho guard và review vùng quan trọng | ADR-0012 |
 | 6 | 2026-12-16 | rà tin commit muộn, đổi đích và giới hạn checkpoint | ADR-0013, D-151, D-152 |
+| 7 | 2026-12-17 | rà thử lại HTTP 429, xử lý từ chối muộn và rủi ro còn lại của TM-23 | ADR-0015, D-162, D-165 |
