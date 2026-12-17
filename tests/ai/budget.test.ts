@@ -11,7 +11,7 @@ import { recordGrant } from "@/src/workspaces/consent";
 import { createLogger } from "@/src/log/logger";
 import { createMetrics } from "@/src/observability/metrics";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let ws: string;
@@ -55,6 +55,7 @@ const call = (
 beforeEach(async () => {
   lines = [];
   t = await createTestDb();
+  await seedTestUsers(t.db, ["member"]);
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   ws = w!.id;
   await t.db

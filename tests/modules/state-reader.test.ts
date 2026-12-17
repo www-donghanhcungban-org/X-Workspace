@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ForbiddenError } from "../../src/auth/errors";
 import { members, workspaceFeatures, workspaces } from "../../src/db/schema";
 import { readModuleStates } from "../../src/modules/state-reader";
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let a: string;
 let b: string;
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["member-a", "owner-b"]);
   [a, b] = (
     await t.db
       .insert(workspaces)

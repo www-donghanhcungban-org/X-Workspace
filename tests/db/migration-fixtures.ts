@@ -76,6 +76,8 @@ VALUES ('${ID.ws1}','Shop A','${T0}',30,false,true,true,5),
        ('${ID.ws2}','Shop B ữ','${T0}',null,true,false,false,10);
 INSERT INTO "workspace_features" ("workspace_id","feature_key","enabled","config","updated_by","updated_at")
 VALUES ('${ID.ws1}','core.inbox',true,'{}','user-1','${T0}');
+INSERT INTO "user" ("id","name","email","email_verified","image","created_at","updated_at")
+VALUES ('user-1','Lan','lan@example.test',true,null,'${T0}','${T0}'), ('user-2','Minh','minh@example.test',false,'https://example.test/a.png','${T0}','${T1}');
 INSERT INTO "members" ("workspace_id","user_id","role","created_at")
 VALUES ('${ID.ws1}','user-1','owner','${T0}'), ('${ID.ws1}','user-2','member','${T1}'), ('${ID.ws2}','user-2','admin','${T1}');
 INSERT INTO "retail_regions" ("id","workspace_id","code","name")
@@ -96,8 +98,6 @@ INSERT INTO "retail_sales_daily" ("workspace_id","store_id","day","sku","quantit
 VALUES ('${ID.ws1}','${ID.retailStore}','2026-11-20','SKU-1',3,150000,'${ID.retailBatch}');
 INSERT INTO "retail_stock_daily" ("workspace_id","store_id","day","sku","on_hand","batch_id")
 VALUES ('${ID.ws1}','${ID.retailStore}','2026-11-20','SKU-1',40,'${ID.retailBatch}');
-INSERT INTO "user" ("id","name","email","email_verified","image","created_at","updated_at")
-VALUES ('user-1','Lan','lan@example.test',true,null,'${T0}','${T0}'), ('user-2','Minh','minh@example.test',false,'https://example.test/a.png','${T0}','${T1}');
 INSERT INTO "session" ("id","expires_at","token","created_at","updated_at","ip_address","user_agent","user_id")
 VALUES ('sess-1','${T2}','tok-1','${T0}','${T1}','203.0.113.5','Vitest','user-1');
 INSERT INTO "account" ("id","account_id","provider_id","user_id","password","created_at","updated_at")

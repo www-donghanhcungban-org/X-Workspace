@@ -5,6 +5,7 @@ import { createActionService } from "@/src/actions/ledger";
 import { ConflictError, ForbiddenError } from "@/src/auth/errors";
 import { actionLedger, drafts, members } from "@/src/db/schema";
 import { SocialApiError } from "@/src/providers/socialapi";
+import { seedTestUsers } from "../db/helpers";
 
 import { type Env, setup } from "./helpers";
 
@@ -74,6 +75,7 @@ describe("bỏ nháp đã yêu cầu gửi", () => {
   });
 
   it("thành viên khác bỏ nháp cũng huỷ; người ngoài bị từ chối và hành động vẫn queued", async () => {
+    await seedTestUsers(e.t.db, ["other"]);
     await e.t.db
       .insert(members)
       .values({ workspaceId: e.ws, userId: "other", role: "member" });

@@ -14,7 +14,7 @@ import { createEvidenceService } from "@/src/evidence/service";
 import { createKnowledgeService } from "@/src/knowledge/service";
 import { ValidationError } from "@/src/providers/types";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let ws: string;
@@ -74,6 +74,7 @@ async function conversationWithMessages(ext: string, times: number[]) {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "other"]);
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();
   ws = w!.id;

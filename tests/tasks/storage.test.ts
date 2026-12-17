@@ -17,6 +17,7 @@ import {
   MIGRATIONS,
   readDownSql,
   tableNames,
+  seedTestUsers,
 } from "../db/helpers";
 import { JOURNAL, journalWhens, TAGS } from "../db/migration-fixtures";
 
@@ -48,6 +49,7 @@ const taskData = () => ({
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["owner"]);
   const w = await t.db
     .insert(workspaces)
     .values([{ name: "A" }, { name: "B" }])

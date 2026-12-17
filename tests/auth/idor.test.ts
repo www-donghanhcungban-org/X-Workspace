@@ -22,7 +22,7 @@ import { createDemoProvider } from "@/src/providers/demo";
 import { createRegistry } from "@/src/providers/registry";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 /**
  * IDOR (BE-AUTH-010): mọi thao tác theo ID mà người ở workspace B dùng ID của workspace A đều phải
@@ -49,6 +49,7 @@ const svc = () => ({
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["ownerA", "ownerB"]);
   const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();
   wsA = a!.id;

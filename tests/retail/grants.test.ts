@@ -17,7 +17,7 @@ import {
   workspaces,
 } from "@/src/db/schema";
 import { setRetailGrant } from "@/src/retail/grants";
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let workspaceId: string;
@@ -27,6 +27,7 @@ let foreignStore: string;
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "other", "owner"]);
   const ws = await t.db
     .insert(workspaces)
     .values([{ name: "A" }, { name: "B" }])
@@ -118,6 +119,7 @@ describe("gán phạm vi bán lẻ", () => {
 
   it("định danh người nhận dài không bị cắt trùng trong audit", async () => {
     const ids = [`${"x".repeat(128)}1`, `${"x".repeat(128)}2`];
+    await seedTestUsers(t.db, ids);
     await t.db
       .insert(members)
       .values(

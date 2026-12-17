@@ -11,7 +11,7 @@ import {
   workspaces,
 } from "@/src/db/schema";
 import { withRetailStoreScope } from "@/src/retail/scope";
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let workspace: string;
@@ -23,6 +23,7 @@ let foreignStore: string;
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "other", "owner"]);
   const ws = await t.db
     .insert(workspaces)
     .values([{ name: "A" }, { name: "B" }])

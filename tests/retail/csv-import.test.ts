@@ -15,7 +15,7 @@ import {
 } from "@/src/db/schema";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { createRetailImportService } from "@/src/retail/csv-import";
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const NOW = new Date("2026-12-14T10:00:00Z");
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -30,6 +30,7 @@ let svc: ReturnType<typeof createRetailImportService>;
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["owner", "admin", "member", "owner-b"]);
   const ws = await t.db
     .insert(workspaces)
     .values([{ name: "A" }, { name: "B" }])

@@ -733,6 +733,13 @@
 - Lý do (tiêu chí chất lượng cuối): Chromium tái hiện ô nhập dở có value rỗng gây đăng ngay, và đồng hồ client nhanh chặn lịch hợp lệ; kiểm badInput giữ ý định, server quyết thời gian theo đồng hồ đáng tin hơn, vẫn giữ schema chung cho cấu trúc.
 - Đường lùi: Revert PR; server vẫn kiểm lịch và quyền, nhưng không kích hoạt gửi thật khi có nghi ngờ lịch nhập dở.
 
+### D-160 · 2026-12-16T10:09:52+00:00 · Ngăn membership mồ côi khi xóa user và thêm thành viên đồng thời bằng cách nào?
+
+- Phương án: (1) Chỉ khóa trong dịch vụ ứng dụng và kiểm user tồn tại · (2) Thêm FK members.user_id tới user.id với ON DELETE RESTRICT, migration từ chối dữ liệu mồ côi và kiểm đồng thời trên PostgreSQL · (3) Dùng ON DELETE CASCADE xóa membership tự động
+- Chọn: Thêm FK members.user_id tới user.id với ON DELETE RESTRICT, migration từ chối dữ liệu mồ côi và kiểm đồng thời trên PostgreSQL
+- Lý do (tiêu chí chất lượng cuối): PostgreSQL khóa FK theo transaction nên bảo vệ mọi đường ghi và thứ tự commit; RESTRICT không âm thầm xóa owner hoặc dữ liệu thật. Migration phải dừng nếu dữ liệu mồ côi thay vì tự xóa, có down; cần kiểm cả xóa đồng thời, tạo workspace và thêm thành viên, cùng rollout không chạy lẫn bản cũ.
+- Đường lùi: Dừng ghi membership và xóa tài khoản, tháo constraint bằng migration down; rà dữ liệu và không bật lại xóa tới khi có biện pháp tương đương.
+
 ### D-161 · 2026-12-16T11:22:36+00:00 · Làm gì với thao tác đánh dấu chưa gửi khi executor hoặc nhà cung cấp vẫn có thể hoàn tất muộn?
 
 - Phương án: (1) Tiếp tục cho quản trị viên mở khoá theo kiểm tra lịch sử và thời gian chờ · (2) Giữ send_unknown, từ chối not_sent ở server và bỏ nút cho tới khi có bằng chứng xác thực không còn tác động muộn · (3) Tự gửi lại bằng khoá mới khi không tìm thấy tin
@@ -740,9 +747,23 @@
 - Lý do (tiêu chí chất lượng cuối): Test tái hiện hai lần gửi sau recover và not_sent; không thấy tin và hết hạn chờ không chứng minh được executor hoặc nhà cung cấp đã dừng. Giữ khoá bảo toàn an toàn, cho xác nhận sent thủ công nhưng chưa cung cấp đường gửi lại tự động.
 - Đường lùi: Revert thay đổi server và giao diện sau khi provider có hợp đồng idempotency hoặc bằng chứng kết thúc chắc chắn đã được kiểm thử; giữ OUTBOUND_LIVE=false nếu chưa chứng minh.
 
+### D-164 · 2026-12-16T16:04:10+00:00 · Điều chỉnh fixture nghiệm thu khi áp khóa ngoại thành viên thế nào?
+
+- Phương án: (1) Bỏ hoặc giảm kiểm tra nghiệm thu khi fixture lỗi · (2) Tạo người dùng thử tương ứng trước khi tạo membership và giữ nguyên mọi khẳng định
+- Chọn: Tạo người dùng thử tương ứng trước khi tạo membership và giữ nguyên mọi khẳng định
+- Lý do (tiêu chí chất lượng cuối): Khóa ngoại yêu cầu dữ liệu hợp lệ; tạo fixture thực tế giữ nguyên phạm vi kiểm thử, không bỏ qua cổng và cần review độc lập trước khi cập nhật khóa nghiệm thu.
+- Đường lùi: Hoàn nguyên thay đổi fixture cùng migration nếu không triển khai khóa ngoại.
+
 ### D-166 · 2026-12-17T02:30:21+00:00 · Bổ sung khóa A-003 khi F-003 có thêm AC-11, AC-12 và AC-13 thế nào?
 
 - Phương án: (1) Chỉ dựa vào test phát triển hiện có · (2) Bổ sung 13 ca nghiệm thu dịch vụ độc lập và giữ 29 ca đã khóa
 - Chọn: Bổ sung 13 ca nghiệm thu dịch vụ độc lập và giữ 29 ca đã khóa
 - Lý do (tiêu chí chất lượng cuối): Khóa A-003 thiếu ba tiêu chí. Rà độc lập xác nhận 42 ca F-003 đạt, giữ đủ danh tính cũ. Kiểm dịch vụ trên PGlite, gửi qua nhà cung cấp giả. Phần render và hai giao dịch PostgreSQL cần kiểm riêng.
 - Đường lùi: Hoàn nguyên đồng thời bộ ca và thay đổi khóa bằng PR. Nếu giữ spec hiện tại, cổng lại báo thiếu AC-11 đến AC-13.
+
+### D-167 · 2026-12-17T02:51:01+00:00 · Cập nhật khóa A-001, A-002, A-003 và A-004 thế nào khi áp ràng buộc D-160?
+
+- Phương án: (1) Duy trì fixture tạo membership không có user, khiến các kiểm tra dừng ở bước dựng dữ liệu · (2) Dùng fixture D-164 đã rà độc lập, mỗi membership có user hợp lệ và giữ đủ 187 ca kể cả 13 ca mới của D-166
+- Chọn: Dùng fixture D-164 đã rà độc lập, mỗi membership có user hợp lệ và giữ đủ 187 ca kể cả 13 ca mới của D-166
+- Lý do (tiêu chí chất lượng cuối): Rà độc lập xác nhận bốn tệp chỉ thêm người dùng tổng hợp. Đối chiếu hash từng tệp và danh tính toàn bộ JUnit để bảo toàn kiểm thử quyền, vai trò và cô lập workspace.
+- Đường lùi: Hoàn nguyên cùng migration 0038–0039 và các fixture bằng PR. Giữ khóa A-003 của D-166 và 13 ca mới.

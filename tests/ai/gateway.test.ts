@@ -13,7 +13,7 @@ import { aiDisclosures, members, workspaces } from "@/src/db/schema";
 import { ValidationError } from "@/src/providers/types";
 import { createWorkspaceService } from "@/src/workspaces/service";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let ws: string;
@@ -45,6 +45,7 @@ const rows = () => t.db.select().from(aiDisclosures);
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "owner"]);
   calls.length = 0;
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   ws = w!.id;

@@ -11,7 +11,13 @@ import {
   workspaces,
 } from "@/src/db/schema";
 
-import { createTestDb, MIGRATIONS, readDownSql, tableNames } from "./helpers";
+import {
+  createTestDb,
+  MIGRATIONS,
+  readDownSql,
+  seedTestUsers,
+  tableNames,
+} from "./helpers";
 
 // Mã lỗi SQLSTATE của Postgres: kiểm đúng NGUYÊN NHÂN bị từ chối, không chỉ "có lỗi".
 const NOT_NULL_VIOLATION = "23502";
@@ -134,6 +140,9 @@ describe("migration", () => {
 });
 
 describe("members", () => {
+  beforeEach(async () => {
+    await seedTestUsers(t.db, ["u0", "u1", "u2"]);
+  });
   it("nhận 3 vai trò hợp lệ", async () => {
     const { ws } = await seed();
     for (const [i, role] of (["owner", "admin", "member"] as const).entries()) {
@@ -223,6 +232,9 @@ describe("provider_connections và social_accounts", () => {
 });
 
 describe("xoá theo tầng", () => {
+  beforeEach(async () => {
+    await seedTestUsers(t.db, ["u1", "u9"]);
+  });
   it("xoá workspace xoá luôn thành viên, kết nối và tài khoản", async () => {
     const { ws, conn } = await seed();
     await t.db

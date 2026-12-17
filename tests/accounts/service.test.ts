@@ -14,7 +14,7 @@ import { createRegistry } from "@/src/providers/registry";
 import { ValidationError, type SocialProvider } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let ws: string;
@@ -40,6 +40,7 @@ function build() {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "outsider"]);
   const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();
   ws = a!.id;

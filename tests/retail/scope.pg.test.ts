@@ -19,7 +19,7 @@ import {
 } from "@/src/db/schema";
 import type { Db } from "@/src/db/types";
 import { withRetailStoreScope } from "@/src/retail/scope";
-import { MIGRATIONS } from "../db/helpers";
+import { MIGRATIONS, seedTestUsers } from "../db/helpers";
 import { dropTestDatabase } from "../helpers/drop-test-db";
 
 // PGlite không tái hiện hai transaction độc lập. CI cấp TEST_DATABASE_URL cho job gate.
@@ -50,6 +50,7 @@ realDb("thu hồi phạm vi và thao tác cạnh tranh trên PostgreSQL", () => 
     const real = drizzle(pool, { schema });
     await migrate(real, { migrationsFolder: MIGRATIONS });
     db = real as unknown as Db;
+    await seedTestUsers(db, ["owner", "member"]);
   });
 
   afterAll(async () => {

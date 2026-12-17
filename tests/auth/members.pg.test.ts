@@ -4,14 +4,20 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { changeRole, removeMember, type Db } from "@/src/auth/members";
+import {
+  addMember,
+  changeRole,
+  removeMember,
+  type Db,
+} from "@/src/auth/members";
 import * as schema from "@/src/db/schema";
 import { account, members, user, workspaces } from "@/src/db/schema";
 import { hashPassword } from "@/src/auth/password";
 import { createLoginThrottle } from "@/src/auth/throttle";
 import { createAccountRightsService } from "@/src/retention/account";
+import { createWorkspaceService } from "@/src/workspaces/service";
 
 import { MIGRATIONS } from "../db/helpers";
 import { dropTestDatabase } from "../helpers/drop-test-db";
@@ -46,6 +52,17 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
   });
 
   async function freshWorkspace() {
+    await db
+      .insert(user)
+      .values(
+        ["o1", "o2"].map((id) => ({
+          id,
+          name: id,
+          email: `${id}@example.test`,
+          emailVerified: false,
+        })),
+      )
+      .onConflictDoNothing();
     const [ws] = await db.insert(workspaces).values({ name: "W" }).returning();
     await db.insert(members).values([
       { workspaceId: ws!.id, userId: "o1", role: "owner" },
@@ -160,4 +177,181 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
       expect(await ownerCount(ws!.id), `lượt ${i}`).toBe(1);
     }
   });
+  it("xóa tài khoản đồng thời tạo workspace không được để owner mồ côi [AUD-SEC-006]", async () => {
+    const id = `race-${randomBytes(5).toString("hex")}`;
+    const password = "mat-khau-thu-nghiem-123";
+    await db.insert(user).values({
+      id,
+      name: id,
+      email: `${id}@example.test`,
+      emailVerified: false,
+    });
+    await db.insert(account).values({
+      id: `account-${id}`,
+      accountId: id,
+      providerId: "credential",
+      userId: id,
+      password: await hashPassword(password),
+      updatedAt: new Date(),
+    });
+    const rights = createAccountRightsService({
+      db,
+      evidence: {
+        releaseFiles: async () => ({ files: 0 }),
+        sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
+      },
+      throttle: createLoginThrottle({
+        db,
+        secret: "k".repeat(40),
+        purpose: "delete-account",
+      }),
+    });
+    const blocker = await pool.connect();
+    let deletion: Promise<unknown> | undefined;
+    let creation: Promise<unknown> | undefined;
+    try {
+      await blocker.query(
+        `create function test_pause_user_delete() returns trigger language plpgsql as $$ begin perform pg_advisory_xact_lock(191632); return old; end $$`,
+      );
+      await blocker.query(
+        `create trigger test_pause_user_delete before delete on "user" for each row execute function test_pause_user_delete()`,
+      );
+      await blocker.query("select pg_advisory_lock(191632)");
+      deletion = rights.deleteAccount({ userId: id, password });
+      // Trigger nằm ngay trước DELETE user: bảo đảm kiểm membership cuối đã hoàn tất.
+      await vi.waitFor(
+        async () => {
+          const result = await pool.query(
+            "select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event = 'advisory'",
+          );
+          expect(result.rows[0].n).toBeGreaterThan(0);
+        },
+        { timeout: 10000, interval: 30 },
+      );
+      creation = createWorkspaceService({ db }).create({
+        actorId: id,
+        name: "Race workspace",
+      });
+      // Nếu tạo bị khóa bởi giao dịch xóa thì thả rào để cả hai hoàn tất.
+      await Promise.race([
+        creation.then(
+          () => undefined,
+          () => undefined,
+        ),
+        new Promise<void>((resolve) => setTimeout(resolve, 200)),
+      ]);
+      await blocker.query("select pg_advisory_unlock(191632)");
+      const results = await Promise.allSettled([deletion, creation]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const orphan = await pool.query(
+        'select count(*)::int as n from members m left join "user" u on u.id = m.user_id where m.user_id = $1 and u.id is null',
+        [id],
+      );
+      expect(orphan.rows[0].n).toBe(0);
+    } finally {
+      await blocker.query("select pg_advisory_unlock(191632)");
+      await Promise.allSettled([
+        ...(deletion ? [deletion] : []),
+        ...(creation ? [creation] : []),
+      ]);
+      await blocker.query(
+        'drop trigger if exists test_pause_user_delete on "user"',
+      );
+      await blocker.query("drop function if exists test_pause_user_delete()");
+      blocker.release();
+    }
+  }, 30000);
+
+  it("xóa tài khoản đồng thời thêm thành viên không để membership mồ côi [AUD-SEC-006]", async () => {
+    const suffix = randomBytes(5).toString("hex");
+    const id = `target-${suffix}`;
+    const owner = `owner-${suffix}`;
+    const password = "mat-khau-thu-nghiem-123";
+    await db.insert(user).values(
+      [id, owner].map((v) => ({
+        id: v,
+        name: v,
+        email: `${v}@example.test`,
+        emailVerified: false,
+      })),
+    );
+    await db.insert(account).values({
+      id: `account-${id}`,
+      accountId: id,
+      providerId: "credential",
+      userId: id,
+      password: await hashPassword(password),
+      updatedAt: new Date(),
+    });
+    const ws = await createWorkspaceService({ db }).create({
+      actorId: owner,
+      name: "Workspace add race",
+    });
+    const rights = createAccountRightsService({
+      db,
+      evidence: {
+        releaseFiles: async () => ({ files: 0 }),
+        sweepOrphanBlobs: async () => ({ blobs: 0, files: 0 }),
+      },
+      throttle: createLoginThrottle({
+        db,
+        secret: "k".repeat(40),
+        purpose: "delete-account",
+      }),
+    });
+    const blocker = await pool.connect();
+    let deletion: Promise<unknown> | undefined;
+    let addition: Promise<unknown> | undefined;
+    try {
+      await blocker.query(
+        `create function test_pause_user_delete() returns trigger language plpgsql as $$ begin perform pg_advisory_xact_lock(191632); return old; end $$`,
+      );
+      await blocker.query(
+        `create trigger test_pause_user_delete before delete on "user" for each row execute function test_pause_user_delete()`,
+      );
+      await blocker.query("select pg_advisory_lock(191632)");
+      deletion = rights.deleteAccount({ userId: id, password });
+      await vi.waitFor(
+        async () => {
+          const result = await pool.query(
+            "select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event = 'advisory'",
+          );
+          expect(result.rows[0].n).toBeGreaterThan(0);
+        },
+        { timeout: 10000, interval: 30 },
+      );
+      addition = addMember(db, {
+        actorId: owner,
+        workspaceId: ws.id,
+        userId: id,
+        role: "member",
+      });
+      await Promise.race([
+        addition.then(
+          () => undefined,
+          () => undefined,
+        ),
+        new Promise<void>((resolve) => setTimeout(resolve, 200)),
+      ]);
+      await blocker.query("select pg_advisory_unlock(191632)");
+      const results = await Promise.allSettled([deletion, addition]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const orphan = await pool.query(
+        'select count(*)::int as n from members m left join "user" u on u.id = m.user_id where m.user_id = $1 and u.id is null',
+        [id],
+      );
+      expect(orphan.rows[0].n).toBe(0);
+    } finally {
+      await blocker.query("select pg_advisory_unlock(191632)");
+      await Promise.allSettled([
+        ...(deletion ? [deletion] : []),
+        ...(addition ? [addition] : []),
+      ]);
+      await blocker.query(
+        'drop trigger if exists test_pause_user_delete on "user"',
+      );
+      await blocker.query("drop function if exists test_pause_user_delete()");
+      blocker.release();
+    }
+  }, 30000);
 });

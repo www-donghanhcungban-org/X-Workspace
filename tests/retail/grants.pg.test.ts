@@ -17,7 +17,7 @@ import {
 } from "@/src/db/schema";
 import type { Db } from "@/src/db/types";
 import { setRetailGrant } from "@/src/retail/grants";
-import { MIGRATIONS } from "../db/helpers";
+import { MIGRATIONS, seedTestUsers } from "../db/helpers";
 import { dropTestDatabase } from "../helpers/drop-test-db";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
@@ -39,6 +39,7 @@ realDb("gỡ thành viên cạnh tranh cấp phạm vi", () => {
     const real = drizzle(pool, { schema });
     await migrate(real, { migrationsFolder: MIGRATIONS });
     db = real as unknown as Db;
+    await seedTestUsers(db, ["owner", "member"]);
   });
   afterAll(async () => {
     await pool.end();

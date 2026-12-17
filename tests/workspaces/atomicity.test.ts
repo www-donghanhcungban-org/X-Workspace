@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { members, workspaces } from "@/src/db/schema";
 import { createWorkspaceService } from "@/src/workspaces/service";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["u1"]);
 });
 afterEach(async () => {
   await t.client.close();

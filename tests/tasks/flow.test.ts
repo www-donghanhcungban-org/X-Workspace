@@ -14,7 +14,7 @@ import { createTaskService } from "@/src/tasks/service";
 import { createTelegramWebhook } from "@/src/tasks/telegram";
 import { currentConsent, recordGrant } from "@/src/workspaces/consent";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const WS = "10000000-0000-4000-8000-000000000001";
 const OWNER = "owner-flow";
@@ -59,6 +59,7 @@ const update = (id: number, text: string) => ({
 let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, [OWNER]);
   await t.db
     .insert(workspaces)
     .values({ id: WS, name: "Flow workspace", aiCloudEnabled: true });

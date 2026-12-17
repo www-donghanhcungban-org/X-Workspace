@@ -20,7 +20,7 @@ import type {
 } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 export const NOW = new Date("2026-11-22T12:00:00Z");
 export const H = 3_600_000;
@@ -54,6 +54,7 @@ export async function setup(
 ): Promise<Env> {
   const box = createSecretBox(randomBytes(32).toString("base64"));
   const t = await createTestDb();
+  await seedTestUsers(t.db, ["owner", "admin", "member"]);
   const [w] = await t.db
     .insert(workspaces)
     .values({ name: "A", outboundEnabled: opts.outboundEnabled ?? true })

@@ -8,12 +8,13 @@ import {
 } from "../../src/db/schema";
 import { MODULES } from "../../src/modules/registry";
 import { setModuleState } from "../../src/modules/state-writer";
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let workspaceId: string;
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "owner"]);
   const [workspace] = await t.db
     .insert(workspaces)
     .values({ name: "A" })

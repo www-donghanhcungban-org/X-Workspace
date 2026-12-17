@@ -14,7 +14,7 @@ import { createEvidenceService } from "@/src/evidence/service";
 import { createKnowledgeService } from "@/src/knowledge/service";
 import { ValidationError } from "@/src/providers/types";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let ws: string;
@@ -39,6 +39,7 @@ const suggest = (evidenceItemId: string, actorId = "admin") =>
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member"]);
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   ws = w!.id;
   await t.db.insert(members).values([

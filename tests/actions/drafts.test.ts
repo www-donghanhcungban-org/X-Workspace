@@ -19,7 +19,7 @@ import {
 } from "@/src/db/schema";
 import { ValidationError } from "@/src/providers/types";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let ws: string;
@@ -65,6 +65,7 @@ const create = (text = "Dạ còn ạ", over: Record<string, unknown> = {}) =>
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["member", "other", "outsider"]);
   const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();
   ws = a!.id;

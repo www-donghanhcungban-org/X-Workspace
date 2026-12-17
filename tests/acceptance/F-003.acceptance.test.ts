@@ -58,7 +58,7 @@ import {
 import { createSecretBox } from "@/src/security/secret-box";
 import { createWorkspaceService } from "@/src/workspaces/service";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -72,6 +72,7 @@ let t: Awaited<ReturnType<typeof createTestDb>>;
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["own", "own-b", "mem"]);
 });
 afterEach(async () => {
   await t.client.close();

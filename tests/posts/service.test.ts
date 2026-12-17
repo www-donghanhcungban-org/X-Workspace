@@ -25,7 +25,7 @@ import {
 } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const NOW = new Date("2026-11-22T10:00:00.000Z");
 const box = createSecretBox(randomBytes(32).toString("base64"));
@@ -84,6 +84,7 @@ async function seedAccount(workspaceId: string, external: string) {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "outsider"]);
   credsSeen = [];
   publish = vi.fn(async (i: PublishInput) => ({
     id: `ext-${i.text}`,

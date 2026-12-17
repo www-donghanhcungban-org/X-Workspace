@@ -9,7 +9,7 @@ import { createEvidenceService } from "@/src/evidence/service";
 import { createKnowledgeService } from "@/src/knowledge/service";
 import { createSearchService } from "@/src/search/service";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 interface QaFile {
   version: number;
@@ -81,6 +81,7 @@ describe("truy xuất trên bộ qa-v1 (recall@5)", () => {
 
   beforeAll(async () => {
     t = await createTestDb();
+    await seedTestUsers(t.db, ["admin"]);
     const [w] = await t.db
       .insert(workspaces)
       .values({ name: "Eval" })

@@ -6,11 +6,13 @@ import { conversations, members, messages, workspaces } from "@/src/db/schema";
 import { ValidationError } from "@/src/providers/types";
 
 import { type Env, H, NOW, setup } from "../actions/helpers";
+import { seedTestUsers } from "../db/helpers";
 
 let e: Env;
 let svc: ReturnType<typeof createThreadService>;
 beforeEach(async () => {
   e = await setup();
+  await seedTestUsers(e.t.db, ["other"]);
   svc = createThreadService({ db: e.t.db });
 });
 afterEach(async () => {

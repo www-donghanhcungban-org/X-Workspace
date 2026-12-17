@@ -22,7 +22,7 @@ import { createWebhookIngest } from "@/src/inbox/webhook";
 import { createRegistry } from "@/src/providers/registry";
 import { createSecretBox } from "@/src/security/secret-box";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 const box = createSecretBox(randomBytes(32).toString("base64"));
 const SECRET = "w".repeat(64);
@@ -71,6 +71,7 @@ const dm = (over: Record<string, unknown> = {}) =>
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["memA", "ownerA", "ownerB"]);
   const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();
   wsA = a!.id;

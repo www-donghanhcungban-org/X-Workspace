@@ -106,6 +106,17 @@ describe("lùi rồi tiến lại migration trên dữ liệu [T-580]", () => {
         ).toEqual(project(before, columns));
       }
 
+      if (downed.includes("0001_auth") && !downed.includes("0000_init")) {
+        // Lùi auth đã xóa user nhưng còn membership: migration FK phải từ chối dữ liệu mồ côi.
+        await expect(
+          migrate(t.db, { migrationsFolder: MIGRATIONS }),
+        ).rejects.toMatchObject({ cause: { code: "23503" } });
+        const memberships = await t.client.query<{ n: number }>(
+          `select count(*)::int as n from members`,
+        );
+        expect(memberships.rows[0]!.n).toBeGreaterThan(0);
+        return;
+      }
       await migrate(t.db, { migrationsFolder: MIGRATIONS });
       expect(await journalWhens(t.client)).toEqual(JOURNAL.map((e) => e.when));
 

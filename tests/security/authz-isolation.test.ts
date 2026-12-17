@@ -30,7 +30,7 @@ import { createSearchService } from "@/src/search/service";
 import { createSecretBox } from "@/src/security/secret-box";
 import { createWorkspaceService } from "@/src/workspaces/service";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 /**
  * OWASP API Security Top 10 2023: API1 (BOLA — truy cập đối tượng không thuộc mình) và API5 (BFLA — gọi chức năng vượt
@@ -134,6 +134,14 @@ async function seed(workspaceId: string, tag: string, word: string) {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, [
+    "owner-A",
+    "owner-B",
+    "admin-A",
+    "admin-B",
+    "member-A",
+    "member-B",
+  ]);
   const [a] = await t.db.insert(workspaces).values({ name: "A" }).returning();
   const [b] = await t.db.insert(workspaces).values({ name: "B" }).returning();
   wsA = a!.id;

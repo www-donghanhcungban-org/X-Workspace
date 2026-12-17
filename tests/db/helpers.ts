@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 
 import * as schema from "@/src/db/schema";
+import type { Db } from "@/src/db/types";
 
 export const MIGRATIONS = fileURLToPath(
   new URL("../../drizzle", import.meta.url),
@@ -22,6 +23,22 @@ export async function createTestDb(queries?: string[]) {
   });
   await migrate(db, { migrationsFolder: MIGRATIONS });
   return { client, db };
+}
+
+/** Tạo user thử thật cho các fixture membership; không tắt ràng buộc khóa ngoại. */
+export async function seedTestUsers(db: Db, ids: readonly string[]) {
+  if (ids.length === 0) return;
+  await db
+    .insert(schema.user)
+    .values(
+      ids.map((id) => ({
+        id,
+        name: id,
+        email: `${Buffer.from(id).toString("hex")}@fixture.invalid`,
+        emailVerified: false,
+      })),
+    )
+    .onConflictDoNothing();
 }
 
 export const readDownSql = (name: string) =>

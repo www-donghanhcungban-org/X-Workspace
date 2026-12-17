@@ -10,7 +10,12 @@ import {
   retailStores,
   workspaces,
 } from "@/src/db/schema";
-import { createTestDb, MIGRATIONS, readDownSql } from "../db/helpers";
+import {
+  createTestDb,
+  MIGRATIONS,
+  readDownSql,
+  seedTestUsers,
+} from "../db/helpers";
 import { JOURNAL, journalWhens, TAGS } from "../db/migration-fixtures";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -24,6 +29,7 @@ const SHA = "a".repeat(64);
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["owner-a", "owner-b"]);
   const ws = await t.db
     .insert(workspaces)
     .values([{ name: "A" }, { name: "B" }])

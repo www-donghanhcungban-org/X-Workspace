@@ -20,6 +20,7 @@ import {
 import { PLATFORMS } from "../providers/types";
 import { TASK_STATES } from "../tasks/port";
 export * from "./auth-schema";
+import { user } from "./auth-schema";
 import { MAX_RETENTION_DAYS } from "./limits";
 
 export const ROLES = ["owner", "admin", "member"] as const;
@@ -119,15 +120,16 @@ export const members = pgTable(
     workspaceId: uuid("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    // DEBT: user_id chưa có khoá ngoại tới user.id | trần: xoá tài khoản để lại thành viên mồ côi |
-    // xem lại khi: làm chức năng xoá tài khoản (thêm FK ON DELETE CASCADE kèm dọn dữ liệu cũ)
     /** Id người dùng của Better Auth (`user.id`). */
-    userId: text("user_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
     role: text("role", { enum: ROLES }).notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     primaryKey({ columns: [t.workspaceId, t.userId] }),
+    index("members_user_id_idx").on(t.userId),
     check("members_role_check", sql`${t.role} in (${inList(ROLES)})`),
   ],
 );

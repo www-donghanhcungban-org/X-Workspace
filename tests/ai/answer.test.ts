@@ -21,7 +21,7 @@ import { createKnowledgeService } from "@/src/knowledge/service";
 import { ValidationError } from "@/src/providers/types";
 import { createSearchService } from "@/src/search/service";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let store: ReturnType<typeof createMemoryBlobStore>;
@@ -71,6 +71,7 @@ const disclosures = () => t.db.select().from(aiDisclosures);
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member"]);
   store = createMemoryBlobStore();
   prompts.length = 0;
   const [w] = await t.db.insert(workspaces).values({ name: "A" }).returning();

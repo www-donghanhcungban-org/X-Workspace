@@ -35,7 +35,7 @@ import {
   recordWithdrawal,
 } from "@/src/workspaces/consent";
 
-import { createTestDb } from "../db/helpers";
+import { createTestDb, seedTestUsers } from "../db/helpers";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 let ws: string;
@@ -108,6 +108,7 @@ async function task(text = "Tổng hợp ghi chú tôi cung cấp") {
 
 beforeEach(async () => {
   t = await createTestDb();
+  await seedTestUsers(t.db, ["admin", "member", "owner", "owner2"]);
   clock = new Date("2026-12-06T08:00:00Z");
   live = true;
   seq = 0;
