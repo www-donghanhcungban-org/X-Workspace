@@ -754,9 +754,21 @@ export function createActionService(deps: ActionServiceDeps) {
         // Lỗi của wrapper TRƯỚC khi chạm mạng: chắc chắn chưa gửi.
         if (e instanceof ValidationError) return failed("validation");
         if (e instanceof UnsupportedError) return failed(e.code);
-        if (e instanceof SendRejectedError) {
-          if (e.reason === "window_closed") return blocked("window_closed");
-          return failed(safeCodeOf(e));
+        if (e instanceof SendRejectedError && acked === null) {
+          // Một phản hồi từ chối chắc chắn của chính lần gửi này vẫn có giá trị sau recoverStuck.
+          // Chỉ chuyển từ trạng thái đang gửi hoặc chưa rõ; không ghi đè quyết định đã hoàn tất.
+          const isWindow = e.reason === "window_closed";
+          const done = await finish(
+            a.id,
+            [...open, "send_unknown"],
+            isWindow ? "blocked" : "failed",
+            isWindow
+              ? { blockedReason: "window_closed", errorCode: null }
+              : { errorCode: safeCodeOf(e) },
+          );
+          return {
+            status: done ? (isWindow ? "blocked" : "failed") : "skipped",
+          };
         }
         // Hết giờ, mất kết nối, 5xx, phản hồi đọc không được, lỗi lạ: KHÔNG gửi lại.
         // Nếu nhà cung cấp ĐÃ trả mã tin (lỗi nằm ở bước ghi kết quả), giữ mã để đối soát/người quyết biết tin đã được nhận.
@@ -790,8 +802,12 @@ export function createActionService(deps: ActionServiceDeps) {
           ),
         );
       if (!a) return { status: "skipped" };
-      const record = async (result: string) => {
-        await db
+      // Phản hồi muộn hoặc người dùng có thể kết thúc hành động trong lúc đọc lịch sử.
+      // Chỉ đếm kết quả đối soát nếu chính lượt này ghi được vào sổ.
+      const record = async (
+        result: "error" | "ambiguous" | "not_found" | "incomplete",
+      ) => {
+        const [updated] = await db
           .update(actionLedger)
           .set({ reconciledAt: now(), reconcileResult: result })
           .where(
@@ -799,11 +815,13 @@ export function createActionService(deps: ActionServiceDeps) {
               eq(actionLedger.id, a.id),
               eq(actionLedger.state, "send_unknown"),
             ),
-          );
+          )
+          .returning({ id: actionLedger.id });
+        if (!updated) return { status: "skipped" } as const;
+        return { status: result === "error" ? "error" : "not_found" } as const;
       };
       if (a.conversationId === null || a.dispatchedAt === null) {
-        await record("error");
-        return { status: "error" };
+        return record("error");
       }
       const tgt = await target(a.conversationId);
       let provider: SocialProvider | undefined;
@@ -819,8 +837,7 @@ export function createActionService(deps: ActionServiceDeps) {
         !provider ||
         !supportsConversations(provider, tgt.platform as Platform)
       ) {
-        await record("error");
-        return { status: "error" };
+        return record("error");
       }
       // Tin gửi đi do ta gửi nằm sau lúc bắt đầu gửi; trừ 60 giây cho lệch đồng hồ giữa hai bên.
       const threshold = a.dispatchedAt.getTime() - 60_000;
@@ -878,26 +895,23 @@ export function createActionService(deps: ActionServiceDeps) {
         }
         const free = matches.filter((x) => !(x && claimed.has(x)));
         if (matches.length > 1 || (matches.length === 1 && free.length === 0)) {
-          await record("ambiguous");
-          return { status: "not_found" };
+          return await record("ambiguous");
         }
         if (matches.length === 1) {
           const m = matches[0];
-          await confirmAndClose(a.id, ["send_unknown"], {
+          const done = await confirmAndClose(a.id, ["send_unknown"], {
             providerMessageIds: m ? [m] : [],
             reconcileResult: "found",
             reconciledAt: now(),
           });
-          return { status: "confirmed" };
+          return { status: done ? "confirmed" : "skipped" };
         }
         // Không có tin khớp: chỉ ghi `not_found` khi đã quét đủ tới mốc; còn thiếu dữ liệu thì `incomplete`. Cả hai đều
         // GIỮ send_unknown — thiếu bằng chứng không phải bằng chứng "chưa gửi", nên không bao giờ mở đường gửi lại.
-        await record(scannedToBoundary ? "not_found" : "incomplete");
-        return { status: "not_found" };
+        return await record(scannedToBoundary ? "not_found" : "incomplete");
       } catch {
         // Không đọc được: không kết luận gì; giữ send_unknown và thử lại lượt sau. Không ghi nội dung lỗi.
-        await record("error");
-        return { status: "error" };
+        return record("error");
       }
     },
 

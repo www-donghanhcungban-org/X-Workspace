@@ -747,12 +747,26 @@
 - Lý do (tiêu chí chất lượng cuối): Test tái hiện hai lần gửi sau recover và not_sent; không thấy tin và hết hạn chờ không chứng minh được executor hoặc nhà cung cấp đã dừng. Giữ khoá bảo toàn an toàn, cho xác nhận sent thủ công nhưng chưa cung cấp đường gửi lại tự động.
 - Đường lùi: Revert thay đổi server và giao diện sau khi provider có hợp đồng idempotency hoặc bằng chứng kết thúc chắc chắn đã được kiểm thử; giữ OUTBOUND_LIVE=false nếu chưa chứng minh.
 
+### D-162 · 2026-12-16T14:06:16+00:00 · Xử lý phản hồi từ chối chắc chắn sau recoverStuck thế nào?
+
+- Phương án: (1) Giữ send_unknown và chặn nháp vô thời hạn · (2) Chuyển có điều kiện sang failed hoặc blocked khi chính lần gửi trả từ chối chắc chắn
+- Chọn: Chuyển có điều kiện sang failed hoặc blocked khi chính lần gửi trả từ chối chắc chắn
+- Lý do (tiêu chí chất lượng cuối): Phản hồi xác định tin chưa gửi; cập nhật có điều kiện giữ nguyên quyết định đã hoàn tất và không mở khóa khi kết quả còn mơ hồ.
+- Đường lùi: Hoàn nguyên thay đổi ledger; các hành động chưa rõ tiếp tục được giữ để đối soát.
+
 ### D-164 · 2026-12-16T16:04:10+00:00 · Điều chỉnh fixture nghiệm thu khi áp khóa ngoại thành viên thế nào?
 
 - Phương án: (1) Bỏ hoặc giảm kiểm tra nghiệm thu khi fixture lỗi · (2) Tạo người dùng thử tương ứng trước khi tạo membership và giữ nguyên mọi khẳng định
 - Chọn: Tạo người dùng thử tương ứng trước khi tạo membership và giữ nguyên mọi khẳng định
 - Lý do (tiêu chí chất lượng cuối): Khóa ngoại yêu cầu dữ liệu hợp lệ; tạo fixture thực tế giữ nguyên phạm vi kiểm thử, không bỏ qua cổng và cần review độc lập trước khi cập nhật khóa nghiệm thu.
 - Đường lùi: Hoàn nguyên thay đổi fixture cùng migration nếu không triển khai khóa ngoại.
+
+### D-165 · 2026-12-17T02:26:45+00:00 · Khi nào SocialAPI HTTP 429 đủ để thử lại POST và mở khóa nháp sau D-162?
+
+- Phương án: (1) Dựa vào HTTP 429 và Retry-After · (2) Chỉ thử lại POST có Retry-After và mã xác nhận không có tác động. Giữ send_unknown với 429 gửi tin còn mơ hồ
+- Chọn: Chỉ thử lại POST có Retry-After và mã xác nhận không có tác động. Giữ send_unknown với 429 gửi tin còn mơ hồ
+- Lý do (tiêu chí chất lượng cuối): Hai ca tái hiện #196 mở khóa sau platform.facebook.rate_limit. Đối chiếu https://docs.social-api.ai/guides/rate-limits.md ngày 2026-12-17, cam kết không gửi chỉ nêu ratelimit.exceeded, publishing.velocity_limit, platform.{platform}.throttled và messaging.*. Giới hạn chung cho cả lần đầu và lần thử tiếp theo.
+- Đường lùi: Tắt outbound trước khi hoàn nguyên. Giữ nguyên các dòng send_unknown và đối soát trước khi bật lại.
 
 ### D-166 · 2026-12-17T02:30:21+00:00 · Bổ sung khóa A-003 khi F-003 có thêm AC-11, AC-12 và AC-13 thế nào?
 
