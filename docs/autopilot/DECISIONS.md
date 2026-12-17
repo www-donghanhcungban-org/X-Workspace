@@ -753,3 +753,10 @@
 - Chọn: Chỉ thử lại POST có Retry-After và mã xác nhận không có tác động. Giữ send_unknown với 429 gửi tin còn mơ hồ
 - Lý do (tiêu chí chất lượng cuối): Hai ca tái hiện #196 mở khóa sau platform.facebook.rate_limit. Đối chiếu https://docs.social-api.ai/guides/rate-limits.md ngày 2026-12-17, cam kết không gửi chỉ nêu ratelimit.exceeded, publishing.velocity_limit, platform.{platform}.throttled và messaging.*. Giới hạn chung cho cả lần đầu và lần thử tiếp theo.
 - Đường lùi: Tắt outbound trước khi hoàn nguyên. Giữ nguyên các dòng send_unknown và đối soát trước khi bật lại.
+
+### D-166 · 2026-12-17T02:30:21+00:00 · Bổ sung khóa A-003 khi F-003 có thêm AC-11, AC-12 và AC-13 thế nào?
+
+- Phương án: (1) Chỉ dựa vào test phát triển hiện có · (2) Bổ sung 13 ca nghiệm thu dịch vụ độc lập và giữ 29 ca đã khóa
+- Chọn: Bổ sung 13 ca nghiệm thu dịch vụ độc lập và giữ 29 ca đã khóa
+- Lý do (tiêu chí chất lượng cuối): Khóa A-003 thiếu ba tiêu chí. Rà độc lập xác nhận 42 ca F-003 đạt, giữ đủ danh tính cũ. Kiểm dịch vụ trên PGlite, gửi qua nhà cung cấp giả. Phần render và hai giao dịch PostgreSQL cần kiểm riêng.
+- Đường lùi: Hoàn nguyên đồng thời bộ ca và thay đổi khóa bằng PR. Nếu giữ spec hiện tại, cổng lại báo thiếu AC-11 đến AC-13.
