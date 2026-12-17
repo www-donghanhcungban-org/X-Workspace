@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActionService } from "@/src/actions/ledger";
 import { ForbiddenError } from "@/src/auth/errors";
 import { actionLedger, drafts } from "@/src/db/schema";
-import { SocialApiError } from "@/src/providers/socialapi";
+import {
+  createSocialApiProvider,
+  SocialApiError,
+} from "@/src/providers/socialapi";
 import { SendRejectedError, type ProviderMessage } from "@/src/providers/types";
 
 import { type Env, H, NOW, setup } from "./helpers";
@@ -337,6 +340,44 @@ describe("hành động kẹt giữa chừng → send_unknown (không bao giờ 
         errorCode: expected === "failed" ? code : null,
       });
       expect(await draftStatus(draftId)).toBe("open");
+    },
+  );
+
+  it.each([false, true])(
+    "429 không rõ tác động sau recover giữ khóa nháp (Retry-After: %s)",
+    async (retry) => {
+      const response = Promise.withResolvers<Response>();
+      const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockReturnValueOnce(response.promise)
+        .mockResolvedValueOnce(
+          Response.json({ error: { code: "bad_request" } }, { status: 400 }),
+        );
+      e.state.provider = createSocialApiProvider({ apiKey: "fake", fetch });
+      const req = {
+        ...M(),
+        draftId: await e.draft(),
+        expectedDraftVersion: 1,
+        expectedContextRevision: await e.rev(),
+        idempotencyKey: "first",
+      };
+      const a = await e.actions.requestSend(req);
+      const running = e.actions.dispatch({ actionId: a.id });
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      e.state.now = at(STUCK);
+      expect(await recover()).toBe(1);
+      response.resolve(
+        Response.json(
+          { error: { code: "platform.facebook.rate_limit" } },
+          { status: 429, headers: retry ? { "Retry-After": "0" } : {} },
+        ),
+      );
+      expect(await running).toEqual({ status: "send_unknown" });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect((await row(a.id)).state).toBe("send_unknown");
+      await expect(
+        e.actions.requestSend({ ...req, idempotencyKey: "second" }),
+      ).rejects.toMatchObject({ reason: "idempotency_conflict" });
     },
   );
 

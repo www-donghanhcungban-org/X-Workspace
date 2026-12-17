@@ -38,8 +38,11 @@ Chọn phương án 1.
   hạn mức giờ theo workspace. Bị chặn vẫn ghi một dòng `blocked` kèm mã lý do.
 - **Hai khoá độc lập**: `OUTBOUND_LIVE` của hệ thống (mặc định `false`, đọc mỗi lần) và `workspaces.outbound_enabled` do
   owner bật (mặc định tắt). Tác tử không bật khoá nào và không thử gửi thật; cờ tắt thì việc đã xếp hàng giữ nguyên.
-- **Từ chối chắc chắn** (4xx trừ 408, `success:false`) → `failed`. **Mọi trường hợp khác** (hết giờ, mất kết nối, 5xx, phản
+- **Từ chối chắc chắn** (4xx trừ 408 và 429, `success:false`) → `failed`. **Mọi trường hợp khác** (hết giờ, mất kết nối, 5xx, phản
   hồi sai hình dạng) → `send_unknown`, KHÔNG BAO GIỜ gửi lại.
+- **HTTP 429 (D-165)** chỉ cho phép kết luận chưa gửi với các mã được [SocialAPI](https://docs.social-api.ai/guides/rate-limits.md)
+  bảo đảm không gửi. Thử lại POST còn cần `Retry-After` và ngân sách thử lại. Nếu mã thiếu, lạ hoặc là
+  `platform.*.rate_limit`, dừng ngay và giữ `send_unknown` cho tin nhắn, kể cả khi phản hồi đến sau khi khôi phục.
 - **Đối soát** chỉ đọc: tìm tin gửi đi cùng băm nội dung (NFC, cắt khoảng trắng) với `sentAt ≥ dispatchedAt − 60 giây`; thấy →
   `confirmed`; không thấy → vẫn `send_unknown` (không chứng minh được là chưa gửi). Quá 24 giờ thì để admin/owner quyết
   (`actions.resolve`): `sent` hoặc `not_sent`; sau `not_sent` người có thể yêu cầu gửi MỚI với khoá mới.

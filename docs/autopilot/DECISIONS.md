@@ -746,3 +746,10 @@
 - Chọn: Chuyển có điều kiện sang failed hoặc blocked khi chính lần gửi trả từ chối chắc chắn
 - Lý do (tiêu chí chất lượng cuối): Phản hồi xác định tin chưa gửi; cập nhật có điều kiện giữ nguyên quyết định đã hoàn tất và không mở khóa khi kết quả còn mơ hồ.
 - Đường lùi: Hoàn nguyên thay đổi ledger; các hành động chưa rõ tiếp tục được giữ để đối soát.
+
+### D-165 · 2026-12-17T02:26:45+00:00 · Khi nào SocialAPI HTTP 429 đủ để thử lại POST và mở khóa nháp sau D-162?
+
+- Phương án: (1) Dựa vào HTTP 429 và Retry-After · (2) Chỉ thử lại POST có Retry-After và mã xác nhận không có tác động. Giữ send_unknown với 429 gửi tin còn mơ hồ
+- Chọn: Chỉ thử lại POST có Retry-After và mã xác nhận không có tác động. Giữ send_unknown với 429 gửi tin còn mơ hồ
+- Lý do (tiêu chí chất lượng cuối): Hai ca tái hiện #196 mở khóa sau platform.facebook.rate_limit. Đối chiếu https://docs.social-api.ai/guides/rate-limits.md ngày 2026-12-17, cam kết không gửi chỉ nêu ratelimit.exceeded, publishing.velocity_limit, platform.{platform}.throttled và messaging.*. Giới hạn chung cho cả lần đầu và lần thử tiếp theo.
+- Đường lùi: Tắt outbound trước khi hoàn nguyên. Giữ nguyên các dòng send_unknown và đối soát trước khi bật lại.
