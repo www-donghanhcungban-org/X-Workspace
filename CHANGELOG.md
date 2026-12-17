@@ -2,6 +2,25 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [1.6.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.5.2...v1.6.0) (2026-12-17)
+
+
+### Features
+
+* **retail:** kiểm chữ ký Haravan và thời gian thử lại KiotViet ngoại tuyến ([#204](https://github.com/www-donghanhcungban-org/X-Workspace/issues/204)) ([2c31c26](https://github.com/www-donghanhcungban-org/X-Workspace/commit/2c31c26a85971ffd4841ad188ea0c37439b66841))
+* **retail:** tạo cửa hàng, phân quyền và kiểm lại quyền nhập CSV dưới khóa workspace ([#207](https://github.com/www-donghanhcungban-org/X-Workspace/issues/207)) ([6247187](https://github.com/www-donghanhcungban-org/X-Workspace/commit/62471874242615f4bd806909ec78cd6469282cb4))
+
+
+### Bug Fixes
+
+* **db:** ngăn thành viên mồ côi khi xóa tài khoản đồng thời ([#200](https://github.com/www-donghanhcungban-org/X-Workspace/issues/200)) ([7bcdd59](https://github.com/www-donghanhcungban-org/X-Workspace/commit/7bcdd59591571edc7b8c938c2a81d96d488ad2ce))
+* **deps:** vá cảnh báo Vite trong mẫu web-api-ts ([#197](https://github.com/www-donghanhcungban-org/X-Workspace/issues/197)) ([97973b6](https://github.com/www-donghanhcungban-org/X-Workspace/commit/97973b646454961bb76d49543c30d81eab63fbeb))
+* **messaging:** chỉ đếm kết quả đối soát đã ghi vào sổ ([#198](https://github.com/www-donghanhcungban-org/X-Workspace/issues/198)) ([9e4d84c](https://github.com/www-donghanhcungban-org/X-Workspace/commit/9e4d84cacf3c9d9f0e6d6dad1214a7828567d00b))
+* **messaging:** ghi nhận từ chối gửi đến muộn ([#196](https://github.com/www-donghanhcungban-org/X-Workspace/issues/196)) ([9199a5d](https://github.com/www-donghanhcungban-org/X-Workspace/commit/9199a5d4dfcd15f448de3c9968d28b995f2a7028))
+* **runtime:** tách khởi động Node khỏi gói Edge theo đích biên dịch ([#203](https://github.com/www-donghanhcungban-org/X-Workspace/issues/203)) ([1df86e4](https://github.com/www-donghanhcungban-org/X-Workspace/commit/1df86e4b45c84563ca263d081e2dca54aa71489e))
+* **test:** giới hạn Vitest theo số ô CPU cổng đã giữ để tránh timeout ([#202](https://github.com/www-donghanhcungban-org/X-Workspace/issues/202)) ([eec623c](https://github.com/www-donghanhcungban-org/X-Workspace/commit/eec623c6be6361fdb2e4ea73c623704194410c15))
+* **test:** tránh đọc cache Vitest khi quét tệp Terraform ([#205](https://github.com/www-donghanhcungban-org/X-Workspace/issues/205)) ([bbbb56f](https://github.com/www-donghanhcungban-org/X-Workspace/commit/bbbb56f38161669c7622ce277cb5759aabaf8418))
+
 ## [1.5.2](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.5.1...v1.5.2) (2026-12-16)
 
 
