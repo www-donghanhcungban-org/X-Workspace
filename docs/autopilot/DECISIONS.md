@@ -781,3 +781,10 @@
 - Chọn: Dùng fixture D-164 đã rà độc lập, mỗi membership có user hợp lệ và giữ đủ 187 ca kể cả 13 ca mới của D-166
 - Lý do (tiêu chí chất lượng cuối): Rà độc lập xác nhận bốn tệp chỉ thêm người dùng tổng hợp. Đối chiếu hash từng tệp và danh tính toàn bộ JUnit để bảo toàn kiểm thử quyền, vai trò và cô lập workspace.
 - Đường lùi: Hoàn nguyên cùng migration 0038–0039 và các fixture bằng PR. Giữ khóa A-003 của D-166 và 13 ca mới.
+
+### D-168 · 2026-12-17T05:02:57+00:00 · Tách khởi động Node khỏi gói Edge mà không thêm vòng import thế nào?
+
+- Phương án: (1) Dùng callback trong env, còn cảnh báo đóng gói Node vào Edge · (2) Dùng package imports với điều kiện edge-light và mặc định Node
+- Chọn: Dùng package imports với điều kiện edge-light và mặc định Node
+- Lý do (tiêu chí chất lượng cuối): Next build sạch, chunk Edge chỉ đăng ký hàm rỗng, chunk Node giữ worker. 27 kiểm thử runtime, startup và runbook đạt. Không thêm ngoại lệ đọc biến môi trường.
+- Đường lùi: Hoàn tác ánh xạ #startup và đưa register về instrumentation.ts.
