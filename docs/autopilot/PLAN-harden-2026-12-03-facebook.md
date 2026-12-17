@@ -11,7 +11,7 @@ Các PR đi theo hàng đợi; không coi test giả lập là bằng chứng qu
 ### Lát 1 — nền kiểm thử và bảo mật
 
 - [x] `T-635` Xác thực chữ ký webhook Meta trên bytes gốc; từ chối bí mật rỗng và chữ ký sai định dạng (files: src/providers/facebook/webhook-signature.ts, tests/providers/facebook-webhook-signature.test.ts) — Gate: `npx vitest run tests/providers/facebook-webhook-signature.test.ts`
-- [ ] `T-634` Sửa AUD-SEC-006 🟠: kiểm race xóa owner trên PostgreSQL thật và đối chiếu nhánh fix/mvp-account-race (nguồn: audit:AUD-SEC-006; files: src/auth/, src/retention/, tests/auth/) — Gate: `npx vitest run tests/auth/members.pg.test.ts`
+- [x] `T-634` Sửa AUD-SEC-006 🟠: đã kiểm xóa owner đồng thời trên PostgreSQL 16 với TEST_DATABASE_URL. #54 khóa workspace. #200 dùng FK RESTRICT theo D-160 thay cho lockUser của nhánh fix/mvp-account-race (nguồn: audit:AUD-SEC-006; files: src/auth/, src/retention/, tests/auth/) — Gate: `npx vitest run tests/auth/members.pg.test.ts`
 
 ### Lát 2 — kết nối và nhận tin
 
