@@ -1,7 +1,7 @@
 ---
 status: approved
-approved_by: phiên chính (tự duyệt, ADR-0008, D-032)
-approved_at: 2026-11-24
+approved_by: phiên chính (tự duyệt, ADR-0008, D-169)
+approved_at: 2026-12-17
 feature: F-002
 requirements: [R-003]
 ---
@@ -13,8 +13,8 @@ Trạng thái: Approved for implementation
 | Trường       | Giá trị                                                          |
 | ------------ | ---------------------------------------------------------------- |
 | ID tính năng | F-002 (yêu cầu gốc: R-003)                                       |
-| Phiên bản    | 2 — thay đổi: xem cuối file                                      |
-| Chủ spec     | phiên chính · Duyệt bởi phiên chính (D-032) ngày 2026-11-24      |
+| Phiên bản    | 3 — thay đổi: xem cuối file                                      |
+| Chủ spec     | phiên chính · Duyệt bởi phiên chính (D-169) ngày 2026-12-17 |
 | Hồ sơ/quy mô | web-app / M                                                      |
 | Quy ước ID   | `AC-xx` là ID scenario; test ghi `F-002/AC-xx` (xem `README.md`) |
 
@@ -141,6 +141,7 @@ Owner/admin ủy quyền một Page thử tại Việt Nam. Khi nghiệm thu pil
 
 ## 10. Câu hỏi mở
 
+- [x] Thử kết nối Page đến đâu? — [không chặn] — Đã quyết: D-169 (phiên chính, 2026-12-17) — chỉ đọc trong phạm vi MC-01 sau khi đủ bằng chứng.
 - [x] Spec cũ ghi "nhà cung cấp trả JSON sai schema" mà không nêu mã; code dùng `client.invalid_response` và mã `http.<status>`. — [không chặn] — Đã quyết: D-032 (phiên chính, 2026-11-24) — spec theo code (AC-07, AC-08).
 - [x] Secret webhook (thêm ở đợt 2) chưa có trong spec cũ. — [không chặn] — Đã quyết: D-032 (phiên chính, 2026-11-24) — đưa vào AC-10, cùng mức bảo vệ với khoá theo R-003.
 
@@ -172,3 +173,4 @@ Owner/admin ủy quyền một Page thử tại Việt Nam. Khi nghiệm thu pil
 | --------- | ---------- | -------------------------------------------- | --------------------------------- | ----- |
 | 1         | 2026-11-22 | tạo (dạng rút gọn)                           | đợt 1                             | —     |
 | 2         | 2026-11-24 | viết lại theo mẫu khung, AC có ID, theo code | WF-SDD-001..003, PM-SPEC-001..020 | D-032 |
+| 3 | 2026-12-17 | Thêm hồ sơ quyền và thu hồi cho Page thử | MC-01 sau MVP | D-169 |

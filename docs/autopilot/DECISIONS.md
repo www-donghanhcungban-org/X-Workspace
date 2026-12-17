@@ -788,3 +788,10 @@
 - Chọn: Dùng package imports với điều kiện edge-light và mặc định Node
 - Lý do (tiêu chí chất lượng cuối): Next build sạch, chunk Edge chỉ đăng ký hàm rỗng, chunk Node giữ worker. 27 kiểm thử runtime, startup và runbook đạt. Không thêm ngoại lệ đọc biến môi trường.
 - Đường lùi: Hoàn tác ánh xạ #startup và đưa register về instrumentation.ts.
+
+### D-169 · 2026-12-17T06:32:02+00:00 · Phạm vi nghiệm thu MC-01 cho F-002 và F-003 sau MVP là gì?
+
+- Phương án: (1) Một Facebook Page thử tại Việt Nam, chỉ đọc tin văn bản sau khi có hồ sơ quyền, lịch sử, loại nội dung, webhook và thu hồi · (2) Mở đọc và gửi trên nhiều kênh trong cùng lần thử
+- Chọn: Một Facebook Page thử tại Việt Nam, chỉ đọc tin văn bản sau khi có hồ sơ quyền, lịch sử, loại nội dung, webhook và thu hồi
+- Lý do (tiêu chí chất lượng cuối): D-066 cho phép phát triển cục bộ. Quyền Page chưa được xác minh. Khoanh phạm vi giúp đối chiếu bản trùng và hành vi khi thu hồi. Quyền gửi vẫn thuộc MC-07.
+- Đường lùi: Giữ kết nối tắt và hoàn nguyên tài liệu MC-01 bằng PR.

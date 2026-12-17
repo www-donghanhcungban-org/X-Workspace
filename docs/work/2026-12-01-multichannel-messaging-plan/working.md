@@ -197,10 +197,11 @@ Theo [kế hoạch D-066](../../autopilot/PLAN-harden-2026-12-03-facebook.md), t
 | --- | --- | --- |
 | Quyền đọc | Phiên bản API, vai trò người cấp, phạm vi quyền đã cấp và kết quả kiểm tra đúng Page | Chưa xác minh |
 | Lịch sử | Khoảng thời gian đọc được, phân trang, cách báo thiếu quyền và giới hạn dữ liệu | Chưa xác minh |
+| Loại nội dung | Ghi nhận loại tin API trả về. Kiểm tin văn bản, tin chỉ có tệp và loại chưa hỗ trợ. Xác nhận giao diện giữ định danh nguồn và báo đúng trạng thái. | Chưa xác minh |
 | Webhook | Đăng ký trên Page thử, kiểm chữ ký trên dữ liệu gốc, nhận lặp và đối chiếu với lịch sử theo workspace và Page | Đã kiểm chữ ký cục bộ ở T-635, chưa thử nhận thật |
 | Thu hồi quyền | Dừng việc đang chờ, kết nối lại không tạo bản sao | Chưa xác minh |
 
-Chỉ mở đọc khi hoàn tất các mục trên. Quyền gửi thuộc MC-07 và phải được xét riêng.
+Theo D-169, chỉ mở đọc khi hoàn tất các mục trên và đạt cổng MC-01. Quyền gửi thuộc MC-07 và phải được xét riêng.
 
 ## 9. Hoàn thành lát tài liệu này
 
