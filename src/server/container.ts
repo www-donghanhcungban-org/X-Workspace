@@ -32,6 +32,7 @@ import { createErasureService } from "../retention/erasure";
 import { readModuleStates } from "../modules/state-reader";
 import { setModuleState } from "../modules/state-writer";
 import { createRetailImportService } from "../retail/csv-import";
+import { createStoreService } from "../retail/stores";
 import { createRetentionService } from "../retention/service";
 import { createDemoProvider } from "../providers/demo";
 import { createRegistry } from "../providers/registry";
@@ -136,6 +137,7 @@ export function createContainer(cfg: Env) {
     replyContext,
     retention: createRetentionService({ db, evidence }),
     // F-009: nhập CSV doanh số/tồn; chỉ chạy khi owner/admin đã bật module `retail.stores` cho workspace (D-139).
+    retailStores: createStoreService(db),
     retailImport: createRetailImportService({ db }),
     // Trạng thái và bật/tắt module theo workspace (F-006); quyền `modules.manage` kiểm trong `setModuleState`.
     modules: {

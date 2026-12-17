@@ -79,3 +79,38 @@ test("FE-FORM-001: nhập CSV chặn tệp rỗng ở client, báo tệp sai ở
   await expect(kind).not.toHaveAttribute("aria-invalid", "true");
   await expect(kind).toHaveValue("stock");
 });
+
+test("RET-01: tạo cửa hàng, xem quyền và nhập tồn kho theo mã vừa tạo", async ({
+  page,
+}) => {
+  await setupWithRetail(page);
+  await page.getByRole("link", { name: "Xem hoặc tạo mã cửa hàng" }).click();
+  const code = page.getByLabel("Mã cửa hàng", { exact: true });
+  await code.fill("HN-01");
+  await page.getByLabel("Tên cửa hàng").fill("Hà Nội 1");
+  await page.getByRole("button", { name: "Tạo cửa hàng" }).click();
+  await expect(code).toHaveAttribute("aria-invalid", "true");
+  await code.fill("hn-01");
+  await page.getByRole("button", { name: "Tạo cửa hàng" }).click();
+  await expect(page.getByText("Đã tạo cửa hàng hn-01.")).toBeVisible();
+  await page
+    .getByRole("link", { name: "Phân quyền cho Hà Nội 1 (hn-01)" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /Phân quyền · Hà Nội 1/ }),
+  ).toBeVisible();
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Nhập CSV bán lẻ" })
+    .click();
+  await page.getByLabel("Loại dữ liệu").selectOption("stock");
+  await page.getByLabel(/Tệp CSV/).setInputFiles({
+    name: "ton.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "store_code,date,sku,on_hand\nhn-01,2026-01-01,SKU-1,0\n",
+    ),
+  });
+  await page.getByRole("button", { name: "Nhập tệp" }).click();
+  await expect(page.getByText("Đã nhập 1 dòng.")).toBeVisible();
+});

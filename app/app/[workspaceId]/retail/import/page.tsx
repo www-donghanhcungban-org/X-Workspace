@@ -57,6 +57,12 @@ export default async function RetailImportPage({
             bằng đồng). Cùng cửa hàng, ngày và mã hàng đã có thì được cập nhật
             theo tệp mới.
           </p>
+          <Link
+            className="text-primary underline"
+            href={`/app/${workspaceId}/retail`}
+          >
+            Xem hoặc tạo mã cửa hàng
+          </Link>
           <section aria-labelledby="retail-template" className="text-sm">
             <h2 id="retail-template" className="font-medium">
               Tệp mẫu
