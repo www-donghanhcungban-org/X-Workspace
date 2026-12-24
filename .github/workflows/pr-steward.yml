@@ -57,6 +57,7 @@ on:
         Image scan,
         Readme smoke,
         Runtime EOL,
+        Excel paths (Windows),
       ]
     types: [completed]
   workflow_dispatch:

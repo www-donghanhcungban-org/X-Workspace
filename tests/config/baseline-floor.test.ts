@@ -60,9 +60,28 @@ describe("sàn blueprint quét trên mã đã commit", () => {
   it("BASE-SEC-007: không nối chuỗi vào SQL/lệnh hệ thống (sql.raw chỉ với hằng của schema, không exec shell)", () => {
     const raw = hits(code, /sql\.raw\(/);
     expect(raw.every((h) => h.startsWith("src/db/schema.ts:"))).toBe(true);
+    // Miễn hẹp đúng một tệp cài đặt, không thuộc server: nó phải gọi PowerShell trên Windows. Tệp này chỉ được
+    // import spawn/spawnSync (không exec*, không shell) và chỉ gọi đúng "powershell.exe" với mảng tham số cố định.
+    const launcher = "scripts/excel-long-paths.mjs";
+    const shell = /\bexecSync\(|(^|[^.\w])exec\(|shell:\s*true/;
     expect(
-      hits(code, /child_process|\bexecSync\(|(^|[^.\w])exec\(|shell:\s*true/),
+      hits(
+        code.filter((f) => f !== launcher),
+        new RegExp(`child_process|${shell.source}`),
+      ),
     ).toEqual([]);
+    expect(hits([launcher], shell)).toEqual([]);
+    expect(hits([launcher], /child_process/)).toEqual([
+      `${launcher}:5: import { spawn, spawnSync } from "node:child_process";`,
+    ]);
+    expect(
+      [...read(launcher).matchAll(/\bspawn(?:Sync)?\(([^{]*)\{/g)].map((m) =>
+        m[1]!.trim(),
+      ),
+    ).toEqual([
+      '"powershell.exe", powershellArgs(mode),',
+      '"powershell.exe", powershellArgs(mode),',
+    ]);
   });
 
   it("BASE-DATA-005 (điều kiện Không áp dụng): schema không có cột tiền hay kiểu số thực", () => {

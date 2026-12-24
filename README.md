@@ -20,6 +20,12 @@ npm ci
 npm run dev
 ```
 
+Trên Windows, `npm ci` còn quét ngầm các ổ cứng và USB để tìm file Excel/CSV có đường dẫn quá 259 ký tự (Excel không mở được) rồi tạo lối tắt ngắn trong `C:\XL`; mở file qua lối tắt đó. Bước tự động không đổi tên, không xoá và không gửi dữ liệu ra ngoài.
+
+- Rút ngắn tên file để bấm đúp mở được tại chỗ (có xem trước và hỏi xác nhận): `npm run excel:fix`.
+- Hoàn tác lần sửa gần nhất: `npm run excel:undo`.
+- Tắt bước tự động: đặt `XW_SKIP_EXCEL_PATHS=1` trước khi cài. Bước này cũng không chạy ở CI, Linux, macOS hay trong Docker.
+
 ## Chạy test
 
 ```bash
