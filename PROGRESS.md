@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- 2026-12-17 · D-174 · xw-5 theo v3.43.0, xem `.xtemplates/README.md`.
+
 - **2026-12-14:** đã MERGED #105–#127 (không kể #111, #123 chỉ là tài liệu này). Công cụ khung: v3.40.0 (#105, #112, #115). Nhắn tin tin cậy (kế hoạch `docs/work/2026-12-06-reliable-messaging-agent/working.md`, trạng thái ở §12):
   - RM-01 (#106, migration 0030): `requestSend` đòi `expectedDraftVersion`, dấu vân tay yêu cầu, khoá tư vấn.
   - RM-02: kiểm đích/quyền (#110), module và tenant (#116), đồng thời trên PG thật (#117), tin khách mới sau lúc duyệt (#118, migration 0031).
@@ -11,7 +13,7 @@
   - RM-06 lõi (#126, D-136): `src/ai/reply-proposal.ts` + `src/conversations/ai-draft.ts` (`services.aiDrafts`) tạo nháp `source: "ai"`, kiểm nguồn/số liệu/rủi ro cao; test ranh giới đóng danh sách chỗ gọi mô hình. Nút "Nhờ AI gợi ý nháp" ở trang hội thoại (#127, D-137): chỉ hiện khi chưa có nháp mở.
   - Bán lẻ/module: #129 nhập CSV doanh số/tồn (RET-02, F-009, D-138, migration 0033); #130 trang Module và `retail.stores` bật/tắt được (D-139); #131 trang `/retail/import` (D-140 trần thân action 6 MB, D-141 miễn hẹp ô tệp ở `web-security.test.ts`).
   - #120: nghiên cứu SocialAPI `docs/research/2026-12-14-socialapi-dm-capabilities.md` (dữ kiện, mức bằng chứng, danh sách chưa xác minh).
-- **Cần người:** #98 (release, check bắt buộc không chạy — người merge hoặc cấp `XT_RELEASE_TOKEN`); `guard.py` vẫn bản 3.39.0 — chép từ tag v3.40.0 (`.xtemplates/README.md`). 68 MUST blueprint còn mở chủ yếu cần hạ tầng/người; RM-09 (pilot), RM-10 (tự gửi), RM-R1 cần khoá/tài khoản thật.
+- **Cần người:** #98 (release, check bắt buộc không chạy — người merge hoặc cấp `XT_RELEASE_TOKEN`). 68 MUST blueprint còn mở chủ yếu cần hạ tầng/người; RM-09 (pilot), RM-10 (tự gửi), RM-R1 cần khoá/tài khoản thật.
 - **#101 đã merge (xw-4, ADR-0012):** PR chạm `merge_risk_paths` (gần như mọi PR có `src/*`, `app/app/*`, `drizzle/*`) cần review độc lập ở đúng head: `xt.py pr claim-review --pr N --head <sha đầy đủ>` → subagent `reviewer-alt` (diff của phiên chính) → `pr reviewed --clean|--blocking --reviewer-model … --author-model …` → `pr release-review --claim-id …`. Đẩy thêm commit/merge main vào nhánh thì head đổi và review phải làm lại. PR chỉ đổi `tests/`/`docs/` thì không cần. Sau #101: #132, #134 (D-142: `expectedContextRevision` BẮT BUỘC), #135, #136 (lời nhắn khi hộp thư tắt, ghi chú không nút gửi) đã merge.
 - **Cách làm PR:** `merge_actor: steward` — phiên không merge; PR ready thì CI chạy lại rồi steward merge. Mô tả PR phải có đủ `## Mục tiêu`, `## Bằng chứng`, `## Rủi ro và đường lùi` (`pr-policy`). Guard chặn force-push: nối nhánh phiên với remote cũ bằng `git merge -s ours`.
 - **Mất theo container:** worktree cũ (race tài khoản, Haravan HMAC/D-095) không còn và chưa vào git; dựng lại từ `docs/work/2026-12-03-business-modules-plan/working.md` (migration kế tiếp sau `0033`).
@@ -35,4 +37,4 @@
 - Chưa xác minh: ngữ nghĩa 429 của `platform.*.rate_limit` khi gửi tin (`messaging.*` và `platform.*.throttled` đã rõ: không gửi, không tốn credit); hình dạng `content.media` của webhook và mọi mục ở mục 4 của tài liệu nghiên cứu SocialAPI; khoá tư vấn RM-01 mới kiểm trên PG 16 cục bộ/CI.
 - Test PG thật: `request-send.integration.test.ts` từng `HookTimeoutError` 30 giây một lần ở CI (chạy lại xanh) — nếu lặp thì nâng timeout hoặc chia hook, đừng chỉ chạy lại.
 - `docs/db/explain/*.txt` bị test sinh lại — không stage (`git checkout -- docs/db/explain`).
-- Cần người: #98, `guard.py`; D-095 Haravan cần app/khoá thật; hạ tầng/tài khoản thật theo `loop defer` D-033/D-045.
+- Cần người: #98; D-095 Haravan cần app/khoá thật; hạ tầng/tài khoản thật theo `loop defer` D-033/D-045.

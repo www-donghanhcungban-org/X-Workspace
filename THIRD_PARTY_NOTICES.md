@@ -21,7 +21,6 @@ Liệt kê gói dùng license cần ghi công hoặc ngoại lệ có hạn; cá
 | `@img/sharp-win32-ia32` | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
 | `@img/sharp-win32-x64` | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later | ngoại lệ đến 2027-06-30 |
 | `axe-core` | 4.14.1 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
-| `axe-core` | 4.14.0 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
 | `caniuse-lite` | 1.0.30001815 | CC-BY-4.0 | ngoại lệ đến 2027-06-30 |
 | `lightningcss` | 1.33.0 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
 | `lightningcss-android-arm64` | 1.33.0 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
@@ -35,7 +34,6 @@ Liệt kê gói dùng license cần ghi công hoặc ngoại lệ có hạn; cá
 | `lightningcss-linux-x64-musl` | 1.33.0 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
 | `lightningcss-win32-arm64-msvc` | 1.33.0 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
 | `lightningcss-win32-x64-msvc` | 1.33.0 | MPL-2.0 | ngoại lệ đến 2027-06-30 |
-| `sentry` | 0.50.0 | FSL-1.1-Apache-2.0 | ngoại lệ đến 2027-11-30 |
 
 - `caniuse-lite` (CC-BY-4.0): © Alexis Deveria, Lars Kappert và cộng tác viên — dữ liệu từ caniuse.com, dùng theo giấy phép CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/).
 - `@img/sharp-*` (LGPL-3.0-or-later): nhị phân libvips của sharp, dùng nguyên bản như thư viện liên kết động.

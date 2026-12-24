@@ -726,6 +726,7 @@
 - Chọn: Lưu dấu coverage đã duyệt, dựng lại và so trước khi gửi; action cũ thiếu dấu phải duyệt lại
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: tái hiện backfillCursor đổi mà dispatch vẫn gửi; dấu coverage phát hiện thay đổi đã đưa vào ngữ cảnh duyệt, giữ hành vi echo hiện tại đến khi phân biệt takeover; thiếu dấu thì không đủ bằng chứng.
 - Đường lùi: Dừng gửi outbound trước khi rollback runtime; bỏ so dấu mới, giữ cột để bản cũ đọc được; không xóa hàng sổ hay tự gửi lại.
+
 ### D-156 · 2026-12-16T05:07:37+00:00 · Kiểm ngày giờ đăng bài ở client thế nào khi đồng hồ có thể sai và ô ngày giờ nhập dở?
 
 - Phương án: (1) Client tự dùng Date.now để chặn giờ quá khứ và bỏ qua badInput · (2) Client chặn badInput và kiểm cấu trúc; server dùng đồng hồ của mình để kiểm giờ tương lai · (3) Bỏ toàn bộ kiểm client và chỉ dựa vào server
@@ -817,6 +818,13 @@
 - Chọn: Trong cùng workspace so UUID hoặc recipientRef đã lưu
 - Lý do (tiêu chí chất lượng cuối): Một đích có thể đi qua nhiều kết nối, UUID bị xóa nhưng mã đích còn trong sổ. Chấp nhận chặn dư khi các tài khoản trùng mã ngoài vì sổ cũ không có đủ định danh ổn định.
 - Đường lùi: Dừng outbound và worker trước khi hoàn nguyên. Chỉ thu hẹp khi chứng minh được danh tính đích ổn định.
+
+### D-174 · 2026-12-17T10:59:34+00:00 · Nâng khung xw-4 lên X-Templates v3.43.0 thế nào?
+
+- Phương án: (1) Chỉ lấy các bản vá guard · (2) Ghép ba chiều từ v3.40.0, giữ chính sách riêng và Vite 8.4.4, bật quét ký tự ẩn
+- Chọn: Ghép ba chiều từ v3.40.0, giữ chính sách riêng và Vite 8.4.4, bật quét ký tự ẩn
+- Lý do (tiêu chí chất lượng cuối): Tag 2505dce9 có attestation hợp lệ. Ghép ba chiều giữ ADR-0003 và ADR-0012 đồng thời nhận kiểm tra schema và QA-STATIC-022.
+- Đường lùi: Revert PR nâng khung về xw-4.
 
 ### D-177 · 2026-12-24T03:18:24+00:00 · Form khai trường bí mật thế nào để không giữ lại trong values (AUD-A11Y-011)?
 

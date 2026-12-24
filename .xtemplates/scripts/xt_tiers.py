@@ -12,6 +12,7 @@ import hashlib
 import json
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -116,6 +117,9 @@ def load(scripts_dir: Path, pin: str = PIN) -> Tiers:
         RecursionError,
         KeyError,
         zipfile.BadZipFile,
+        zlib.error,  # dữ liệu nén hỏng, phương thức nén lạ, mục mã hoá: như không có bảng (AUD-HAR-842)
+        NotImplementedError,
+        RuntimeError,
     ):  # JSON hợp lệ nhưng sai hình (mục `tiers` không băm được…)
         return EMPTY
 
