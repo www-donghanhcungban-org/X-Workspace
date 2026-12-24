@@ -38,6 +38,44 @@ beforeEach(() => {
   }
 });
 
+// AUD-A11Y-011: trạng thái server trả về form không bao giờ mang giá trị bí mật đã gửi, ở mọi nhánh từ chối.
+describe("trạng thái trả về không chứa bí mật đã gửi", () => {
+  const LEAK = "bi-mat-khong-duoc-lo";
+  const states = async () => [
+    await addConnectionAction(
+      "ws-1",
+      initial,
+      fd({ provider: "demo", label: "L", credentials: LEAK }),
+    ),
+    // schema từ chối: nhãn rỗng / secret có khoảng trắng
+    await addConnectionAction(
+      "ws-1",
+      initial,
+      fd({ provider: "demo", label: " ", credentials: LEAK }),
+    ),
+    await setWebhookSecretAction(
+      "ws-1",
+      "c-1",
+      initial,
+      fd({ secret: `${LEAK} x` }),
+    ),
+    await setWebhookSecretAction("ws-1", "c-1", initial, fd({ secret: LEAK })),
+  ];
+
+  it.each([
+    ["lỗi dữ liệu", () => new ValidationError("không hợp lệ")],
+    ["trùng nhãn", () => new ConflictError("duplicate_label", "trùng")],
+    ["không có quyền", () => new ForbiddenError("cấm")],
+  ])("dịch vụ từ chối: %s", async (_name, error) => {
+    create.mockRejectedValue(error());
+    setWebhookSecret.mockRejectedValue(error());
+    for (const s of await states()) {
+      expect(s.error).toBeTruthy();
+      expect(JSON.stringify(s)).not.toContain(LEAK);
+    }
+  });
+});
+
 describe("addConnectionAction", () => {
   it("bỏ qua client, gửi dữ liệu sai → lỗi theo ô, KHÔNG chạm dịch vụ", async () => {
     const r = await addConnectionAction(

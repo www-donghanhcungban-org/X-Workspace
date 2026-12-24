@@ -846,3 +846,10 @@
 - Chọn: Mặc định bật, thiếu hoặc hỏng proxy thì chặn hẳn ở lớp đường ra của ứng dụng; tắt bằng SOCIAL_PROXY_ENABLED=false
 - Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu mọi gói phải qua proxy, không thì không hoạt động, mặc định bật. Phương án 1 trái yêu cầu; phương án 3 kéo theo CSDL, AI và cổng web. Chấp nhận bản cũ phải cấu hình khi nâng cấp, có ghi chú.
 - Đường lùi: SOCIAL_PROXY_ENABLED=false trả về nối thẳng ngay
+
+### D-177 · 2026-12-24T03:18:24+00:00 · Form khai trường bí mật thế nào để không giữ lại trong values (AUD-A11Y-011)?
+
+- Phương án: (1) Đánh dấu ngay trong schema dùng chung bằng secretField, keptFields bỏ các trường đó · (2) Truyền danh sách khoá bí mật riêng ở từng lời gọi hook · (3) Tiếp tục suy từ type của ô trong DOM
+- Chọn: Đánh dấu ngay trong schema dùng chung bằng secretField, keptFields bỏ các trường đó
+- Lý do (tiêu chí chất lượng cuối): Client và server dùng chung một schema nên chỉ khai một chỗ, không quên ở lời gọi; test quét mọi schema bắt trường chưa khai; type của DOM đổi được lúc chạy nên không tin được. Lọc type=password giữ làm lớp đỡ.
+- Đường lùi: Bỏ secretField ở ba trường và gọi lại withoutPasswords(form, fields) trong use-validated-form.ts
