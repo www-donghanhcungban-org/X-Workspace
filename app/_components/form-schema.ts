@@ -93,7 +93,10 @@ function wrapped(schema: ZodMiniType): ZodMiniType[] {
 const isSecret = (schema: ZodMiniType): boolean =>
   secretFields.get(schema) !== undefined || wrapped(schema).some(isSecret);
 
-/** Khoá của các trường khai bằng `secretField` trong schema form (kể cả khi schema bị bọc). */
+/**
+ * Khoá của các trường khai bằng `secretField` trong schema form, kể cả khi bị bọc bởi các lớp ở `SchemaParts`. Không đi vào
+ * `lazy`, `array`, `record` hay object lồng: form ở đây chỉ gửi trường phẳng (`formFields`).
+ */
 export function secretKeys(schema: ZodMiniType): ReadonlySet<string> {
   const { shape } = partsOf(schema);
   if (shape !== undefined)

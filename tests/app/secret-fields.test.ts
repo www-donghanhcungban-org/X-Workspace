@@ -71,22 +71,58 @@ describe("secretField / secretKeys (AUD-A11Y-011)", () => {
 /** Tên trường nghe như bí mật: phải khai `secretField`, kể cả khi ô đang là `type="password"`. */
 const SECRET_NAME = /pass(word|wd|phrase)?|secret|token|credential|api_?key/i;
 
+interface Def {
+  shape?: Record<string, unknown>;
+  [part: string]: unknown;
+}
+
+/** Mọi khoá của các object nằm trong schema, đi qua mọi lớp bọc. */
+function fieldKeys(value: unknown): string[] {
+  const def = (value as { _zod?: { def: Def } } | null | undefined)?._zod?.def;
+  if (!def) return [];
+  if (def.shape) return Object.keys(def.shape);
+  return Object.values(def).flat().flatMap(fieldKeys);
+}
+
+it("fieldKeys thấy khoá qua lớp bọc (bộ quét dưới đây dựa vào nó)", () => {
+  const o = z.object({ apiKey: z.string() });
+  const form = z.pipe(
+    o,
+    z.transform((v) => v),
+  );
+  expect(fieldKeys(form)).toEqual(["apiKey"]);
+  expect(fieldKeys(z.union([o, z.object({ b: z.string() })]))).toEqual([
+    "apiKey",
+    "b",
+  ]);
+  expect(fieldKeys("không phải schema")).toEqual([]);
+});
+
 describe("mọi schema form của app khai đủ trường bí mật", () => {
   it("trường có tên như bí mật đều nằm trong secretKeys", async () => {
-    const root = path.resolve("app");
-    const files = readdirSync(root, { recursive: true, encoding: "utf-8" })
-      .filter((f) => f.endsWith("-schema.ts"))
+    // Form dùng cả schema ở `src/` (vd bán lẻ). `src/db` là bảng CSDL, không phải form.
+    const files = ["app", "src"]
+      .flatMap((root) =>
+        readdirSync(root, { recursive: true, encoding: "utf-8" }).map((f) =>
+          path.join(root, f),
+        ),
+      )
+      .filter((f) => /(^|[/-])schema\.ts$/.test(f) && !f.startsWith("src/db/"))
       .sort();
+    expect(files).toContain("src/retail/store-schema.ts");
+    expect(files).toContain("app/app/[workspaceId]/posts/schema.ts");
     const declared: string[] = [];
     const missing: string[] = [];
     for (const f of files) {
-      const mod = (await import(
-        pathToFileURL(path.join(root, f)).href
-      )) as Record<string, unknown>;
+      const mod = (await import(pathToFileURL(path.resolve(f)).href)) as Record<
+        string,
+        unknown
+      >;
       for (const [name, value] of Object.entries(mod)) {
-        if (!(value instanceof z.ZodMiniObject)) continue;
-        const secrets = secretKeys(value);
-        for (const key of Object.keys(value.shape)) {
+        const keys = fieldKeys(value);
+        if (keys.length === 0) continue;
+        const secrets = secretKeys(value as z.ZodMiniType);
+        for (const key of new Set(keys)) {
           if (secrets.has(key)) declared.push(`${name}.${key}`);
           else if (SECRET_NAME.test(key)) missing.push(`${f}: ${name}.${key}`);
         }
