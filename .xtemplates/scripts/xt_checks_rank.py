@@ -17,6 +17,7 @@ RUN_RE = re.compile(r"/actions/runs/(\d+)(?:/|$)")
 # Bản chỉ có ở lần chạy cũ mà không chặn gì (xanh, bị bỏ qua) → bỏ hẳn. CANCELLED/STALE KHÔNG nằm đây: bản khởi
 # `CI_RED` ở base và job quá `timeout-minutes` cũng ra CANCELLED — bỏ đi là xanh giả; chúng thành `QUEUED` (chờ).
 SUPERSEDED_QUIET = {"SUCCESS", "SKIPPED", "NEUTRAL"}
+NOT_RUN_QUIET = {"SKIPPED", "NEUTRAL"}  # check-run kết thúc mà không chạy gì (GitHub tính là đạt)
 
 Rank = tuple[int, int, str, int]
 Key = tuple[str, str, str, str]
@@ -83,12 +84,26 @@ def supersede(rollup: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def latest(rollup: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Mỗi khoá (loại, app, workflow, tên) chỉ giữ bản xếp hạng cao nhất; hoà (không có gì để xếp) → giữ cả. Khác app,
-    khác workflow hoặc khác nguồn (check-run/commit status) là check khác (AUD-CODE-007)."""
+    khác workflow hoặc khác nguồn (check-run/commit status) là check khác (AUD-CODE-007), trừ `not_run_shadows`."""
     rollup = supersede(rollup)
     best: dict[Key, Rank] = {}
     for c in rollup:
         best[_key(c)] = max(best.get(_key(c), rank(c)), rank(c))
-    return [c for c in rollup if rank(c) == best[_key(c)]]
+    return not_run_shadows([c for c in rollup if rank(c) == best[_key(c)]])
+
+
+def not_run_shadows(rollup: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Bỏ commit status xanh trùng tên một check-run còn hiệu lực đang `SKIPPED`/`NEUTRAL` (G3a của T-5217, AUD-HAR-619):
+    GitHub đòi cả hai đạt và tính bản bỏ qua là đạt, nên rule không ghim app nhận status do bất kỳ ai có quyền ghi đăng
+    thay cho job không chạy. Chỉ che đúng ca đó: check-run `CANCELLED`/`STALE` (hay xanh, đỏ, đang chạy) không che status
+    `SUCCESS` cùng tên — hàm giữ nguyên cả hai, không chọn bản bất lợi, nên check bắt buộc có cặp đó vẫn có thể tính là
+    đạt nhờ status (AUD-HAR-1045; đường REST thật không sinh cặp này)."""
+    idle = {str(c.get("name")) for c in rollup if c.get("__typename") == "CheckRun" and _state(c) in NOT_RUN_QUIET}
+    return [
+        c
+        for c in rollup
+        if not (c.get("__typename") == "StatusContext" and c.get("state") == "SUCCESS" and c.get("context") in idle)
+    ]
 
 
 def rest_entry(c: dict[str, Any], flows: dict[int, str], done: AbstractSet[int] = frozenset()) -> dict[str, Any]:

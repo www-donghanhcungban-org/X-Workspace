@@ -345,7 +345,7 @@ describe("cam kết thương mại", () => {
       await run(service(reply("Dạ shop hoàn tiền cho bạn ạ.")).svc, ask),
     ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
     expect(
-      await run(service(reply("Dạ shop hoàn​tiền cho bạn ạ.")).svc, ask),
+      await run(service(reply("Dạ shop hoàn\u200Btiền cho bạn ạ.")).svc, ask),
     ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
     // "о" Cyrillic thay chữ o trong "hoàn"
     expect(

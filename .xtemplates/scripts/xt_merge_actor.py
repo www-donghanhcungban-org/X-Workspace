@@ -14,9 +14,12 @@ import sys
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import ModuleType
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from xt_merge_intent import watch_selector
+
+if TYPE_CHECKING:
+    from xt_policy_types import ActorFacts
 
 KEY = "merge_actor"
 ACTORS = ("session", "steward", "human")  # thứ tự = chặt dần
@@ -198,18 +201,31 @@ def effective(runtime: ModuleType, pr: dict[str, Any]) -> str:
 
 def on_check(runtime: ModuleType, pr: dict[str, Any], decision: dict[str, Any]) -> dict[str, Any]:
     """`merge-check` của phiên (cả guard và `merge-watch` đọc): verdict `merge` mà phiên không phải bên merge → `wait`
-    (chờ steward, `merge-watch` theo dõi tiếp tới khi PR đóng) hoặc `human`."""
+    (chờ steward, `merge-watch` theo dõi tiếp tới khi PR đóng) hoặc `human`. Phần I/O: chỉ đọc khoá hiệu lực khi verdict
+    là `merge`, chỉ tìm workflow steward khi khoá là `steward` (như trước T-5407); quyết định ở `check_verdict`."""
     if decision.get("verdict") != "merge":
         return decision
-    actor = effective(runtime, pr)
-    if actor == "session":
+    # Nạp trong hàm: bộ harness tối giản chép vài mô-đun anh em để chạy `loop init`/`doctor` vẫn import được mô-đun này.
+    from xt_policy_types import ActorFacts, actor_from
+
+    actor = actor_from(effective(runtime, pr))
+    workflow = actor == "steward" and has_steward(runtime, runtime.project_dir())
+    return check_verdict(decision, ActorFacts(actor, workflow))
+
+
+def check_verdict(decision: dict[str, Any], facts: ActorFacts) -> dict[str, Any]:
+    """Quyết định thuần của `on_check` (T-5407): không I/O, kết quả chỉ phụ thuộc `decision` và `facts`. Verdict khác
+    `merge` → trả nguyên `decision`; `session` → `hold_stale`; `steward` có workflow → `wait`; còn lại → `human`."""
+    if decision.get("verdict") != "merge":
+        return decision
+    if facts.actor == "session":
         return hold_stale(decision)
     out = {k: v for k, v in decision.items() if k != "next_rest"}
-    if actor == "steward" and has_steward(runtime, runtime.project_dir()):
+    if facts.actor == "steward" and facts.steward_workflow:
         why = f"merge_actor: steward — chờ pr-steward merge ghim head; {PASSIVE}"
         nxt = f"chạy nền xt.py merge-watch --pr {shlex.quote(watch_selector(decision))}"
         return {**out, "verdict": "wait", "reasons": [*decision["reasons"], why], "next": nxt, "eligible": False}
-    why = HUMAN if actor == "human" else NO_STEWARD
+    why = HUMAN if facts.actor == "human" else NO_STEWARD
     return {**out, "verdict": "human", "reasons": [*decision["reasons"], why], "next": f"báo người: {why}"}
 
 
