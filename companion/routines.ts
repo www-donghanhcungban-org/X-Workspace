@@ -27,6 +27,8 @@ export class Shared {
   readonly #aiStreak = new Set<string>();
   /** Lỗi ngay trước lần nghỉ chung gần nhất, chưa biết là lỗi riêng hay AI hỏng chung. */
   readonly #aiSuspects = new Set<string>();
+  /** Đã lỗi trong khi AI vẫn soạn được cho hội thoại khác: lỗi là của riêng nó. */
+  readonly #aiOwnFault = new Set<string>();
   /** Số lượt đã làm của từng cửa sổ, giữ qua các lần mở lại Chrome. */
   readonly cycles = new Map<number, number>();
   #login: { at: number; answer: Promise<boolean> } | null = null;
@@ -67,11 +69,11 @@ export class Shared {
     if (before + 1 >= MAX_AI_FAILURES) {
       this.#aiFailures.delete(key);
       this.#aiStreak.delete(key);
+      this.#aiOwnFault.delete(key);
       return true;
     }
-    // Đã từng lỗi riêng thì lần này không nói gì về AI nói chung.
-    if (before > 0) this.#aiStreak.delete(key);
-    else this.#aiStreak.add(key);
+    // Đã có bằng chứng là lỗi riêng thì lần này không nói gì về AI nói chung.
+    if (!this.#aiOwnFault.has(key)) this.#aiStreak.add(key);
     if (this.#aiStreak.size >= 2) {
       this.pauseAi();
       for (const k of this.#aiStreak) {
@@ -99,6 +101,7 @@ export class Shared {
     return this.now() < this.aiPausedUntil;
   }
 
+  /** Mô hình vừa soạn được nháp: bằng chứng là AI đang chạy. Máy chủ từ chối thì không tính, vì có thể chưa hề gọi mô hình. */
   aiWorked(key: string) {
     this.#aiStreak.clear();
     this.#aiSuspects.delete(key);
@@ -108,6 +111,8 @@ export class Shared {
     }
     this.#aiSuspects.clear();
     this.#aiFailures.delete(key);
+    this.#aiOwnFault.delete(key);
+    for (const k of this.#aiFailures.keys()) this.#aiOwnFault.add(k);
   }
 
   aiReady(key: string): boolean {
@@ -370,7 +375,6 @@ async function replies(c: RoutineContext): Promise<Outcome> {
     return shared.aiFailed(pick.path)
       ? done("AI lỗi nhiều lần với hội thoại này, cần người trả lời", true)
       : later("AI lỗi với hội thoại này, sẽ thử lại sau");
-  shared.aiWorked(pick.path);
   return done("AI không soạn được, cần người trả lời", true);
 }
 

@@ -648,6 +648,18 @@ describe("F-010/AC-07: các cửa sổ không giẫm chân nhau", () => {
     expect(s.aiReady("x") && s.aiReady("y")).toBe(true);
   });
 
+  it("AI hỏng nhiều giờ mà khách nhắn thưa (cách nhau hơn 30 phút) thì vẫn nghỉ chung, không bỏ hội thoại nào", () => {
+    let now = 0;
+    const s = new Shared(() => now);
+    const waiting: string[] = [];
+    for (let minute = 0; minute < 360; minute++) {
+      now = minute * 60_000;
+      if (minute % 33 === 0) waiting.push(`khách ${minute}`);
+      const key = s.aiPaused ? undefined : waiting.find((k) => s.aiReady(k));
+      if (key !== undefined) expect(s.aiFailed(key)).toBe(false);
+    }
+  });
+
   it("hai hội thoại luôn hỏng không kìm các hội thoại khác, và cuối cùng được giao cho người", () => {
     let now = 0;
     const s = new Shared(() => now);

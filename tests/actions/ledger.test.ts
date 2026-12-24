@@ -447,7 +447,7 @@ describe("kiểm lại trước khi gửi", () => {
     expect(e.send).not.toHaveBeenCalled();
   });
 
-  it("bản sửa lọt vào đúng lúc đang gửi: vẫn gửi bản đã duyệt và nháp còn mở để không mất bản sửa", async () => {
+  it("bản sửa lọt vào đúng lúc đang gửi: vẫn gửi bản đã duyệt, bản sửa sang nháp mới và gửi được", async () => {
     const d = await e.draft("bản một");
     const a = await request(d);
     // Mô phỏng lệnh sửa đã ghi trước khi thấy hành động gửi.
@@ -465,10 +465,18 @@ describe("kiểm lại trước khi gửi", () => {
       .where(eq(drafts.id, d));
     await e.actions.dispatch({ actionId: a.id });
     expect(e.send.mock.calls[0]![0].text).toBe("bản một");
-    expect(await e.drafts.get({ ...M(), draftId: d })).toMatchObject({
-      status: "open",
+    expect((await e.drafts.get({ ...M(), draftId: d })).status).toBe("sent");
+    const [next] = await e.t.db
+      .select()
+      .from(drafts)
+      .where(eq(drafts.status, "open"));
+    expect(await e.drafts.get({ ...M(), draftId: next!.id })).toMatchObject({
       text: "bản hai",
+      source: "human",
     });
+    const again = await request(next!.id, "k-ban-hai");
+    await e.actions.dispatch({ actionId: again.id });
+    expect(e.send.mock.calls[1]![0].text).toBe("bản hai");
   });
 
   it("hội thoại bị xoá sau khi xếp hàng → failed conversation_missing; dấu vết người nhận còn trong sổ", async () => {

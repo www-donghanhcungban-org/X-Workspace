@@ -28,6 +28,24 @@ test.beforeEach(({ isMobile }) => {
 const PASSWORD = "mat-khau-du-dai-123";
 const FAST = 200;
 
+/** Đẩy đồng hồ mà agent đọc (chạy cùng tiến trình với test), để không phải chờ hết giờ thật. */
+function shiftedClock() {
+  const RealDate = Date;
+  let ms = 0;
+  globalThis.Date = class extends RealDate {
+    constructor(...args: unknown[]) {
+      super(...((args.length ? args : [RealDate.now() + ms]) as [number]));
+    }
+    static override now() {
+      return RealDate.now() + ms;
+    }
+  } as DateConstructor;
+  return {
+    shift: (by: number) => void (ms = by),
+    restore: () => void (globalThis.Date = RealDate),
+  };
+}
+
 async function createWorkspace(page: Page, email: string): Promise<string> {
   await page.goto("/login");
   await page
@@ -614,6 +632,61 @@ test.describe("vòng đời phiên", () => {
     }
   });
 
+  test("F-010/AC-05: cửa sổ dừng vì lỗi lặp lại: Chạy tất cả cho nó chạy tiếp", async () => {
+    test.setTimeout(120_000);
+    const clock = shiftedClock();
+    let ms = 0;
+    // Mỗi lần lỗi phải chờ hết hạn 30 giây mở workspace: cho đồng hồ chạy nhanh.
+    const hurry = setInterval(() => clock.shift((ms += 5_000)), 250);
+    try {
+      const s = await start(["--rest", "10s-20s"]);
+      try {
+        await working(s, 1);
+        status = 503;
+        const failed = (n: number) =>
+          s.lines.some((l) => l.startsWith(`Agent ${n} `) && l.includes("5/5"));
+        await expect
+          .poll(() => [1, 2, 3, 4].every(failed), { timeout: 50_000 })
+          .toBe(true);
+        clearInterval(hurry);
+        status = 200;
+        expect(s.session.togglePause()).toBe("resumed");
+        await Promise.all([1, 2, 3, 4].map((n) => working(s, n)));
+      } finally {
+        s.session.stop();
+        await s.session.done;
+      }
+    } finally {
+      clearInterval(hurry);
+      clock.restore();
+    }
+  });
+
+  test("F-010/AC-05: đang giải lao vẫn giữ hội thoại trang đang mở, cửa sổ khác không chen vào", async () => {
+    const clock = shiftedClock();
+    const shared = new Shared();
+    try {
+      const s = await start(["--rest", "10s-20s"], "replies", 20, shared);
+      try {
+        await expect
+          .poll(() => shared.claims.size, { timeout: 30_000 })
+          .toBe(1);
+        const [[key, holder]] = [...shared.claims] as [[string, number]];
+        // Quá mốc làm liền dài nhất: xong lượt này là giải lao, ít nhất 15 giây ở nhịp của test.
+        clock.shift(75 * 60_000);
+        await expect.poll(() => s.cycles(holder), { timeout: 30_000 }).toBe(1);
+        await s.pages[0]!.waitForTimeout(4_000);
+        expect(s.cycles(holder)).toBe(1);
+        expect(shared.claims.get(key)).toBe(holder);
+      } finally {
+        s.session.stop();
+        await s.session.done;
+      }
+    } finally {
+      clock.restore();
+    }
+  });
+
   test("F-010/AC-01 F-010/AC-06: câu hỏi đăng nhập bị treo vẫn vào được sau khi người đăng nhập, và dừng được ngay", async () => {
     signedIn = false;
     muteAsks = 1;
@@ -665,26 +738,16 @@ test.describe("vòng đời phiên", () => {
 
   test("F-010/AC-03: đăng nhập lại sau khi đã hết giờ làm thì không làm lượt nào", async () => {
     signedIn = false;
-    const RealDate = Date;
-    let shift = 0;
+    const clock = shiftedClock();
     const hhmm = (h: number) => {
-      const d = new RealDate(RealDate.now() + h * 3_600_000);
+      const d = new Date(Date.now() + h * 3_600_000);
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     };
-    // Chỉ đồng hồ mà agent đọc bị đẩy đi, để không phải chờ hết giờ thật.
-    globalThis.Date = class extends RealDate {
-      constructor(...args: unknown[]) {
-        super(...((args.length ? args : [RealDate.now() + shift]) as [number]));
-      }
-      static override now() {
-        return RealDate.now() + shift;
-      }
-    } as DateConstructor;
     try {
       const s = await start(["--hours", `${hhmm(-1)}-${hhmm(1)}`]);
       try {
         for (const page of s.pages) await expect(page).toHaveURL(/login$/);
-        shift = 2 * 3_600_000;
+        clock.shift(2 * 3_600_000);
         signedIn = true;
         for (const page of s.pages)
           await expect(page).toHaveURL(base, { timeout: 20_000 });
@@ -695,7 +758,7 @@ test.describe("vòng đời phiên", () => {
         await s.session.done;
       }
     } finally {
-      globalThis.Date = RealDate;
+      clock.restore();
     }
   });
 

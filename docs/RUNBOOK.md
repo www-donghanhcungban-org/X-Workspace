@@ -66,7 +66,7 @@ Phiên bản đối chiếu lấy từ `APP_VERSION` lúc dựng image (`APP_VER
 Bản trước = tag phát hành gần nhất trước bản đang chạy (`git tag --list 'v*' --sort=-v:refname`). Dữ liệu giữ nguyên vì migration chỉ **mở rộng** (thêm cột/bảng; `scripts/check-migrations.mjs` chặn DROP/RENAME không kèm `-- contract:`), nên bản trước chạy được trên schema mới. Trình tự:
 
 1. Kiểm backup mới nhất hợp lệ (`docs/ops/restore-drills.md`), nếu bản cần lùi đã chạy migration chạm dữ liệu.
-2. Lùi về bản trước khi có proxy/VPN (tag không có tệp `docker-compose.vpn.yml`): bỏ dòng `COMPOSE_FILE` trong `.env` trước, nếu không mọi lệnh `docker compose` đều lỗi. Bản đó **nối thẳng** tới mạng xã hội; không muốn vậy thì đặt `RUN_WORKERS=false` và `OUTBOUND_LIVE=false`, hoặc chặn ở tường lửa.
+2. Lùi về bản trước khi có proxy/VPN (tag không có tệp `docker-compose.vpn.yml`): bỏ dòng `COMPOSE_FILE` trong `.env` trước, nếu không mọi lệnh `docker compose` đều lỗi. Bản đó **nối thẳng** tới mạng xã hội; không muốn vậy thì chặn đường ra ở tường lửa **trước khi** dựng lại. Đừng trông vào `RUN_WORKERS` và `OUTBOUND_LIVE`: tệp compose của bản cũ không truyền `RUN_WORKERS` vào container, và nút đồng bộ trên web vẫn nối thẳng.
 3. Quay về tag trước rồi dựng lại:
 
 ```bash
@@ -196,7 +196,7 @@ Khi phát hiện (gitleaks đỏ, người báo, bí mật xuất hiện trong l
 
 ### Tắt worker nền / chạy tách
 
-Đặt `RUN_WORKERS=false` cho container `app` để chỉ phục vụ web (ví dụ khi cần dừng đăng bài tạm thời), rồi `docker compose up -d`.
+Đặt `RUN_WORKERS=false` trong `.env` để container `app` chỉ phục vụ web (ví dụ khi cần dừng đăng bài tạm thời), rồi `docker compose up -d`.
 
 ## 2. Cảnh báo → playbook
 

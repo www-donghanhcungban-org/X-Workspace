@@ -33,6 +33,15 @@ export const metadata = { title: "Hội thoại — X-Workspace" };
 
 const utc = formatDateTime;
 
+/** Vì sao nháp chưa sửa được: chỉ nhắc huỷ khi còn huỷ được. */
+function lockedReason(state: string): string {
+  if (state === "send_unknown")
+    return "Chưa rõ tin này đã tới khách hay chưa nên chưa sửa được. Hãy kiểm trên nền tảng rồi nhờ quản trị xác nhận ở Lịch sử gửi.";
+  if (state === "cancel_requested")
+    return "Đang chờ kết quả huỷ gửi, xong thì sửa được.";
+  return "Nháp này đang chờ gửi. Muốn sửa thì huỷ gửi trước, ở Lịch sử gửi.";
+}
+
 export default async function ConversationPage({
   params,
 }: {
@@ -189,11 +198,7 @@ export default async function ConversationPage({
               workspaceId={workspaceId}
               conversationId={conversationId}
               draft={open}
-              locked={
-                live
-                  ? "Nháp này đang chờ gửi hoặc chưa rõ đã gửi. Muốn sửa thì huỷ gửi trước, ở Lịch sử gửi."
-                  : null
-              }
+              locked={live ? lockedReason(live.state) : null}
             />
           )}
           {open && !live && (

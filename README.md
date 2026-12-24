@@ -102,7 +102,7 @@ Mặc định, máy chủ chỉ nối tới mạng xã hội (SocialAPI, Telegra
 
 **Nâng cấp từ bản cũ:** đặt một trong hai biến trước khi nâng cấp, nếu không việc đồng bộ, đăng bài và gửi tin sẽ dừng.
 
-**Dùng WireGuard:** đặt `WIREGUARD_ENDPOINT_IP`, `WIREGUARD_PUBLIC_KEY`, `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES` và dòng dưới trong tệp `.env` cạnh `docker-compose.yml`. Không cần đặt `SOCIAL_PROXY_URL`.
+**Dùng WireGuard:** đặt `WIREGUARD_ENDPOINT_IP`, `WIREGUARD_PUBLIC_KEY`, `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES` và dòng dưới trong tệp `.env` cạnh `docker-compose.yml`. Không cần đặt `SOCIAL_PROXY_URL`. Nếu đang có `SOCIAL_PROXY_ENABLED=false` thì xoá đi, rồi mở trang Kết nối kiểm lại trạng thái proxy.
 
 ```bash
 COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml

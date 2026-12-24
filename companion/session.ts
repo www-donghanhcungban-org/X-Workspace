@@ -125,9 +125,11 @@ export function startSession(o: SessionOptions) {
     controls.filter((c) => !c.paused).forEach((c) => c.pause("all"));
     guests.forEach(drawGuest);
   };
+  /** "Chạy tất cả" không động tới cửa sổ người đã dừng riêng hay đang tiếp quản. */
+  const resumable = (c: Control) => c.paused === "all" || c.paused === "error";
   const resumeAll = () => {
     allPaused = false;
-    controls.filter((c) => c.paused === "all").forEach((c) => c.resume());
+    controls.filter(resumable).forEach((c) => c.resume());
     guests.forEach(drawGuest);
   };
 
@@ -315,7 +317,7 @@ export function startSession(o: SessionOptions) {
         pauseAll();
         return "paused";
       }
-      const any = allPaused || controls.some((c) => c.paused === "all");
+      const any = allPaused || controls.some(resumable);
       resumeAll();
       return any ? "resumed" : "held";
     },

@@ -1,5 +1,6 @@
 # VPN riêng cho kết nối tới mạng xã hội (F-011). Đặt trong tệp .env để mọi lệnh `docker compose` đều kèm tệp này:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
+# Có dòng `SOCIAL_PROXY_ENABLED=false` trong .env thì xoá đi, nếu không app vẫn nối thẳng dù VPN đang chạy.
 # Container `vpn` nối WireGuard tới mạng của bạn và mở một HTTP proxy chỉ thấy được trong mạng compose. Tường lửa của nó chặn mọi
 # gói không đi qua đường hầm; đường hầm đứt thì proxy không ra ngoài được và app báo lỗi, không đi thẳng.
 services:

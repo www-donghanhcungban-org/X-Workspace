@@ -195,8 +195,6 @@ export function createAgent(d: AgentDeps) {
           const resting = pause;
           pause = 0;
           if (resting > 0) await rest("Nghỉ giữa hai lượt", resting);
-          // Chỉ nhả hội thoại khi bắt đầu lượt mới: lúc người đang tiếp quản, cửa sổ khác không được chen vào.
-          d.shared.release(d.window);
           // Trước khi xét giờ làm: người ngồi máy ngoài giờ vẫn đăng nhập được, và chờ đăng nhập xong thì có thể đã hết giờ.
           await enterWorkspace();
           const off = msUntilWork(rng, new Date(), config.hours);
@@ -212,6 +210,8 @@ export function createAgent(d: AgentDeps) {
             continue;
           }
           if (d.draining()) continue;
+          // Chỉ nhả hội thoại khi bắt đầu lượt mới: trang còn mở nó suốt lúc nghỉ, và người có thể tiếp quản bất cứ lúc nào.
+          d.shared.release(d.window);
           const outcome = await cycle();
           failures = 0;
           cycles++;

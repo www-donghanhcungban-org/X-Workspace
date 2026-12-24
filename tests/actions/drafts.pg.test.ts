@@ -157,4 +157,36 @@ d("tạo nháp đồng thời trên PostgreSQL", () => {
     ]);
     expect(errors).toEqual([]);
   });
+
+  it("yêu cầu gửi và sửa nháp cùng lúc: không bao giờ cả hai cùng được", async () => {
+    const e = await setup({}, database);
+    const base = { actorId: "member", workspaceId: e.ws };
+    const rev = await e.rev();
+    let sent = 0;
+    let edited = 0;
+    for (let i = 0; i < 60; i++) {
+      const draftId = await e.draft(`bản ${i}`);
+      const [send, edit] = await Promise.allSettled([
+        new Promise((r) => setTimeout(r, i % 3)).then(() =>
+          e.actions.requestSend({
+            ...base,
+            draftId,
+            idempotencyKey: `dua-${i}`,
+            expectedDraftVersion: 1,
+            expectedContextRevision: rev,
+          }),
+        ),
+        new Promise((r) => setTimeout(r, i % 20)).then(() =>
+          e.drafts.edit({ ...base, draftId, baseVersion: 1, text: "sửa" }),
+        ),
+      ]);
+      if (send.status === "fulfilled") {
+        sent++;
+        expect(edit.status).toBe("rejected");
+        await e.actions.cancel({ ...base, actionId: send.value.id });
+      } else edited++;
+    }
+    // Cả hai thứ tự đều phải xảy ra, nếu không test chẳng đua gì.
+    expect(Math.min(sent, edited)).toBeGreaterThan(0);
+  });
 });
