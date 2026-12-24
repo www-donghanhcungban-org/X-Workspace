@@ -142,9 +142,10 @@ jobs:
         run: node scripts/check-bundle.mjs
       # DB-MIG-003/008: migration đã phát hành bất biến (băm ở drizzle/applied.sha256, khoá chỉ thêm dòng so với main) và
       # migration mới theo expand/contract. Lấy main để đối chiếu khoá; không lấy được thì bước đỏ, không bỏ qua im lặng.
+      # Dấu `+`: main có thể nhận PR khác giữa lượt chạy; bản lấy nông khi đó không nối được với bản cũ và git từ chối ghi.
       - name: Migration bất biến, expand/contract — node scripts/check-migrations.mjs
         run: |
-          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+          git fetch --no-tags --depth=1 origin +main:refs/remotes/origin/main
           # Main chưa có khoá (PR đầu tiên thêm khoá) thì tệp rỗng: chỉ kiểm bất biến và lint.
           git show origin/main:drizzle/applied.sha256 > "$RUNNER_TEMP/base.lock" || : > "$RUNNER_TEMP/base.lock"
           node scripts/check-migrations.mjs "$RUNNER_TEMP/base.lock"
