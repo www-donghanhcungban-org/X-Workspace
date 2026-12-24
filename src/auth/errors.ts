@@ -44,6 +44,7 @@ export class ConflictError extends Error {
       | "decision_not_active"
       | "version_conflict"
       | "draft_closed"
+      | "draft_exists"
       | "draft_version_mismatch"
       | "context_changed"
       | "draft_send_pending"

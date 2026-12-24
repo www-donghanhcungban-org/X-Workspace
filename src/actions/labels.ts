@@ -47,6 +47,10 @@ const ERROR_LABEL: Record<string, string> = {
   module_disabled:
     "Module hộp thư đã bị tắt sau khi yêu cầu gửi; tin chưa được gửi. Bật lại module rồi yêu cầu gửi lại.",
   provider_declined: "Nhà cung cấp từ chối gửi tin.",
+  "client.proxy_required":
+    "Tin chưa được gửi: hệ thống chỉ cho nối mạng xã hội qua proxy/VPN nhưng chưa cấu hình proxy.",
+  "client.proxy_unavailable":
+    "Tin chưa được gửi: không đi qua được proxy/VPN. Kiểm tra proxy rồi yêu cầu gửi lại.",
   window_closed: "Đã quá cửa sổ nhắn tin của nền tảng.",
   precheck_failed:
     "Lỗi hệ thống khi kiểm tra trước khi gửi; tin chưa được gửi. Có thể yêu cầu gửi lại.",
@@ -70,6 +74,7 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
     "Quyết định này đã bị thay thế. Tải lại trang rồi chọn quyết định đang hiệu lực.",
   version_conflict: "Nháp vừa được người khác sửa. Tải lại rồi sửa tiếp.",
   draft_closed: "Nháp này đã đóng (đã gửi hoặc đã bỏ).",
+  draft_exists: "Hội thoại đã có nháp đang mở. Hãy sửa hoặc bỏ nháp đó trước.",
   draft_version_mismatch:
     "Nháp đã được sửa sau khi bạn xem. Hãy xem lại bản mới nhất rồi yêu cầu gửi lại.",
   context_changed:

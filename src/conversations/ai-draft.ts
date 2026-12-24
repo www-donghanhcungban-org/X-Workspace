@@ -1,4 +1,4 @@
-import type { DraftService } from "../actions/drafts";
+import { assertNoOpenDraft, type DraftService } from "../actions/drafts";
 import { requireAction } from "../auth/access";
 import type { Db } from "../auth/members";
 import type { ReplyProposal, ReplyProposalService } from "../ai/reply-proposal";
@@ -37,6 +37,12 @@ export function createAiDraftService({
         workspaceId: input.workspaceId,
         conversationId: input.conversationId,
       });
+      // Đã có nháp thì khỏi tốn một lần gọi mô hình; lúc ghi còn kiểm lại vì người có thể lưu nháp trong lúc mô hình soạn.
+      await assertNoOpenDraft(
+        db,
+        input.workspaceId,
+        context.target.conversationId,
+      );
       const p = await proposals.propose({
         actorId: input.actorId,
         workspaceId: input.workspaceId,
@@ -50,6 +56,7 @@ export function createAiDraftService({
         conversationId: context.target.conversationId,
         text: p.reply,
         source: "ai",
+        onlyIfNoneOpen: true,
       });
       return { ...p, draftId: draft.id };
     },

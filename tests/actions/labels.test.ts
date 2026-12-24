@@ -67,6 +67,7 @@ describe("describeActionError", () => {
       "version_conflict",
       "context_changed",
       "draft_closed",
+      "draft_exists",
       "draft_send_pending",
       "action_not_cancellable",
       "action_not_unknown",

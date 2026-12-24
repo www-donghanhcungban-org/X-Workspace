@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 
 import { requireAction, UUID } from "../auth/access";
 import { ConflictError, NotFoundError } from "../auth/errors";
@@ -8,6 +8,7 @@ import {
   conversations,
   draftVersions,
   drafts,
+  workspaces,
   type ActionState,
   type DraftSource,
   type DraftStatus,
@@ -51,6 +52,78 @@ function cleanText(raw: string): string {
   if (text === "" || text.length > MAX_DRAFT_CHARS)
     throw new ValidationError(DRAFT_TEXT_MESSAGE);
   return text;
+}
+
+/** Hành động gửi còn sống: nháp của nó không được đóng ngầm. */
+const LIVE_SEND: ActionState[] = ["queued", ...PENDING_SEND];
+
+/**
+ * Người vừa lưu bản của mình thì đóng nháp AI chưa ai sửa ở cùng hội thoại. Nếu để lại, gửi xong bản của người thì nháp AI cũ
+ * hiện lại kèm nút gửi, dù nó trả lời câu hỏi trước. Nháp người đã sửa hoặc đang chờ gửi thì giữ nguyên.
+ */
+async function closeUntouchedAiDrafts(
+  tx: Pick<Db, "select" | "update">,
+  mine: typeof drafts.$inferSelect,
+  at: Date,
+): Promise<void> {
+  // Khoá dòng nháp trước rồi mới xem sổ gửi: yêu cầu gửi đang ghi dở phải xong trước (khoá ngoại tới nháp).
+  const open = await tx
+    .select({ id: drafts.id })
+    .from(drafts)
+    .innerJoin(
+      draftVersions,
+      and(
+        eq(draftVersions.draftId, drafts.id),
+        eq(draftVersions.version, drafts.currentVersion),
+      ),
+    )
+    .where(
+      and(
+        eq(drafts.conversationId, mine.conversationId),
+        eq(drafts.workspaceId, mine.workspaceId),
+        eq(drafts.status, "open"),
+        eq(draftVersions.source, "ai"),
+        ne(drafts.id, mine.id),
+      ),
+    )
+    .for("update", { of: drafts });
+  if (open.length === 0) return;
+  const ids = open.map((d) => d.id);
+  const live = await tx
+    .select({ id: actionLedger.draftId })
+    .from(actionLedger)
+    .where(
+      and(
+        inArray(actionLedger.draftId, ids),
+        inArray(actionLedger.state, LIVE_SEND),
+      ),
+    );
+  const stale = ids.filter((id) => !live.some((a) => a.id === id));
+  if (stale.length > 0)
+    await tx
+      .update(drafts)
+      .set({ status: "discarded", updatedAt: at })
+      .where(inArray(drafts.id, stale));
+}
+
+/** Ném xung đột nếu hội thoại đang có nháp mở. */
+export async function assertNoOpenDraft(
+  db: Pick<Db, "select">,
+  workspaceId: string,
+  conversationId: string,
+): Promise<void> {
+  const [open] = await db
+    .select({ id: drafts.id })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.conversationId, conversationId),
+        eq(drafts.workspaceId, workspaceId),
+        eq(drafts.status, "open"),
+      ),
+    )
+    .limit(1);
+  if (open) throw new ConflictError("draft_exists", "Hội thoại đã có nháp mở");
 }
 
 /**
@@ -104,6 +177,8 @@ export function createDraftService({
       conversationId: string;
       text: string;
       source?: DraftSource;
+      /** Từ chối nếu hội thoại đã có nháp mở: nháp AI không được che bản người vừa lưu. */
+      onlyIfNoneOpen?: boolean;
     }): Promise<DraftView> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
       const text = cleanText(input.text);
@@ -119,6 +194,21 @@ export function createDraftService({
         );
       if (!conv) throw new NotFoundError();
       const d = await db.transaction(async (tx) => {
+        if (input.onlyIfNoneOpen) {
+          // Khoá workspace trước hội thoại, cùng thứ tự với lệnh xoá workspace, để hai bên không chờ vòng tròn.
+          await tx
+            .select({ id: workspaces.id })
+            .from(workspaces)
+            .where(eq(workspaces.id, input.workspaceId))
+            .for("key share");
+          // Khoá hội thoại: mọi lệnh thêm nháp khác giữ khoá ngoại trên dòng này, nên phải xong trước hoặc chờ sau lần kiểm.
+          await tx
+            .select({ id: conversations.id })
+            .from(conversations)
+            .where(eq(conversations.id, conv.id))
+            .for("update");
+          await assertNoOpenDraft(tx, input.workspaceId, conv.id);
+        }
         const [row] = await tx
           .insert(drafts)
           .values({
@@ -136,6 +226,8 @@ export function createDraftService({
           source: input.source ?? "human",
           createdBy: input.actorId,
         });
+        if (input.source !== "ai")
+          await closeUntouchedAiDrafts(tx, row!, now());
         return row!;
       });
       return view(d);

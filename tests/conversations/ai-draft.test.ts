@@ -48,6 +48,45 @@ const M = () => ({
 });
 const draftRows = () => e.t.db.select().from(drafts);
 
+describe("nháp AI và nháp của người", () => {
+  const save = (source?: "ai") =>
+    e.drafts.create({ ...M(), text: "Nội dung", source });
+  const open = async () =>
+    (await draftRows()).filter((d) => d.status === "open").map((d) => d.id);
+
+  it("người lưu bản của mình sau khi AI soạn: nháp AI chưa sửa bị đóng, chỉ còn bản của người", async () => {
+    await save("ai");
+    const mine = await save();
+    expect(await open()).toEqual([mine.id]);
+  });
+
+  it("nháp AI đã được người sửa thì giữ nguyên", async () => {
+    const ai = await save("ai");
+    await e.drafts.edit({
+      ...M(),
+      draftId: ai.id,
+      baseVersion: 1,
+      text: "Sửa",
+    });
+    const mine = await save();
+    expect((await open()).sort()).toEqual([ai.id, mine.id].sort());
+  });
+
+  it("nháp AI đang chờ gửi thì không bị đóng ngầm", async () => {
+    const ai = await save("ai");
+    await e.actions.requestSend({
+      actorId: "member",
+      workspaceId: e.ws,
+      draftId: ai.id,
+      idempotencyKey: "k",
+      expectedDraftVersion: 1,
+      expectedContextRevision: await e.rev(),
+    });
+    const mine = await save();
+    expect((await open()).sort()).toEqual([ai.id, mine.id].sort());
+  });
+});
+
 describe("proposeDraft", () => {
   it("tạo nháp source ai ở đúng hội thoại; chưa có hành động gửi", async () => {
     script({
@@ -76,6 +115,32 @@ describe("proposeDraft", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(generate).not.toHaveBeenCalled();
     expect(await draftRows()).toHaveLength(0);
+  });
+
+  it("đã có nháp mở: từ chối trước khi gọi mô hình; nháp đã bỏ thì soạn lại được", async () => {
+    script({ reply: "Dạ vâng ạ", claims: [], missing: [] });
+    const mine = await e.drafts.create({ ...M(), text: "Bản của người" });
+    await expect(svc.proposeDraft(M())).rejects.toMatchObject({
+      reason: "draft_exists",
+    });
+    expect(generate).not.toHaveBeenCalled();
+    await e.drafts.discard({ ...M(), draftId: mine.id });
+    expect((await svc.proposeDraft(M())).proposed).toBe(true);
+  });
+
+  it("người lưu nháp trong lúc mô hình đang soạn: giữ bản của người, không tạo nháp AI", async () => {
+    generate.mockImplementation(async () => {
+      await e.drafts.create({ ...M(), text: "Bản của người" });
+      return {
+        text: JSON.stringify({ reply: "Dạ vâng ạ", claims: [], missing: [] }),
+      };
+    });
+    await expect(svc.proposeDraft(M())).rejects.toMatchObject({
+      reason: "draft_exists",
+    });
+    expect(
+      (await e.t.db.select().from(draftVersions)).map((v) => v.source),
+    ).toEqual(["human"]);
   });
 
   it("đề xuất bị loại (số bịa) thì không tạo nháp", async () => {
