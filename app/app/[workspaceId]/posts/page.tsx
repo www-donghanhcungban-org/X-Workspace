@@ -31,6 +31,9 @@ const ERROR_LABEL: Record<string, string> = {
   validation: "nội dung không hợp lệ với nền tảng",
   not_implemented: "tính năng chưa được cài cho nguồn dữ liệu này",
   unsupported: "nguồn dữ liệu không hỗ trợ nền tảng này",
+  "client.proxy_required": "chưa cấu hình proxy/VPN nên bài chưa được gửi",
+  "client.proxy_unavailable":
+    "không đi qua được proxy/VPN nên bài chưa được gửi",
   internal: "lỗi nội bộ",
 };
 

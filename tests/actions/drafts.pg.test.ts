@@ -1,0 +1,192 @@
+import { randomBytes } from "node:crypto";
+
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import * as schema from "@/src/db/schema";
+
+import { MIGRATIONS, type createTestDb } from "../db/helpers";
+import { dropTestDatabase } from "../helpers/drop-test-db";
+import { setup } from "./helpers";
+
+// Khoá dòng khi tạo nháp chỉ thấy được trên Postgres thật: PGlite có một kết nối nên không có tranh chấp.
+const url = process.env.TEST_DATABASE_URL;
+const d = url ? describe : describe.skip;
+
+d("tạo nháp đồng thời trên PostgreSQL", () => {
+  const dbName = `xw_drafts_${randomBytes(4).toString("hex")}`;
+  let pool: pg.Pool;
+  let database: Awaited<ReturnType<typeof createTestDb>>;
+
+  beforeAll(async () => {
+    const admin = new pg.Client({ connectionString: url });
+    await admin.connect();
+    await admin.query(`create database ${dbName}`);
+    await admin.end();
+    const dbUrl = new URL(url!);
+    dbUrl.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: dbUrl.toString(), max: 10 });
+    const db = drizzle(pool, { schema });
+    await migrate(db, { migrationsFolder: MIGRATIONS });
+    database = { db } as unknown as typeof database;
+  });
+  afterAll(async () => {
+    await pool.end();
+    await dropTestDatabase(url, dbName);
+  });
+
+  it("nhiều nháp AI cùng lúc: đúng một nháp được tạo", async () => {
+    const e = await setup({}, database);
+    for (let round = 0; round < 10; round++) {
+      await database.db.delete(schema.drafts);
+      const results = await Promise.allSettled(
+        Array.from({ length: 8 }, () =>
+          e.drafts.create({
+            actorId: "member",
+            workspaceId: e.ws,
+            conversationId: e.conv,
+            text: "Dạ",
+            source: "ai",
+            onlyIfNoneOpen: true,
+          }),
+        ),
+      );
+      const failed = results.filter((r) => r.status === "rejected");
+      expect(failed).toHaveLength(7);
+      for (const f of failed) expect(f.reason.reason).toBe("draft_exists");
+    }
+  });
+
+  it("AI và người lưu cùng lúc: chỉ còn đúng bản của người", async () => {
+    const e = await setup({}, database);
+    const base = {
+      actorId: "member",
+      workspaceId: e.ws,
+      conversationId: e.conv,
+    };
+    for (let round = 0; round < 40; round++) {
+      await database.db.delete(schema.drafts);
+      const [mine] = await Promise.all([
+        e.drafts.create({ ...base, text: "Bản của người" }),
+        e.drafts
+          .create({ ...base, text: "AI", source: "ai", onlyIfNoneOpen: true })
+          .catch(() => null),
+      ]);
+      const open = await database.db
+        .select({ id: schema.drafts.id })
+        .from(schema.drafts)
+        .where(eq(schema.drafts.status, "open"));
+      expect(open).toEqual([{ id: mine.id }]);
+    }
+  });
+
+  it("lệnh xoá đang giữ workspace: AI chờ ở workspace chứ chưa giữ hội thoại, nên không deadlock", async () => {
+    const e = await setup({}, database);
+    const deleting = await pool.connect();
+    try {
+      await deleting.query("begin");
+      await deleting.query(
+        "select 1 from workspaces where id = $1 for update",
+        [e.ws],
+      );
+      const ai = e.drafts.create({
+        actorId: "member",
+        workspaceId: e.ws,
+        conversationId: e.conv,
+        text: "AI",
+        source: "ai",
+        onlyIfNoneOpen: true,
+      });
+      await vi.waitFor(async () => {
+        const { rows } = await pool.query(
+          "select 1 from pg_stat_activity where datname = $1 and wait_event_type = 'Lock'",
+          [dbName],
+        );
+        expect(rows).toHaveLength(1);
+      });
+      // Bước kế của lệnh xoá: khoá hội thoại. `nowait` báo lỗi ngay nếu AI đã giữ.
+      await deleting.query(
+        "select 1 from conversations where id = $1 for update nowait",
+        [e.conv],
+      );
+      await deleting.query("commit");
+      expect((await ai).status).toBe("open");
+    } finally {
+      deleting.release();
+    }
+  });
+
+  it("tin khách đến dồn dập trong lúc AI và người tạo nháp: không lệnh nào bị deadlock", async () => {
+    const e = await setup({}, database);
+    const base = {
+      actorId: "member",
+      workspaceId: e.ws,
+      conversationId: e.conv,
+    };
+    const until = Date.now() + 4_000;
+    const errors: string[] = [];
+    let n = 0;
+    const loop = async (work: () => Promise<unknown>) => {
+      while (Date.now() < until)
+        await work().catch(
+          (err: { cause?: { code?: string }; reason?: string }) => {
+            if (err.reason === undefined)
+              errors.push(err.cause?.code ?? String(err));
+          },
+        );
+    };
+    await Promise.all([
+      ...Array.from({ length: 4 }, () =>
+        loop(() => e.addMessage({ externalId: `don-${n++}` })),
+      ),
+      ...Array.from({ length: 4 }, () =>
+        loop(async () => {
+          await e.drafts.create({
+            ...base,
+            text: "AI",
+            source: "ai",
+            onlyIfNoneOpen: true,
+          });
+          await database.db.delete(schema.drafts);
+        }),
+      ),
+      loop(() => e.drafts.create({ ...base, text: "Người" })),
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  it("yêu cầu gửi và sửa nháp cùng lúc: không bao giờ cả hai cùng được", async () => {
+    const e = await setup({}, database);
+    const base = { actorId: "member", workspaceId: e.ws };
+    const rev = await e.rev();
+    let sent = 0;
+    let edited = 0;
+    for (let i = 0; i < 60; i++) {
+      const draftId = await e.draft(`bản ${i}`);
+      const [send, edit] = await Promise.allSettled([
+        new Promise((r) => setTimeout(r, i % 3)).then(() =>
+          e.actions.requestSend({
+            ...base,
+            draftId,
+            idempotencyKey: `dua-${i}`,
+            expectedDraftVersion: 1,
+            expectedContextRevision: rev,
+          }),
+        ),
+        new Promise((r) => setTimeout(r, i % 20)).then(() =>
+          e.drafts.edit({ ...base, draftId, baseVersion: 1, text: "sửa" }),
+        ),
+      ]);
+      if (send.status === "fulfilled") {
+        sent++;
+        expect(edit.status).toBe("rejected");
+        await e.actions.cancel({ ...base, actionId: send.value.id });
+      } else edited++;
+    }
+    // Cả hai thứ tự đều phải xảy ra, nếu không test chẳng đua gì.
+    expect(Math.min(sent, edited)).toBeGreaterThan(0);
+  });
+});

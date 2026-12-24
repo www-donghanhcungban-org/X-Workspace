@@ -130,6 +130,12 @@ const isDefiniteRejection = (e: SocialApiError) =>
   e.status === 429
     ? isUnsentRateLimit(e.code)
     : e.status >= 400 && e.status < 500 && e.status !== 408;
+/** Bị chặn trước khi tới SocialAPI, nên chắc chắn chưa gửi gì. */
+const NEVER_SENT = new Set([
+  "client.invalid_path",
+  "client.proxy_required",
+  "client.proxy_unavailable",
+]);
 /** (chưa xác minh) tên mã khi hết cửa sổ nhắn tin; nhận theo từ khoá để không phụ thuộc đúng một chuỗi. */
 const isWindowClosed = (code: string) => /window|expired|24/i.test(code);
 
@@ -247,11 +253,9 @@ export function createSocialApiProvider(
           messageIds: (res.message_ids ?? []).filter((id) => id !== ""),
         };
       } catch (e) {
-        // `client.invalid_path`: bị chặn trước khi gọi mạng, nên chắc chắn chưa gửi gì.
         if (
           e instanceof SocialApiError &&
-          (isDefiniteRejection(e) ||
-            (e.status === 0 && e.code === "client.invalid_path"))
+          (isDefiniteRejection(e) || (e.status === 0 && NEVER_SENT.has(e.code)))
         ) {
           const safe = /^[A-Za-z0-9_.-]{1,64}$/.test(e.code)
             ? e.code

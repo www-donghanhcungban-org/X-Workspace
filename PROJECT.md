@@ -39,6 +39,8 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 | Planned | F-007 | Lưu trữ nền vùng, cửa hàng, kênh và phạm vi theo workspace; chưa mở truy cập                                                                         | `docs/specs/F-007-retail-storage.md`        |
 | Planned | F-009 | Nhập CSV doanh số và tồn kho theo cửa hàng: kiểm từng dòng, từ chối cả tệp nếu có lỗi, lũy đẳng theo băm tệp, chỉ owner/admin; module bán lẻ vẫn tắt | `docs/specs/F-009-retail-csv-import.md`     |
 | Planned | F-008 | Nền giao việc qua Telegram DM cho Hermes: owner liên kết, task/run bền, trạng thái và yêu cầu dừng; một workspace/runtime chuyên dụng, tắt mặc định  | `docs/specs/F-008-hermes-telegram-tasks.md` |
+| Planned | F-010 | Companion trên máy người dùng: 4–8 cửa sổ Chrome, agent thao tác trong X-Workspace theo nhịp giống người, soạn nháp nhưng không gửi | `docs/specs/F-010-companion-windows.md` |
+| Planned | F-011 | Mạng xã hội chỉ đi qua proxy/VPN đã chỉ định; mặc định bật, thiếu hoặc hỏng proxy thì chặn, tắt được | `docs/specs/F-011-social-proxy.md` |
 
 ### Yêu cầu (ID ổn định, không tái sử dụng ID đã bỏ)
 
@@ -53,6 +55,8 @@ Phạm vi MVP đóng băng ở cổng G1; mọi thay đổi sau đó đi qua `SC
 | R-007 | Các module theo workspace phải có định danh ổn định và không bật module chưa triển khai                                                                 | F-006     |
 | R-008 | Dữ liệu danh mục và gán phạm vi bán lẻ không được liên kết xuyên workspace                                                                              | F-007     |
 | R-009 | Chỉ owner đã xác nhận danh tính chat được giao việc; replay hoặc lỗi thông báo không tạo lại run; trạng thái chưa rõ không bị báo là đã xong hay đã huỷ | F-008     |
+| R-010 | Agent Companion không gửi tin, không rời X-Workspace và dừng ngay khi người chạm vào cửa sổ của nó | F-010 |
+| R-011 | Khi proxy/VPN đang bật, không yêu cầu nào tới mạng xã hội được nối thẳng | F-011 |
 
 ### Thử nghiệm Facebook Page sau MVP
 

@@ -39,7 +39,7 @@ export const outcomeOfRuns = (s: {
  * - `clientFieldErrors`: lỗi từ lần kiểm client gần nhất, để form có kiểm tra bổ sung phân biệt với lỗi server cũ.
  * - `settled`: đã có kết quả của server cho lần gửi gần nhất và không còn lỗi client — lúc đó mới được hiện lời báo
  *   thành công.
- * - `kept`: giá trị đặt làm `defaultValue` (chỉ sau lỗi server, bỏ ô mật khẩu). `<select>` PHẢI có `key` theo giá
+ * - `kept`: giá trị đặt làm `defaultValue` (chỉ sau lỗi server, bỏ trường khai `secretField` trong schema). `<select>` PHẢI có `key` theo giá
  *   trị này: React bỏ qua đổi `defaultValue` của `<select>` đã gắn vào trang.
  */
 export function useActionForm(

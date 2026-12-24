@@ -1,3 +1,4 @@
+import { closeUntouchedAiDrafts } from "./drafts";
 import { requestFingerprintOf, textHashOf } from "./text-hash";
 import {
   and,
@@ -279,12 +280,50 @@ export function createActionService(deps: ActionServiceDeps) {
     return d?.status ?? null;
   }
 
-  async function markDraftSent(draftId: string | null, q: Db = db) {
-    if (draftId === null) return;
-    await q
+  /**
+   * Đóng nháp vừa gửi, cùng nháp AI cũ còn sót ở hội thoại đó. Nháp đã có bản mới hơn bản vừa gửi (sửa ở phiên bản cũ của ứng
+   * dụng, khi nháp đang chờ gửi còn sửa được) thì bản đó chuyển sang nháp mới: mỗi nháp chỉ gửi được một lần.
+   */
+  async function markDraftSent(
+    sentAction: { draftId: string | null; draftVersion: number },
+    q: Db,
+  ) {
+    if (sentAction.draftId === null) return;
+    const [sent] = await q
       .update(drafts)
       .set({ status: "sent", updatedAt: now() })
-      .where(and(eq(drafts.id, draftId), eq(drafts.status, "open")));
+      .where(and(eq(drafts.id, sentAction.draftId), eq(drafts.status, "open")))
+      .returning();
+    if (!sent) return;
+    await closeUntouchedAiDrafts(q, sent, now());
+    if (sent.currentVersion === sentAction.draftVersion) return;
+    const [newer] = await q
+      .select()
+      .from(draftVersions)
+      .where(
+        and(
+          eq(draftVersions.draftId, sent.id),
+          eq(draftVersions.version, sent.currentVersion),
+        ),
+      );
+    if (!newer) return;
+    const [carried] = await q
+      .insert(drafts)
+      .values({
+        workspaceId: sent.workspaceId,
+        conversationId: sent.conversationId,
+        createdBy: sent.createdBy,
+        updatedAt: now(),
+      })
+      .returning();
+    await q.insert(draftVersions).values({
+      workspaceId: sent.workspaceId,
+      draftId: carried!.id,
+      version: 1,
+      text: newer.text,
+      source: newer.source,
+      createdBy: newer.createdBy,
+    });
   }
 
   /**
@@ -299,7 +338,7 @@ export function createActionService(deps: ActionServiceDeps) {
   ) {
     return db.transaction(async (tx) => {
       const done = await finish(id, from, "confirmed", extra, tx);
-      if (done) await markDraftSent(done.draftId, tx);
+      if (done) await markDraftSent(done, tx);
       return done;
     });
   }
@@ -450,6 +489,22 @@ export function createActionService(deps: ActionServiceDeps) {
           );
           // Một yêu cầu cùng khóa có thể đã ghi trong lúc chờ. Dùng lại replayOf sau giao dịch.
           if (await byKey(tx)) return undefined;
+          // Khoá nháp rồi đọc lại: lệnh sửa chạy cùng lúc phải thấy hành động này, hoặc ta phải thấy bản sửa.
+          const [seen] = await tx
+            .select({
+              status: drafts.status,
+              version: drafts.currentVersion,
+            })
+            .from(drafts)
+            .where(eq(drafts.id, draft.id))
+            .for("share");
+          if (!seen || seen.status !== "open")
+            throw new ConflictError("draft_closed", "Bản nháp đã đóng");
+          if (seen.version !== input.expectedDraftVersion)
+            throw new ConflictError(
+              "draft_version_mismatch",
+              "Nháp đã được sửa sau khi bạn xem; hãy xem lại bản mới nhất",
+            );
           const [pending] = await tx
             .select({ draftId: actionLedger.draftId })
             .from(actionLedger)
@@ -857,7 +912,7 @@ export function createActionService(deps: ActionServiceDeps) {
                   ),
                 ),
               );
-            await markDraftSent(a.draftId, tx);
+            await markDraftSent(a, tx);
           });
         }
         return { status: "sent" };

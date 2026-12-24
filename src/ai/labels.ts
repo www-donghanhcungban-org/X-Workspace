@@ -1,7 +1,12 @@
 import { ForbiddenError, NotFoundError } from "../auth/errors";
 import type { EvidenceSource } from "../db/schema";
 import { ValidationError } from "../providers/types";
-import { AiDisabledError, AiNotAllowedError, ModelError } from "./port";
+import {
+  AiBudgetError,
+  AiDisabledError,
+  AiNotAllowedError,
+  ModelError,
+} from "./port";
 import type { ProposalRejection } from "./reply-proposal";
 
 /** Lý do không trả lời được (`AnswerResult.reason`); đủ mọi giá trị, có test chống lệch. */
@@ -58,6 +63,8 @@ export function describeAskError(e: unknown): string {
     return "AI chưa được bật trên máy chủ này, nên chưa hỏi đáp được. Tìm kiếm vẫn dùng bình thường.";
   if (e instanceof AiNotAllowedError)
     return "Workspace chưa cho phép gửi dữ liệu tới AI đám mây. Chủ workspace có thể bật ở phần cài đặt.";
+  if (e instanceof AiBudgetError)
+    return "Đã hết ngân sách gọi AI của workspace trong 24 giờ qua. Thử lại sau.";
   if (e instanceof ModelError)
     return e.code === "model.timeout"
       ? "Mô hình AI phản hồi quá chậm. Thử lại sau."

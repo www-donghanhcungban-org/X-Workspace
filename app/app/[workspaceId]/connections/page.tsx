@@ -1,5 +1,6 @@
 import { can } from "@/src/auth/permissions";
 import { PLATFORMS } from "@/src/providers/types";
+import type { SocialEgressMode } from "@/src/security/social-fetch";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
 import { loadEnv, processEnv } from "@/src/config/env";
@@ -11,6 +12,16 @@ import { RemoveConnectionButton } from "./remove-connection-button";
 
 export const metadata = { title: "Kết nối — X-Workspace" };
 
+/** Đường ra mạng xã hội do người vận hành đặt ở máy chủ (F-011). */
+const EGRESS_NOTE: Record<SocialEgressMode, string> = {
+  proxy:
+    "Proxy/VPN đang bật: mọi kết nối tới mạng xã hội đi qua proxy đã cấu hình. Proxy hỏng thì kết nối dừng, không đi thẳng.",
+  blocked:
+    "Mạng xã hội đang bị chặn: hệ thống chỉ cho đi qua proxy/VPN nhưng chưa cấu hình proxy. Nhờ người vận hành đặt SOCIAL_PROXY_URL, hoặc tắt bằng SOCIAL_PROXY_ENABLED=false.",
+  direct:
+    "Proxy/VPN đang tắt: máy chủ nối thẳng tới mạng xã hội bằng địa chỉ mạng của chính nó.",
+};
+
 export default async function ConnectionsPage({
   params,
 }: {
@@ -18,7 +29,7 @@ export default async function ConnectionsPage({
 }) {
   const { workspaceId } = await params;
   const { user, workspace } = await requireWorkspace(workspaceId);
-  const { services, registry } = getContainer();
+  const { services, registry, socialEgress } = getContainer();
   const [connections, accounts] = await Promise.all([
     services.connections.list({ actorId: user.id, workspaceId }),
     services.accounts.list({ actorId: user.id, workspaceId }),
@@ -34,6 +45,12 @@ export default async function ConnectionsPage({
         <h1 id="conn-title" className="text-xl font-semibold">
           Kết nối nguồn dữ liệu
         </h1>
+        <p
+          role="note"
+          className={`mt-3 rounded border border-border p-3 text-sm ${socialEgress === "blocked" ? "text-danger" : "text-muted-foreground"}`}
+        >
+          {EGRESS_NOTE[socialEgress]}
+        </p>
         {connections.length === 0 ? (
           <p className="mt-2 text-muted-foreground">
             Chưa có kết nối nào.

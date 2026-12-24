@@ -1,0 +1,34 @@
+# VPN riêng cho kết nối tới mạng xã hội (F-011). Đặt trong tệp .env để mọi lệnh `docker compose` đều kèm tệp này:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
+# Có dòng `SOCIAL_PROXY_ENABLED=false` trong .env thì xoá đi, nếu không app vẫn nối thẳng dù VPN đang chạy.
+# Container `vpn` nối WireGuard tới mạng của bạn và mở một HTTP proxy chỉ thấy được trong mạng compose. Tường lửa của nó chặn mọi
+# gói không đi qua đường hầm; đường hầm đứt thì proxy không ra ngoài được và app báo lỗi, không đi thẳng.
+services:
+  vpn:
+    # v3.41.3, tra 2026-12-24
+    image: qmcgaw/gluetun@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      VPN_SERVICE_PROVIDER: custom
+      VPN_TYPE: wireguard
+      # Phải là địa chỉ IP, không nhận tên miền.
+      WIREGUARD_ENDPOINT_IP: ${WIREGUARD_ENDPOINT_IP:?đặt WIREGUARD_ENDPOINT_IP}
+      WIREGUARD_ENDPOINT_PORT: ${WIREGUARD_ENDPOINT_PORT:-51820}
+      WIREGUARD_PUBLIC_KEY: ${WIREGUARD_PUBLIC_KEY:?đặt WIREGUARD_PUBLIC_KEY (khoá công khai của máy chủ VPN)}
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:?đặt WIREGUARD_PRIVATE_KEY}
+      WIREGUARD_PRESHARED_KEY: ${WIREGUARD_PRESHARED_KEY:-}
+      WIREGUARD_ADDRESSES: ${WIREGUARD_ADDRESSES:?đặt WIREGUARD_ADDRESSES (vd 10.64.0.2/32)}
+      HTTPPROXY: "on"
+
+  app:
+    depends_on:
+      vpn:
+        # Không chờ VPN thông: X-Workspace vẫn dùng được, chỉ phần mạng xã hội bị chặn cho tới khi có đường hầm.
+        condition: service_started
+    environment:
+      SOCIAL_PROXY_ENABLED: ${SOCIAL_PROXY_ENABLED:-true}
+      SOCIAL_PROXY_URL: http://vpn:8888

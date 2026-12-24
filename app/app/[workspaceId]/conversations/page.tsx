@@ -55,9 +55,13 @@ export default async function ConversationsPage({
                 <span className="font-medium">{c.participantName}</span>
                 <span className="text-sm text-muted-foreground">
                   {c.accountName} ({c.platform}) ·{" "}
-                  {c.lastMessageAt
-                    ? formatDateTime(c.lastMessageAt)
-                    : "chưa có tin"}
+                  {c.lastMessageAt ? (
+                    <time dateTime={c.lastMessageAt.toISOString()}>
+                      {formatDateTime(c.lastMessageAt)}
+                    </time>
+                  ) : (
+                    "chưa có tin"
+                  )}
                 </span>
               </Link>
             </li>

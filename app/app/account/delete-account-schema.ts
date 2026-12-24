@@ -1,5 +1,7 @@
 import * as z from "zod/mini";
 
+import { secretField } from "@/app/_components/form-schema";
+
 /** Thông điệp khi chưa nhập mật khẩu. */
 export const PASSWORD_REQUIRED_MESSAGE = "Hãy nhập mật khẩu để xác nhận.";
 /** Thông điệp khi chưa tích ô xác nhận. */
@@ -12,9 +14,11 @@ export const CHECKED = "on";
  * đổi gì (khoảng trắng là một phần của mật khẩu): chỉ đòi khác rỗng; đúng/sai do dịch vụ kiểm với băm đã lưu.
  */
 export const deleteAccountFormSchema = z.object({
-  password: z
-    .string("Hãy nhập mật khẩu để xác nhận.")
-    .check(z.refine((s) => s.length > 0, PASSWORD_REQUIRED_MESSAGE)),
+  password: secretField(
+    z
+      .string("Hãy nhập mật khẩu để xác nhận.")
+      .check(z.refine((s) => s.length > 0, PASSWORD_REQUIRED_MESSAGE)),
+  ),
   confirm: z
     .string(CONFIRM_REQUIRED_MESSAGE)
     .check(z.refine((s) => s === CHECKED, CONFIRM_REQUIRED_MESSAGE)),

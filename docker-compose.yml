@@ -38,12 +38,16 @@ services:
       NODE_ENV: production
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       SOCIALAPI_BASE_URL: ${SOCIALAPI_BASE_URL:-}
+      # Mặc định mọi kết nối tới mạng xã hội phải qua proxy/VPN; thiếu proxy là chặn (F-011).
+      SOCIAL_PROXY_ENABLED: ${SOCIAL_PROXY_ENABLED:-true}
+      SOCIAL_PROXY_URL: ${SOCIAL_PROXY_URL:-}
       BLOB_DIR: /data/blobs
       # AI và gửi tin thật đều TẮT khi bỏ trống/false. Phải liệt kê ở đây thì giá trị trong file env mới tới được container.
       AI_BASE_URL: ${AI_BASE_URL:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_API_KEY: ${AI_API_KEY:-}
       OUTBOUND_LIVE: ${OUTBOUND_LIVE:-false}
+      RUN_WORKERS: ${RUN_WORKERS:-true}
       AGENT_TASKS_ENABLED: ${AGENT_TASKS_ENABLED:-false}
       HERMES_WORKSPACE_ID: ${HERMES_WORKSPACE_ID:-}
       HERMES_BASE_URL: ${HERMES_BASE_URL:-}
