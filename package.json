@@ -21,7 +21,10 @@
     "test:coverage": "bash scripts/vitest-ci.sh --coverage",
     "format": "prettier --write app src tests e2e",
     "format:check": "prettier --check app src tests e2e",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "postinstall": "node scripts/excel-long-paths.mjs auto",
+    "excel:fix": "node scripts/excel-long-paths.mjs fix",
+    "excel:undo": "node scripts/excel-long-paths.mjs undo"
   },
   "dependencies": {
     "better-auth": "1.7.30",

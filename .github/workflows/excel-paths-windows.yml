@@ -1,0 +1,28 @@
+# Chạy thật tiện ích sửa đường dẫn Excel trên Windows PowerShell 5.1: script chỉ có tác dụng trên Windows nên các job
+# Linux không kiểm được. Chỉ chạy khi các file của tiện ích đổi.
+name: Excel paths (Windows)
+
+on:
+  push:
+    paths:
+      - "scripts/excel-long-paths*"
+      - "tests/windows/**"
+      - ".github/workflows/excel-paths-windows.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  excel-paths-windows:
+    name: excel-paths-windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+      - run: node tests/windows/excel-long-paths-check.mjs

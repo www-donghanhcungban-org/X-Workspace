@@ -817,3 +817,10 @@
 - Chọn: Trong cùng workspace so UUID hoặc recipientRef đã lưu
 - Lý do (tiêu chí chất lượng cuối): Một đích có thể đi qua nhiều kết nối, UUID bị xóa nhưng mã đích còn trong sổ. Chấp nhận chặn dư khi các tài khoản trùng mã ngoài vì sổ cũ không có đủ định danh ổn định.
 - Đường lùi: Dừng outbound và worker trước khi hoàn nguyên. Chỉ thu hẹp khi chứng minh được danh tính đích ổn định.
+
+### D-174 · 2026-12-24T03:49:46+00:00 · Tự sửa đường dẫn Excel quá 259 ký tự khi cài dự án trên Windows: tự động tới mức nào, và gọi PowerShell thế nào khi BASE-SEC-007 cấm child_process?
+
+- Phương án: (1) Tự đổi tên file khi npm ci · (2) npm ci chỉ tự tạo lối tắt, đổi tên cần người xác nhận; miễn hẹp BASE-SEC-007 cho đúng tệp khởi chạy
+- Chọn: npm ci chỉ tự tạo lối tắt, đổi tên cần người xác nhận; miễn hẹp BASE-SEC-007 cho đúng tệp khởi chạy
+- Lý do (tiêu chí chất lượng cuối): Đổi tên không hỏi có thể làm hỏng liên kết và ảnh hưởng người dùng chung OneDrive; lối tắt không đổi dữ liệu và gỡ được. Tệp miễn không thuộc server, chỉ gọi powershell.exe với mảng tham số cố định, có test khoá.
+- Đường lùi: Gỡ postinstall và các tệp excel-long-paths; trên máy đã cài chạy npm run excel:undo trước.
