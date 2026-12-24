@@ -20,14 +20,7 @@ import { can } from "@/src/auth/permissions";
 import { formatDateTime } from "@/src/format/intl";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
-import {
-  CancelButton,
-  DiscardButton,
-  DraftEditor,
-  NewReply,
-  ResolveButtons,
-  SendButton,
-} from "./forms";
+import { CancelButton, NewReply, OpenReply, ResolveButtons } from "./forms";
 
 export const metadata = { title: "Hội thoại — X-Workspace" };
 
@@ -193,33 +186,20 @@ export default async function ConversationPage({
             </p>
           )}
           {open && (
-            <DraftEditor
+            <OpenReply
               key={`${open.id}-${open.currentVersion}`}
               workspaceId={workspaceId}
               conversationId={conversationId}
               draft={open}
               locked={live ? lockedReason(live.state) : null}
+              // Không có ngữ cảnh (module tắt) thì không có gì để người duyệt xem, nên không có nút gửi (D-142).
+              send={
+                replyContext && {
+                  contextRevision: replyContext.revision,
+                  idempotencyKey,
+                }
+              }
             />
-          )}
-          {open && !live && (
-            <div className="flex flex-wrap gap-4">
-              {/* Không có ngữ cảnh (module tắt) thì không có gì để người duyệt xem, nên không có nút gửi (D-142). */}
-              {replyContext && (
-                <SendButton
-                  workspaceId={workspaceId}
-                  conversationId={conversationId}
-                  draftId={open.id}
-                  draftVersion={open.currentVersion}
-                  contextRevision={replyContext.revision}
-                  idempotencyKey={idempotencyKey}
-                />
-              )}
-              <DiscardButton
-                workspaceId={workspaceId}
-                conversationId={conversationId}
-                draftId={open.id}
-              />
-            </div>
           )}
         </section>
       )}

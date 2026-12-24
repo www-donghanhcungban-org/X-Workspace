@@ -72,7 +72,8 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
   alias_limit: "Dự án đã đạt số lượng bí danh tối đa.",
   decision_not_active:
     "Quyết định này đã bị thay thế. Tải lại trang rồi chọn quyết định đang hiệu lực.",
-  version_conflict: "Nháp vừa được người khác sửa. Tải lại rồi sửa tiếp.",
+  version_conflict:
+    "Nháp vừa được người khác sửa. Tải lại trang sẽ mất chữ đang soạn: hãy chép lại trước rồi sửa tiếp.",
   draft_closed: "Nháp này đã đóng (đã gửi hoặc đã bỏ).",
   already_answered:
     "Hội thoại vừa được trả lời và khách chưa nhắn thêm nên AI không soạn nháp nữa.",
@@ -82,7 +83,7 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
   context_changed:
     "Hội thoại đã thay đổi. Hãy tải lại trang, kiểm tra người nhận và đọc lại tin nhắn trước khi gửi.",
   draft_send_pending:
-    "Nháp đang được gửi hoặc chưa rõ đã gửi hay chưa nên chưa bỏ được. Chờ kết quả hoặc nhờ quản trị xác nhận.",
+    "Nháp đang được gửi hoặc chưa rõ đã gửi hay chưa nên chưa sửa hay bỏ được. Chép lại chữ đang soạn nếu có, rồi tải lại trang: còn chờ gửi thì huỷ gửi được, chưa rõ kết quả thì nhờ quản trị xác nhận.",
   conversation_send_pending:
     "Hội thoại có yêu cầu gửi đang xử lý hoặc chưa rõ kết quả. Hãy kiểm tra trước khi gửi tiếp.",
   action_not_cancellable: "Hành động này không còn huỷ được.",

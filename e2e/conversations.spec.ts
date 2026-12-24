@@ -63,6 +63,31 @@ test("hội thoại → soạn nháp → sửa tạo phiên bản mới → yêu
     "Dạ còn hàng, mời bạn ạ",
   );
 
+  // sửa mà chưa lưu: không gửi được, vì tin đi là bản đã lưu
+  const send = page.getByRole("button", { name: "Yêu cầu gửi" });
+  await page.getByLabel("Nháp (phiên bản 2)").fill("Bản chưa lưu");
+  await expect(send).toBeDisabled();
+  await expect(send).toHaveAccessibleDescription(/Lưu nháp trước/);
+  await page.getByLabel("Nháp (phiên bản 2)").fill("Dạ còn hàng, mời bạn ạ");
+  await expect(send).toBeEnabled();
+
+  // mã của trang chưa tải xong: không gõ, không gửi được (trình duyệt tự gửi form thì khách nhận bản cũ)
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "commit" });
+  const saved = page.getByLabel("Nháp (phiên bản 2)");
+  await expect(saved).toHaveValue("Dạ còn hàng, mời bạn ạ");
+  await expect(saved).not.toBeEditable();
+  await expect(send).toBeDisabled();
+  release();
+  await expect(send).toBeEnabled();
+  await expect(saved).toBeEditable();
+  await page.unroute("**/_next/static/**/*.js");
+
   // yêu cầu gửi: bị chặn, không có gì ra ngoài; lịch sử ghi trạng thái
   await page.getByRole("button", { name: "Yêu cầu gửi" }).click();
   await expect(
