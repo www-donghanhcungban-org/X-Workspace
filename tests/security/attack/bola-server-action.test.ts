@@ -484,8 +484,16 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
     ).toEqual({ enabled: true });
   });
 
+  /** AI không soạn khi hội thoại còn nháp mở (AC-07 của F-010); các ca trước để lại nháp nên đóng chúng trước. */
+  const closeDrafts = () =>
+    w.db
+      .update(drafts)
+      .set({ status: "discarded" })
+      .where(eq(drafts.conversationId, convV));
+
   it("đối chứng được phép: member xin AI gợi ý nháp → chưa có tin khách thì từ chối và không gọi mô hình; có tin khách thì tạo nháp source ai", async () => {
     as(member);
+    await closeDrafts();
     const none = await proposeDraftAction(wsV, convV, initial);
     expect(none).toEqual({
       message: PROPOSAL_REJECTION_LABEL.ai_context_not_ready,
@@ -531,6 +539,7 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
 
   it("mô hình lỗi → lời nhắn ngắn, không in mã lỗi hay nội dung lỗi lạ ra giao diện; không tạo nháp", async () => {
     as(member);
+    await closeDrafts();
     const before = (await w.db.select().from(drafts)).length;
     const r = await proposeDraftAction(wsV, convV, initial);
     expect(r).toMatchObject({

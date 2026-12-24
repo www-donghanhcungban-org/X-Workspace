@@ -49,7 +49,7 @@ describe("tách CSV (RFC 4180)", () => {
 describe("kiểm tệp doanh số", () => {
   it("tệp đúng → các dòng đã chuẩn hoá, kèm số dòng; chấp nhận BOM và CRLF", () => {
     const r = sales(
-      `﻿store_code,date,sku,quantity,revenue\r\n a ,2026-12-13, SKU-1 ,3,150000\r\nb,2026-12-14,SKU-2,-1,-50000\r\n`,
+      `\uFEFFstore_code,date,sku,quantity,revenue\r\n a ,2026-12-13, SKU-1 ,3,150000\r\nb,2026-12-14,SKU-2,-1,-50000\r\n`,
     );
     // Cột lệch khoảng trắng: mã cửa hàng " a " bị cắt khoảng trắng nhưng phải khớp định dạng.
     expect(r).toMatchObject({ ok: true });

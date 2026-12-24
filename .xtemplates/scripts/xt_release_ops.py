@@ -24,6 +24,7 @@ class Core(ops_setup.Core, Protocol):
     COMMIT_SHA_RE: re.Pattern[str]
     GO_NO_GO_DIRS: tuple[str, ...]
     RELEASE_AGENT_NAME: str
+    RELEASE_SCHEMAS: tuple[int, ...]
     RELEASE_SIGN_BLUEPRINT: str
     RELEASE_SIGN_STATUS: str
     _parse_plan_lines: Callable[[list[str]], list[Doc]]
@@ -191,11 +192,16 @@ def approved_for_tag(core: Core, base: Path, main: Path, target: str) -> bool:
 
 
 def release_report(base: Path, path: str | None, candidate: Doc, core: Core) -> bool:
+    """Báo cáo `release-check --json` đọc lại từ tệp: chỉ nhận schema nơi gọi khai (`core.RELEASE_SCHEMAS` —
+    T-5416, DE-I05), rồi mới đối chiếu với checkout và subject của ứng viên."""
     if not path:
         return False
+    from xt_evidence import release_doc_problem
 
     try:
         doc = evidence_file(path)
+        if release_doc_problem(doc, core.RELEASE_SCHEMAS):
+            return False
         bound = xt_release_binding.bind_release_document(core, base, doc)
     except (OSError, ValueError):
         return False

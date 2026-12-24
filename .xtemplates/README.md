@@ -37,10 +37,6 @@ commit `b2184c9d2b934884ab6fd9d1660bb47ac3a67b46` (2026-12-11), hợp nhất ba 
   `framework/11-autonomous-loop/orchestration-and-subagents.md` (bản cũ ghi sai effort/lượt của `reviewer-alt`; dòng
   `effort` nay ghi `reviewer` high, `reviewer-alt` xhigh theo agent thật — upstream còn ghi high, đã phản hồi về khung);
   skill `autopilot` thêm câu `loop wait` (ADR-0120).
-- **Còn treo: `.claude/hooks/guard.py` vẫn là bản v3.39.0** (1,4 MB, 112 chỗ đổi gồm các bản vá hàng rào T-5291…T-5337).
-  Guard chặn ghi tệp hook qua Bash và Edit không khả thi ở cỡ này, nên người chạy một lệnh ngoài phiên agent: chép
-  `.claude/hooks/guard.py` từ tag `v3.40.0` của X-Templates (sha256 `f43ba544ce20a34ee19412c655a7bda842a856c1258d936c95dc497912cd6f4c`);
-  bản hiện tại trùng v3.39.0 nên chép đè là đúng. Sau đó chạy `bash .xtemplates/scripts/dev-task.sh gate-fast`.
 
 ## Đồng bộ xw-4 (hợp nhất vào xw-3 lần 2)
 
@@ -48,4 +44,13 @@ PR #101 ban đầu đồng bộ từ commit `89a9127f` của X-Templates (tổ t
 `main`, công cụ (`scripts/`, `dev-task.sh`, `settings.json`, skill `audit/autopilot/complete/ui-verify`) lấy theo
 `v3.40.0` của main; phần của #101 được giữ: các skill miền mới (`ui-*`, `ux-*`…), tài liệu khung, chính sách phạm vi
 review (ADR-0012, `merge_risk_paths` mở rộng và `immediate_review: off` trong `xt.yaml`), bước CI kiểm chính sách review
-và runner e2e ghim `ubuntu-24.04`. `guard.py` vẫn chờ người chép từ `v3.40.0` (xem trên).
+và runner e2e ghim `ubuntu-24.04`.
+
+## Đồng bộ xw-5 (2026-12-17, D-174)
+
+Ghép thay đổi từ v3.40.0 đến [v3.43.0](https://github.com/www-donghanhcungban-org/X-Templates/commit/2505dce98d12b7df54735a3963d7d09ca0042caf).
+Đã xác minh nguồn bằng `python3 .xtemplates/scripts/xt.py release-verify --tag v3.43.0 --repo www-donghanhcungban-org/X-Templates`.
+Guard tại ffbb7b43 đã trùng v3.40.0. Bản mới dùng guard v3.43.0 và bật QA-STATIC-022 trong CI.
+
+Giữ chính sách review ADR-0012, đối chiếu báo cáo phát hành với checkout qua `xt_release_binding`,
+quy ước nghiệm thu riêng và Vite 8.4.4 của mẫu web-api-ts (#197). Để quay về xw-4, revert toàn bộ PR này.

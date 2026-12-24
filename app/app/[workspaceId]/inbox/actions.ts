@@ -41,6 +41,8 @@ export async function syncAccountAction(
       parts.push(`chưa hỗ trợ: ${r.skipped.join(", ")}`);
     if (r.failed.length > 0)
       parts.push(`lỗi: ${r.failed.map((f) => f.kind).join(", ")}`);
+    if (r.failed.some((f) => f.code.startsWith("client.proxy_")))
+      parts.push("không đi qua được proxy/VPN, xem trang Kết nối");
     if (r.rejected > 0) parts.push(`bỏ qua ${r.rejected} mục sai`);
     return { message: parts.join("; "), error: r.failed.length > 0, runs };
   } catch (e) {

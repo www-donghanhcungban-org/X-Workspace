@@ -383,21 +383,28 @@ const findReflow = (path, limit) => {
     });
   };
   const stroke = (width, style, color) => parseFloat(width) > 0 && !['none', 'hidden'].includes(style) && paints(color);
-  const hasPaintedPseudo = (el) => {
+  // `pseudo-text`: chữ sinh bởi `content` khác rỗng không có trong Range của DOM nên không đo được vết cắt (AUD-A11Y-013).
+  // `pseudo`: nội dung giả rỗng (hay chỉ khoảng trắng) có nét vẽ. Cả hai báo UNMEASURED; chữ DOM bị cắt (`cut`) vẫn được ưu tiên.
+  const pseudoKind = (el) => {
     for (const pseudo of ['::before', '::after']) {
       const style = getComputedStyle(el, pseudo);
-      if (style.content !== '""' || ['none', 'contents'].includes(style.display) ||
+      if (['none', 'normal'].includes(style.content) || style.display === 'none' ||
           style.visibility !== 'visible' || Number(style.opacity) === 0) continue;
       // Pseudo có thể đặt visibility:visible khi chủ của nó dùng visibility:hidden.
-      if (!shown(el, false)) return false;
+      if (!shown(el, false)) return null;
+      // Chuỗi chỉ có khoảng trắng (clearfix `content: " "`) không có chữ để cắt: xét như rỗng, chỉ còn nét vẽ.
+      if (!/^(["'])\s*\1$/.test(style.content)) return 'pseudo-text';
+      // Khoảng trắng vẫn vẽ nét gạch chân/gạch ngang (`white-space: pre`, NBSP), kể cả khi pseudo là `display: contents`.
+      if (style.content.length > 2 && style.textDecorationLine !== 'none') return 'pseudo';
+      if (style.display === 'contents') continue;
       const shadowColors = style.boxShadow.match(colorFunctions) ?? [];
       if (paints(style.backgroundColor) || backgroundImageMayPaint(style.backgroundImage) || shadowColors.some(paints) ||
           stroke(style.outlineWidth, style.outlineStyle, style.outlineColor) ||
           ['Top', 'Right', 'Bottom', 'Left'].some((side) => stroke(
             style[`border${side}Width`], style[`border${side}Style`], style[`border${side}Color`],
-          ))) return true;
+          ))) return 'pseudo';
     }
-    return false;
+    return null;
   };
   function* elements(root, inShadow) {
     for (const el of root.querySelectorAll('*')) {
@@ -487,12 +494,12 @@ const findReflow = (path, limit) => {
     }
     // Mép cắt content-box có thể nằm trong padding box mà scrollWidth đo.
     const lookForPseudo = overflow > 1 || edges?.clipsInsideClient;
-    let kind = lookForPseudo && hasPaintedPseudo(el) ? 'pseudo' : null;
+    let kind = lookForPseudo ? pseudoKind(el) : null;
     let seen = 0;
     for (const node of contents(el)) {
       if (kind === 'cut' || (kind && !readTextAndMedia)) break;
       const isElement = node.nodeType === Node.ELEMENT_NODE;
-      if (isElement && !kind && lookForPseudo && hasPaintedPseudo(node)) kind = 'pseudo';
+      if (isElement && !kind && lookForPseudo) kind = pseudoKind(node);
       if (!readTextAndMedia) continue;
       const isMedia = isElement && MEDIA.includes(node.localName);
       if (isElement && !isMedia) continue;
@@ -613,6 +620,7 @@ async function auditPage(browser, AxeBuilder, settings, scope, results) {
       const details = {
         scroll: 'vùng cuộn ngang trong trang, cần người xem',
         pseudo: 'nội dung giả rỗng có nét vẽ trong vùng có thể bị cắt, cần người xem',
+        'pseudo-text': 'chữ sinh bởi ::before/::after (content) trong vùng có thể bị cắt, không đo được, cần người xem',
         hidden: 'chữ nằm ngoài khung cắt hoặc chưa quét hết (carousel, nội dung ẩn có chủ ý, hơn 500 nút chữ; ảnh/video thò ra khỏi khung cắt), cần người xem',
       };
       for (const [index, { element, kind }] of found.entries()) {

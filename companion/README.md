@@ -1,0 +1,59 @@
+# X-Workspace Companion
+
+Mở 4–8 cửa sổ Chrome chia đều màn hình. Mỗi cửa sổ là một agent tự làm việc trên X-Workspace theo nhịp ngẫu nhiên như người. Agent soạn nháp, còn gửi tin luôn do bạn bấm.
+
+## Chạy
+
+Cần Node.js 22.18 trở lên và mã nguồn dự án đã `npm ci`. Mở trang Tổng quan của workspace, chép địa chỉ rồi chạy:
+
+```bash
+npm run companion -- --url https://may-chu/app/<mã workspace> --windows 8 --proxy http://may-proxy:8888
+```
+
+Lần đầu Companion tải Chrome bản ổn định mới nhất, rồi chờ bạn đăng nhập ở một cửa sổ bất kỳ. Các lần sau không phải đăng nhập lại, cho tới khi hết phiên.
+
+| Tuỳ chọn       | Mặc định           | Ý nghĩa                                                                      |
+| -------------- | ------------------ | ---------------------------------------------------------------------------- |
+| `--windows`    | 4                  | Số cửa sổ, 4 đến 8                                                           |
+| `--zoom`       | 50                 | Mức zoom trang, phần trăm                                                    |
+| `--rest`       | `45s-8m`           | Khoảng nghỉ ngẫu nhiên giữa hai lượt                                         |
+| `--hours`      | mọi lúc            | Chỉ làm trong giờ này theo giờ máy, vd `08:00-18:00`                         |
+| `--roles`      | chia sẵn theo số ô | Vai từng cửa sổ: `replies` soạn nháp, `inbox` trực hộp thư, `posts` bài đăng |
+| `--max-cycles` | không giới hạn     | Mỗi cửa sổ làm chừng này lượt rồi dừng                                       |
+
+## Proxy/VPN
+
+Mặc định Companion bắt buộc có proxy: mọi kết nối của Chrome, kể cả việc tải Chrome, đi qua đó. Proxy hỏng thì các cửa sổ dừng, không nối thẳng.
+
+- Đặt bằng `--proxy http://máy:cổng` (nhận cả `https://` và `socks5://`).
+- Proxy có mật khẩu thì đặt ở biến `XW_COMPANION_PROXY`, để mật khẩu không hiện trong danh sách tiến trình.
+- Tắt bằng `--no-proxy`. Dùng cách này khi cả máy đã nối VPN.
+- X-Workspace chạy ngay trên máy này (`localhost`) thì không cần proxy.
+
+## Điều khiển
+
+- Thanh đen trên mỗi cửa sổ cho biết agent đang làm gì và có nút **Tạm dừng**, **Dừng tất cả**.
+- Bấm chuột hoặc gõ vào trang là bạn tiếp quản cửa sổ đó: agent dừng ngay. Xong việc thì bấm **Tiếp tục**.
+- **Chạy tất cả** không động tới cửa sổ bạn đã dừng riêng hoặc đang tiếp quản.
+- Tab bạn tự mở trong Chrome này không có agent. Khi bạn đang dùng tab đó, Companion không đóng trình duyệt để cập nhật.
+- Cửa sổ bạn đã đóng thì không tự mở lại cho tới lần chạy sau.
+- Ở terminal: `p` tạm dừng hoặc chạy tiếp tất cả, `q` thoát.
+
+## Giới hạn
+
+- Proxy là để đi qua mạng riêng của bạn, không phải để che việc tự động hoá.
+- Agent chỉ thao tác trong X-Workspace, không mở Facebook, Zalo hay trang khác.
+- Agent soạn nháp chỉ xem 150 hội thoại mới nhất.
+- Soạn nháp cần AI đã bật ở máy chủ (`AI_BASE_URL`).
+- Máy phải bật và không ở màn hình khoá để bạn theo dõi được.
+
+## Dữ liệu trên máy
+
+Mọi thứ nằm ở `~/.x-workspace/companion`: `chrome/` là trình duyệt, `profile/` là phiên đăng nhập. Ai đọc được `profile/` thì dùng được phiên của bạn. Xoá thư mục này là gỡ sạch.
+
+## Khi gặp lỗi
+
+- **Có một Companion khác đang chạy:** đóng tiến trình cũ trước.
+- **Linux báo lỗi sandbox** (Ubuntu 23.10 trở lên chặn): cho phép user namespace cho Chrome của Companion. Chỉ đặt `XW_COMPANION_NO_SANDBOX=1` trong container thử nghiệm.
+- **Các cửa sổ chồng lên nhau trên Linux:** phiên Wayland cần có XWayland để Companion chia được màn hình.
+- **Cửa sổ dừng vì lỗi lặp lại:** xem lý do ở terminal, sửa rồi bấm **Tiếp tục**.

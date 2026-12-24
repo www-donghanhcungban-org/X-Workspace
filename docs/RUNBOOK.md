@@ -39,6 +39,8 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
+Dùng VPN cho mạng xã hội thì phải có `COMPOSE_FILE` như ở README, mục Proxy/VPN; nếu không, lệnh trên dựng lại app không có proxy.
+
 Container `app` tự chạy migration (`scripts/migrate.mjs`) trước khi nghe cổng. Theo dõi:
 
 ```bash
@@ -64,7 +66,8 @@ Phiên bản đối chiếu lấy từ `APP_VERSION` lúc dựng image (`APP_VER
 Bản trước = tag phát hành gần nhất trước bản đang chạy (`git tag --list 'v*' --sort=-v:refname`). Dữ liệu giữ nguyên vì migration chỉ **mở rộng** (thêm cột/bảng; `scripts/check-migrations.mjs` chặn DROP/RENAME không kèm `-- contract:`), nên bản trước chạy được trên schema mới. Trình tự:
 
 1. Kiểm backup mới nhất hợp lệ (`docs/ops/restore-drills.md`), nếu bản cần lùi đã chạy migration chạm dữ liệu.
-2. Quay về tag trước rồi dựng lại:
+2. Lùi về bản trước khi có proxy/VPN (tag không có tệp `docker-compose.vpn.yml`): bỏ dòng `COMPOSE_FILE` trong `.env` trước, nếu không mọi lệnh `docker compose` đều lỗi. Bản đó **nối thẳng** tới mạng xã hội; không muốn vậy thì chặn đường ra ở tường lửa **trước khi** dựng lại. Đừng trông vào `RUN_WORKERS` và `OUTBOUND_LIVE`: tệp compose của bản cũ không truyền `RUN_WORKERS` vào container, và nút đồng bộ trên web vẫn nối thẳng.
+3. Quay về tag trước rồi dựng lại:
 
 ```bash
 git checkout v<phiên-bản-trước>
@@ -74,8 +77,8 @@ git checkout v<phiên-bản-trước>
 APP_VERSION=<phiên-bản-trước> docker compose up -d --build
 ```
 
-3. Chạy smoke (mục trên) với phiên bản trước.
-4. Migration đi kèm bản bị lùi: giữ nguyên (tương thích ngược); chỉ chạy `.down.sql` khi bản trước **không** chạy được trên schema mới, sau khi backup.
+4. Chạy smoke (mục trên) với phiên bản trước.
+5. Migration đi kèm bản bị lùi: giữ nguyên (tương thích ngược); chỉ chạy `.down.sql` khi bản trước **không** chạy được trên schema mới, sau khi backup.
 
 Phần **ứng dụng** (image/tag cũ, `docker compose up` bản trước) **chưa diễn tập** trên môi trường thật (phiên phát triển không có Docker; chờ đích deploy T-541). Diễn tập trước lần chạy thật đầu tiên và sau mỗi thay đổi cách deploy.
 
@@ -193,20 +196,22 @@ Khi phát hiện (gitleaks đỏ, người báo, bí mật xuất hiện trong l
 
 ### Tắt worker nền / chạy tách
 
-Đặt `RUN_WORKERS=false` cho container `app` để chỉ phục vụ web (ví dụ khi cần dừng đăng bài tạm thời), rồi `docker compose up -d`.
+Đặt `RUN_WORKERS=false` trong `.env` để container `app` chỉ phục vụ web (ví dụ khi cần dừng đăng bài tạm thời), rồi `docker compose up -d`.
 
 ## 2. Cảnh báo → playbook
 
 Hiện **chưa có hệ thống cảnh báo tự động** (chưa cấu hình alert). Tới lúc có, mỗi alert phải có hàng ở đây. Trong lúc đó, các tín hiệu cần theo dõi và cách xử lý:
 
-| Tín hiệu (nơi xem)                                                                          | Mức  | Nghĩa là gì                                                                                                                | Bước xử lý                                                                                                | Nếu không hết                                     |
-| ------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `/api/health` trả 503                                                                       | SEV1 | app không nối được CSDL                                                                                                    | 1) `docker compose ps` xem `db` còn chạy 2) `docker compose logs db` 3) khởi động lại `db` rồi `app`      | khôi phục từ backup (mục 1)                       |
-| log `không khởi động được worker nền`                                                       | SEV2 | worker không lên; bài hẹn giờ và đồng bộ không chạy                                                                        | 1) đọc `error` ở dòng log 2) kiểm kết nối CSDL, quyền tạo schema `pgboss` 3) `docker compose restart app` | tách web khỏi worker (`RUN_WORKERS`) để chẩn đoán |
-| bài ở trạng thái `send_unknown` (`errorCode: interrupted`, `confirm_timeout`, lỗi mạng/5xx) | SEV3 | tiến trình sập khi đang đăng, mất kết nối giữa chừng hoặc quá 24 giờ nhà cung cấp chưa xác nhận; bài **không** tự đăng lại | 1) kiểm trên nền tảng xem bài đã lên chưa 2) nếu chưa, đăng lại thủ công từ màn hình Đăng bài             | —                                                 |
-| bài `failed` hàng loạt với cùng mã lỗi nhà cung cấp                                         | SEV2 | khoá hết hạn/bị thu hồi hoặc nhà cung cấp lỗi                                                                              | 1) kiểm khoá ở màn hình Kết nối 2) thử tin nhắn đồng bộ 3) tạo lại kết nối nếu khoá hỏng                  | liên hệ nhà cung cấp                              |
-| nhiều phản hồi 429 ở đăng nhập                                                              | SEV3 | đang bị dò mật khẩu hoặc proxy không đặt `CLIENT_IP_HEADER`                                                                | 1) kiểm `CLIENT_IP_HEADER` khớp header proxy ghi đè 2) chặn IP ở proxy/firewall                           | siết rate limit ở proxy                           |
-| `docker compose up` dừng "đặt …"                                                            | —    | thiếu biến bí mật bắt buộc                                                                                                 | đặt biến nêu trong thông báo rồi chạy lại                                                                 | —                                                 |
+| Tín hiệu (nơi xem)                                                                          | Mức  | Nghĩa là gì                                                                                                                | Bước xử lý                                                                                                                                                        | Nếu không hết                                                 |
+| ------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `/api/health` trả 503                                                                       | SEV1 | app không nối được CSDL                                                                                                    | 1) `docker compose ps` xem `db` còn chạy 2) `docker compose logs db` 3) khởi động lại `db` rồi `app`                                                              | khôi phục từ backup (mục 1)                                   |
+| log `không khởi động được worker nền`                                                       | SEV2 | worker không lên; bài hẹn giờ và đồng bộ không chạy                                                                        | 1) đọc `error` ở dòng log 2) kiểm kết nối CSDL, quyền tạo schema `pgboss` 3) `docker compose restart app`                                                         | tách web khỏi worker (`RUN_WORKERS`) để chẩn đoán             |
+| bài ở trạng thái `send_unknown` (`errorCode: interrupted`, `confirm_timeout`, lỗi mạng/5xx) | SEV3 | tiến trình sập khi đang đăng, mất kết nối giữa chừng hoặc quá 24 giờ nhà cung cấp chưa xác nhận; bài **không** tự đăng lại | 1) kiểm trên nền tảng xem bài đã lên chưa 2) nếu chưa, đăng lại thủ công từ màn hình Đăng bài                                                                     | —                                                             |
+| bài `failed` hàng loạt với cùng mã lỗi nhà cung cấp                                         | SEV2 | khoá hết hạn/bị thu hồi hoặc nhà cung cấp lỗi                                                                              | 1) kiểm khoá ở màn hình Kết nối 2) thử tin nhắn đồng bộ 3) tạo lại kết nối nếu khoá hỏng                                                                          | liên hệ nhà cung cấp                                          |
+| nhiều phản hồi 429 ở đăng nhập                                                              | SEV3 | đang bị dò mật khẩu hoặc proxy không đặt `CLIENT_IP_HEADER`                                                                | 1) kiểm `CLIENT_IP_HEADER` khớp header proxy ghi đè 2) chặn IP ở proxy/firewall                                                                                   | siết rate limit ở proxy                                       |
+| `docker compose up` dừng "đặt …"                                                            | —    | thiếu biến bí mật bắt buộc                                                                                                 | đặt biến nêu trong thông báo rồi chạy lại                                                                                                                         | —                                                             |
+| trang Kết nối báo mạng xã hội bị chặn vì thiếu proxy; lỗi `client.proxy_required`           | SEV2 | app chạy mà không có `SOCIAL_PROXY_URL`, thường do `docker compose up` thiếu tệp VPN; tin và bài chưa được gửi             | 1) dùng VPN thì đặt `COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml` trong `.env` 2) dùng proxy khác thì đặt `SOCIAL_PROXY_URL` 3) `docker compose up -d` | tắt bằng `SOCIAL_PROXY_ENABLED=false` nếu chấp nhận nối thẳng |
+| lỗi `client.proxy_unavailable`                                                              | SEV2 | proxy hoặc VPN hỏng; tin và bài chưa được gửi                                                                              | 1) `docker compose logs vpn` 2) `docker compose restart vpn`                                                                                                      | kiểm máy chủ WireGuard hoặc proxy                             |
 
 ## 3. Chẩn đoán nhanh
 
@@ -235,3 +240,4 @@ Job nền thử lại tối đa 4 lần (cách nhau mũ có jitter, trần 1 gi�
 | ---------- | ----------------------------------- | ----------------------------- |
 | 2026-11-22 | bản đầu tiên                        | MUST BASE-DOC-004 trước đợt 2 |
 | 2026-11-24 | diễn tập lùi migration CSDL (T-581) | cổng rollback ADR-0062        |
+| 2026-12-24 | thêm proxy/VPN cho mạng xã hội      | F-011, D-180                  |

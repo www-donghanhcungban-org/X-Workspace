@@ -11,6 +11,7 @@ import {
   socialAccounts,
   sourceCheckpoints,
 } from "../db/schema";
+import { answeredSinceLastIncoming } from "./answered";
 import { requireFeature } from "../modules/require-feature";
 import { replyTargetFingerprint } from "./target-fingerprint";
 
@@ -227,6 +228,12 @@ export function createReplyContextBuilder({
         if (m.direction !== "incoming") break;
         replyTo.unshift(m);
       }
+      // Vừa trả lời xong nhưng tin đi chưa đồng bộ về: không còn ai chờ.
+      if (
+        replyTo.length > 0 &&
+        (await answeredSinceLastIncoming(db, input.workspaceId, conv.id))
+      )
+        replyTo.length = 0;
       const latestOutbound = [...history]
         .reverse()
         .find((m) => m.direction === "outgoing");

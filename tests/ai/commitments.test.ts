@@ -82,11 +82,11 @@ describe("commitmentGroups (phía nháp, khớp rộng)", () => {
       "hoàn  tiền",
       "hoàn　tiền", // khoảng trắng CJK
       "hoàn tiền", // thin space
-      "hoàn​tiền", // ZWSP: bỏ ký tự → "hoàntiền" không khớp, nên phải có cách gộp
-      "ho​àn tiền",
+      "hoàn\u200Btiền", // ZWSP: bỏ ký tự → "hoàntiền" không khớp, nên phải có cách gộp
+      "ho\u200Bàn tiền",
       "ÐỔI TRẢ trong 7 ngày", // U+00D0
       "ｈｏàｎ ｔｉềｎ", // chữ rộng (NFKC)
-      "ho­àn tiền", // soft hyphen
+      "ho\u00ADàn tiền", // soft hyphen
     ])
       expect(commitmentGroups(t).has("refund"), JSON.stringify(t)).toBe(true);
   });

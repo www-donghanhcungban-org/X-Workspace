@@ -726,6 +726,7 @@
 - Chọn: Lưu dấu coverage đã duyệt, dựng lại và so trước khi gửi; action cũ thiếu dấu phải duyệt lại
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: tái hiện backfillCursor đổi mà dispatch vẫn gửi; dấu coverage phát hiện thay đổi đã đưa vào ngữ cảnh duyệt, giữ hành vi echo hiện tại đến khi phân biệt takeover; thiếu dấu thì không đủ bằng chứng.
 - Đường lùi: Dừng gửi outbound trước khi rollback runtime; bỏ so dấu mới, giữ cột để bản cũ đọc được; không xóa hàng sổ hay tự gửi lại.
+
 ### D-156 · 2026-12-16T05:07:37+00:00 · Kiểm ngày giờ đăng bài ở client thế nào khi đồng hồ có thể sai và ô ngày giờ nhập dở?
 
 - Phương án: (1) Client tự dùng Date.now để chặn giờ quá khứ và bỏ qua badInput · (2) Client chặn badInput và kiểm cấu trúc; server dùng đồng hồ của mình để kiểm giờ tương lai · (3) Bỏ toàn bộ kiểm client và chỉ dựa vào server
@@ -818,7 +819,42 @@
 - Lý do (tiêu chí chất lượng cuối): Một đích có thể đi qua nhiều kết nối, UUID bị xóa nhưng mã đích còn trong sổ. Chấp nhận chặn dư khi các tài khoản trùng mã ngoài vì sổ cũ không có đủ định danh ổn định.
 - Đường lùi: Dừng outbound và worker trước khi hoàn nguyên. Chỉ thu hẹp khi chứng minh được danh tính đích ổn định.
 
-### D-174 · 2026-12-24T03:49:46+00:00 · Tự sửa đường dẫn Excel quá 259 ký tự khi cài dự án trên Windows: tự động tới mức nào, và gọi PowerShell thế nào khi BASE-SEC-007 cấm child_process?
+### D-174 · 2026-12-17T10:59:34+00:00 · Nâng khung xw-4 lên X-Templates v3.43.0 thế nào?
+
+- Phương án: (1) Chỉ lấy các bản vá guard · (2) Ghép ba chiều từ v3.40.0, giữ chính sách riêng và Vite 8.4.4, bật quét ký tự ẩn
+- Chọn: Ghép ba chiều từ v3.40.0, giữ chính sách riêng và Vite 8.4.4, bật quét ký tự ẩn
+- Lý do (tiêu chí chất lượng cuối): Tag 2505dce9 có attestation hợp lệ. Ghép ba chiều giữ ADR-0003 và ADR-0012 đồng thời nhận kiểm tra schema và QA-STATIC-022.
+- Đường lùi: Revert PR nâng khung về xw-4.
+
+### D-178 · 2026-12-24T00:40:39+00:00 · F-010: chia màn hình 4-8 cửa sổ cho agent thao tác như người thì chạy ở đâu và được làm gì?
+
+- Phương án: (1) Trang web chia ô, agent chạy ở máy chủ bằng dịch vụ nội bộ · (2) Companion trên máy người dùng: 4-8 cửa sổ Chrome thật, agent chỉ thao tác trong X-Workspace, danh sách nút cho phép, không gửi tin · (3) Companion điều khiển thẳng Facebook/Zalo và giấu dấu hiệu tự động hoá
+- Chọn: Companion trên máy người dùng: 4-8 cửa sổ Chrome thật, agent chỉ thao tác trong X-Workspace, danh sách nút cho phép, không gửi tin
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu cửa sổ Chrome thật và nhân mới nhất. Meta và Zalo cấm phần mềm tự động chưa được phép dù chạy nhanh hay chậm (tra 2026-12-24), D-039/D-040 đã loại hướng 3. Hướng 2 dùng lại toàn bộ quyền, nháp và sổ hành động có sẵn, không thêm bảng hay điểm cuối.
+- Đường lùi: Gỡ thư mục companion/, script và phụ thuộc @puppeteer/browsers bằng PR; máy chủ không đổi gì
+
+### D-179 · 2026-12-24T00:40:39+00:00 · F-010: lấy Chrome mới nhất bằng cách nào?
+
+- Phương án: (1) Dùng Google Chrome cài trên máy (channel chrome) · (2) Tải Chrome for Testing kênh Stable bằng @puppeteer/browsers, hỏi lại mỗi lần khởi động và mỗi 6 giờ
+- Chọn: Tải Chrome for Testing kênh Stable bằng @puppeteer/browsers, hỏi lại mỗi lần khởi động và mỗi 6 giờ
+- Lý do (tiêu chí chất lượng cuối): Tách khỏi Chrome dùng hằng ngày và phiên đăng nhập cá nhân, chạy giống nhau trên Windows/macOS/Linux, biết chắc số phiên bản. Bản cài trên máy có thể trễ vì chưa khởi động lại.
+- Đường lùi: Đổi executablePath trong companion/main.ts sang channel chrome
+
+### D-180 · 2026-12-24T01:30:20+00:00 · F-011: mạng xã hội chỉ qua proxy/VPN, mặc định bật: bản đang chạy chưa có proxy thì sao, và chặn ở đâu?
+
+- Phương án: (1) Mặc định bật nhưng thiếu proxy thì vẫn nối thẳng kèm cảnh báo · (2) Mặc định bật, thiếu hoặc hỏng proxy thì chặn hẳn ở lớp đường ra của ứng dụng; tắt bằng SOCIAL_PROXY_ENABLED=false · (3) Đặt cả container ứng dụng trong mạng VPN
+- Chọn: Mặc định bật, thiếu hoặc hỏng proxy thì chặn hẳn ở lớp đường ra của ứng dụng; tắt bằng SOCIAL_PROXY_ENABLED=false
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu mọi gói phải qua proxy, không thì không hoạt động, mặc định bật. Phương án 1 trái yêu cầu; phương án 3 kéo theo CSDL, AI và cổng web. Chấp nhận bản cũ phải cấu hình khi nâng cấp, có ghi chú.
+- Đường lùi: SOCIAL_PROXY_ENABLED=false trả về nối thẳng ngay
+
+### D-177 · 2026-12-24T03:18:24+00:00 · Form khai trường bí mật thế nào để không giữ lại trong values (AUD-A11Y-011)?
+
+- Phương án: (1) Đánh dấu ngay trong schema dùng chung bằng secretField, keptFields bỏ các trường đó · (2) Truyền danh sách khoá bí mật riêng ở từng lời gọi hook · (3) Tiếp tục suy từ type của ô trong DOM
+- Chọn: Đánh dấu ngay trong schema dùng chung bằng secretField, keptFields bỏ các trường đó
+- Lý do (tiêu chí chất lượng cuối): Client và server dùng chung một schema nên chỉ khai một chỗ, không quên ở lời gọi; test quét mọi schema bắt trường chưa khai; type của DOM đổi được lúc chạy nên không tin được. Lọc type=password giữ làm lớp đỡ.
+- Đường lùi: Bỏ secretField ở ba trường và gọi lại withoutPasswords(form, fields) trong use-validated-form.ts
+
+### D-181 · 2026-12-24T03:49:46+00:00 · Tự sửa đường dẫn Excel quá 259 ký tự khi cài dự án trên Windows: tự động tới mức nào, và gọi PowerShell thế nào khi BASE-SEC-007 cấm child_process?
 
 - Phương án: (1) Tự đổi tên file khi npm ci · (2) npm ci chỉ tự tạo lối tắt, đổi tên cần người xác nhận; miễn hẹp BASE-SEC-007 cho đúng tệp khởi chạy
 - Chọn: npm ci chỉ tự tạo lối tắt, đổi tên cần người xác nhận; miễn hẹp BASE-SEC-007 cho đúng tệp khởi chạy

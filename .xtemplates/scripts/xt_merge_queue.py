@@ -118,7 +118,8 @@ def _current_candidate(host: ModuleType, pr: dict[str, Any], target: RepoTarget,
         return _Candidate(False)
     if d.get("lane") != "derived" and host.steward_untrusted(pr):
         return _Candidate(False)
-    update = behind and host._merge_eval(pr, refresh=False)[0]["verdict"] == "update"
+    # Chỉ PR sẽ merge ngay sau update mới không quá hạn: verdict thô `update` che `review` (AUD-CODE-071).
+    update = behind and d["verdict"] == "merge" and host._merge_eval(pr, refresh=False)[0]["verdict"] == "update"
     return _Candidate(True, update, _oldest_check(pr))
 
 
