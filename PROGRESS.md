@@ -3,7 +3,7 @@
 ## Đang làm
 
 - **2026-12-24, F-010 Companion (nhánh `seeker/kind-hamilton-b279tt`, chưa mở PR):** `companion/` mở 4–8 cửa sổ Chrome thật, agent làm việc trong X-Workspace, không gửi tin (D-174, D-175, ADR-0016, spec F-010). PR cần review độc lập. Chưa thử trên Windows/macOS và màn hình thật.
-- **2026-12-24, F-011 proxy/VPN (cùng nhánh, D-176, ADR-0017):** mạng xã hội chỉ đi qua `SOCIAL_PROXY_URL`, mặc định bật, thiếu là chặn (`src/security/social-fetch.ts`). Bản đang chạy phải đặt proxy hoặc `SOCIAL_PROXY_ENABLED=false` trước khi nâng cấp. Chưa thử với WireGuard thật.
+- **2026-12-24, F-011 proxy/VPN (cùng nhánh, D-176, ADR-0017):** mạng xã hội chỉ đi qua `SOCIAL_PROXY_URL`, mặc định bật, thiếu là chặn (`src/security/social-fetch.ts`). Bản đang chạy phải đặt proxy hoặc `SOCIAL_PROXY_ENABLED=false` trước khi nâng cấp. Chưa thử với WireGuard thật. Hai lượt rà độc lập đã sửa hết phát hiện; mã F-011 nằm trong commit `599b13c`.
 - **2026-12-14:** đã MERGED #105–#127 (không kể #111, #123 chỉ là tài liệu này). Công cụ khung: v3.40.0 (#105, #112, #115). Nhắn tin tin cậy (kế hoạch `docs/work/2026-12-06-reliable-messaging-agent/working.md`, trạng thái ở §12):
   - RM-01..RM-04, RM-05 một phần và RM-06 lõi đã xong (#106–#127, migration 0030–0032, D-135..D-137); chi tiết từng PR ở §12 của kế hoạch.
   - Bán lẻ/module: #129 nhập CSV doanh số/tồn (RET-02, F-009, D-138, migration 0033); #130 trang Module và `retail.stores` bật/tắt được (D-139); #131 trang `/retail/import` (D-140 trần thân action 6 MB, D-141 miễn hẹp ô tệp ở `web-security.test.ts`).
