@@ -239,6 +239,43 @@ describe("OpenReply: tin đi là bản đã lưu, nên không cho gửi khi ô s
     expect(sendButton()).toBeEnabled();
   });
 
+  it("HTML của server: nút gửi khoá và ô chỉ đọc, vì trình duyệt gửi được form trước khi trang chạy xong mã", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    host.innerHTML = renderToString(view());
+    expect(sendButton()).toBeDisabled();
+    expect(box()).toHaveAttribute("readonly");
+    render(view(), { container: host, hydrate: true });
+    expect(sendButton()).toBeEnabled();
+    expect(box()).not.toHaveAttribute("readonly");
+  });
+
+  it("đang lưu: khoá cả ô soạn lẫn nút gửi, kể cả khi chữ không đổi; bị từ chối thì mở lại đúng theo chữ trong ô", async () => {
+    let answer!: (v: unknown) => void;
+    saveDraft.mockReturnValue(new Promise((r) => (answer = r)));
+    render(view());
+    submit(box());
+    await waitFor(() => expect(sendButton()).toBeDisabled());
+    expect(box()).toHaveAttribute("readonly");
+    answer(ERR);
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    expect(box()).not.toHaveAttribute("readonly");
+    expect(box()).toHaveValue("Bản đã lưu");
+  });
+
+  it("server từ chối lưu và React đặt lại ô: nút gửi theo chữ đang hiện, không theo lần gõ cuối", async () => {
+    let answer!: (v: unknown) => void;
+    saveDraft.mockReturnValue(new Promise((r) => (answer = r)));
+    render(view());
+    type(box(), "Bản C");
+    submit(box());
+    await waitFor(() => expect(box()).toHaveAttribute("readonly"));
+    type(box(), "Bản đã lưu");
+    answer(ERR);
+    await waitFor(() => expect(box()).toHaveValue("Bản C"));
+    expect(sendButton()).toBeDisabled();
+  });
+
   it("tin đang chờ gửi: không có nút gửi; chữ chưa lưu còn nguyên và được nói rõ", () => {
     const { rerender } = render(view());
     type(box(), "Bản tôi sửa");
@@ -246,7 +283,7 @@ describe("OpenReply: tin đi là bản đã lưu, nên không cho gửi khi ô s
     expect(box()).toHaveValue("Bản tôi sửa");
     expect(screen.queryByRole("button", { name: "Yêu cầu gửi" })).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent(
-      "không nằm trong tin đang chờ gửi",
+      "không nằm trong tin đã yêu cầu gửi",
     );
   });
 });

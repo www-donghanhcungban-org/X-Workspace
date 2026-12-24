@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import {
@@ -35,6 +41,15 @@ function Status({ state, id }: { state: FormState; id?: string }) {
   );
 }
 
+const never = () => () => {};
+/** `false` ở HTML của server và tới khi trang chạy xong mã. */
+const useHydrated = () =>
+  useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+
 const btn = "rounded border border-border px-3 py-1 disabled:opacity-60";
 
 /** Soạn hoặc sửa nháp. `draft` có sẵn thì lưu thành phiên bản mới (khoá lạc quan theo `currentVersion` đang xem). */
@@ -44,14 +59,16 @@ export function DraftEditor({
   draft,
   locked = null,
   onText,
+  onSaving,
 }: {
   workspaceId: string;
   conversationId: string;
   draft: { id: string; currentVersion: number; text: string } | null;
   /** Lý do chưa sửa được lúc này; null là sửa bình thường. */
   locked?: string | null;
-  /** Báo chữ đang có trong ô soạn: lúc dựng xong và mỗi lần người gõ. */
+  /** Báo chữ đang có trong ô soạn: lúc dựng xong, mỗi lần người gõ và sau mỗi lần lưu. */
   onText?: (text: string) => void;
+  onSaving?: (saving: boolean) => void;
 }) {
   const [state, action, pending] = useActionState(
     saveDraftAction.bind(null, workspaceId, conversationId),
@@ -63,11 +80,17 @@ export function DraftEditor({
     outcomeOfRuns(state),
     pending,
   );
-  // Trình duyệt có thể khôi phục chữ cũ, hoặc người gõ trước khi trang chạy xong mã: cả hai không phát `onChange`.
+  // Đọc thẳng từ ô ở những lúc chữ đổi mà không có `onChange`: gõ trước khi trang chạy xong mã (ô trống giữ chữ đó), và
+  // React đặt lại form sau mỗi lần lưu (`state` đổi).
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (box.current) onText?.(box.current.value);
-  }, [onText]);
+  }, [onText, state]);
+  useEffect(() => onSaving?.(pending), [onSaving, pending]);
+  // React ghi đè chữ gõ sớm bằng nháp đã lưu khi trang chạy xong mã, và đặt lại ô khi lưu xong: chữ gõ ở hai lúc đó sẽ mất,
+  // nên chưa cho gõ.
+  const hydrated = useHydrated();
+  const settling = pending || (draft !== null && !hydrated);
   return (
     <form action={action} onSubmit={f.onSubmit} className="flex flex-col gap-2">
       <input type="hidden" name="draftId" value={draft?.id ?? ""} />
@@ -86,7 +109,7 @@ export function DraftEditor({
         required
         maxLength={MAX_DRAFT_CHARS}
         rows={4}
-        readOnly={locked !== null}
+        readOnly={locked !== null || settling}
         onChange={(e) => onText?.(e.target.value)}
         // Giữ chữ đã gõ khi server từ chối (vd nháp vừa bị người khác sửa): React đặt lại form khi action xong, kể cả
         // khi trả lỗi, nên không giữ thì người dùng mất cả bản đang soạn. Thành công thì về nội dung nháp mới của trang.
@@ -177,8 +200,11 @@ export function OpenReply({
   /** null khi không có ngữ cảnh cho người duyệt xem (D-142): không có nút gửi. */
   send: { contextRevision: string; idempotencyKey: string } | null;
 }) {
-  const [text, setText] = useState(draft.text);
-  const unsaved = lf(text) !== lf(draft.text);
+  // null: chưa đọc được ô soạn. HTML của server cũng ở trạng thái này, nên nút gửi chỉ mở khi trang đã chạy xong mã; mở sớm
+  // hơn thì trình duyệt tự gửi form và không có gì so chữ.
+  const [text, setText] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const unsaved = text !== null && lf(text) !== lf(draft.text);
   return (
     <>
       <DraftEditor
@@ -187,10 +213,11 @@ export function OpenReply({
         draft={draft}
         locked={locked}
         onText={setText}
+        onSaving={setSaving}
       />
       {locked !== null && unsaved && (
         <p role="note" className="rounded border border-border p-3">
-          Chữ trong ô soạn chưa được lưu và không nằm trong tin đang chờ gửi.
+          Chữ trong ô soạn chưa được lưu và không nằm trong tin đã yêu cầu gửi.
         </p>
       )}
       {locked === null && (
@@ -203,7 +230,12 @@ export function OpenReply({
               draftVersion={draft.currentVersion}
               contextRevision={send.contextRevision}
               idempotencyKey={send.idempotencyKey}
-              unsaved={unsaved}
+              ready={text !== null && !saving && !unsaved}
+              hint={
+                unsaved && !saving
+                  ? "Bấm Lưu nháp trước, rồi mới gửi được bản vừa sửa."
+                  : null
+              }
             />
           )}
           <DiscardButton
@@ -225,7 +257,8 @@ export function SendButton({
   draftVersion,
   contextRevision,
   idempotencyKey,
-  unsaved,
+  ready,
+  hint,
 }: {
   workspaceId: string;
   conversationId: string;
@@ -235,8 +268,10 @@ export function SendButton({
   /** `revision` của ngữ cảnh đang hiển thị (bắt buộc, D-142): lệch lúc gửi thì bắt đọc lại. */
   contextRevision: string;
   idempotencyKey: string;
-  /** Ô soạn đang khác bản đã lưu: chưa cho gửi. */
-  unsaved: boolean;
+  /** Ô soạn đang khớp bản đã lưu. */
+  ready: boolean;
+  /** Vì sao chưa gửi được, đọc lên cho trình đọc màn hình vì nút bị khoá không nhận focus. */
+  hint: string | null;
 }) {
   const [state, action, pending] = useActionState(
     requestSendAction.bind(null, workspaceId, conversationId, draftId),
@@ -253,18 +288,16 @@ export function SendButton({
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <button
         type="submit"
-        disabled={pending || unsaved}
-        aria-describedby={unsaved ? "send-unsaved" : undefined}
+        disabled={pending || !ready}
+        aria-describedby={hint ? "send-status" : undefined}
         className={btn}
       >
         {pending ? "Đang yêu cầu…" : "Yêu cầu gửi"}
       </button>
-      {unsaved && (
-        <span id="send-unsaved" className="text-muted-foreground">
-          Bấm Lưu nháp trước, rồi mới gửi được bản vừa sửa.
-        </span>
-      )}
-      <Status state={state} />
+      <Status
+        id="send-status"
+        state={hint ? { message: hint, error: false, runs: 0 } : state}
+      />
     </form>
   );
 }
