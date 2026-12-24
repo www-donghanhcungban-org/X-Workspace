@@ -62,19 +62,21 @@ import xt_release_ops as ops
 subject = {'head': 'abc', 'content': 'content', 'digest': 'digest'}
 rows = [{'id': key, 'level': 'BLOCKER', 'result': 'PASS'} for key in ('tree', 'stage', 'verify', 'deploy', 'perf')]
 core = SimpleNamespace(
-    RELEASE_SCHEMAS={'test'}, RELEASE_ROWS=[r['id'] for r in rows], RELEASE_RUN_KEYS=[],
+    RELEASE_SCHEMAS=(4,), RELEASE_ROWS=[r['id'] for r in rows], RELEASE_RUN_KEYS=[],
     _deploy_utc=lambda _: 1, _release_artifacts=lambda _: (None, {}),
     _release_tree=lambda _: (rows[0], 'abc', True),
     _release_subject=lambda *args, **kwargs: (subject, None),
     _human_na_waivers=lambda *args: {}, _release_stage=lambda _: rows[1],
     _release_verify=lambda _: rows[2], _release_deploy=lambda *args: [rows[3]],
 )
-doc = {'schema': 'test', 'at': 'now', 'rows': rows, 'fails': [], 'human': [], 'verdict': 'GO',
+doc = {'schema': 4, 'at': 'now', 'rows': rows, 'fails': [], 'human': [], 'verdict': 'GO',
        'go': True, 'head': 'abc', 'subject': subject, 'artifacts': {}, 'promotion': {'state': 'approved'}}
 with tempfile.TemporaryDirectory() as folder:
     path = pathlib.Path(folder) / 'report.json'
     path.write_text(json.dumps(doc))
     assert ops.release_report(pathlib.Path.cwd(), str(path), subject, core)
+    path.write_text(json.dumps(dict(doc, schema='4')))
+    assert not ops.release_report(pathlib.Path.cwd(), str(path), subject, core)
     doc['head'] = 'old'
     path.write_text(json.dumps(doc))
     assert not ops.release_report(pathlib.Path.cwd(), str(path), subject, core)

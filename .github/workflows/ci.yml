@@ -83,10 +83,10 @@ jobs:
           FRAMEWORK_PYTHON: ${{ steps.framework-python.outputs.python-path }}
         run: printf 'XT_FRAMEWORK_PYTHON=%s\n' "$FRAMEWORK_PYTHON" >> "$GITHUB_ENV"
       # Review quan trọng phải được kiểm bằng máy ở mọi PR. Một shard đủ vì test không phụ thuộc CSDL.
-      - name: Kiểm chính sách review vùng quan trọng
+      - name: Kiểm công cụ khung và chính sách review vùng quan trọng
         if: matrix.shard == 1
         run: |
-          "$XT_FRAMEWORK_PYTHON" -m unittest discover -s .xtemplates/tests -p 'test_important_review.py'
+          "$XT_FRAMEWORK_PYTHON" -m unittest discover -s .xtemplates/tests
       # D-096: `dev-task.sh gate-par` bỏ qua (`skip`, xanh) task để rỗng → `quality` xanh mà không chạy gì. Bước này đỏ (mọi
       # `delivery_phase`) tới khi xt.yaml khai lệnh thật cho `lint` và `test`; typecheck/build rỗng vẫn được. Đặt trước
       # `setup` để đỏ sớm, không tốn thời gian cài phụ thuộc.
@@ -168,6 +168,8 @@ jobs:
       - name: Tài sản prompt (injection, ký tự ẩn, lệnh nguy hiểm, bí mật, bỏ hàng rào, gói/URL không ghim) — `xt.py prompt-assets-scan`
         if: hashFiles('prompt-assets-exempt.json') != ''
         run: '"$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt.py prompt-assets-scan --exempt prompt-assets-exempt.json'
+      - name: Kiểm ký tự vô hình và điều khiển hướng chữ (QA-STATIC-022)
+        run: '"$XT_FRAMEWORK_PYTHON" .xtemplates/scripts/xt.py static-check invisible-chars'
       - name: Tóm tắt vòng đời dự án
         if: ${{ !cancelled() && steps.framework-python.outcome == 'success' && (steps.gate-checks.outcome == 'skipped' || steps.gate-checks.outputs.flow_error == 'true') }}
         env:
