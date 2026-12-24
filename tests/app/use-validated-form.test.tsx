@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod/mini";
 
+import { secretField } from "@/app/_components/form-schema";
 import { useValidatedForm } from "@/app/_components/use-validated-form";
 
 // FE-FORM-001: hook kiểm client dùng CÙNG cách dựng đầu vào như React/server (kể cả giá trị nút gửi có `name`).
@@ -227,6 +229,76 @@ describe("useValidatedForm — giữ giá trị đã gõ khi React đặt lại 
       ),
     );
   });
+});
+
+// AUD-A11Y-011: bí mật do SCHEMA khai (`secretField`), không suy từ `type` của ô trong DOM.
+const secretSchema = z.object({
+  label: z.string().check(z.minLength(1, "Cần nhãn")),
+  apiKey: secretField(z.string()),
+});
+
+function SecretForm({ as }: { as: "textarea" | "text" | "toggle" }) {
+  const { onSubmit, values } = useValidatedForm(secretSchema, [
+    "label",
+    "apiKey",
+  ]);
+  const [shown, setShown] = useState(false);
+  // Cố ý đặt `values.apiKey` làm defaultValue: chỗ duy nhất ngăn rò là `values` không có khoá này.
+  const common = {
+    name: "apiKey",
+    "aria-label": "Khoá API",
+    defaultValue: values?.apiKey,
+  };
+  return (
+    <form action={() => undefined} onSubmit={onSubmit}>
+      <input name="label" aria-label="Nhãn" defaultValue={values?.label} />
+      {as === "textarea" ? (
+        <textarea {...common} />
+      ) : (
+        <input
+          {...common}
+          type={as === "text" || shown ? "text" : "password"}
+        />
+      )}
+      <button type="button" onClick={() => setShown(true)}>
+        Hiện mật khẩu
+      </button>
+      <button type="submit">Gửi</button>
+      <output aria-label="values">{JSON.stringify(values ?? null)}</output>
+    </form>
+  );
+}
+
+describe("useValidatedForm — ô bí mật khai trong schema (AUD-A11Y-011)", () => {
+  it.each([
+    ["textarea", "Shop A"],
+    ["text", "Shop A"],
+    ["toggle", "Shop A"],
+    // Kiểm client từ chối (nhãn rỗng) cũng không được giữ bí mật.
+    ["textarea", ""],
+    ["toggle", ""],
+  ] as const)(
+    "ô dạng %s, nhãn %j: bí mật không vào values lẫn DOM",
+    async (as, label) => {
+      const { container } = render(<SecretForm as={as} />);
+      fireEvent.change(screen.getByLabelText("Nhãn"), {
+        target: { value: label },
+      });
+      fireEvent.change(screen.getByLabelText("Khoá API"), {
+        target: { value: "bi-mat-123" },
+      });
+      if (as === "toggle")
+        fireEvent.click(screen.getByRole("button", { name: "Hiện mật khẩu" }));
+      fireEvent.click(screen.getByRole("button", { name: "Gửi" }));
+      await waitFor(() =>
+        expect(screen.getByLabelText("values")).not.toHaveTextContent("null"),
+      );
+      expect(screen.getByLabelText("values").textContent).toBe(
+        JSON.stringify({ label }),
+      );
+      expect(container.innerHTML).not.toContain("bi-mat-123");
+    },
+  );
 });
 
 describe("useValidatedForm", () => {
