@@ -1,15 +1,15 @@
-Limit  (cost=0.37..13.33 rows=101 width=24) (actual time=1.038..1.835 rows=101.00 loops=1)
-  Buffers: shared hit=5
-  ->  Incremental Sort  (cost=0.37..64.52 rows=500 width=24) (actual time=1.016..1.568 rows=101.00 loops=1)
+Limit  (cost=0.36..12.51 rows=101 width=24) (actual time=0.446..0.743 rows=101.00 loops=1)
+  Buffers: shared hit=7 dirtied=1 written=1
+  ->  Incremental Sort  (cost=0.36..60.52 rows=500 width=24) (actual time=0.443..0.663 rows=101.00 loops=1)
         Sort Key: sent_at DESC, id DESC
         Presorted Key: sent_at
-        Full-sort Groups: 4  Sort Method: quicksort  Average Memory: 19kB  Peak Memory: 19kB
-        Buffers: shared hit=5
-        ->  Index Scan Backward using messages_sent_idx on messages  (cost=0.27..42.02 rows=500 width=24) (actual time=0.048..0.354 rows=102.00 loops=1)
-              Filter: (conversation_id = 'ff70a7ba-2b2f-42ff-8e66-532d04062e5e'::uuid)
+        Full-sort Groups: 4  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+        Buffers: shared hit=7 dirtied=1 written=1
+        ->  Index Scan Backward using messages_sent_idx on messages  (cost=0.27..38.02 rows=500 width=24) (actual time=0.214..0.311 rows=102.00 loops=1)
+              Filter: (conversation_id = '3208b4e0-410e-470d-bd5b-821340318d6d'::uuid)
               Index Searches: 1
-              Buffers: shared hit=5
+              Buffers: shared hit=7 dirtied=1 written=1
 Planning:
   Buffers: shared hit=48
-Planning Time: 1.394 ms
-Execution Time: 2.053 ms
+Planning Time: 0.558 ms
+Execution Time: 0.830 ms

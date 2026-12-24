@@ -39,6 +39,7 @@ import { createRegistry } from "../providers/registry";
 import { createSocialApiProvider } from "../providers/socialapi";
 import type { SocialProvider } from "../providers/types";
 import { createSecretBox } from "../security/secret-box";
+import { createSocialEgress } from "../security/social-fetch";
 import { createWorkspaceService } from "../workspaces/service";
 import { createAccountService } from "../accounts/service";
 import { createTaskService } from "../tasks/service";
@@ -69,6 +70,9 @@ export function createContainer(cfg: Env) {
       })
     : null;
 
+  // Đường ra DUY NHẤT tới mạng xã hội (F-011): provider mới phải nhận `egress.fetch`, không dùng `fetch` toàn cục.
+  const egress = createSocialEgress(cfg);
+
   /** Provider theo kết nối: khoá nằm trong provider, nên dựng mới cho mỗi lần dùng. */
   function buildProvider(
     id: string,
@@ -81,6 +85,7 @@ export function createContainer(cfg: Env) {
         return createSocialApiProvider({
           apiKey: credentials,
           baseUrl: cfg.SOCIALAPI_BASE_URL,
+          fetch: egress.fetch,
         });
       default:
         return undefined;
@@ -105,7 +110,10 @@ export function createContainer(cfg: Env) {
       })
     : null;
   const taskDelivery = tasksEnabled()
-    ? createTelegramTransport({ token: cfg.TELEGRAM_BOT_TOKEN! })
+    ? createTelegramTransport({
+        token: cfg.TELEGRAM_BOT_TOKEN!,
+        fetch: egress.fetch,
+      })
     : null;
   const tasks = createTaskService({
     db,
@@ -214,7 +222,10 @@ export function createContainer(cfg: Env) {
     services,
     resolveProvider: buildProvider,
     listAccounts,
-    close: () => pool.end(),
+    socialEgress: egress.mode,
+    close: async () => {
+      await Promise.all([pool.end(), egress.close()]);
+    },
   };
 }
 
