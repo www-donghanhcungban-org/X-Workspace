@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { ReplySourceControl } from "@/app/app/[workspaceId]/documents/reply-source-form";
 import { NotFoundError } from "@/src/auth/errors";
 import { can } from "@/src/auth/permissions";
 import { formatDateTime } from "@/src/format/intl";
@@ -26,7 +27,7 @@ export default async function ProjectPage({
 }) {
   const { workspaceId, projectId } = await params;
   const { user, workspace } = await requireWorkspace(workspaceId);
-  const { knowledge } = getContainer().services;
+  const { knowledge, replySources } = getContainer().services;
   const base = { actorId: user.id, workspaceId, projectId };
   const profile = await knowledge.profile(base).catch(notFoundOn);
   const [list, timeline, decisions] = await Promise.all([
@@ -36,6 +37,11 @@ export default async function ProjectPage({
   ]);
   const aliases = list.find((p) => p.id === projectId)?.aliases ?? [];
   const canWrite = can(workspace.role, "projects.write");
+  const sharedAs = await replySources.decisionKinds({
+    actorId: user.id,
+    workspaceId,
+    decisionIds: decisions.map((d) => d.id),
+  });
   const sources = timeline.items.map((i) => ({
     id: i.id,
     label: `${shorten(i.externalId)} (${utc(i.observedAt)})`,
@@ -107,6 +113,15 @@ export default async function ProjectPage({
                   {d.sourceMissing ? " (nguồn đã bị xoá)" : ""}
                   {d.status === "active" ? "" : " · đã được thay thế"}
                 </p>
+                {canWrite && (d.status === "active" || sharedAs.has(d.id)) && (
+                  <ReplySourceControl
+                    workspaceId={workspaceId}
+                    target={{ type: "decision", id: d.id }}
+                    name={shorten(d.text)}
+                    sharedAs={sharedAs.get(d.id) ?? null}
+                    outdated={d.status !== "active"}
+                  />
+                )}
               </li>
             ))}
           </ul>

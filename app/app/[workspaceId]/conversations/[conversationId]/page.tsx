@@ -153,6 +153,32 @@ export default async function ConversationPage({
           </section>
         )}
 
+      {canReply && replyContext !== null && replyContext.sources.length > 0 && (
+        <section
+          aria-labelledby="reply-sources-title"
+          className="rounded border border-border p-3"
+        >
+          <h2 id="reply-sources-title" className="font-medium">
+            Nguồn được phép nói với khách
+          </h2>
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
+            {replyContext.sources.map((s) => (
+              <li key={s.id}>
+                <details>
+                  <summary>
+                    {s.type === "decision" ? "Quyết định của dự án" : s.label} (
+                    {s.kind === "policy" ? "chính sách" : "tham khảo"})
+                  </summary>
+                  <p className="mt-1 whitespace-pre-wrap break-words">
+                    {s.text ?? "Không đọc được nội dung nguồn này."}
+                  </p>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {canReply && (
         <section aria-labelledby="reply-title" className="flex flex-col gap-3">
           <h2 id="reply-title" className="text-lg font-medium">

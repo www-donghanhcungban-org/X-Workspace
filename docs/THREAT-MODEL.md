@@ -1,10 +1,10 @@
 ---
-version: 7
-updated: 2026-12-17
+version: 8
+updated: 2026-12-24
 owner: chủ dự án
 ---
 
-# THREAT-MODEL — X-Workspace · phiên bản 7 · 2026-12-17
+# THREAT-MODEL — X-Workspace · phiên bản 8 · 2026-12-24
 
 > Chủ: chủ dự án · Duyệt: chưa có người duyệt riêng (phiên chính tự soạn theo ADR-0008 của khung; cần người chịu trách nhiệm bảo mật xem lại trước khi chạy thật) · Phạm vi: web app, CSDL, hàng đợi nền, kho bằng chứng, cổng AI, sổ hành động gửi tin, tích hợp nhà cung cấp mạng xã hội và GitHub · Ngoài phạm vi: hạ tầng host/reverse proxy của người triển khai, bảo mật phía nhà cung cấp (SocialAPI, GitHub, nhà cung cấp mô hình).
 
@@ -136,6 +136,7 @@ Mức = khả năng × tác động (Cao/TB/Thấp). Quyết định: mitigate /
 | TM-30 | F-008 | T Tampering | timeout/crash làm chạy task lại hoặc báo dừng giả | Cao | mitigate | một admission; unknown không replay; stop retry cùng run; late receipt; giữ mapping và chặn xoá tài khoản còn việc | `tests/tasks/service.test.ts`, `tests/tasks/account-lifecycle.test.ts` | đã giảm |
 | TM-31 | F-008 | E Elevation of privilege | Hermes tool hoặc memory vượt phạm vi task hay vượt consent gateway | Cao | mitigate | tắt mặc định; một workspace/runtime chuyên dụng; owner consent có giới hạn rõ; chưa có tool broker per task hoặc kiểm toàn bộ model egress | `docs/specs/F-008-hermes-telegram-tasks.md`, `docs/runbooks/hermes-telegram.md`; các mục blueprint agent mở lại | một phần |
 | TM-32 | F-008 | I Information disclosure | prompt/output/token vào log hoặc kết quả gửi sai người | Cao | mitigate | lỗi persistence được thay bằng mã an toàn; output text trong UI owner; notification chỉ ID/status/link; receipt đúng chat; config secret được che | `tests/tasks/service.test.ts`, `tests/tasks/telegram.test.ts`, `tests/tasks/hermes.test.ts`, `tests/config/env.test.ts` | đã giảm |
+| TM-36 | 7 | I Information disclosure | nội dung nội bộ, dữ liệu của khách khác hoặc của workspace khác lọt vào nháp trả lời khách qua kho bằng chứng và sổ quyết định; hoặc bản duyệt dựa trên nguồn đã thu hồi | Cao | mitigate | bảng `reply_sources` mặc định loại, chỉ quản trị viên và chủ cho phép từng phiên bản; tin nhắn, GitHub và nguồn mất gốc bị loại ở cả lúc cho phép lẫn lúc đọc; mọi truy vấn lọc theo workspace; revision gồm băm nguồn và được so lại ở lần đọc cuối trước khi gửi (ADR-0016) | `tests/conversations/reply-sources.test.ts`, `tests/actions/reply-sources-binding.test.ts`, `tests/ai/proposal-sources.test.ts`, `tests/security/attack/reply-source-action.test.ts` | một phần |
 
 | TM-33 | Công cụ phát triển | T Tampering, E Elevation of privilege | Lệnh lồng hoặc chính sách merge cũ vượt guard, đưa thay đổi tài khoản hoặc dữ liệu thật qua CI mà thiếu review | Cao | mitigate | Guard kiểm đầu vào lệnh và nhánh đích; đường dẫn và nhãn quan trọng cần review đúng head; CI kiểm hồi quy chính sách và guard. Thay đổi guard/CI phải được review độc lập trước khi merge | `.xtemplates/tests/test_important_review.py`, `.claude/hooks/guard.py`, `docs/adr/0012-xtemplates-review-scope.md` | một phần |
 
@@ -191,6 +192,8 @@ Kiểm bằng `tests/actions/ledger-stuck.test.ts` và `tests/providers/socialap
 
 - **TM-33 / ADR-0012:** hoàn thành cổng đầy đủ, review độc lập và kiểm CI trên head trước khi merge thay đổi guard/chính sách.
 
+- **TM-36 / ADR-0016:** review độc lập ở đúng head trước khi merge; lưu phiên bản nguồn lúc AI soạn nháp; phát hiện hai nguồn mâu thuẫn.
+
 - **TM-31 / F-008:** nghiệm thu runtime chuyên dụng, tool broker/grant theo task, model egress/budget, approval và retention bên Hermes trước rollout quyền thực thi rộng. Bản nền chưa giải quyết các mục này; không tick blueprint theo lời runtime.
 
 
@@ -216,3 +219,4 @@ Kiểm bằng `tests/actions/ledger-stuck.test.ts` và `tests/providers/socialap
 | 5 | 2026-12-10 | bổ sung TM-33 cho guard và review vùng quan trọng | ADR-0012 |
 | 6 | 2026-12-16 | rà tin commit muộn, đổi đích và giới hạn checkpoint | ADR-0013, D-151, D-152 |
 | 7 | 2026-12-17 | rà thử lại HTTP 429, xử lý từ chối muộn và rủi ro còn lại của TM-23 | ADR-0015, D-162, D-165 |
+| 8 | 2026-12-24 | bổ sung TM-36 cho nguồn ngoài hội thoại trong ngữ cảnh trả lời khách (TM-34, TM-35 đã dùng ở nhánh `seeker/kind-hamilton-b279tt`) | ADR-0016, D-177, D-178 |

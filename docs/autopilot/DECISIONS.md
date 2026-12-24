@@ -817,3 +817,17 @@
 - Chọn: Trong cùng workspace so UUID hoặc recipientRef đã lưu
 - Lý do (tiêu chí chất lượng cuối): Một đích có thể đi qua nhiều kết nối, UUID bị xóa nhưng mã đích còn trong sổ. Chấp nhận chặn dư khi các tài khoản trùng mã ngoài vì sổ cũ không có đủ định danh ổn định.
 - Đường lùi: Dừng outbound và worker trước khi hoàn nguyên. Chỉ thu hẹp khi chứng minh được danh tính đích ổn định.
+
+### D-177 · 2026-12-24T04:10:00+00:00 · RM-05: xác định nguồn nào được nói với khách bằng cách nào?
+
+- Phương án: (1) Suy ra audience từ loại nguồn hoặc dự án đã gắn · (2) Thêm cột audience vào bằng chứng và quyết định · (3) Bảng reply_sources riêng, mỗi dòng cho phép đúng một phiên bản, không có dòng là nội bộ
+- Chọn: Bảng reply_sources riêng, mỗi dòng cho phép đúng một phiên bản, không có dòng là nội bộ
+- Lý do (tiêu chí chất lượng cuối): Suy đoán sai là lộ nội dung nội bộ. Bảng riêng mặc định loại, bản mới phải cho phép lại, thu hồi không chạm dữ liệu gốc. Chỉ nhận tài liệu nhập tay và quyết định dẫn tài liệu, vì tin nhắn là chuyện riêng của một khách.
+- Đường lùi: Đưa mọi nguồn về nội bộ, hoặc lùi migration 0041 rồi 0040 sau khi dừng outbound
+
+### D-178 · 2026-12-24T04:10:00+00:00 · RM-05: gắn phiên bản nguồn vào bản duyệt bằng cách nào?
+
+- Phương án: (1) Chỉ đưa nguồn vào revision lúc xếp hàng · (2) Đưa vào revision và ghi danh sách id, loại, băm vào sổ gửi rồi so lại ở lần đọc cuối · (3) Chỉ gắn nguồn mà nháp thật sự dẫn
+- Chọn: Đưa vào revision và ghi danh sách id, loại, băm vào sổ gửi rồi so lại ở lần đọc cuối
+- Lý do (tiêu chí chất lượng cuối): Phương án 1 bỏ sót nguồn bị thu hồi khi đang chờ gửi. Phương án 3 dựa vào claim do mô hình tự khai. Chấp nhận duyệt lại dư khi đổi một nguồn không liên quan. Số D-174 đến D-176 đã dùng ở nhánh seeker/kind-hamilton-b279tt.
+- Đường lùi: Dừng outbound, lùi migration 0041 và hoàn nguyên commit
