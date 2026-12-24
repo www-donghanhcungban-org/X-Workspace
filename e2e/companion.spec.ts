@@ -467,11 +467,21 @@ test.describe("vòng đời phiên", () => {
     server!.prependListener("request", (req) => {
       if (!req.headers["x-qua-proxy"]) direct++;
     });
+    const originPort = (server!.address() as AddressInfo).port;
+    const origin = new URL(base).origin;
     const proxy = createServer((req, res) => {
       via.push(req.url!);
+      // Chỉ nối tới máy chủ của test: Chrome cũng gọi HTTP ra ngoài ở nền.
+      const asked = new URL(req.url!);
+      if (asked.origin !== origin) return void res.writeHead(502).end();
       const up = request(
-        req.url!,
-        { headers: { ...req.headers, "x-qua-proxy": "1" }, method: req.method },
+        {
+          host: "127.0.0.1",
+          port: originPort,
+          path: asked.pathname + asked.search,
+          headers: { ...req.headers, "x-qua-proxy": "1" },
+          method: req.method,
+        },
         (r) => {
           res.writeHead(r.statusCode!, r.headers);
           r.pipe(res);
