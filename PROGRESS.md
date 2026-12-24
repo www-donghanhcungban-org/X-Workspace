@@ -2,7 +2,7 @@
 
 ## Đang làm
 
-- **2026-12-24, F-010 Companion (PR nháp #215):** `companion/` mở 4–8 cửa sổ Chrome thật, agent làm việc trong X-Workspace, không gửi tin (D-178, D-179, ADR-0016, spec F-010). PR cần review độc lập. Chưa thử trên Windows/macOS và màn hình thật.
+- **2026-12-24, F-010 Companion (#215, đã merge):** `companion/` mở 4–8 cửa sổ Chrome thật, agent làm việc trong X-Workspace, không gửi tin (D-178, D-179, ADR-0016, spec F-010). Chưa thử trên Windows/macOS và màn hình thật.
 - **2026-12-24, F-011 proxy/VPN (cùng PR, D-180, ADR-0017):** mạng xã hội chỉ đi qua `SOCIAL_PROXY_URL`, mặc định bật, thiếu là chặn (`src/security/social-fetch.ts`). Bản đang chạy phải đặt proxy hoặc `SOCIAL_PROXY_ENABLED=false` trước khi nâng cấp. Chưa thử với WireGuard thật. Ba lượt rà độc lập đã sửa hết phát hiện; mã F-011 nằm trong commit `599b13c`.
 - 2026-12-17 · D-174 · xw-5 theo v3.43.0, xem `.xtemplates/README.md`.
 - **2026-12-14:** đã MERGED #105–#127 (không kể #111, #123 chỉ là tài liệu này). Công cụ khung: v3.40.0 (#105, #112, #115). Nhắn tin tin cậy (kế hoạch `docs/work/2026-12-06-reliable-messaging-agent/working.md`, trạng thái ở §12):
