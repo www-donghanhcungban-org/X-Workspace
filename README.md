@@ -87,6 +87,31 @@ docker compose up -d --build
 - Ngoài container, `npm start` bind `127.0.0.1`; chỉ `CMD` của container bind `0.0.0.0` để Docker chuyển cổng được.
 - Vận hành: [`docs/RUNBOOK.md`](docs/RUNBOOK.md) (deploy, smoke, rollback, sao lưu và khôi phục, xoay bí mật), xử lý sự cố ở [`docs/ops/incident-response.md`](docs/ops/incident-response.md) — người mới nhận trực đọc hai tệp này trước.
 
+## Companion: nhiều cửa sổ agent trên máy bạn
+
+`npm run companion -- --url https://may-chu/app/<mã workspace> --proxy http://may-proxy:8888` mở 4–8 cửa sổ Chrome chia đều màn hình; mỗi cửa sổ là một agent đọc hộp thư và soạn nháp theo nhịp giống người. Agent không gửi tin. Cách dùng: [companion/README.md](companion/README.md).
+
+## Proxy/VPN cho mạng xã hội
+
+Mặc định, máy chủ chỉ nối tới mạng xã hội (SocialAPI, Telegram) qua proxy bạn chỉ định. Chưa có proxy hoặc proxy hỏng thì phần này dừng, không đi thẳng. Trang Kết nối cho biết trạng thái hiện tại.
+
+| Biến                   | Mặc định | Ý nghĩa                                                                                             |
+| ---------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `SOCIAL_PROXY_URL`     | trống    | `http://`, `https://` hoặc `socks5://`, có thể kèm `tên:mật khẩu@` (ký tự đặc biệt viết dạng `%25`) |
+| `SOCIAL_PROXY_ENABLED` | `true`   | `false` để tắt và nối thẳng                                                                         |
+
+**Nâng cấp từ bản cũ:** đặt một trong hai biến trước khi nâng cấp, nếu không việc đồng bộ, đăng bài và gửi tin sẽ dừng.
+
+**Dùng WireGuard:** đặt `WIREGUARD_ENDPOINT_IP`, `WIREGUARD_PUBLIC_KEY`, `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES` và dòng dưới trong tệp `.env` cạnh `docker-compose.yml`. Không cần đặt `SOCIAL_PROXY_URL`. Nếu đang có `SOCIAL_PROXY_ENABLED=false` thì xoá đi, rồi mở trang Kết nối kiểm lại trạng thái proxy.
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
+```
+
+Nhờ dòng này, mọi lệnh `docker compose` đều kèm VPN. Thiếu nó, lần `docker compose up -d` kế tiếp sẽ dựng lại app không có proxy và mạng xã hội bị chặn.
+
+VPN loại khác dùng được nếu nó có cổng HTTP hoặc SOCKS5. AI, GitHub và Hermes không đi qua proxy này.
+
 ## Đóng góp và liên hệ
 
 Xem `CONTRIBUTING.md`. Báo lỗ hổng theo `SECURITY.md`. Luật làm việc cho AI agent: `AGENTS.md`.

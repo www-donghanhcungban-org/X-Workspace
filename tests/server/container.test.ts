@@ -3,10 +3,12 @@ import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import { loadEnv } from "@/src/config/env";
+import { errorLabel } from "@/src/actions/labels";
 import { createContainer } from "@/src/server/container";
 
-const env = () =>
+const env = (extra: Record<string, string> = {}) =>
   loadEnv({
+    ...extra,
     DATABASE_URL: "postgres://u:p@localhost:5432/db",
     BETTER_AUTH_SECRET: "x".repeat(40),
     BETTER_AUTH_URL: "http://localhost:3000",
@@ -44,6 +46,20 @@ describe("createContainer", () => {
       "workspaces",
     ]);
     await c.close();
+  });
+
+  it("F-011/AC-06: cho giao diện biết trạng thái proxy; lỗi do proxy có lời giải thích riêng", async () => {
+    for (const [extra, mode] of [
+      [{}, "blocked"],
+      [{ SOCIAL_PROXY_URL: "http://vpn:8888" }, "proxy"],
+      [{ SOCIAL_PROXY_ENABLED: "false" }, "direct"],
+    ] as const) {
+      const c = createContainer(env(extra));
+      expect(c.socialEgress).toBe(mode);
+      await c.close();
+    }
+    for (const code of ["client.proxy_required", "client.proxy_unavailable"])
+      expect(errorLabel(code)).toMatch(/chưa được gửi.*proxy/);
   });
 
   it("resolveProvider dựng đúng provider theo id; id lạ trả undefined", async () => {

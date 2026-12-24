@@ -5,7 +5,12 @@ import {
   UNANSWERED_LABEL,
   describeAskError,
 } from "@/src/ai/labels";
-import { AiDisabledError, AiNotAllowedError, ModelError } from "@/src/ai/port";
+import {
+  AiBudgetError,
+  AiDisabledError,
+  AiNotAllowedError,
+  ModelError,
+} from "@/src/ai/port";
 import { ForbiddenError, NotFoundError } from "@/src/auth/errors";
 import { EVIDENCE_SOURCES } from "@/src/db/schema";
 import { ValidationError } from "@/src/providers/types";
@@ -30,6 +35,7 @@ describe("describeAskError", () => {
   it("phân loại lỗi người dùng gặp được", () => {
     expect(describeAskError(new AiDisabledError())).toMatch(/chưa được bật/);
     expect(describeAskError(new AiNotAllowedError())).toMatch(/đám mây/);
+    expect(describeAskError(new AiBudgetError())).toMatch(/hết ngân sách/);
     expect(describeAskError(new ForbiddenError())).toMatch(/không có quyền/);
     expect(describeAskError(new NotFoundError())).toMatch(/Không tìm thấy/);
     expect(describeAskError(new ValidationError("Câu hỏi rỗng"))).toBe(

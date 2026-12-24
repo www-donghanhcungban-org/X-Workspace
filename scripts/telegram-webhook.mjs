@@ -130,8 +130,23 @@ if (
     process.exitCode = 1;
   } else {
     try {
+      // Cùng luật đường ra với ứng dụng (F-011): bắt buộc proxy, trừ khi đã tắt.
+      const { createSocialEgress } =
+        await import("../src/security/social-fetch.ts");
+      const egress = createSocialEgress({
+        SOCIAL_PROXY_ENABLED:
+          process.env.SOCIAL_PROXY_ENABLED?.trim() === "false"
+            ? "false"
+            : "true",
+        SOCIAL_PROXY_URL: process.env.SOCIAL_PROXY_URL?.trim() || undefined,
+      });
+      if (egress.mode === "blocked")
+        throw new Error(
+          "Chưa có SOCIAL_PROXY_URL nên không gọi Telegram. Đặt proxy, hoặc SOCIAL_PROXY_ENABLED=false để nối thẳng.",
+        );
       const result = await configureTelegramWebhook(process.env, {
         apply: process.argv.includes("--apply"),
+        fetchImpl: egress.fetch,
       });
       process.stdout.write(`${JSON.stringify(result)}\n`);
       if (!result.webhookMatches) process.exitCode = 1;

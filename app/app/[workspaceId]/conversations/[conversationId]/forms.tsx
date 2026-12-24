@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import {
@@ -42,10 +42,16 @@ export function DraftEditor({
   workspaceId,
   conversationId,
   draft,
+  locked = null,
+  onText,
 }: {
   workspaceId: string;
   conversationId: string;
   draft: { id: string; currentVersion: number; text: string } | null;
+  /** Lý do chưa sửa được lúc này; null là sửa bình thường. */
+  locked?: string | null;
+  /** Báo ô soạn có chữ hay không, mỗi lần người gõ. */
+  onText?: (hasText: boolean) => void;
 }) {
   const [state, action, pending] = useActionState(
     saveDraftAction.bind(null, workspaceId, conversationId),
@@ -74,6 +80,8 @@ export function DraftEditor({
         required
         maxLength={MAX_DRAFT_CHARS}
         rows={4}
+        readOnly={locked !== null}
+        onChange={(e) => onText?.(e.target.value.trim() !== "")}
         // Giữ chữ đã gõ khi server từ chối (vd nháp vừa bị người khác sửa): React đặt lại form khi action xong, kể cả
         // khi trả lỗi, nên không giữ thì người dùng mất cả bản đang soạn. Thành công thì về nội dung nháp mới của trang.
         defaultValue={f.kept?.text ?? draft?.text ?? ""}
@@ -86,9 +94,13 @@ export function DraftEditor({
       />
       <FieldError id={f.idOf("text")} message={f.fe.text} />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending} className={btn}>
-          {pending ? "Đang lưu…" : "Lưu nháp"}
-        </button>
+        {locked === null ? (
+          <button type="submit" disabled={pending} className={btn}>
+            {pending ? "Đang lưu…" : "Lưu nháp"}
+          </button>
+        ) : (
+          <span className="text-muted-foreground">{locked}</span>
+        )}
         <span
           id={f.statusId}
           role="status"
@@ -102,8 +114,11 @@ export function DraftEditor({
   );
 }
 
-/** Xin AI gợi ý nháp: chỉ tạo nháp (người vẫn đọc, sửa, rồi mới yêu cầu gửi). */
-export function ProposeDraftButton({
+/**
+ * Hội thoại chưa có nháp: nhờ AI hoặc tự soạn, mỗi lúc một việc. AI soạn xong thì trang thay ô soạn bằng nháp của AI, nên nếu
+ * để người gõ song song thì chữ chưa lưu sẽ mất.
+ */
+export function NewReply({
   workspaceId,
   conversationId,
 }: {
@@ -114,13 +129,23 @@ export function ProposeDraftButton({
     proposeDraftAction.bind(null, workspaceId, conversationId),
     initial,
   );
+  const [typing, setTyping] = useState(false);
   return (
-    <form action={action} className="flex flex-wrap items-center gap-3">
-      <button type="submit" disabled={pending} className={btn}>
-        {pending ? "AI đang soạn…" : "Nhờ AI gợi ý nháp"}
-      </button>
-      <Status state={state} />
-    </form>
+    <>
+      <form action={action} className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending || typing} className={btn}>
+          {pending ? "AI đang soạn…" : "Nhờ AI gợi ý nháp"}
+        </button>
+        <Status state={state} />
+      </form>
+      <DraftEditor
+        workspaceId={workspaceId}
+        conversationId={conversationId}
+        draft={null}
+        locked={pending ? "Chờ gợi ý của AI rồi soạn tiếp." : null}
+        onText={setTyping}
+      />
+    </>
   );
 }
 

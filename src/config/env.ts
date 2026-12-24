@@ -162,6 +162,35 @@ const baseSchema = z.object({
       .max(256)
       .regex(/^[A-Za-z0-9_-]+$/),
   ),
+  /**
+   * Mọi yêu cầu tới mạng xã hội phải đi qua `SOCIAL_PROXY_URL` (F-011). Mặc định BẬT: thiếu hoặc hỏng proxy thì chặn, không
+   * nối thẳng. `false` = nối thẳng.
+   */
+  SOCIAL_PROXY_ENABLED: z.preprocess(
+    (v) => (typeof v === "string" ? v.trim() || undefined : v),
+    z.enum(["true", "false"]).default("true"),
+  ),
+  /** Proxy hoặc cổng proxy của VPN: `http://`, `https://` hoặc `socks5://`, có thể kèm `tên:mật khẩu@` (bí mật). */
+  SOCIAL_PROXY_URL: optional(
+    z
+      .url({ protocol: /^(https?|socks5)$/ })
+      .refine((v) => !isLinkLocalUrl(v), LINK_LOCAL_MSG)
+      .refine((v) => {
+        const u = new URL(v);
+        try {
+          // Ký tự `%` chưa mã hoá làm hỏng lúc dựng đường ra; phải dừng ở đây để nêu được tên biến.
+          decodeURIComponent(u.username + u.password);
+        } catch {
+          return false;
+        }
+        return (
+          u.hostname !== "" &&
+          (u.pathname === "" || u.pathname === "/") &&
+          !u.search &&
+          !u.hash
+        );
+      }, "chỉ gồm giao thức, tài khoản, máy và cổng"),
+  ),
   SOCIALAPI_BASE_URL: z.preprocess(
     (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined),
     // Chỉ https: khoá API không bao giờ được gửi qua kênh không mã hoá (BASE-SEC-004).
@@ -220,6 +249,7 @@ export const SECRET_KEYS = [
   "HERMES_API_KEY",
   "TELEGRAM_BOT_TOKEN",
   "TELEGRAM_WEBHOOK_SECRET",
+  "SOCIAL_PROXY_URL",
 ] as const satisfies readonly (keyof Env)[];
 
 /** Chỉ mang TÊN biến sai, không mang giá trị: thông báo của nó an toàn để in/log. */

@@ -826,6 +826,27 @@
 - Lý do (tiêu chí chất lượng cuối): Tag 2505dce9 có attestation hợp lệ. Ghép ba chiều giữ ADR-0003 và ADR-0012 đồng thời nhận kiểm tra schema và QA-STATIC-022.
 - Đường lùi: Revert PR nâng khung về xw-4.
 
+### D-178 · 2026-12-24T00:40:39+00:00 · F-010: chia màn hình 4-8 cửa sổ cho agent thao tác như người thì chạy ở đâu và được làm gì?
+
+- Phương án: (1) Trang web chia ô, agent chạy ở máy chủ bằng dịch vụ nội bộ · (2) Companion trên máy người dùng: 4-8 cửa sổ Chrome thật, agent chỉ thao tác trong X-Workspace, danh sách nút cho phép, không gửi tin · (3) Companion điều khiển thẳng Facebook/Zalo và giấu dấu hiệu tự động hoá
+- Chọn: Companion trên máy người dùng: 4-8 cửa sổ Chrome thật, agent chỉ thao tác trong X-Workspace, danh sách nút cho phép, không gửi tin
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu cửa sổ Chrome thật và nhân mới nhất. Meta và Zalo cấm phần mềm tự động chưa được phép dù chạy nhanh hay chậm (tra 2026-12-24), D-039/D-040 đã loại hướng 3. Hướng 2 dùng lại toàn bộ quyền, nháp và sổ hành động có sẵn, không thêm bảng hay điểm cuối.
+- Đường lùi: Gỡ thư mục companion/, script và phụ thuộc @puppeteer/browsers bằng PR; máy chủ không đổi gì
+
+### D-179 · 2026-12-24T00:40:39+00:00 · F-010: lấy Chrome mới nhất bằng cách nào?
+
+- Phương án: (1) Dùng Google Chrome cài trên máy (channel chrome) · (2) Tải Chrome for Testing kênh Stable bằng @puppeteer/browsers, hỏi lại mỗi lần khởi động và mỗi 6 giờ
+- Chọn: Tải Chrome for Testing kênh Stable bằng @puppeteer/browsers, hỏi lại mỗi lần khởi động và mỗi 6 giờ
+- Lý do (tiêu chí chất lượng cuối): Tách khỏi Chrome dùng hằng ngày và phiên đăng nhập cá nhân, chạy giống nhau trên Windows/macOS/Linux, biết chắc số phiên bản. Bản cài trên máy có thể trễ vì chưa khởi động lại.
+- Đường lùi: Đổi executablePath trong companion/main.ts sang channel chrome
+
+### D-180 · 2026-12-24T01:30:20+00:00 · F-011: mạng xã hội chỉ qua proxy/VPN, mặc định bật: bản đang chạy chưa có proxy thì sao, và chặn ở đâu?
+
+- Phương án: (1) Mặc định bật nhưng thiếu proxy thì vẫn nối thẳng kèm cảnh báo · (2) Mặc định bật, thiếu hoặc hỏng proxy thì chặn hẳn ở lớp đường ra của ứng dụng; tắt bằng SOCIAL_PROXY_ENABLED=false · (3) Đặt cả container ứng dụng trong mạng VPN
+- Chọn: Mặc định bật, thiếu hoặc hỏng proxy thì chặn hẳn ở lớp đường ra của ứng dụng; tắt bằng SOCIAL_PROXY_ENABLED=false
+- Lý do (tiêu chí chất lượng cuối): Chủ dự án yêu cầu mọi gói phải qua proxy, không thì không hoạt động, mặc định bật. Phương án 1 trái yêu cầu; phương án 3 kéo theo CSDL, AI và cổng web. Chấp nhận bản cũ phải cấu hình khi nâng cấp, có ghi chú.
+- Đường lùi: SOCIAL_PROXY_ENABLED=false trả về nối thẳng ngay
+
 ### D-177 · 2026-12-24T03:18:24+00:00 · Form khai trường bí mật thế nào để không giữ lại trong values (AUD-A11Y-011)?
 
 - Phương án: (1) Đánh dấu ngay trong schema dùng chung bằng secretField, keptFields bỏ các trường đó · (2) Truyền danh sách khoá bí mật riêng ở từng lời gọi hook · (3) Tiếp tục suy từ type của ô trong DOM

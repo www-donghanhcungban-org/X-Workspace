@@ -31,7 +31,7 @@ Sao chép `.env.example` theo quy trình hiện có, điền giá trị thật �
 | `AGENT_TASKS_ENABLED`     | `true` khi đã chuẩn bị bot/runtime; mặc định `false`                                               |
 | `HERMES_WORKSPACE_ID`     | UUID của đúng workspace được phép giao việc                                                        |
 | `HERMES_BASE_URL`         | URL gốc API Hermes; adapter hỗ trợ cả URL có `/v1` và prefix profile                               |
-| `HERMES_API_KEY`          | Bearer key ngẫu nhiên của API runtime, tối thiểu 32 ký tự; tương ứng key được cấu hình bên Hermes   |
+| `HERMES_API_KEY`          | Bearer key ngẫu nhiên của API runtime, tối thiểu 32 ký tự; tương ứng key được cấu hình bên Hermes  |
 | `HERMES_RUNTIME_ID`       | Nhãn deployment/profile/version do operator quản lý; đổi khi đổi danh tính hoặc chính sách runtime |
 | `TELEGRAM_BOT_ID`         | ID bot được `getMe` xác nhận, phải khớp phần ID trong token                                        |
 | `TELEGRAM_BOT_TOKEN`      | Token bot riêng từ quy trình Telegram BotFather                                                    |
@@ -49,7 +49,7 @@ Chạy migration hiện hữu trước app, có backup và đường lùi như [
 
 Nguồn Telegram: [Bot API](https://core.telegram.org/bots/api), [Bot Features](https://core.telegram.org/bots/features). Webhook và long polling không được chạy đồng thời cho cùng bot. **Không bật Hermes Telegram native gateway bằng token bot mà X-Workspace đang sở hữu.** Hermes nhận run nội bộ, không consume update của bot này.
 
-Helper chỉ kiểm bot/webhook khi không có `--apply`:
+Helper cần Node.js 22.18 trở lên và theo cùng luật proxy với ứng dụng: chưa có `SOCIAL_PROXY_URL` thì dừng, trừ khi `SOCIAL_PROXY_ENABLED=false`. Proxy trong mạng compose (`http://vpn:8888`) không gọi được từ máy chủ, nên đặt địa chỉ proxy mà máy này tới được. Helper chỉ kiểm bot/webhook khi không có `--apply`:
 
 ```bash
 node --env-file=.env scripts/telegram-webhook.mjs

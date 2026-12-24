@@ -17,6 +17,7 @@ import {
   PROPOSAL_REJECTION_LABEL,
   describeAskError,
 } from "@/src/ai/labels";
+import { ConflictError } from "@/src/auth/errors";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
@@ -141,6 +142,9 @@ export async function proposeDraftAction(
         return `Đã tạo nháp (${AI_ANSWER_LABEL}). Hãy đọc, kiểm lại và sửa trước khi yêu cầu gửi.${missing}`;
       } catch (e) {
         if (e instanceof FeatureDisabledError) return { error: INBOX_DISABLED };
+        // Đã có nháp mở: trả lời nhắn (không ném) để trang được làm mới và hiện nháp đó.
+        if (e instanceof ConflictError)
+          return { error: describeActionError(e) };
         // Quyền/không thấy/AI tắt/mô hình lỗi → lời nhắn; lỗi lạ `describeAskError` ném tiếp.
         return { error: describeAskError(e) };
       }
