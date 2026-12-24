@@ -2,7 +2,7 @@
 status: accepted
 implementation-status: in-progress
 date: 2026-12-24
-decision-makers: phiên chính (D-176)
+decision-makers: phiên chính (D-180)
 consulted: docs/adr/0006-outbound-actions.md, docs/adr/0015-outbound-rate-limit.md
 informed: chủ dự án
 ---

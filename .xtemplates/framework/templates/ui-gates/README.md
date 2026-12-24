@@ -1,7 +1,7 @@
 ---
 title: Mẫu cổng render UI (Playwright + axe)
 kind: template
-updated: 2026-12-07
+updated: 2026-12-15
 ---
 
 # Mẫu cổng render UI
@@ -95,7 +95,9 @@ chỉ áp dụng cho `UNMEASURED`. Mọi vi phạm axe, reflow hoặc tương ph
   hộp ≤ 1 px) và phần chữ cắt có `text-overflow: ellipsis`. Vùng `overflow-x: auto|scroll` có nội dung cần cuộn ngang
   báo `UNMEASURED`, kể cả `body` khi tự cuộn độc lập. Tràn ngang của viewport được đo ở tài liệu gốc. Pseudo
   `::before` hoặc `::after` có nội dung rỗng và nét vẽ trong vùng đang tràn hoặc có mép cắt nằm trong padding box
-  cũng báo `UNMEASURED` để xem thủ công. Cổng xét màu, viền, outline, bóng và ảnh nền theo CSS đã tính. Màu, bóng
+  cũng báo `UNMEASURED` để xem thủ công. Chữ sinh bởi `content` khác rỗng của `::before`/`::after` (chuỗi, `counter()`,
+  `attr()`) không nằm trong cây DOM nên cổng không đo được vết cắt: trong vùng như trên nó báo `UNMEASURED` (không phải
+  "đạt"), trừ khi chữ DOM của cùng vùng đã bị đo là cắt. Cổng xét màu, viền, outline, bóng và ảnh nền theo CSS đã tính. Màu, bóng
   và gradient hoàn toàn trong suốt được bỏ qua. Ảnh nền có điểm ảnh chưa đọc được vẫn cần kiểm thủ công.
   Báo tối đa 20 chẩn đoán chi tiết mỗi viewport và theme, ưu tiên vi phạm cắt chữ. Kết quả strict vẫn tính các vùng
   chưa đo được nằm ngoài phần hiển thị. Ngoại lệ reflow trong shadow root mở dùng đường dẫn riêng qua host và

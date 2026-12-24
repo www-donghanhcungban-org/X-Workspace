@@ -240,4 +240,4 @@ Job nền thử lại tối đa 4 lần (cách nhau mũ có jitter, trần 1 gi�
 | ---------- | ----------------------------------- | ----------------------------- |
 | 2026-11-22 | bản đầu tiên                        | MUST BASE-DOC-004 trước đợt 2 |
 | 2026-11-24 | diễn tập lùi migration CSDL (T-581) | cổng rollback ADR-0062        |
-| 2026-12-24 | thêm proxy/VPN cho mạng xã hội      | F-011, D-176                  |
+| 2026-12-24 | thêm proxy/VPN cho mạng xã hội      | F-011, D-180                  |

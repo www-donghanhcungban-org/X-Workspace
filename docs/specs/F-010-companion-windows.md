@@ -1,6 +1,6 @@
 ---
 status: approved
-approved_by: phiên chính (D-174)
+approved_by: phiên chính (D-178)
 approved_at: 2026-12-24
 feature: F-010
 requirements: [R-010]
@@ -20,7 +20,7 @@ Vai của cửa sổ:
 - **Trực hộp thư** (`inbox`): đồng bộ một tài khoản, lọc và đọc tin chưa xử lý.
 - **Trông bài đăng** (`posts`): đọc bài mới, báo bài lỗi.
 
-Không làm: gửi tin, đăng bài, bỏ nháp, đánh dấu đã xử lý; thao tác trên Facebook, Instagram, Zalo hay trang ngoài X-Workspace; giấu dấu hiệu tự động hoá, giả vân tay trình duyệt, vượt CAPTCHA (D-040, D-174).
+Không làm: gửi tin, đăng bài, bỏ nháp, đánh dấu đã xử lý; thao tác trên Facebook, Instagram, Zalo hay trang ngoài X-Workspace; giấu dấu hiệu tự động hoá, giả vân tay trình duyệt, vượt CAPTCHA (D-040, D-178).
 
 ## 2. Tiêu chí chấp nhận
 
@@ -87,8 +87,8 @@ Không làm: gửi tin, đăng bài, bỏ nháp, đánh dấu đã xử lý; tha
 
 ## 10. Câu hỏi mở
 
-- [x] Agent chạy trên trang của nền tảng hay chỉ trong X-Workspace — Đã quyết: D-174.
-- [x] Lấy Chrome mới nhất từ đâu — Đã quyết: D-175.
+- [x] Agent chạy trên trang của nền tảng hay chỉ trong X-Workspace — Đã quyết: D-178.
+- [x] Lấy Chrome mới nhất từ đâu — Đã quyết: D-179.
 
 ## 12. Truy vết
 
@@ -98,4 +98,4 @@ Hàm thuần và chốt cho phép: `tests/companion/companion.test.ts`. Trình d
 
 | Ngày       | Thay đổi          |
 | ---------- | ----------------- |
-| 2026-12-24 | Tạo spec (D-174). |
+| 2026-12-24 | Tạo spec (D-178). |

@@ -2,13 +2,14 @@
 
 ## Đang làm
 
-- **2026-12-24, F-010 Companion (nhánh `seeker/kind-hamilton-b279tt`, chưa mở PR):** `companion/` mở 4–8 cửa sổ Chrome thật, agent làm việc trong X-Workspace, không gửi tin (D-174, D-175, ADR-0016, spec F-010). PR cần review độc lập. Chưa thử trên Windows/macOS và màn hình thật.
-- **2026-12-24, F-011 proxy/VPN (cùng nhánh, D-176, ADR-0017):** mạng xã hội chỉ đi qua `SOCIAL_PROXY_URL`, mặc định bật, thiếu là chặn (`src/security/social-fetch.ts`). Bản đang chạy phải đặt proxy hoặc `SOCIAL_PROXY_ENABLED=false` trước khi nâng cấp. Chưa thử với WireGuard thật. Ba lượt rà độc lập đã sửa hết phát hiện; mã F-011 nằm trong commit `599b13c`.
+- **2026-12-24, F-010 Companion (PR nháp #215):** `companion/` mở 4–8 cửa sổ Chrome thật, agent làm việc trong X-Workspace, không gửi tin (D-178, D-179, ADR-0016, spec F-010). PR cần review độc lập. Chưa thử trên Windows/macOS và màn hình thật.
+- **2026-12-24, F-011 proxy/VPN (cùng PR, D-180, ADR-0017):** mạng xã hội chỉ đi qua `SOCIAL_PROXY_URL`, mặc định bật, thiếu là chặn (`src/security/social-fetch.ts`). Bản đang chạy phải đặt proxy hoặc `SOCIAL_PROXY_ENABLED=false` trước khi nâng cấp. Chưa thử với WireGuard thật. Ba lượt rà độc lập đã sửa hết phát hiện; mã F-011 nằm trong commit `599b13c`.
+- 2026-12-17 · D-174 · xw-5 theo v3.43.0, xem `.xtemplates/README.md`.
 - **2026-12-14:** đã MERGED #105–#127 (không kể #111, #123 chỉ là tài liệu này). Công cụ khung: v3.40.0 (#105, #112, #115). Nhắn tin tin cậy (kế hoạch `docs/work/2026-12-06-reliable-messaging-agent/working.md`, trạng thái ở §12):
   - RM-01..RM-04, RM-05 một phần và RM-06 lõi đã xong (#106–#127, migration 0030–0032, D-135..D-137); chi tiết từng PR ở §12 của kế hoạch.
   - Bán lẻ/module: #129 nhập CSV doanh số/tồn (RET-02, F-009, D-138, migration 0033); #130 trang Module và `retail.stores` bật/tắt được (D-139); #131 trang `/retail/import` (D-140 trần thân action 6 MB, D-141 miễn hẹp ô tệp ở `web-security.test.ts`).
   - #120: nghiên cứu SocialAPI `docs/research/2026-12-14-socialapi-dm-capabilities.md` (dữ kiện, mức bằng chứng, danh sách chưa xác minh).
-- **Cần người:** #98 (release, check bắt buộc không chạy — người merge hoặc cấp `XT_RELEASE_TOKEN`); `guard.py` vẫn bản 3.39.0 — chép từ tag v3.40.0 (`.xtemplates/README.md`). 68 MUST blueprint còn mở chủ yếu cần hạ tầng/người; RM-09 (pilot), RM-10 (tự gửi), RM-R1 cần khoá/tài khoản thật.
+- **Cần người:** #98 (release, check bắt buộc không chạy — người merge hoặc cấp `XT_RELEASE_TOKEN`). 68 MUST blueprint còn mở chủ yếu cần hạ tầng/người; RM-09 (pilot), RM-10 (tự gửi), RM-R1 cần khoá/tài khoản thật.
 - **#101 đã merge (xw-4, ADR-0012):** PR chạm `merge_risk_paths` (gần như mọi PR có `src/*`, `app/app/*`, `drizzle/*`) cần review độc lập ở đúng head: `xt.py pr claim-review --pr N --head <sha đầy đủ>` → subagent `reviewer-alt` (diff của phiên chính) → `pr reviewed --clean|--blocking --reviewer-model … --author-model …` → `pr release-review --claim-id …`. Đẩy thêm commit/merge main vào nhánh thì head đổi và review phải làm lại. PR chỉ đổi `tests/`/`docs/` thì không cần. Sau #101: #132, #134 (D-142: `expectedContextRevision` BẮT BUỘC), #135, #136 (lời nhắn khi hộp thư tắt, ghi chú không nút gửi) đã merge.
 - **Cách làm PR:** `merge_actor: steward` — phiên không merge; PR ready thì CI chạy lại rồi steward merge. Mô tả PR phải có đủ `## Mục tiêu`, `## Bằng chứng`, `## Rủi ro và đường lùi` (`pr-policy`). Guard chặn force-push: nối nhánh phiên với remote cũ bằng `git merge -s ours`.
 - **Mất theo container:** worktree cũ (race tài khoản, Haravan HMAC/D-095) không còn và chưa vào git; dựng lại từ `docs/work/2026-12-03-business-modules-plan/working.md` (migration kế tiếp sau `0033`).
@@ -24,7 +25,7 @@
 
 ## Quyết định
 
-- Sổ quyết định tới **D-176** (D-150: giới hạn mật khẩu khi xoá tài khoản, miền khoá riêng; D-146: lỗi form chung gắn `aria-invalid` + `aria-describedby`; D-147: FE-FORM-001 làm theo họ form, hạ tầng dùng chung trước; D-148: schema form viết bằng `zod/mini`; D-149: giữ giá trị đã gõ sau lỗi server qua `values` + `defaultValue`, bỏ ô mật khẩu) (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-137 thuộc đợt RM, D-138..D-141 bán lẻ/module, D-142 revision bắt buộc, D-143 cam kết thương mại, D-144 xác nhận+đóng nháp một giao dịch, D-145 cổng hợp đồng API (job `api-contract`). Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
+- Sổ quyết định tới **D-180** (D-150: giới hạn mật khẩu khi xoá tài khoản, miền khoá riêng; D-146: lỗi form chung gắn `aria-invalid` + `aria-describedby`; D-147: FE-FORM-001 làm theo họ form, hạ tầng dùng chung trước; D-148: schema form viết bằng `zod/mini`; D-149: giữ giá trị đã gõ sau lỗi server qua `values` + `defaultValue`, bỏ ô mật khẩu) (số không tuần tự vì các nhánh dùng chung một kho số): D-124..D-137 thuộc đợt RM, D-138..D-141 bán lẻ/module, D-142 revision bắt buộc, D-143 cam kết thương mại, D-144 xác nhận+đóng nháp một giao dịch, D-145 cổng hợp đồng API (job `api-contract`). Kiểm `git show origin/main:docs/autopilot/DECISIONS.md | tail` trước khi thêm; dùng `xt.py loop decide`.
 
 ## Bàn giao phiên
 
@@ -32,4 +33,4 @@
 - Chưa xác minh: ngữ nghĩa 429 của `platform.*.rate_limit` khi gửi tin (`messaging.*` và `platform.*.throttled` đã rõ: không gửi, không tốn credit); hình dạng `content.media` của webhook và mọi mục ở mục 4 của tài liệu nghiên cứu SocialAPI; khoá tư vấn RM-01 mới kiểm trên PG 16 cục bộ/CI.
 - Test PG thật: `request-send.integration.test.ts` từng `HookTimeoutError` 30 giây một lần ở CI (chạy lại xanh) — nếu lặp thì nâng timeout hoặc chia hook, đừng chỉ chạy lại.
 - `docs/db/explain/*.txt` bị test sinh lại — không stage (`git checkout -- docs/db/explain`).
-- Cần người: #98, `guard.py`; D-095 Haravan cần app/khoá thật; hạ tầng/tài khoản thật theo `loop defer` D-033/D-045.
+- Cần người: #98; D-095 Haravan cần app/khoá thật; hạ tầng/tài khoản thật theo `loop defer` D-033/D-045.

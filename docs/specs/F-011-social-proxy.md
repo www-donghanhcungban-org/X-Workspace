@@ -1,6 +1,6 @@
 ---
 status: approved
-approved_by: phiên chính (D-176)
+approved_by: phiên chính (D-180)
 approved_at: 2026-12-24
 feature: F-011
 requirements: [R-011]
@@ -77,7 +77,7 @@ Không thuộc phạm vi: đổi proxy xoay vòng hoặc mỗi tài khoản mộ
 
 ## 10. Câu hỏi mở
 
-- [x] Nâng cấp bản đang chạy mà chưa có proxy — Đã quyết: D-176, chặn theo yêu cầu "mặc định bật", có ghi chú nâng cấp.
+- [x] Nâng cấp bản đang chạy mà chưa có proxy — Đã quyết: D-180, chặn theo yêu cầu "mặc định bật", có ghi chú nâng cấp.
 
 ## 12. Truy vết
 
@@ -87,4 +87,4 @@ Không thuộc phạm vi: đổi proxy xoay vòng hoặc mỗi tài khoản mộ
 
 | Ngày       | Thay đổi          |
 | ---------- | ----------------- |
-| 2026-12-24 | Tạo spec (D-176). |
+| 2026-12-24 | Tạo spec (D-180). |

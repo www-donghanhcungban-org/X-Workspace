@@ -2,7 +2,7 @@
 status: accepted
 implementation-status: in-progress
 date: 2026-12-24
-decision-makers: phiên chính (D-174, D-175)
+decision-makers: phiên chính (D-178, D-179)
 consulted: docs/adr/0006-outbound-actions.md, docs/research/2026-12-24-companion-windows.md
 informed: chủ dự án
 ---

@@ -218,4 +218,4 @@ Kiểm bằng `tests/actions/ledger-stuck.test.ts` và `tests/providers/socialap
 | 5 | 2026-12-10 | bổ sung TM-33 cho guard và review vùng quan trọng | ADR-0012 |
 | 6 | 2026-12-16 | rà tin commit muộn, đổi đích và giới hạn checkpoint | ADR-0013, D-151, D-152 |
 | 7 | 2026-12-17 | rà thử lại HTTP 429, xử lý từ chối muộn và rủi ro còn lại của TM-23 | ADR-0015, D-162, D-165 |
-| 8 | 2026-12-24 | bổ sung TM-34 cho Companion chạy trên máy người dùng, TM-35 cho đường ra mạng xã hội qua proxy | ADR-0016, ADR-0017, D-174, D-176 |
+| 8 | 2026-12-24 | bổ sung TM-34 cho Companion chạy trên máy người dùng, TM-35 cho đường ra mạng xã hội qua proxy | ADR-0016, ADR-0017, D-178, D-180 |

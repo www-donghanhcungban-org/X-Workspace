@@ -104,7 +104,7 @@ function normalize(
 }
 
 /**
- * Ký tự vô hình có thể chen GIỮA chữ ("ho​àn tiền") hoặc thay DẤU CÁCH ("hoàn​tiền"); không biết ý đồ nên phía nháp thử cả
+ * Ký tự vô hình có thể chen GIỮA chữ ("ho\u200Bàn tiền") hoặc thay DẤU CÁCH ("hoàn\u200Btiền"); không biết ý đồ nên phía nháp thử cả
  * hai cách đọc và hợp kết quả. Phía căn cứ chỉ dùng cách bỏ ký tự (hẹp hơn).
  */
 function groupsOf(text: string, draft: boolean): Set<CommitmentGroup> {
