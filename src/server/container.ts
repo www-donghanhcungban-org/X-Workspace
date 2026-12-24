@@ -20,6 +20,7 @@ import { metrics } from "../observability/metrics";
 import { createThreadService } from "../conversations/threads";
 import { createCoverageService } from "../conversations/coverage";
 import { createReplyContextBuilder } from "../conversations/reply-context";
+import { createReplySourceService } from "../conversations/reply-sources";
 import { createFsBlobStore } from "../evidence/blob-store";
 import { createEvidenceService } from "../evidence/service";
 import { createInboxService } from "../inbox/service";
@@ -117,7 +118,7 @@ export function createContainer(cfg: Env) {
     appUrl: cfg.BETTER_AUTH_URL.replace(/\/+$/, ""),
   });
 
-  const replyContext = createReplyContextBuilder({ db });
+  const replyContext = createReplyContextBuilder({ db, evidence });
   const drafts = createDraftService({ db });
 
   const services = {
@@ -135,6 +136,7 @@ export function createContainer(cfg: Env) {
     coverage,
     threads: createThreadService({ db }),
     replyContext,
+    replySources: createReplySourceService({ db, evidence }),
     retention: createRetentionService({ db, evidence }),
     // F-009: nhập CSV doanh số/tồn; chỉ chạy khi owner/admin đã bật module `retail.stores` cho workspace (D-139).
     retailStores: createStoreService(db),

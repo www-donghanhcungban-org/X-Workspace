@@ -13,6 +13,7 @@ import {
   replySources,
   workspaces,
   type ReplySourceKind,
+  type ReplySourceVersion,
 } from "../db/schema";
 import type { EvidenceService } from "../evidence/service";
 import {
@@ -25,16 +26,6 @@ export const MAX_REPLY_SOURCES = 10;
 export const MAX_REPLY_SOURCE_CHARS = 2000;
 
 export type ReplySourceTarget = { type: "evidence" | "decision"; id: string };
-
-/** Một phiên bản nguồn cụ thể; danh sách này được ghi vào bản duyệt để biết người duyệt đã dựa vào bản nào. */
-export interface ReplySourceVersion {
-  type: "evidence" | "decision";
-  /** Id bằng chứng hoặc quyết định. */
-  id: string;
-  kind: ReplySourceKind;
-  /** sha256 nội dung. */
-  hash: string;
-}
 
 export interface ReplySource extends ReplySourceVersion {
   /** Tên cho người duyệt xem. KHÔNG đưa cho mô hình: chỉ nội dung được cho phép, tên tệp có thể là chuyện nội bộ. */

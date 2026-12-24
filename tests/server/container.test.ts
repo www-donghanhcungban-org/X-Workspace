@@ -33,6 +33,7 @@ describe("createContainer", () => {
       "modules",
       "posts",
       "replyContext",
+      "replySources",
       "retailImport",
       "retailStores",
       "retention",

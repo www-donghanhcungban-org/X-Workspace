@@ -38,6 +38,7 @@ const ctx = (
       accountName: "Trang",
     },
     history,
+    sources: [],
     replyTo: tail,
     latestOutboundId: null,
     coverage: {

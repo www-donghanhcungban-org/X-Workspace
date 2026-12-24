@@ -11,6 +11,7 @@ import type { Db } from "@/src/auth/members";
 import { createDraftService } from "@/src/actions/drafts";
 import { createConnectionService } from "@/src/connections/service";
 import { createReplyContextBuilder } from "@/src/conversations/reply-context";
+import { createReplySourceService } from "@/src/conversations/reply-sources";
 import { createThreadService } from "@/src/conversations/threads";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
 import { createEvidenceService } from "@/src/evidence/service";
@@ -67,7 +68,7 @@ export async function createWorld(opts: { now?: () => number } = {}) {
   const script = (text: string | null) => {
     scripted = text;
   };
-  const replyContext = createReplyContextBuilder({ db });
+  const replyContext = createReplyContextBuilder({ db, evidence });
   const drafts = createDraftService({ db });
 
   const services = {
@@ -76,6 +77,7 @@ export async function createWorld(opts: { now?: () => number } = {}) {
     connections: createConnectionService({ db, box, registry }),
     threads: createThreadService({ db }),
     replyContext,
+    replySources: createReplySourceService({ db, evidence }),
     modules: {
       read: (i: { workspaceId: string; actorId: string }) =>
         readModuleStates(db, i),

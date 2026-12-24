@@ -39,6 +39,13 @@ import {
   REPLY_HISTORY_LIMIT,
   replyCoverage,
 } from "../conversations/reply-context";
+import {
+  admitForCustomer,
+  replySourceCandidatesSql,
+  replySourcesAllowed,
+  replySourceVersions,
+  sameReplySourceVersions,
+} from "../conversations/reply-sources";
 import { replyTargetFingerprint } from "../conversations/target-fingerprint";
 import {
   FeatureDisabledError,
@@ -504,6 +511,7 @@ export function createActionService(deps: ActionServiceDeps) {
             contextIncomingRevision: tgt.incomingRevision,
             contextTargetFingerprint: ctx.targetFingerprint,
             contextCoverageFingerprint: ctx.coverageFingerprint,
+            contextSources: replySourceVersions(ctx.sources),
             workspaceId: input.workspaceId,
             draftId: draft.id,
             draftVersion: draft.currentVersion,
@@ -719,7 +727,7 @@ export function createActionService(deps: ActionServiceDeps) {
           return failed("target_changed");
         // Coverage có thể đổi mà không ghi tin đến (ví dụ backfill mới có gap hoặc sync lỗi).
         // Dòng cũ thiếu dấu không chứng minh được điều người dùng đã duyệt.
-        if (a.contextCoverageFingerprint === null)
+        if (a.contextCoverageFingerprint === null || a.contextSources === null)
           return failed("context_changed");
         // Kiểm lại chính sách lúc gửi (cờ workspace có thể đã tắt, cửa sổ có thể đã đóng). Hạn mức đã tính lúc xếp hàng.
         const verdict = evaluateSendPolicy({
@@ -735,6 +743,13 @@ export function createActionService(deps: ActionServiceDeps) {
           now: now(),
         });
         if (!verdict.ok) return blocked(verdict.reason);
+
+        // Quyền và module nguồn xét ở đây; phiên bản nguồn đọc cùng ảnh chụp cuối bên dưới.
+        const sourcesAllowed = await replySourcesAllowed(db, {
+          actorId: a.createdBy,
+          workspaceId: a.workspaceId,
+          moduleAvailabilityConfig: deps.moduleAvailabilityConfig,
+        });
 
         let provider: SocialProvider | undefined;
         try {
@@ -766,6 +781,7 @@ export function createActionService(deps: ActionServiceDeps) {
                 and ${messages.socialAccountId} = ${conversations.socialAccountId}
               offset ${REPLY_HISTORY_LIMIT}
             )`,
+            sourceCandidates: replySourceCandidatesSql(a.workspaceId),
           })
           .from(drafts)
           .innerJoin(conversations, eq(drafts.conversationId, conversations.id))
@@ -800,9 +816,14 @@ export function createActionService(deps: ActionServiceDeps) {
           replyTargetFingerprint(current) !== a.contextTargetFingerprint
         )
           return failed("target_changed");
+        // Nguồn bị thu hồi, thay bản, xoá hoặc thêm sau khi duyệt: nháp có thể dựa vào điều không còn đúng.
+        const sources = sourcesAllowed
+          ? admitForCustomer(current.sourceCandidates).sources
+          : [];
         if (
           current.incomingRevision !== a.contextIncomingRevision ||
-          replyCoverage(current).fingerprint !== a.contextCoverageFingerprint
+          replyCoverage(current).fingerprint !== a.contextCoverageFingerprint ||
+          !sameReplySourceVersions(sources, a.contextSources)
         )
           return failed("context_changed");
         return { provider, tgt, text };

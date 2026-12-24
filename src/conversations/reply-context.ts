@@ -11,7 +11,17 @@ import {
   socialAccounts,
   sourceCheckpoints,
 } from "../db/schema";
-import { requireFeature } from "../modules/require-feature";
+import type { EvidenceService } from "../evidence/service";
+import { IntegrityError } from "../evidence/service";
+import {
+  FeatureDisabledError,
+  requireFeature,
+} from "../modules/require-feature";
+import {
+  loadReplySources,
+  readSourceText,
+  type ReplySource,
+} from "./reply-sources";
 import { replyTargetFingerprint } from "./target-fingerprint";
 
 /**
@@ -20,12 +30,16 @@ import { replyTargetFingerprint } from "./target-fingerprint";
  *  - `unread_attachment`: tin khách chưa được trả lời có tệp đính kèm mà hệ thống chưa đọc (AC-RM-19).
  *  - `history_incomplete`: thiếu lịch sử (cắt theo trần, còn lịch sử cũ chưa lấy, hoặc chưa đồng bộ tới tin mới nhất).
  *  - `sync_failing`: đồng bộ tài khoản đang lỗi liên tiếp, tin mới có thể chưa về.
+ *  - `source_outdated`: nguồn được phép nói với khách đã có bản mới chưa ai cho phép; bản cũ không được dùng nữa.
+ *  - `source_unreadable`: không đọc được (hoặc sai băm) nội dung một nguồn; nguồn đó không được đưa cho mô hình.
  */
 export const NEEDS_HUMAN = [
   "no_pending_incoming",
   "unread_attachment",
   "history_incomplete",
   "sync_failing",
+  "source_outdated",
+  "source_unreadable",
 ] as const;
 export type NeedsHuman = (typeof NEEDS_HUMAN)[number];
 
@@ -39,6 +53,10 @@ export const NEEDS_HUMAN_LABEL: Record<NeedsHuman, string> = {
     "Lịch sử hội thoại chưa đầy đủ (còn phần cũ chưa lấy, hoặc chưa đồng bộ tới tin mới nhất).",
   sync_failing:
     "Đồng bộ tài khoản này đang lỗi, tin mới có thể chưa về; kiểm tra trên nền tảng trước khi trả lời.",
+  source_outdated:
+    "Một nguồn trả lời khách đã có bản mới hơn chưa được cho phép dùng; bản cũ không còn được dùng.",
+  source_unreadable:
+    "Không đọc được nội dung một nguồn trả lời khách; hãy kiểm tra chính sách trước khi trả lời.",
 };
 
 export interface ReplyContextMessage {
@@ -69,6 +87,11 @@ export interface ReplyContext {
    * tên khách hay người đọc có quyền đọc cả hai (§3.4: audience).
    */
   history: ReplyContextMessage[];
+  /**
+   * Nguồn ngoài hội thoại đã được quản trị viên cho phép nói với khách, đúng phiên bản đang hiệu lực. Nguồn nội bộ hoặc không
+   * rõ audience không bao giờ có ở đây (`reply-sources.ts`). `text` null nếu bộ dựng không được cấp kho nội dung.
+   */
+  sources: ReplySource[];
   /** Id các tin khách đến chưa được trả lời (chuỗi tin đến liên tiếp ở cuối), cũ → mới. */
   replyTo: string[];
   latestOutboundId: string | null;
@@ -85,7 +108,8 @@ export interface ReplyContext {
   /** Dấu trạng thái bao phủ và tên hiển thị tại thời điểm duyệt. */
   coverageFingerprint: string;
   /**
-   * Dấu vân tay lịch sử hiển thị và phiên bản tin đến: cả tin đến cũ được đồng bộ ngoài trần lịch sử cũng làm đổi dấu.
+   * Dấu vân tay lịch sử hiển thị, phiên bản tin đến và phiên bản nguồn: cả tin đến cũ được đồng bộ ngoài trần lịch sử cũng làm
+   * đổi dấu; cho phép, thu hồi, thay hoặc xoá một nguồn cũng vậy.
    */
   revision: string;
 }
@@ -120,9 +144,12 @@ export function replyCoverage(input: {
 
 export function createReplyContextBuilder({
   db,
+  evidence,
   moduleAvailabilityConfig,
 }: {
   db: Db;
+  /** Có thì đọc nội dung nguồn. Không có thì chỉ có phiên bản; `revision` như nhau ở cả hai trường hợp. */
+  evidence?: Pick<EvidenceService, "getContent">;
   moduleAvailabilityConfig?: string;
 }) {
   return {
@@ -244,6 +271,30 @@ export function createReplyContextBuilder({
         needs.push("history_incomplete");
       if (syncFailures > 0) needs.push("sync_failing");
 
+      const admitted = await loadReplySources(db, {
+        actorId: input.actorId,
+        workspaceId: input.workspaceId,
+        moduleAvailabilityConfig,
+      });
+      if (admitted.outdated) needs.push("source_outdated");
+      const sources: ReplySource[] = [];
+      for (const s of admitted.sources) {
+        let text = s.text;
+        if (text === null && evidence)
+          try {
+            text = await readSourceText(evidence, {
+              actorId: input.actorId,
+              workspaceId: input.workspaceId,
+              itemId: s.id,
+            });
+          } catch (e) {
+            if (!isUnreadable(e)) throw e;
+            if (!needs.includes("source_unreadable"))
+              needs.push("source_unreadable");
+          }
+        sources.push({ ...s, text });
+      }
+
       const targetFingerprint = replyTargetFingerprint({
         workspaceId: input.workspaceId,
         conversationId: conv.id,
@@ -268,6 +319,7 @@ export function createReplyContextBuilder({
           accountName: conv.accountName,
         },
         history,
+        sources,
         replyTo: replyTo.map((m) => m.id),
         latestOutboundId: latestOutbound?.id ?? null,
         coverage: {
@@ -282,6 +334,7 @@ export function createReplyContextBuilder({
         coverageFingerprint: coverage.fingerprint,
         revision: revisionOf(
           history,
+          sources,
           conv.incomingRevision,
           targetFingerprint,
           coverage.fields,
@@ -291,8 +344,16 @@ export function createReplyContextBuilder({
   };
 }
 
+/** Nội dung mất, sai băm, không phải UTF-8, hoặc module vừa bị tắt. Lỗi khác là sự cố và được ném tiếp. */
+const isUnreadable = (e: unknown) =>
+  e instanceof NotFoundError ||
+  e instanceof IntegrityError ||
+  e instanceof TypeError ||
+  e instanceof FeatureDisabledError;
+
 const revisionOf = (
   history: ReplyContextMessage[],
+  sources: ReplySource[],
   incomingRevision: bigint,
   targetFingerprint: string,
   coverage: readonly unknown[],
@@ -301,6 +362,7 @@ const revisionOf = (
     ["incoming_revision", incomingRevision.toString()],
     ["target", targetFingerprint],
     ["coverage", ...coverage],
+    ...sources.map((s) => ["source", s.type, s.id, s.kind, s.hash]),
     ...history.map((m) => [
       m.id,
       m.direction,

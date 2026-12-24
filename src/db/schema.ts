@@ -964,6 +964,16 @@ export const decisions = pgTable(
   ],
 );
 
+/** Một phiên bản nguồn cụ thể của một bản duyệt. */
+export interface ReplySourceVersion {
+  type: "evidence" | "decision";
+  /** Id bằng chứng hoặc quyết định. */
+  id: string;
+  kind: ReplySourceKind;
+  /** sha256 nội dung. */
+  hash: string;
+}
+
 export const REPLY_AUDIENCES = ["internal", "customer"] as const;
 export type ReplyAudience = (typeof REPLY_AUDIENCES)[number];
 /** `policy`: điều cửa hàng cam kết với mọi khách, làm căn cứ cho cam kết trong nháp; `reference`: chỉ là thông tin. */
@@ -1292,6 +1302,11 @@ export const actionLedger = pgTable(
     contextTargetFingerprint: text("context_target_fingerprint"),
     /** Dấu coverage đã duyệt; null ở action cũ chưa chứng minh được coverage. */
     contextCoverageFingerprint: text("context_coverage_fingerprint"),
+    /**
+     * Phiên bản các nguồn ngoài hội thoại (chính sách, tài liệu, quyết định) lúc duyệt: id, loại và băm, không có nội dung.
+     * `[]` là không dùng nguồn nào; null ở action trước khi có ràng buộc này.
+     */
+    contextSources: jsonb("context_sources").$type<ReplySourceVersion[]>(),
     blockedReason: text("blocked_reason"),
     /** Mã ngắn an toàn của lỗi/kết quả đối soát. */
     errorCode: text("error_code"),

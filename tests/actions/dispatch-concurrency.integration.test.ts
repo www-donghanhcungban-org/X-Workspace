@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDraftService } from "@/src/actions/drafts";
 import { createActionService } from "@/src/actions/ledger";
 import { createReplyContextBuilder } from "@/src/conversations/reply-context";
+import { createReplySourceService } from "@/src/conversations/reply-sources";
 import {
   actionLedger,
   conversations,
@@ -19,6 +20,8 @@ import {
   workspaces,
 } from "@/src/db/schema";
 import * as schema from "@/src/db/schema";
+import { createMemoryBlobStore } from "@/src/evidence/blob-store";
+import { createEvidenceService } from "@/src/evidence/service";
 import type { SocialProvider } from "@/src/providers/types";
 import { createSecretBox } from "@/src/security/secret-box";
 
@@ -219,6 +222,55 @@ d("dispatch song song trên Postgres thật", () => {
       actions.dispatch({ actionId: a.id }),
     ]);
     expect(again.every((r) => r.status === "skipped")).toBe(true);
+    expect(sendCalls).toBe(1);
+  });
+
+  it("RM-05: phiên bản nguồn ghi và đọc lại qua Postgres thật khớp nhau; thu hồi trước khi gửi thì chặn", async () => {
+    sendCalls = 0;
+    sendDelayMs = 0;
+    const evidence = createEvidenceService({
+      db,
+      store: createMemoryBlobStore(),
+    });
+    const sources = createReplySourceService({ db, evidence });
+    await seedTestUsers(db, ["admin"]);
+    await db
+      .insert(members)
+      .values({ workspaceId: ws, userId: "admin", role: "admin" });
+    const { itemId } = await evidence.ingestAsSystem({
+      workspaceId: ws,
+      source: "document",
+      externalId: "Đổi trả",
+      content: "Đổi trả 7 ngày",
+      contentType: "text/plain",
+      observedAt: NOW,
+    });
+    const source = {
+      actorId: "admin",
+      workspaceId: ws,
+      target: { type: "evidence" as const, id: itemId },
+    };
+    // Hai lần cho phép song song vẫn chỉ một dòng.
+    await Promise.all([
+      sources.allow({ ...source, kind: "policy" }),
+      sources.allow({ ...source, kind: "policy" }),
+    ]);
+    const ok = await queue("Dạ đổi trả được ạ", "k-source-ok");
+    expect(await actions.dispatch({ actionId: ok.id })).toEqual({
+      status: "sent",
+    });
+    const stale = await queue("Dạ vâng ạ", "k-source-withdrawn");
+    await sources.withdraw(source);
+    expect(await actions.dispatch({ actionId: stale.id })).toEqual({
+      status: "failed",
+    });
+    const rows = await db.select().from(actionLedger);
+    expect(rows.find((r) => r.id === ok.id)!.contextSources).toMatchObject([
+      { id: itemId, kind: "policy" },
+    ]);
+    expect(rows.find((r) => r.id === stale.id)!.errorCode).toBe(
+      "context_changed",
+    );
     expect(sendCalls).toBe(1);
   });
 });
