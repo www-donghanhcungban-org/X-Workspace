@@ -52,7 +52,7 @@ Không làm: gửi tin, đăng bài, bỏ nháp, đánh dấu đã xử lý; tha
 
 - Given agent đang làm hoặc đang nghỉ
 - When người bấm chuột, gõ phím vào trang, hoặc bấm Tạm dừng
-- Then agent của cửa sổ đó dừng ngay, bỏ lượt dở, giữ hội thoại để cửa sổ khác không chen vào, chỉ chạy lại khi người bấm Tiếp tục; cửa sổ khác không bị ảnh hưởng. "Chạy tất cả" không chạy lại cửa sổ người đã dừng riêng hay đang tiếp quản; cửa sổ có người đang dùng, kể cả tab người tự mở, thì không bị đóng; cửa sổ người đã đóng thì không tự mở lại.
+- Then agent của cửa sổ đó dừng ngay, bỏ lượt dở, không để trang agent đang mở thay mất trang người vừa gõ, giữ hội thoại để cửa sổ khác không chen vào, chỉ chạy lại khi người bấm Tiếp tục; cửa sổ khác không bị ảnh hưởng. "Chạy tất cả" không chạy lại cửa sổ người đã dừng riêng hay đang tiếp quản; cửa sổ có người đang dùng, kể cả tab người tự mở, thì không bị đóng; cửa sổ người đã đóng thì không tự mở lại.
 
 ### AC-06 — Tham số sai và lỗi lặp lại (ca lỗi)
 
@@ -64,7 +64,7 @@ Không làm: gửi tin, đăng bài, bỏ nháp, đánh dấu đã xử lý; tha
 
 - Given nhiều cửa sổ cùng vai
 - When cùng xem danh sách hội thoại
-- Then mỗi hội thoại chỉ một cửa sổ nhận; đã có nháp mở thì không soạn thêm, kể cả khi người vừa lưu nháp trong lúc AI soạn (máy chủ kiểm); không có tin mới thì không đọc lại; AI tắt hoặc hết ngân sách thì mọi cửa sổ nghỉ nhờ AI 30 phút; trong lúc đó mỗi hội thoại chỉ được đọc một lần; người lưu nháp của mình thì nháp AI chưa ai sửa bị đóng; AI lỗi với riêng một hội thoại thì chỉ hội thoại đó bị lùi giờ, lỗi 3 lần thì để người trả lời.
+- Then mỗi hội thoại chỉ một cửa sổ nhận; đã có nháp mở thì không soạn thêm, kể cả khi người vừa lưu nháp trong lúc AI soạn (máy chủ kiểm); không có tin mới thì không đọc lại; AI tắt hoặc hết ngân sách thì mọi cửa sổ nghỉ nhờ AI 30 phút; trong lúc đó mỗi hội thoại chỉ được đọc một lần; vừa trả lời xong mà khách chưa nhắn thêm thì không soạn nữa; người lưu hoặc gửi bản của mình thì nháp AI chưa ai sửa bị đóng; AI lỗi với riêng một hội thoại thì chỉ hội thoại đó bị lùi giờ, lỗi 3 lần thì để người trả lời; hai hội thoại khác nhau lỗi liên tiếp thì AI nghỉ chung, xong thử hội thoại khác trước.
 
 ## 3. Ca biên
 

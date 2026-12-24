@@ -7,6 +7,8 @@ import { PROPOSE_BUTTON, SYNC_BUTTON } from "./policy.ts";
 
 /** Khoảng cách giữa hai lần hỏi máy chủ xem người dùng đã đăng nhập chưa. */
 const LOGIN_POLL_MS = 5_000;
+/** Quá hạn này thì coi như chưa hỏi được và hỏi lại. */
+const LOGIN_ASK_MS = 8_000;
 const AI_PAUSE_MS = 30 * 60_000;
 const MAX_AI_FAILURES = 3;
 
@@ -23,6 +25,8 @@ export class Shared {
   readonly #aiFailures = new Map<string, { count: number; retryAt: number }>();
   /** Các hội thoại lỗi liên tiếp, chưa có lần nào thành công xen giữa. */
   readonly #aiStreak = new Set<string>();
+  /** Lỗi ngay trước lần nghỉ chung gần nhất, chưa biết là lỗi riêng hay AI hỏng chung. */
+  readonly #aiSuspects = new Set<string>();
   /** Số lượt đã làm của từng cửa sổ, giữ qua các lần mở lại Chrome. */
   readonly cycles = new Map<number, number>();
   #login: { at: number; answer: Promise<boolean> } | null = null;
@@ -53,26 +57,36 @@ export class Shared {
 
   /**
    * Mô hình lỗi với một hội thoại. Một hội thoại hỏng (vd nội dung bị nhà cung cấp chặn) không được làm ngừng việc của các hội
-   * thoại khác, nên chỉ nó bị lùi giờ, lần sau lâu gấp đôi. Hai hội thoại khác nhau lỗi liên tiếp mới coi là AI hỏng chung;
-   * khi đó lỗi không tính cho hội thoại nào, nếu không AI hỏng lâu sẽ làm chúng bị bỏ hẳn.
+   * thoại khác, nên chỉ nó bị lùi giờ, lần sau lâu gấp đôi. Hai hội thoại khác nhau lỗi liên tiếp thì có thể AI hỏng chung: nghỉ
+   * chung và chưa tính lỗi cho hội thoại nào. Hết nghỉ, hội thoại khác được thử trước; nó thành công thì lỗi là của riêng hai hội
+   * thoại kia (tính ở `aiWorked`), nó cũng lỗi thì đúng là hỏng chung.
    * Trả true nếu nên thôi thử hội thoại này và để người trả lời.
    */
   aiFailed(key: string): boolean {
-    const count = (this.#aiFailures.get(key)?.count ?? 0) + 1;
-    this.#aiStreak.add(key);
-    if (this.#aiStreak.size >= 2) {
-      for (const k of this.#aiStreak) this.#aiFailures.delete(k);
-      this.#aiStreak.clear();
-      this.pauseAi();
-      return false;
-    }
-    if (count >= MAX_AI_FAILURES) {
+    const before = this.#aiFailures.get(key)?.count ?? 0;
+    if (before + 1 >= MAX_AI_FAILURES) {
       this.#aiFailures.delete(key);
+      this.#aiStreak.delete(key);
       return true;
     }
+    // Đã từng lỗi riêng thì lần này không nói gì về AI nói chung.
+    if (before > 0) this.#aiStreak.delete(key);
+    else this.#aiStreak.add(key);
+    if (this.#aiStreak.size >= 2) {
+      this.pauseAi();
+      for (const k of this.#aiStreak) {
+        this.#aiFailures.set(k, {
+          count: 0,
+          retryAt: this.aiPausedUntil + AI_PAUSE_MS,
+        });
+        this.#aiSuspects.add(k);
+      }
+      this.#aiStreak.clear();
+      return false;
+    }
     this.#aiFailures.set(key, {
-      count,
-      retryAt: this.now() + AI_PAUSE_MS * 2 ** (count - 1),
+      count: before + 1,
+      retryAt: this.now() + AI_PAUSE_MS * 2 ** before,
     });
     return false;
   }
@@ -87,6 +101,12 @@ export class Shared {
 
   aiWorked(key: string) {
     this.#aiStreak.clear();
+    this.#aiSuspects.delete(key);
+    for (const k of this.#aiSuspects) {
+      const f = this.#aiFailures.get(k);
+      if (f) f.count++;
+    }
+    this.#aiSuspects.clear();
     this.#aiFailures.delete(key);
   }
 
@@ -100,10 +120,24 @@ export class Shared {
 
   /** Mọi cửa sổ dùng chung một câu hỏi "đã đăng nhập chưa" mỗi vài giây, để không chạm giới hạn tần suất của máy chủ. */
   signedIn(ask: () => Promise<boolean>): Promise<boolean> {
-    if (this.#login === null || this.now() - this.#login.at >= LOGIN_POLL_MS)
-      // Mất mạng lúc đang chờ người đăng nhập thì cứ chờ tiếp.
-      this.#login = { at: this.now(), answer: ask().catch(() => false) };
-    return this.#login.answer;
+    if (this.#login !== null && this.now() - this.#login.at < LOGIN_POLL_MS)
+      return this.#login.answer;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("quá giờ")), LOGIN_ASK_MS);
+    });
+    const login = {
+      at: this.now(),
+      answer: Promise.race([ask(), late])
+        .catch(() => {
+          // Hỏi không được (mất mạng, trang của cửa sổ này đang lỗi): không phải câu trả lời cho các cửa sổ khác.
+          if (this.#login === login) this.#login = null;
+          return false;
+        })
+        .finally(() => clearTimeout(timer)),
+    };
+    this.#login = login;
+    return login.answer;
   }
 
   claim(key: string, window: number): boolean {
@@ -164,16 +198,12 @@ const BAD_POST = /^(Lỗi|Đăng được một phần|Chưa rõ đã đăng ch�
 async function openSection(c: RoutineContext, name: string): Promise<void> {
   c.status(`Mở mục ${name}`);
   const { page, human } = c;
-  const link = page
-    .getByRole("navigation", { name: /^Điều hướng / })
-    .getByRole("link", { name, exact: true });
-  const href = await link.evaluate((a) => (a as HTMLAnchorElement).href);
-  if (new URL(page.url()).pathname === new URL(href).pathname) {
-    // Đang ở sẵn mục này: tải lại như người bấm F5. Bấm lại liên kết thì trang cũ còn đó trong lúc dữ liệu mới về, dễ đọc nhầm
-    // danh sách cũ. `href` là liên kết điều hướng của ứng dụng và khoá địa chỉ vẫn áp dụng.
-    await human.hesitate();
-    await human.open(href);
-  } else await human.click(link);
+  // Đang ở sẵn mục này thì đây là tải lại, như người bấm F5.
+  await human.click(
+    page
+      .getByRole("navigation", { name: /^Điều hướng / })
+      .getByRole("link", { name, exact: true }),
+  );
   await human.control.race(
     page
       .getByRole("heading", { level: 1, name, exact: true })

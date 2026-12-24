@@ -648,6 +648,39 @@ describe("F-010/AC-07: các cửa sổ không giẫm chân nhau", () => {
     expect(s.aiReady("x") && s.aiReady("y")).toBe(true);
   });
 
+  it("hai hội thoại luôn hỏng không kìm các hội thoại khác, và cuối cùng được giao cho người", () => {
+    let now = 0;
+    const s = new Shared(() => now);
+    const good = new Set(Array.from({ length: 10 }, (_, i) => `t${i}`));
+    const bad = new Set(["h1", "h2"]);
+    for (; now < 8 * 3_600_000; now += 2 * 60_000) {
+      if (s.aiPaused) continue;
+      // Hội thoại hỏng nằm đầu danh sách nên luôn được chọn trước.
+      const key = [...bad, ...good].find((k) => s.aiReady(k));
+      if (key === undefined) continue;
+      if (good.delete(key)) s.aiWorked(key);
+      else if (s.aiFailed(key)) bad.delete(key);
+      if (now === 3 * 3_600_000) expect(good.size).toBe(0);
+    }
+    expect([...good, ...bad]).toEqual([]);
+  });
+
+  it("câu hỏi đăng nhập bị treo hoặc lỗi thì cửa sổ kế hỏi lại, không kẹt cả bộ", async () => {
+    vi.useFakeTimers();
+    try {
+      const s = new Shared();
+      const stuck = s.signedIn(() => new Promise(() => {}));
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(await stuck).toBe(false);
+      expect(await s.signedIn(() => Promise.reject(new Error("x")))).toBe(
+        false,
+      );
+      expect(await s.signedIn(async () => true)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("8 cửa sổ chờ đăng nhập chỉ hỏi máy chủ một lần mỗi 5 giây; lỗi mạng là chưa đăng nhập", async () => {
     let now = 0;
     const s = new Shared(() => now);

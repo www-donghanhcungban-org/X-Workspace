@@ -29,5 +29,5 @@ services:
         # Không chờ VPN thông: X-Workspace vẫn dùng được, chỉ phần mạng xã hội bị chặn cho tới khi có đường hầm.
         condition: service_started
     environment:
-      SOCIAL_PROXY_ENABLED: "true"
+      SOCIAL_PROXY_ENABLED: ${SOCIAL_PROXY_ENABLED:-true}
       SOCIAL_PROXY_URL: http://vpn:8888

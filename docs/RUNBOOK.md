@@ -66,7 +66,8 @@ Phiên bản đối chiếu lấy từ `APP_VERSION` lúc dựng image (`APP_VER
 Bản trước = tag phát hành gần nhất trước bản đang chạy (`git tag --list 'v*' --sort=-v:refname`). Dữ liệu giữ nguyên vì migration chỉ **mở rộng** (thêm cột/bảng; `scripts/check-migrations.mjs` chặn DROP/RENAME không kèm `-- contract:`), nên bản trước chạy được trên schema mới. Trình tự:
 
 1. Kiểm backup mới nhất hợp lệ (`docs/ops/restore-drills.md`), nếu bản cần lùi đã chạy migration chạm dữ liệu.
-2. Quay về tag trước rồi dựng lại:
+2. Lùi về bản trước khi có proxy/VPN (tag không có tệp `docker-compose.vpn.yml`): bỏ dòng `COMPOSE_FILE` trong `.env` trước, nếu không mọi lệnh `docker compose` đều lỗi. Bản đó **nối thẳng** tới mạng xã hội; không muốn vậy thì đặt `RUN_WORKERS=false` và `OUTBOUND_LIVE=false`, hoặc chặn ở tường lửa.
+3. Quay về tag trước rồi dựng lại:
 
 ```bash
 git checkout v<phiên-bản-trước>
@@ -76,8 +77,8 @@ git checkout v<phiên-bản-trước>
 APP_VERSION=<phiên-bản-trước> docker compose up -d --build
 ```
 
-3. Chạy smoke (mục trên) với phiên bản trước.
-4. Migration đi kèm bản bị lùi: giữ nguyên (tương thích ngược); chỉ chạy `.down.sql` khi bản trước **không** chạy được trên schema mới, sau khi backup.
+4. Chạy smoke (mục trên) với phiên bản trước.
+5. Migration đi kèm bản bị lùi: giữ nguyên (tương thích ngược); chỉ chạy `.down.sql` khi bản trước **không** chạy được trên schema mới, sau khi backup.
 
 Phần **ứng dụng** (image/tag cũ, `docker compose up` bản trước) **chưa diễn tập** trên môi trường thật (phiên phát triển không có Docker; chờ đích deploy T-541). Diễn tập trước lần chạy thật đầu tiên và sau mỗi thay đổi cách deploy.
 

@@ -1,4 +1,4 @@
-import type { Locator, Page, Response } from "@playwright/test";
+import type { Frame, Locator, Page, Response } from "@playwright/test";
 
 import { Interrupted, type Control } from "./control.ts";
 import { disarm } from "./panel.ts";
@@ -46,16 +46,24 @@ export class Human {
   }
 
   /**
-   * Tải một trang của workspace. Bị ngắt thì huỷ luôn việc tải: nếu để chạy tiếp, trang mới sẽ thay trang mà người vừa bắt đầu gõ.
+   * Tải một trang của workspace. Bị ngắt khi trang cũ còn đó thì huỷ việc tải: nếu để chạy tiếp, trang mới sẽ thay trang mà người
+   * vừa bắt đầu gõ. Trang mới đã hiện thì để tải nốt, vì người đang chạm vào chính trang đó.
    */
   async open(url: string): Promise<Response | null> {
+    let replaced = false;
+    const onNavigated = (frame: Frame) => {
+      if (frame === this.page.mainFrame()) replaced = true;
+    };
+    this.page.on("framenavigated", onNavigated);
     const loading = this.page.goto(url, { timeout: PAGE_TIMEOUT_MS });
     try {
       return await this.control.race(loading);
     } catch (e) {
       loading.catch(() => undefined);
-      if (e instanceof Interrupted) await this.#stopLoading();
+      if (e instanceof Interrupted && !replaced) await this.#stopLoading();
       throw e;
+    } finally {
+      this.page.off("framenavigated", onNavigated);
     }
   }
 
@@ -138,7 +146,10 @@ export class Human {
     await this.control.wait(readMs(this.#rng, this.#persona, content));
   }
 
-  /** Bấm một liên kết hoặc nút có trong danh sách cho phép. */
+  /**
+   * Bấm một liên kết hoặc nút có trong danh sách cho phép. Liên kết thì đưa chuột tới rồi mở qua `open`: cú bấm thật bắt đầu một
+   * lần chuyển trang không huỷ được khi người tiếp quản giữa chừng.
+   */
   async click(target: Locator): Promise<void> {
     await this.scrollTo(target);
     const info = await target.evaluate((el) => ({
@@ -152,6 +163,10 @@ export class Human {
     await this.#moveTo(point);
     await this.hesitate(120, 500);
     this.control.check();
+    if (info.href !== null) {
+      await this.open(info.href);
+      return;
+    }
 
     const armed = await target.evaluate(
       (el, { x, y, name }) => {

@@ -206,7 +206,7 @@ test.describe("trên máy chủ thật", () => {
 test.describe("vòng đời phiên", () => {
   test.setTimeout(60_000);
   const ID = "00000000-0000-4000-8000-000000000001";
-  let server: Server;
+  let server: Server | undefined;
   let base: string;
   /** Mã trả về cho mọi trang khi khác 200. */
   let status: number;
@@ -219,6 +219,11 @@ test.describe("vòng đời phiên", () => {
   /** Trả lời trang Đăng bài chậm chừng này. */
   let delayMs: number;
   let silent: boolean;
+  /** Trang Đăng bài gửi ngay phần đầu, phần còn lại chậm chừng này. */
+  let restDelayMs: number;
+  let signedIn: boolean;
+  /** Số câu hỏi đăng nhập đầu tiên không được trả lời. */
+  let muteAsks: number;
 
   test.beforeEach(async () => {
     status = 200;
@@ -226,13 +231,29 @@ test.describe("vòng đời phiên", () => {
     hits = [];
     delayMs = 0;
     silent = false;
+    restDelayMs = 0;
+    signedIn = true;
+    muteAsks = 0;
     postItems = "";
     thread = "";
     server = createServer(async (req, res) => {
       hits.push(req.url!);
       if (silent) return;
       const [path, query] = req.url!.replace(`/app/${ID}`, "").split("?");
-      if (path === "/posts" && delayMs > 0)
+      if (path === "/api/auth/get-session") {
+        if (muteAsks-- > 0) return;
+        res.setHeader("content-type", "application/json");
+        return void res.end(signedIn ? '{"user":{}}' : "null");
+      }
+      if (!signedIn && path !== "/login")
+        return void res.writeHead(302, { location: "/login" }).end();
+      if (path === "/login") {
+        res.setHeader("content-type", "text/html; charset=utf-8");
+        return void res.end(
+          '<label>Mật khẩu <input type="password" /></label>',
+        );
+      }
+      if (["/posts", "/conversations"].includes(path!) && delayMs > 0)
         await new Promise((r) => setTimeout(r, delayMs));
       const at = Number(new URLSearchParams(query).get("cursor") ?? 0);
       const title =
@@ -248,6 +269,13 @@ test.describe("vòng đời phiên", () => {
               ? link("/conversations", "← Hội thoại") + thread
               : "";
       res.writeHead(status, { "content-type": "text/html; charset=utf-8" });
+      if (restDelayMs > 0 && path === "/posts") {
+        res.write(
+          `<title>mới</title><nav aria-label="Điều hướng chính">${link("/posts", "Đăng bài")}</nav><textarea aria-label="Ô soạn"></textarea>${" ".repeat(2_000)}`,
+        );
+        await new Promise((r) => setTimeout(r, restDelayMs));
+        return void res.end("<main><h1>Đăng bài</h1><p>phần cuối</p></main>");
+      }
       res.end(
         status === 200
           ? `<nav aria-label="Điều hướng chính">${link("/posts", "Đăng bài")} ${link("/conversations", "Hội thoại")}</nav>
@@ -255,12 +283,14 @@ test.describe("vòng đời phiên", () => {
           : "lỗi",
       );
     });
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/app/${ID}`;
+    await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
+    base = `http://127.0.0.1:${(server!.address() as AddressInfo).port}/app/${ID}`;
   });
   test.afterEach(async () => {
+    // Test bị bỏ qua (cấu hình điện thoại) thì phần chuẩn bị chưa chạy.
+    if (!server) return;
     server.closeAllConnections();
-    await new Promise((r) => server.close(r));
+    await new Promise((r) => server!.close(r));
   });
 
   async function start(
@@ -434,7 +464,7 @@ test.describe("vòng đời phiên", () => {
   test("F-011/AC-05: mọi yêu cầu của cửa sổ đi qua proxy; proxy tắt thì dừng, không nối thẳng", async () => {
     const via: string[] = [];
     let direct = 0;
-    server.prependListener("request", (req) => {
+    server!.prependListener("request", (req) => {
       if (!req.headers["x-qua-proxy"]) direct++;
     });
     const proxy = createServer((req, res) => {
@@ -515,6 +545,147 @@ test.describe("vòng đời phiên", () => {
     } finally {
       s.session.stop();
       await s.session.done;
+    }
+  });
+
+  test("F-010/AC-05: người gõ lúc trang mới đã hiện nhưng chưa tải xong thì trang vẫn tải nốt, còn thanh điều khiển", async () => {
+    const s = await start([], "posts", 20);
+    const page = s.pages[0]!;
+    try {
+      await expect.poll(() => s.cycles(1), { timeout: 30_000 }).toBe(1);
+      restDelayMs = 3_000;
+      await expect.poll(() => page.title(), { timeout: 30_000 }).toBe("mới");
+      await page.keyboard.press("Tab");
+      await expect(page.getByText("phần cuối")).toBeVisible({ timeout: 8_000 });
+      await expect(page.locator("#xw-companion")).toBeAttached();
+    } finally {
+      s.session.stop();
+      await s.session.done;
+    }
+  });
+
+  test("F-010/AC-05: người gõ ngay sau khi agent bấm liên kết thì trang không bị thay", async () => {
+    const s = await start([], "replies", 20);
+    const page = s.pages[0]!;
+    try {
+      await expect(page).toHaveURL(/conversations\/c1$/, { timeout: 30_000 });
+      delayMs = 2_500;
+      await page.waitForRequest((r) => r.url().endsWith("/conversations"), {
+        timeout: 40_000,
+      });
+      await page.keyboard.press("Tab");
+      await page.waitForTimeout(3_500);
+      await expect(page).toHaveURL(/conversations\/c1$/);
+    } finally {
+      s.session.stop();
+      await s.session.done;
+    }
+  });
+
+  test("F-010/AC-05: bấm Chạy tất cả ở chính cửa sổ đang tiếp quản: cửa sổ đó vẫn của người, cửa sổ khác chạy", async () => {
+    const s = await start();
+    const mine = s.pages[2]!;
+    try {
+      await working(s, 3);
+      s.session.pauseAll();
+      await typeInto(mine);
+      const width = await mine.evaluate(() => innerWidth);
+      await expect(async () => {
+        const before = s.cycles(1);
+        await mine.mouse.click(width - 60, 34);
+        await expect
+          .poll(() => s.cycles(1), { timeout: 4_000 })
+          .toBeGreaterThan(before);
+      }).toPass({ timeout: 15_000 });
+      await expect(mine.getByLabel("Ô soạn")).toHaveValue(/Dạ em/);
+    } finally {
+      s.session.stop();
+      await s.session.done;
+    }
+  });
+
+  test("F-010/AC-01 F-010/AC-06: câu hỏi đăng nhập bị treo vẫn vào được sau khi người đăng nhập, và dừng được ngay", async () => {
+    signedIn = false;
+    muteAsks = 1;
+    const s = await start();
+    try {
+      for (const page of s.pages) await expect(page).toHaveURL(/login$/);
+      signedIn = true;
+      await working(s, 2);
+    } finally {
+      s.session.stop();
+      await s.session.done;
+    }
+    signedIn = false;
+    muteAsks = Infinity;
+    const stuck = await start();
+    await expect(stuck.pages[0]!).toHaveURL(/login$/);
+    await stuck.pages[0]!.waitForTimeout(1_000);
+    const from = Date.now();
+    stuck.session.stop();
+    await stuck.session.done;
+    expect(Date.now() - from).toBeLessThan(4_000);
+  });
+
+  test("F-010/AC-01: cửa sổ đang chờ đăng nhập rơi vào trang lỗi không cản các cửa sổ khác", async () => {
+    signedIn = false;
+    const s = await start();
+    try {
+      for (const page of s.pages) await expect(page).toHaveURL(/login$/);
+      // Làm hỏng đúng cửa sổ đang giữ nhịp hỏi: cửa sổ hỏi hai lần liền.
+      const asks: Page[] = [];
+      for (const page of s.pages)
+        page.on("request", (r) => {
+          if (r.url().endsWith("/api/auth/get-session")) asks.push(page);
+        });
+      await expect
+        .poll(() => asks.length > 1 && asks.at(-1) === asks.at(-2), {
+          timeout: 30_000,
+        })
+        .toBe(true);
+      const asker = asks.at(-1)!;
+      await asker.goto("http://ngoai.example/").catch(() => undefined);
+      signedIn = true;
+      for (const n of [1, 2, 3, 4]) await working(s, n);
+    } finally {
+      s.session.stop();
+      await s.session.done;
+    }
+  });
+
+  test("F-010/AC-03: đăng nhập lại sau khi đã hết giờ làm thì không làm lượt nào", async () => {
+    signedIn = false;
+    const RealDate = Date;
+    let shift = 0;
+    const hhmm = (h: number) => {
+      const d = new RealDate(RealDate.now() + h * 3_600_000);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    };
+    // Chỉ đồng hồ mà agent đọc bị đẩy đi, để không phải chờ hết giờ thật.
+    globalThis.Date = class extends RealDate {
+      constructor(...args: unknown[]) {
+        super(...((args.length ? args : [RealDate.now() + shift]) as [number]));
+      }
+      static override now() {
+        return RealDate.now() + shift;
+      }
+    } as DateConstructor;
+    try {
+      const s = await start(["--hours", `${hhmm(-1)}-${hhmm(1)}`]);
+      try {
+        for (const page of s.pages) await expect(page).toHaveURL(/login$/);
+        shift = 2 * 3_600_000;
+        signedIn = true;
+        for (const page of s.pages)
+          await expect(page).toHaveURL(base, { timeout: 20_000 });
+        await s.pages[0]!.waitForTimeout(2_000);
+        for (const n of [1, 2, 3, 4]) expect(s.cycles(n)).toBe(0);
+      } finally {
+        s.session.stop();
+        await s.session.done;
+      }
+    } finally {
+      globalThis.Date = RealDate;
     }
   });
 

@@ -1,3 +1,5 @@
+// Thứ tự quan trọng: phải đứng trước `undici`. Đuôi `.ts` để script chạy bằng Node trực tiếp cũng nạp được.
+import { restoreGlobalDispatcher } from "./global-dispatcher.ts";
 import {
   Pool,
   ProxyAgent,
@@ -6,6 +8,8 @@ import {
 } from "undici";
 
 import type { Env } from "../config/env";
+
+restoreGlobalDispatcher();
 
 /**
  * Đường ra mạng xã hội (F-011). Mặc định mọi yêu cầu tới mạng xã hội phải đi qua proxy/VPN do người vận hành chỉ định; thiếu
@@ -102,6 +106,8 @@ export function createSocialEgress(
         proxyTunnel: true,
         // Đường hầm chết im lặng thì HTTP/2 vẫn dùng lại phiên cũ tới hai phút; HTTP/1.1 đóng và mở đường mới ngay.
         allowH2: false,
+        // Chặng tới chính proxy `https://` có tuỳ chọn riêng; để h2 thì lệnh CONNECT của undici hỏng ngay.
+        proxyTls: { allowH2: false },
         connectTimeout: tunnelTimeoutMs,
         clientFactory: (origin, opts) =>
           tunnelPool(origin, opts, tunnelTimeoutMs),

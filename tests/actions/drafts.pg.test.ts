@@ -118,4 +118,43 @@ d("tạo nháp đồng thời trên PostgreSQL", () => {
       deleting.release();
     }
   });
+
+  it("tin khách đến dồn dập trong lúc AI và người tạo nháp: không lệnh nào bị deadlock", async () => {
+    const e = await setup({}, database);
+    const base = {
+      actorId: "member",
+      workspaceId: e.ws,
+      conversationId: e.conv,
+    };
+    const until = Date.now() + 4_000;
+    const errors: string[] = [];
+    let n = 0;
+    const loop = async (work: () => Promise<unknown>) => {
+      while (Date.now() < until)
+        await work().catch(
+          (err: { cause?: { code?: string }; reason?: string }) => {
+            if (err.reason === undefined)
+              errors.push(err.cause?.code ?? String(err));
+          },
+        );
+    };
+    await Promise.all([
+      ...Array.from({ length: 4 }, () =>
+        loop(() => e.addMessage({ externalId: `don-${n++}` })),
+      ),
+      ...Array.from({ length: 4 }, () =>
+        loop(async () => {
+          await e.drafts.create({
+            ...base,
+            text: "AI",
+            source: "ai",
+            onlyIfNoneOpen: true,
+          });
+          await database.db.delete(schema.drafts);
+        }),
+      ),
+      loop(() => e.drafts.create({ ...base, text: "Người" })),
+    ]);
+    expect(errors).toEqual([]);
+  });
 });

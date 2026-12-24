@@ -92,7 +92,9 @@ export function createAgent(d: AgentDeps) {
   /** Hỏi máy chủ ngay trong trang đăng nhập (đi đúng đường mạng của Chrome); không tải lại trang vì có thể đang có người gõ mật khẩu. */
   const askSignedIn = (): Promise<boolean> =>
     page.evaluate(async () => {
-      const res = await fetch("/api/auth/get-session");
+      const res = await fetch("/api/auth/get-session", {
+        signal: AbortSignal.timeout(5_000),
+      });
       return res.ok && (await res.json()) !== null;
     });
 
@@ -132,9 +134,11 @@ export function createAgent(d: AgentDeps) {
   async function waitForLogin(): Promise<void> {
     show("Chờ bạn đăng nhập ở một cửa sổ bất kỳ");
     if (d.window === 1) d.log("Hãy đăng nhập X-Workspace ở một cửa sổ bất kỳ.");
-    while (!(await d.shared.signedIn(askSignedIn))) {
+    while (!(await control.race(d.shared.signedIn(askSignedIn)))) {
       if (d.draining()) throw new Interrupted();
       await pauseFor(1_000);
+      // Không còn ở trang đăng nhập (người vừa đăng nhập ở đây, hoặc trang lỗi): để vòng ngoài mở lại workspace.
+      if (!(await page.getByLabel("Mật khẩu").count())) return;
     }
     // Để trang đăng nhập tự chuyển xong rồi mới đi, tránh hai lần chuyển trang đè nhau.
     await pauseFor(1_500);
@@ -150,9 +154,8 @@ export function createAgent(d: AgentDeps) {
   const startDelay = () =>
     d.window === 1 ? 0 : humanInterval(rng, { min: 2_000, max: 25_000 });
 
-  async function cycle(): Promise<Outcome> {
-    await enterWorkspace();
-    return ROUTINES[d.role]({
+  const cycle = (): Promise<Outcome> =>
+    ROUTINES[d.role]({
       window: d.window,
       page,
       human,
@@ -160,7 +163,6 @@ export function createAgent(d: AgentDeps) {
       shared: d.shared,
       status: (text) => show(text),
     });
-  }
 
   return {
     panel,
@@ -168,7 +170,6 @@ export function createAgent(d: AgentDeps) {
       let cycles = 0;
       let needsHuman = 0;
       let failures = 0;
-      let entered = false;
       let breakAt = Date.now() + nextStretchMs(rng);
       let pause = startDelay();
       const enough = () =>
@@ -194,11 +195,10 @@ export function createAgent(d: AgentDeps) {
           const resting = pause;
           pause = 0;
           if (resting > 0) await rest("Nghỉ giữa hai lượt", resting);
-          // Vào workspace một lần kể cả khi ngoài giờ, để người đang ngồi máy đăng nhập ngay chứ không đợi tới giờ làm.
-          if (!entered) {
-            await enterWorkspace();
-            entered = true;
-          }
+          // Chỉ nhả hội thoại khi bắt đầu lượt mới: lúc người đang tiếp quản, cửa sổ khác không được chen vào.
+          d.shared.release(d.window);
+          // Trước khi xét giờ làm: người ngồi máy ngoài giờ vẫn đăng nhập được, và chờ đăng nhập xong thì có thể đã hết giờ.
+          await enterWorkspace();
           const off = msUntilWork(rng, new Date(), config.hours);
           if (off > 0) {
             await rest("Ngoài giờ làm việc", off);
@@ -212,8 +212,6 @@ export function createAgent(d: AgentDeps) {
             continue;
           }
           if (d.draining()) continue;
-          // Chỉ nhả hội thoại khi bắt đầu lượt mới: lúc người đang tiếp quản, cửa sổ khác không được chen vào.
-          d.shared.release(d.window);
           const outcome = await cycle();
           failures = 0;
           cycles++;

@@ -1,8 +1,11 @@
 import { createServer, type Server } from "node:http";
 import { connect, createServer as createTcp, type AddressInfo } from "node:net";
 import type { Server as TcpServer, Socket } from "node:net";
-import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createSecureServer } from "node:http2";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -31,6 +34,38 @@ function track(s: TcpServer) {
     open.forEach((c) => c.destroy());
     await new Promise((r) => s.close(r));
   });
+}
+
+/** Chứng chỉ tự ký, chỉ tồn tại trong lần chạy test này. */
+function selfSigned() {
+  const dir = mkdtempSync(join(tmpdir(), "xw-tls-"));
+  const [key, cert] = [join(dir, "k"), join(dir, "c")];
+  try {
+    execFileSync(
+      "openssl",
+      [
+        "req",
+        "-x509",
+        "-newkey",
+        "ec",
+        "-pkeyopt",
+        "ec_paramgen_curve:P-256",
+        "-nodes",
+        "-days",
+        "1",
+        "-subj",
+        "/CN=localhost",
+        "-keyout",
+        key,
+        "-out",
+        cert,
+      ],
+      { stdio: "ignore" },
+    );
+    return { key: readFileSync(key), cert: readFileSync(cert) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** Máy chủ đích, ghi lại số yêu cầu nhận được. */
@@ -184,6 +219,56 @@ describe("F-011/AC-02: mọi yêu cầu đi qua proxy", () => {
     );
     expect(res.status).toBe(200);
     expect(p.seen).toEqual([HOST]);
+  });
+
+  it("proxy https:// chào cả HTTP/2: vẫn đi qua được", async () => {
+    const t = await target();
+    const seen: string[] = [];
+    const s = createSecureServer({ ...selfSigned(), allowHTTP1: true });
+    s.on(
+      "connect",
+      (req: { url?: string; httpVersion: string }, socket: Socket) => {
+        seen.push(req.httpVersion);
+        const up = connect(t.port, "127.0.0.1", () => {
+          socket.write("HTTP/1.1 200 OK\r\n\r\n");
+          up.pipe(socket).pipe(up);
+        });
+      },
+    );
+    track(s);
+    const port = await listen(s);
+    vi.stubEnv("NODE_TLS_REJECT_UNAUTHORIZED", "0");
+    try {
+      const res = await egress(`https://localhost:${port}`).fetch(
+        `http://${HOST}/`,
+      );
+      expect(res.status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(seen).toEqual(["1.1"]);
+  });
+
+  it("nạp lớp đường ra không đổi proxy của fetch toàn cục (NODE_USE_ENV_PROXY)", () => {
+    const script = `
+      const before = globalThis[Symbol.for("undici.globalDispatcher.1")];
+      await import("./src/security/social-fetch.ts");
+      const after = globalThis[Symbol.for("undici.globalDispatcher.1")];
+      console.log(before !== undefined && before === after);`;
+    const r = spawnSync(
+      process.execPath,
+      ["--input-type=module", "-e", script],
+      {
+        env: {
+          PATH: process.env.PATH,
+          NODE_ENV: "test",
+          NODE_USE_ENV_PROXY: "1",
+          HTTP_PROXY: "http://127.0.0.1:9",
+        },
+        encoding: "utf-8",
+      },
+    );
+    expect(r.stdout.trim()).toBe("true");
   });
 
   it("nơi nối các phần dùng đường ra chung cho mọi kênh mạng xã hội", () => {

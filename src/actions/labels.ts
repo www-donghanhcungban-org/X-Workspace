@@ -74,6 +74,8 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
     "Quyết định này đã bị thay thế. Tải lại trang rồi chọn quyết định đang hiệu lực.",
   version_conflict: "Nháp vừa được người khác sửa. Tải lại rồi sửa tiếp.",
   draft_closed: "Nháp này đã đóng (đã gửi hoặc đã bỏ).",
+  already_answered:
+    "Hội thoại vừa được trả lời và khách chưa nhắn thêm nên AI không soạn nháp nữa.",
   draft_exists: "Hội thoại đã có nháp đang mở. Hãy sửa hoặc bỏ nháp đó trước.",
   draft_version_mismatch:
     "Nháp đã được sửa sau khi bạn xem. Hãy xem lại bản mới nhất rồi yêu cầu gửi lại.",

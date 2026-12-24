@@ -1,3 +1,4 @@
+import { closeUntouchedAiDrafts } from "./drafts";
 import { requestFingerprintOf, textHashOf } from "./text-hash";
 import {
   and,
@@ -279,12 +280,27 @@ export function createActionService(deps: ActionServiceDeps) {
     return d?.status ?? null;
   }
 
-  async function markDraftSent(draftId: string | null, q: Db = db) {
-    if (draftId === null) return;
-    await q
+  /**
+   * Đóng nháp vừa gửi, cùng nháp AI cũ còn sót ở hội thoại đó. Nháp đã có bản mới hơn bản vừa gửi thì giữ mở: đóng lại là làm mất
+   * bản sửa của người (chỉ xảy ra khi lệnh sửa và lệnh gửi chạy đúng cùng lúc).
+   */
+  async function markDraftSent(
+    sentAction: { draftId: string | null; draftVersion: number },
+    q: Db,
+  ) {
+    if (sentAction.draftId === null) return;
+    const [sent] = await q
       .update(drafts)
       .set({ status: "sent", updatedAt: now() })
-      .where(and(eq(drafts.id, draftId), eq(drafts.status, "open")));
+      .where(
+        and(
+          eq(drafts.id, sentAction.draftId),
+          eq(drafts.status, "open"),
+          eq(drafts.currentVersion, sentAction.draftVersion),
+        ),
+      )
+      .returning();
+    if (sent) await closeUntouchedAiDrafts(q, sent, now());
   }
 
   /**
@@ -299,7 +315,7 @@ export function createActionService(deps: ActionServiceDeps) {
   ) {
     return db.transaction(async (tx) => {
       const done = await finish(id, from, "confirmed", extra, tx);
-      if (done) await markDraftSent(done.draftId, tx);
+      if (done) await markDraftSent(done, tx);
       return done;
     });
   }
@@ -857,7 +873,7 @@ export function createActionService(deps: ActionServiceDeps) {
                   ),
                 ),
               );
-            await markDraftSent(a.draftId, tx);
+            await markDraftSent(a, tx);
           });
         }
         return { status: "sent" };

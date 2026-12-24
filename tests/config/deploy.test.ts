@@ -53,7 +53,9 @@ describe("cổng mạng (BASE-SEC-010)", () => {
     const vpn = read("docker-compose.vpn.yml");
     expect(vpn).not.toMatch(/^\s*ports:/m);
     expect(vpn).toMatch(/image: \S+@sha256:[0-9a-f]{64}$/m);
-    expect(vpn).toContain('SOCIAL_PROXY_ENABLED: "true"');
+    expect(vpn).toContain(
+      "SOCIAL_PROXY_ENABLED: ${SOCIAL_PROXY_ENABLED:-true}",
+    );
     expect(vpn).toContain("SOCIAL_PROXY_URL: http://vpn:8888");
     expect(vpn).not.toMatch(/PRIVATE_KEY: (?!\$\{)/);
   });

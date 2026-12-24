@@ -298,10 +298,8 @@ export function startSession(o: SessionOptions) {
     else if (event === "pause") {
       if (!control.paused) control.pause("user");
     } else if (event === "pause-all") pauseAll();
-    else {
-      control.resume();
-      if (event === "resume-all") resumeAll();
-    }
+    else if (event === "resume-all") resumeAll();
+    else control.resume();
   }
 
   return {

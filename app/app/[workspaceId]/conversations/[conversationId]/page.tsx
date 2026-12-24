@@ -24,7 +24,7 @@ import {
   CancelButton,
   DiscardButton,
   DraftEditor,
-  ProposeDraftButton,
+  NewReply,
   ResolveButtons,
   SendButton,
 } from "./forms";
@@ -172,7 +172,7 @@ export default async function ConversationPage({
             </p>
           )}
           {open === null && (
-            <ProposeDraftButton
+            <NewReply
               workspaceId={workspaceId}
               conversationId={conversationId}
             />
@@ -183,12 +183,19 @@ export default async function ConversationPage({
               với tin của khách rồi sửa trước khi yêu cầu gửi; AI không tự gửi.
             </p>
           )}
-          <DraftEditor
-            key={open ? `${open.id}-${open.currentVersion}` : "new"}
-            workspaceId={workspaceId}
-            conversationId={conversationId}
-            draft={open}
-          />
+          {open && (
+            <DraftEditor
+              key={`${open.id}-${open.currentVersion}`}
+              workspaceId={workspaceId}
+              conversationId={conversationId}
+              draft={open}
+              locked={
+                live
+                  ? "Nháp này đang chờ gửi hoặc chưa rõ đã gửi. Muốn sửa thì huỷ gửi trước, ở Lịch sử gửi."
+                  : null
+              }
+            />
+          )}
           {open && !live && (
             <div className="flex flex-wrap gap-4">
               {/* Không có ngữ cảnh (module tắt) thì không có gì để người duyệt xem, nên không có nút gửi (D-142). */}
