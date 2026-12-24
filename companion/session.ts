@@ -1,0 +1,335 @@
+import {
+  chromium,
+  type BrowserContext,
+  type Page,
+  type Request,
+} from "@playwright/test";
+
+import { createAgent } from "./agent.ts";
+import { preparePreferences } from "./chrome.ts";
+import type { CompanionConfig } from "./config.ts";
+import { Control } from "./control.ts";
+import { tile } from "./layout.ts";
+import type { Rng } from "./pacing.ts";
+import { installPanel, renderPanel, type PanelEvent } from "./panel.ts";
+import { Shared } from "./routines.ts";
+
+export interface SessionOptions {
+  config: CompanionConfig;
+  executablePath: string;
+  profileDir: string;
+  shared: Shared;
+  log(line: string): void;
+  /** Tắt sandbox của Chrome, chỉ cho container chạy bằng root. */
+  noSandbox?: boolean;
+  /** Các tuỳ chọn dưới đây chỉ dùng khi kiểm thử. */
+  launch?: Parameters<typeof chromium.launchPersistentContext>[1];
+  timeScale?: number;
+  rng?: Rng;
+  /** Gọi khi mọi cửa sổ đã mở, trước khi agent bắt đầu. */
+  onOpen?(context: BrowserContext): Promise<void>;
+}
+
+export interface SessionResult {
+  cycles: number;
+  needsHuman: number;
+  /** Có cửa sổ bị sập nên phiên tự đóng; chương trình nên mở lại. */
+  crashed: boolean;
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Người vừa gõ ở trang đăng nhập trong chừng này thì chưa đóng cửa sổ để mở lại. */
+const LOGIN_GRACE_MS = 2 * 60_000;
+
+/** Yêu cầu chuyển trang chính của một cửa sổ. Cửa sổ vừa được trang mở ra thì chưa có khung và Playwright ném lỗi khi hỏi. */
+function isMainNavigation(request: Request): boolean {
+  if (!request.isNavigationRequest()) return false;
+  try {
+    return request.frame().parentFrame() === null;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Wayland không cho chương trình tự đặt vị trí cửa sổ, và Chrome vẫn báo là đã đặt được. Có máy chủ X (XWayland) thì chạy qua đó
+ * để các cửa sổ được chia đều.
+ */
+const PLATFORM_ARGS =
+  process.platform === "linux" && process.env.DISPLAY
+    ? ["--ozone-platform=x11"]
+    : [];
+
+/** Mở thêm cửa sổ riêng (không phải tab) cho đủ `count`, dùng chung một profile nên chỉ cần đăng nhập một lần. */
+async function openWindows(
+  context: BrowserContext,
+  count: number,
+): Promise<Page[]> {
+  const first = context.pages()[0] ?? (await context.newPage());
+  const cdp = await context.newCDPSession(first);
+  const pages = [first];
+  while (pages.length < count) {
+    const opened = context.waitForEvent("page");
+    await cdp.send("Target.createTarget", {
+      url: "about:blank",
+      newWindow: true,
+    });
+    pages.push(await opened);
+  }
+  await cdp.detach();
+  return pages;
+}
+
+async function arrange(context: BrowserContext, pages: Page[]): Promise<void> {
+  const screen = await pages[0]!.evaluate(() => {
+    const s = window.screen as Screen & {
+      availLeft?: number;
+      availTop?: number;
+    };
+    return {
+      left: s.availLeft ?? 0,
+      top: s.availTop ?? 0,
+      width: s.availWidth,
+      height: s.availHeight,
+    };
+  });
+  const rects = tile(screen, pages.length);
+  for (const [i, page] of pages.entries()) {
+    const cdp = await context.newCDPSession(page);
+    const { windowId } = await cdp.send("Browser.getWindowForTarget");
+    await cdp.send("Browser.setWindowBounds", {
+      windowId,
+      bounds: { windowState: "normal" },
+    });
+    await cdp.send("Browser.setWindowBounds", { windowId, bounds: rects[i]! });
+    await cdp.detach();
+  }
+}
+
+/** Một phiên trình duyệt: mở và xếp cửa sổ, chạy mỗi cửa sổ một agent, đóng khi tất cả đã dừng. */
+export function startSession(o: SessionOptions) {
+  const { config, shared, log } = o;
+  const rng = o.rng ?? Math.random;
+  const timeScale = o.timeScale ?? 1;
+  const controls: Control[] = [];
+  let drain = false;
+  let stopped = false;
+  let crashed = false;
+  let ending = false;
+  let allPaused = false;
+  let loginTouchedAt = -Infinity;
+
+  /** Chỉ tác động cửa sổ đang chạy và cửa sổ do chính lệnh này dừng: không giành lại cửa sổ người đã dừng hay tiếp quản. */
+  const pauseAll = () => {
+    allPaused = true;
+    controls.filter((c) => !c.paused).forEach((c) => c.pause("all"));
+    guests.forEach(drawGuest);
+  };
+  /** "Chạy tất cả" không động tới cửa sổ người đã dừng riêng hay đang tiếp quản. */
+  const resumable = (c: Control) => c.paused === "all" || c.paused === "error";
+  const resumeAll = () => {
+    allPaused = false;
+    controls.filter(resumable).forEach((c) => c.resume());
+    guests.forEach(drawGuest);
+  };
+
+  /** Tab người tự mở trong Chrome này, và những tab trong số đó người đã chạm vào. */
+  const guests = new Set<Page>();
+  const touchedGuests = new Set<Page>();
+  const drawGuest = (page: Page) =>
+    void renderPanel(page, {
+      title: "Cửa sổ của bạn",
+      status: "agent không làm ở đây",
+      detail: "",
+      until: null,
+      paused: allPaused,
+      guest: true,
+    });
+
+  /** Có người đang giữ một cửa sổ: không được đóng trình duyệt. */
+  const held = () =>
+    touchedGuests.size > 0 ||
+    controls.some((c) => !c.stopped && c.paused && c.paused !== "error");
+  const draining = () =>
+    drain && !held() && Date.now() - loginTouchedAt >= LOGIN_GRACE_MS;
+  let parked = 0;
+  let finished = 0;
+  let closing = false;
+  /** Chờ tới khi mọi cửa sổ cùng rảnh. Có người chạm vào bất kỳ cửa sổ nào thì trả false để agent làm tiếp, không nằm chờ. */
+  async function park(control: Control): Promise<boolean> {
+    parked++;
+    try {
+      while (!closing && !stopped && !control.stopped) {
+        if (!draining()) return false;
+        if (parked + finished >= controls.length) closing = true;
+        else await sleep(200);
+      }
+      return true;
+    } finally {
+      parked--;
+    }
+  }
+
+  async function run(): Promise<SessionResult> {
+    preparePreferences(o.profileDir, config.zoomPercent);
+    const context = await chromium.launchPersistentContext(o.profileDir, {
+      executablePath: o.executablePath,
+      headless: false,
+      chromiumSandbox: !o.noSandbox,
+      viewport: null,
+      // Chrome không tự nối thẳng khi proxy hỏng: trang báo lỗi và agent chờ.
+      ...(config.proxy && { proxy: config.proxy }),
+      handleSIGINT: false,
+      args: [
+        "--hide-crash-restore-bubble",
+        // WebRTC dùng UDP, vốn không đi qua proxy HTTP: cấm để không gói nào lách ra ngoài.
+        ...(config.proxy
+          ? ["--webrtc-ip-handling-policy=disable_non_proxied_udp"]
+          : []),
+        ...(o.launch?.headless ? [] : PLATFORM_ARGS),
+      ],
+      ...o.launch,
+    });
+    try {
+      const agents = new Map<
+        Page,
+        { control: Control; agent: ReturnType<typeof createAgent> }
+      >();
+      await installPanel(context, config.zoomPercent, (page, event) => {
+        const entry = agents.get(page);
+        // Cửa sổ của agent vừa mở cũng báo về trước khi được gắn agent.
+        if (!entry) return agents.size > 0 ? onGuest(page, event) : undefined;
+        if (event === "ready") return draw(page);
+        // Người gõ mật khẩu ở trang đăng nhập không phải là giành quyền điều khiển.
+        const atLogin = new URL(page.url()).pathname === "/login";
+        if (event === "takeover" && atLogin) loginTouchedAt = Date.now();
+        else onPanel(entry.control, event);
+      });
+      // Agent chỉ ở trong X-Workspace: trang chính của mọi cửa sổ không rời khỏi địa chỉ này.
+      const { origin } = new URL(config.workspaceUrl);
+      await context.route(
+        (url) => url.origin !== origin,
+        (route) =>
+          isMainNavigation(route.request())
+            ? route.abort("blockedbyclient")
+            : route.fallback(),
+      );
+      const draw = (page: Page) => {
+        const entry = agents.get(page);
+        if (entry && !page.isClosed())
+          void renderPanel(page, entry.agent.panel());
+      };
+
+      // Số thứ tự cửa sổ giữ nguyên qua các lần mở lại, kể cả khi người đã đóng bớt.
+      const windows = config.roles.flatMap((role, i) =>
+        shared.closedByUser.has(i + 1) ? [] : [{ role, window: i + 1 }],
+      );
+      const pages = await openWindows(context, windows.length);
+      await arrange(context, pages);
+      const runs = pages.map((page, i) => {
+        const { role, window } = windows[i]!;
+        let broken = false;
+        const control = new Control(() => draw(page), timeScale);
+        controls.push(control);
+        if (allPaused) control.pause("all");
+        page.on("close", () => {
+          if (!broken && !stopped && !ending) shared.closedByUser.add(window);
+          control.stop();
+        });
+        page.on("crash", () => {
+          // Trang sập thì thanh điều khiển cũng mất, không cứu tại chỗ được: đóng cửa sổ này rồi mở lại cả bộ khi mọi cửa sổ rảnh.
+          log(
+            `Cửa sổ ${window} bị sập; sẽ mở lại sau khi các cửa sổ xong lượt.`,
+          );
+          broken = crashed = drain = true;
+          control.stop();
+          void page.close().catch(() => undefined);
+        });
+        const agent = createAgent({
+          window,
+          role,
+          page,
+          control,
+          config,
+          shared,
+          rng,
+          log,
+          timeScale,
+          render: (state) => void renderPanel(page, state),
+          draining,
+          park: () => park(control),
+        });
+        agents.set(page, { control, agent });
+        return agent;
+      });
+      if (stopped) controls.forEach((c) => c.stop());
+      await o.onOpen?.(context);
+      const results = await Promise.all(
+        runs.map((agent) => agent.run().finally(() => finished++)),
+      );
+      // Người có thể đang gõ ở một cửa sổ mà agent đã xong việc.
+      while (!stopped && held()) await sleep(200);
+      return {
+        cycles: results.reduce((n, r) => n + r.cycles, 0),
+        needsHuman: results.reduce((n, r) => n + r.needsHuman, 0),
+        crashed,
+      };
+    } finally {
+      ending = true;
+      await context.close();
+    }
+  }
+
+  function onGuest(page: Page, event: PanelEvent) {
+    if (event === "ready") {
+      if (!guests.has(page)) {
+        guests.add(page);
+        page.once("close", () => {
+          guests.delete(page);
+          touchedGuests.delete(page);
+        });
+      }
+      drawGuest(page);
+    } else if (event === "takeover") touchedGuests.add(page);
+    else if (event === "pause-all") pauseAll();
+    else if (event === "resume-all") resumeAll();
+  }
+
+  function onPanel(control: Control, event: Exclude<PanelEvent, "ready">) {
+    if (event === "takeover") control.pause("takeover");
+    else if (event === "pause") {
+      if (!control.paused) control.pause("user");
+    } else if (event === "pause-all") pauseAll();
+    else if (event === "resume-all") resumeAll();
+    else control.resume();
+  }
+
+  return {
+    done: run(),
+    pauseAll,
+    resumeAll,
+    /** Phím tắt chung: còn cửa sổ nào đang chạy thì dừng hết; chỉ chạy lại khi tất cả đã dừng. Trả việc vừa làm. */
+    togglePause(): "paused" | "resumed" | "held" {
+      const running = controls.length
+        ? controls.some((c) => !c.stopped && !c.paused)
+        : !allPaused;
+      if (running) {
+        pauseAll();
+        return "paused";
+      }
+      const any = allPaused || controls.some(resumable);
+      resumeAll();
+      return any ? "resumed" : "held";
+    },
+    /** Đóng êm để mở lại: chờ mọi cửa sổ xong lượt và không có người đang dùng; trong lúc hoãn, agent vẫn làm tiếp. */
+    drain() {
+      drain = true;
+    },
+    stop() {
+      stopped = true;
+      controls.forEach((c) => c.stop());
+    },
+  };
+}
+
+export type Session = ReturnType<typeof startSession>;

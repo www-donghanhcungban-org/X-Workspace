@@ -5,16 +5,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // FE-FORM-001 + FE-FORM-002 cho form soạn/sửa nháp: schema dùng chung chặn ở client, lỗi theo ô, và GIỮ chữ đang soạn
 // khi server từ chối (vd nháp vừa bị người khác sửa) thay vì quay về nội dung nháp đã lưu (D-149).
 const saveDraft = vi.hoisted(() => vi.fn());
+const proposeDraft = vi.hoisted(() => vi.fn());
 vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
   saveDraftAction: saveDraft,
   cancelActionAction: vi.fn(),
   discardDraftAction: vi.fn(),
-  proposeDraftAction: vi.fn(),
+  proposeDraftAction: proposeDraft,
   requestSendAction: vi.fn(),
   resolveUnknownAction: vi.fn(),
 }));
 
-const { DraftEditor, ResolveButtons } =
+const { DraftEditor, NewReply, ResolveButtons } =
   await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
 
 const submit = (el: HTMLElement) => {
@@ -144,6 +145,50 @@ describe("DraftEditor", () => {
     expect(screen.queryByText("Đã lưu nháp.")).toBeNull();
     expect(saveDraft).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("NewReply: nhờ AI và tự soạn không giẫm lên nhau", () => {
+  const show = () =>
+    render(<NewReply workspaceId="ws-1" conversationId="cv1" />);
+
+  it("ô soạn có chữ thì không nhờ AI được; xoá hết thì được lại", () => {
+    show();
+    const ask = screen.getByRole("button", { name: "Nhờ AI gợi ý nháp" });
+    const text = screen.getByLabelText("Soạn trả lời");
+    type(text, "Dạ em");
+    expect(ask).toBeDisabled();
+    type(text, "  ");
+    expect(ask).toBeEnabled();
+  });
+
+  it("AI đang soạn thì ô soạn bị khoá; AI trả lỗi thì mở lại", async () => {
+    let answer!: (v: unknown) => void;
+    proposeDraft.mockReturnValue(new Promise((r) => (answer = r)));
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Nhờ AI gợi ý nháp" }));
+    const text = screen.getByLabelText("Soạn trả lời");
+    await waitFor(() => expect(text).toHaveAttribute("readonly"));
+    expect(screen.queryByRole("button", { name: "Lưu nháp" })).toBeNull();
+    answer({ message: "AI chưa được bật.", error: true, runs: 1 });
+    await waitFor(() => expect(text).not.toHaveAttribute("readonly"));
+    expect(screen.getByRole("button", { name: "Lưu nháp" })).toBeEnabled();
+  });
+});
+
+it("nháp đang chờ gửi: chỉ đọc, nói rõ vì sao", () => {
+  render(
+    <DraftEditor
+      workspaceId="ws-1"
+      conversationId="cv1"
+      draft={{ id: "d1", currentVersion: 1, text: "Dạ còn" }}
+      locked="Muốn sửa thì huỷ gửi trước."
+    />,
+  );
+  expect(screen.getByLabelText("Nháp (phiên bản 1)")).toHaveAttribute(
+    "readonly",
+  );
+  expect(screen.getByText("Muốn sửa thì huỷ gửi trước.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Lưu nháp" })).toBeNull();
 });
 
 it("chỉ cho xác nhận đã gửi khi kết quả chưa rõ", () => {

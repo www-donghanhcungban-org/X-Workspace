@@ -434,17 +434,49 @@ describe("kiểm lại trước khi gửi", () => {
     expect(e.send).not.toHaveBeenCalled();
   });
 
-  it("sửa nháp sau khi xếp hàng không đổi nội dung sẽ gửi (hành động trỏ phiên bản đã duyệt)", async () => {
+  it("nháp đang chờ gửi thì không sửa được: khách nhận đúng bản đã duyệt, không có bản sửa nào bị nuốt; huỷ gửi rồi thì sửa được", async () => {
     const d = await e.draft("bản một");
     const a = await request(d);
-    await e.drafts.edit({
-      ...M(),
-      draftId: d,
-      baseVersion: 1,
-      text: "bản hai",
+    const edit = () =>
+      e.drafts.edit({ ...M(), draftId: d, baseVersion: 1, text: "bản hai" });
+    await expect(edit()).rejects.toMatchObject({
+      reason: "draft_send_pending",
     });
+    await e.actions.cancel({ ...M(), actionId: a.id });
+    expect(await edit()).toMatchObject({ currentVersion: 2, text: "bản hai" });
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
+  it("bản sửa lọt vào đúng lúc đang gửi: vẫn gửi bản đã duyệt, bản sửa sang nháp mới và gửi được", async () => {
+    const d = await e.draft("bản một");
+    const a = await request(d);
+    // Mô phỏng lệnh sửa đã ghi trước khi thấy hành động gửi.
+    await e.t.db.insert(draftVersions).values({
+      workspaceId: e.ws,
+      draftId: d,
+      version: 2,
+      text: "bản hai",
+      source: "human",
+      createdBy: "member",
+    });
+    await e.t.db
+      .update(drafts)
+      .set({ currentVersion: 2 })
+      .where(eq(drafts.id, d));
     await e.actions.dispatch({ actionId: a.id });
     expect(e.send.mock.calls[0]![0].text).toBe("bản một");
+    expect((await e.drafts.get({ ...M(), draftId: d })).status).toBe("sent");
+    const [next] = await e.t.db
+      .select()
+      .from(drafts)
+      .where(eq(drafts.status, "open"));
+    expect(await e.drafts.get({ ...M(), draftId: next!.id })).toMatchObject({
+      text: "bản hai",
+      source: "human",
+    });
+    const again = await request(next!.id, "k-ban-hai");
+    await e.actions.dispatch({ actionId: again.id });
+    expect(e.send.mock.calls[1]![0].text).toBe("bản hai");
   });
 
   it("hội thoại bị xoá sau khi xếp hàng → failed conversation_missing; dấu vết người nhận còn trong sổ", async () => {

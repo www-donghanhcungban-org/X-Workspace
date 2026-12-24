@@ -1,3 +1,4 @@
+import { SocialProxyError } from "../security/social-fetch";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 import { defaultLogger } from "../log/process";
@@ -322,6 +323,9 @@ export function createTelegramTransport({
       } catch (error) {
         if (signal.aborted) throw new AgentTransportError("telegram.timeout");
         if (error instanceof AgentTransportError) throw error;
+        // Proxy chặn hoặc hỏng trước khi mở được đường: chắc chắn chưa gửi, không cần đối soát.
+        if (error instanceof SocialProxyError)
+          throw new AgentTransportError(`telegram.${error.code}`, "rejected");
         throw new AgentTransportError("telegram.network");
       } finally {
         clearTimeout(timer);

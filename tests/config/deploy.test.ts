@@ -49,6 +49,17 @@ describe("cổng mạng (BASE-SEC-010)", () => {
     for (const p of ports) expect(p, p).toMatch(/^127\.0\.0\.1:/);
   });
 
+  it("VPN: proxy chỉ thấy trong mạng compose, app trỏ vào nó, image ghim digest [F-011/AC-02]", () => {
+    const vpn = read("docker-compose.vpn.yml");
+    expect(vpn).not.toMatch(/^\s*ports:/m);
+    expect(vpn).toMatch(/image: \S+@sha256:[0-9a-f]{64}$/m);
+    expect(vpn).toContain(
+      "SOCIAL_PROXY_ENABLED: ${SOCIAL_PROXY_ENABLED:-true}",
+    );
+    expect(vpn).toContain("SOCIAL_PROXY_URL: http://vpn:8888");
+    expect(vpn).not.toMatch(/PRIVATE_KEY: (?!\$\{)/);
+  });
+
   it("không publish cổng CSDL (5432) ra host [F-005/AC-07]", () => {
     expect(compose).not.toMatch(/:5432"?\s*$/m);
     const db = /^ {2}db:\n([\s\S]*?)(?=^ {2}\S|^\S|(?![\s\S]))/m.exec(compose);

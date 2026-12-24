@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 
+import { secretField } from "@/app/_components/form-schema";
 import { accountFieldMessage, MAX_ACCOUNT_FIELD } from "@/src/accounts/limits";
 import {
   isValidWebhookSecret,
@@ -28,9 +29,11 @@ export const addConnectionFormSchema = z.object({
     .check(z.minLength(1, "Chọn nguồn dữ liệu")),
   label: trimmed("Nhãn phải là văn bản", "Nhãn không được rỗng"),
   // Khoá API giữ nguyên văn (không trim ngầm), chỉ cấm toàn khoảng trắng như dịch vụ.
-  credentials: z
-    .string("Khoá phải là văn bản")
-    .check(z.refine((s) => s.trim() !== "", "Khoá không được rỗng")),
+  credentials: secretField(
+    z
+      .string("Khoá phải là văn bản")
+      .check(z.refine((s) => s.trim() !== "", "Khoá không được rỗng")),
+  ),
 });
 export const ADD_CONNECTION_FORM_KEYS = [
   "provider",
@@ -40,9 +43,11 @@ export const ADD_CONNECTION_FORM_KEYS = [
 
 export const webhookSecretFormSchema = z.object({
   // Dán nguyên văn: khoảng trắng thừa là lỗi để người dùng biết (khớp dịch vụ), không tự cắt.
-  secret: z
-    .string("Secret phải là văn bản")
-    .check(z.refine(isValidWebhookSecret, WEBHOOK_SECRET_MESSAGE)),
+  secret: secretField(
+    z
+      .string("Secret phải là văn bản")
+      .check(z.refine(isValidWebhookSecret, WEBHOOK_SECRET_MESSAGE)),
+  ),
 });
 export const WEBHOOK_SECRET_FORM_KEYS = ["secret"] as const;
 

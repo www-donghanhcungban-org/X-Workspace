@@ -1,6 +1,7 @@
 import type { ZodType } from "zod";
 
 import { secondsToMs } from "@/src/format/units";
+import { SocialProxyError } from "@/src/security/social-fetch";
 
 export const SOCIALAPI_BASE_URL = "https://api.social-api.ai/v1";
 
@@ -148,7 +149,10 @@ export function createSocialApiClient(
           // Không theo chuyển hướng (SSRF): API trả 3xx là bất thường; theo nó có thể chạm dịch vụ nội bộ.
           redirect: "error",
         });
-      } catch {
+      } catch (e) {
+        // Dừng ở proxy: yêu cầu chưa tới SocialAPI, khác với đứt kết nối giữa chừng.
+        if (e instanceof SocialProxyError)
+          throw new SocialApiError(e.message, 0, `client.${e.code}`);
         // Không đưa nội dung lỗi gốc vào thông báo: nó có thể chứa URL/header có khoá.
         if (signal.aborted) {
           throw new SocialApiError(
