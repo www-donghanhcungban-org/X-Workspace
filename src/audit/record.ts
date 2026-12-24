@@ -38,6 +38,8 @@ export const AUDIT_ACTIONS = [
   "account.removed",
   "data.erased",
   "data.exported",
+  "reply.source_allowed",
+  "reply.source_withdrawn",
   "task.binding_started",
   "task.binding_observed",
   "task.binding_confirmed",

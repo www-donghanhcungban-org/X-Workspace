@@ -46,6 +46,8 @@ Mỗi dòng: `who` (`actor_id`), `what` (`action`), `target` (`target_type`, `ta
 | `account.removed`                   | xoá tài khoản                                                             |
 | `data.erased`                       | xoá hội thoại, bằng chứng hoặc dự án                                      |
 | `data.exported`                     | xuất dữ liệu dự án                                                        |
+| `reply.source_allowed`              | cho phép nói một tài liệu/quyết định với khách; ghi id và loại            |
+| `reply.source_withdrawn`            | đưa nguồn trả lời khách về nội bộ                                         |
 | `task.binding_started`              | owner tạo mã liên kết Telegram dùng một lần                               |
 | `task.binding_observed`             | bot nhận mã hợp lệ và ghi sender/chat chờ xác nhận                        |
 | `task.binding_confirmed`            | owner xác nhận danh tính và đồng ý giao việc                              |

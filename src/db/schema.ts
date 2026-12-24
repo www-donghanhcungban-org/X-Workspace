@@ -964,6 +964,61 @@ export const decisions = pgTable(
   ],
 );
 
+export const REPLY_AUDIENCES = ["internal", "customer"] as const;
+export type ReplyAudience = (typeof REPLY_AUDIENCES)[number];
+/** `policy`: điều cửa hàng cam kết với mọi khách, làm căn cứ cho cam kết trong nháp; `reference`: chỉ là thông tin. */
+export const REPLY_SOURCE_KINDS = ["policy", "reference"] as const;
+export type ReplySourceKind = (typeof REPLY_SOURCE_KINDS)[number];
+
+/**
+ * Nguồn ngoài hội thoại được phép nói với KHÁCH (RM-05). Không có dòng, hoặc `audience` khác `customer`, nghĩa là nội bộ:
+ * quyền đọc của nhân viên không phải quyền chia sẻ. Trỏ tới MỘT phiên bản cụ thể (một bằng chứng hoặc một quyết định,
+ * cả hai bất biến), nên bản mới của tài liệu phải được cho phép lại. Xoá nguồn thì xoá luôn dòng này.
+ */
+export const replySources = pgTable(
+  "reply_sources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    evidenceItemId: uuid("evidence_item_id").references(
+      () => evidenceItems.id,
+      { onDelete: "cascade" },
+    ),
+    decisionId: uuid("decision_id").references(() => decisions.id, {
+      onDelete: "cascade",
+    }),
+    audience: text("audience", { enum: REPLY_AUDIENCES })
+      .notNull()
+      .default("internal"),
+    kind: text("kind", { enum: REPLY_SOURCE_KINDS }).notNull(),
+    /** Người đổi gần nhất (`user.id` của Better Auth). */
+    updatedBy: text("updated_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique("reply_sources_evidence").on(t.evidenceItemId),
+    unique("reply_sources_decision").on(t.decisionId),
+    check(
+      "reply_sources_target_check",
+      sql`num_nonnulls(${t.evidenceItemId}, ${t.decisionId}) = 1`,
+    ),
+    check(
+      "reply_sources_audience_check",
+      sql`${t.audience} in (${inList(REPLY_AUDIENCES)})`,
+    ),
+    check(
+      "reply_sources_kind_check",
+      sql`${t.kind} in (${inList(REPLY_SOURCE_KINDS)})`,
+    ),
+    index("reply_sources_workspace_idx").on(t.workspaceId),
+  ],
+);
+
 export const AI_DISCLOSURE_STATUSES = [
   "sent",
   "ok",

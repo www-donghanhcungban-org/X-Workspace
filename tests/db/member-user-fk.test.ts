@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createTestDb, MIGRATIONS, readDownSql } from "./helpers";
+import { TAGS } from "./migration-fixtures";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
 beforeEach(async () => {
@@ -58,9 +59,9 @@ describe("ràng buộc thành viên và người dùng [AUD-SEC-006]", () => {
       insert into members (workspace_id, user_id, role)
         values ('00000000-0000-4000-8000-000000000003', 'rollback-user', 'owner');
     `);
-    // Lùi theo thứ tự ngược, kể cả migration index mới hơn, để migrator có thể áp lại cả hai.
-    await t.client.exec(readDownSql("0039_members_user_index"));
-    await t.client.exec(readDownSql("0038_member_user_fk"));
+    // Lùi theo thứ tự ngược mọi migration từ 0038 trở lên: migrator chỉ áp lại bản mới hơn dòng cuối của sổ.
+    for (const tag of TAGS.slice(TAGS.indexOf("0038_member_user_fk")).reverse())
+      await t.client.exec(readDownSql(tag));
     await migrate(t.db, { migrationsFolder: MIGRATIONS });
     const { rows } = await t.client.query(`select user_id, role from members`);
     expect(rows).toEqual([{ user_id: "rollback-user", role: "owner" }]);

@@ -42,6 +42,7 @@ export const ID = {
   cur1: u(110),
   sd1: u(120),
   dec1: u(130),
+  rs1: u(330),
   ad1: u(140),
   draft1: u(150),
   dv1: u(151),
@@ -144,6 +145,8 @@ INSERT INTO "search_documents" ("id","workspace_id","evidence_item_id","text_fol
 VALUES ('${ID.sd1}','${ID.ws1}','${ID.ev2}','tai lieu du an','${T1}');
 INSERT INTO "decisions" ("id","workspace_id","project_id","text","status","decided_at","source_evidence_item_id","source_label","superseded_by_id","created_by","created_at")
 VALUES ('${ID.dec1}','${ID.ws1}','${ID.proj1}','Chọn Postgres','active','${T1}','${ID.ev2}','doc-1',null,'user-1','${T1}');
+INSERT INTO "reply_sources" ("id","workspace_id","evidence_item_id","audience","kind","updated_by","created_at","updated_at")
+VALUES ('${ID.rs1}','${ID.ws1}','${ID.ev2}','customer','policy','user-1','${T1}','${T1}');
 INSERT INTO "ai_disclosures" ("id","workspace_id","actor_id","purpose","endpoint_host","model","local","item_count","bytes_sent","status","error_code","created_at")
 VALUES ('${ID.ad1}','${ID.ws1}','user-1','summarize','api.example.test','m-1',false,3,1200,'error','timeout','${T1}');
 INSERT INTO "drafts" ("id","workspace_id","conversation_id","status","current_version","created_by","created_at","updated_at")
