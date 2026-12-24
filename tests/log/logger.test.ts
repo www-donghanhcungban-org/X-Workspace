@@ -74,6 +74,20 @@ describe("che bí mật (BASE-ERR-007)", () => {
     expect(last().message).toBe("a".repeat(4096));
   });
 
+  // AUD-SEC-024: các regex che tốn thời gian bình phương theo độ dài; phải chặn TRƯỚC khi chạy chúng. Không có trần thì
+  // 100 000 ký tự mất hơn 10 giây mỗi dạng, có trần thì dưới 1 ms: ngưỡng 500 ms đủ xa cả hai phía nên không chập chờn.
+  it.each([
+    ["EMAIL", "a".repeat(100_000)],
+    ["QUERY_SECRET", `?${"token".repeat(20_000)}`],
+    ["CONNECTION_PASSWORD", `a://${"a".repeat(100_000)}`],
+  ])("chuỗi rất dài không chạy regex %s", (_name, value) => {
+    const { log, last } = setup();
+    const start = performance.now();
+    log.info("m", { value });
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(last().value).toBe("[Truncated]");
+  });
+
   it("vẫn che bí mật ở đúng ngưỡng và bỏ chuỗi dài trong cấu trúc lồng nhau", () => {
     const { log, lines, last } = setup();
     const prefix = "https://example.test/?token=";

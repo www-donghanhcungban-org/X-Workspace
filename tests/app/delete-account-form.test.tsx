@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 describe("DeleteAccountForm", () => {
-  it("ô mật khẩu PHẢI là type=password: D-149 dựa vào đó để không giữ bí mật sau lỗi server", () => {
+  it("ô mật khẩu là type=password (che trên màn hình; việc không giữ lại do secretField trong schema lo)", () => {
     render(<DeleteAccountForm />);
     expect(pw()).toHaveAttribute("type", "password");
     expect(pw()).toHaveAttribute("autocomplete", "current-password");

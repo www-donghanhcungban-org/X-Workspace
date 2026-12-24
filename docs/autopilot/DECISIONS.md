@@ -817,3 +817,10 @@
 - Chọn: Trong cùng workspace so UUID hoặc recipientRef đã lưu
 - Lý do (tiêu chí chất lượng cuối): Một đích có thể đi qua nhiều kết nối, UUID bị xóa nhưng mã đích còn trong sổ. Chấp nhận chặn dư khi các tài khoản trùng mã ngoài vì sổ cũ không có đủ định danh ổn định.
 - Đường lùi: Dừng outbound và worker trước khi hoàn nguyên. Chỉ thu hẹp khi chứng minh được danh tính đích ổn định.
+
+### D-177 · 2026-12-24T03:18:24+00:00 · Form khai trường bí mật thế nào để không giữ lại trong values (AUD-A11Y-011)?
+
+- Phương án: (1) Đánh dấu ngay trong schema dùng chung bằng secretField, keptFields bỏ các trường đó · (2) Truyền danh sách khoá bí mật riêng ở từng lời gọi hook · (3) Tiếp tục suy từ type của ô trong DOM
+- Chọn: Đánh dấu ngay trong schema dùng chung bằng secretField, keptFields bỏ các trường đó
+- Lý do (tiêu chí chất lượng cuối): Client và server dùng chung một schema nên chỉ khai một chỗ, không quên ở lời gọi; test quét mọi schema bắt trường chưa khai; type của DOM đổi được lúc chạy nên không tin được. Lọc type=password giữ làm lớp đỡ.
+- Đường lùi: Bỏ secretField ở ba trường và gọi lại withoutPasswords(form, fields) trong use-validated-form.ts

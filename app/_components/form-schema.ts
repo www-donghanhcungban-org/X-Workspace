@@ -1,4 +1,9 @@
-import { flattenError, type ZodMiniType, type output } from "zod/mini";
+import {
+  flattenError,
+  registry,
+  type ZodMiniType,
+  type output,
+} from "zod/mini";
 
 /**
  * Lõi dùng chung của form có schema (FE-FORM-001): CÙNG một schema Zod được import ở component (kiểm trước khi
@@ -39,6 +44,76 @@ export function formFields<K extends string>(
   const out = {} as Record<K, string>;
   for (const k of keys) out[k] = formString(form, k);
   return out;
+}
+
+/**
+ * Các schema trường được khai là bí mật (khoá API, mật khẩu, token). Dùng registry của zod vì nó theo được bản sao
+ * do `.check()` tạo ra.
+ */
+const secretFields = registry<{ secret: true }>();
+
+/**
+ * Khai một trường của schema form là BÍ MẬT (AUD-A11Y-011): giá trị của nó không bao giờ được giữ lại để điền vào
+ * form (`keptFields`), dù ô là `password`, `text`, `textarea` hay có nút "hiện mật khẩu" đổi `type`. Không đổi
+ * luật kiểm. Trả về bản sao nên schema gốc dùng chung ở chỗ khác không bị đánh dấu theo.
+ */
+export function secretField<S extends ZodMiniType>(schema: S): S {
+  const marked = schema.check() as S;
+  secretFields.add(marked, { secret: true });
+  return marked;
+}
+
+/** Phần định nghĩa schema cần để đi qua các lớp bọc (optional, pipe, union, intersection) và vào object. */
+interface SchemaParts {
+  shape?: Record<string, ZodMiniType>;
+  innerType?: ZodMiniType;
+  in?: ZodMiniType;
+  out?: ZodMiniType;
+  left?: ZodMiniType;
+  right?: ZodMiniType;
+  options?: readonly ZodMiniType[];
+}
+
+const partsOf = (schema: ZodMiniType): SchemaParts =>
+  schema._zod.def as SchemaParts;
+
+/** Các schema nằm ngay trong một lớp bọc; rỗng với schema lá. */
+function wrapped(schema: ZodMiniType): ZodMiniType[] {
+  const d = partsOf(schema);
+  return [
+    d.innerType,
+    d.in,
+    d.out,
+    d.left,
+    d.right,
+    ...(d.options ?? []),
+  ].filter((s): s is ZodMiniType => s !== undefined);
+}
+
+const isSecret = (schema: ZodMiniType): boolean =>
+  secretFields.get(schema) !== undefined || wrapped(schema).some(isSecret);
+
+/** Khoá của các trường khai bằng `secretField` trong schema form (kể cả khi schema bị bọc). */
+export function secretKeys(schema: ZodMiniType): ReadonlySet<string> {
+  const { shape } = partsOf(schema);
+  if (shape !== undefined)
+    return new Set(Object.keys(shape).filter((k) => isSecret(shape[k]!)));
+  return new Set(wrapped(schema).flatMap((s) => [...secretKeys(s)]));
+}
+
+/**
+ * Các giá trị đã gửi ĐƯỢC PHÉP giữ lại để điền vào form sau lỗi: bỏ mọi trường bí mật của schema. Hàm thuần, là
+ * đường DUY NHẤT để giữ giá trị ở cả hai phía — hook client dùng nó; server action nào cần trả giá trị đã gửi về
+ * form cũng phải qua đây, không trả thẳng `formFields(...)` (hiện chưa action nào trả, D-149).
+ */
+export function keptFields(
+  schema: ZodMiniType,
+  fields: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const secret = secretKeys(schema);
+  return Object.fromEntries(
+    Object.entries(fields).filter(([k]) => !secret.has(k)),
+  );
 }
 
 export interface InvalidForm {
