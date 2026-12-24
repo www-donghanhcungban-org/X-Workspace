@@ -22,7 +22,10 @@
     "format": "prettier --write app src companion tests e2e",
     "format:check": "prettier --check app src companion tests e2e",
     "e2e": "playwright test --trace off",
-    "companion": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON companion/main.ts"
+    "companion": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON companion/main.ts",
+    "postinstall": "node scripts/excel-long-paths.mjs auto",
+    "excel:fix": "node scripts/excel-long-paths.mjs fix",
+    "excel:undo": "node scripts/excel-long-paths.mjs undo"
   },
   "dependencies": {
     "better-auth": "1.7.30",

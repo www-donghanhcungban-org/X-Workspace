@@ -103,6 +103,8 @@ with tempfile.TemporaryDirectory() as folder:
       "scripts/check-migrations.mjs",
       "scripts/check-test-shards.mjs",
       "scripts/db-roles.sql",
+      "scripts/excel-long-paths.mjs",
+      "scripts/excel-long-paths.ps1",
       "scripts/migrate.mjs",
       "scripts/next-gate.sh",
       "scripts/reindex.ts",

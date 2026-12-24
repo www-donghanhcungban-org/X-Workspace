@@ -853,3 +853,10 @@
 - Chọn: Đánh dấu ngay trong schema dùng chung bằng secretField, keptFields bỏ các trường đó
 - Lý do (tiêu chí chất lượng cuối): Client và server dùng chung một schema nên chỉ khai một chỗ, không quên ở lời gọi; test quét mọi schema bắt trường chưa khai; type của DOM đổi được lúc chạy nên không tin được. Lọc type=password giữ làm lớp đỡ.
 - Đường lùi: Bỏ secretField ở ba trường và gọi lại withoutPasswords(form, fields) trong use-validated-form.ts
+
+### D-181 · 2026-12-24T03:49:46+00:00 · Tự sửa đường dẫn Excel quá 259 ký tự khi cài dự án trên Windows: tự động tới mức nào, và gọi PowerShell thế nào khi BASE-SEC-007 cấm child_process?
+
+- Phương án: (1) Tự đổi tên file khi npm ci · (2) npm ci chỉ tự tạo lối tắt, đổi tên cần người xác nhận; miễn hẹp BASE-SEC-007 cho đúng tệp khởi chạy
+- Chọn: npm ci chỉ tự tạo lối tắt, đổi tên cần người xác nhận; miễn hẹp BASE-SEC-007 cho đúng tệp khởi chạy
+- Lý do (tiêu chí chất lượng cuối): Đổi tên không hỏi có thể làm hỏng liên kết và ảnh hưởng người dùng chung OneDrive; lối tắt không đổi dữ liệu và gỡ được. Tệp miễn không thuộc server, chỉ gọi powershell.exe với mảng tham số cố định, có test khoá.
+- Đường lùi: Gỡ postinstall và các tệp excel-long-paths; trên máy đã cài chạy npm run excel:undo trước.
