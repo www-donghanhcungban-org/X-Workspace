@@ -77,15 +77,19 @@ const messageEvidence = async () => {
     .where(eq(evidenceItems.source, "message"));
   return i!.id;
 };
-const decide = async (text: string, sourceEvidenceItemId: string) => {
+const decide = async (
+  text: string,
+  sourceEvidenceItemId: string,
+  workspaceId = e.ws,
+) => {
   const p = await knowledge.createProject({
     actorId: "admin",
-    workspaceId: e.ws,
+    workspaceId,
     name: `P-${crypto.randomUUID()}`,
   });
   const d = await knowledge.recordDecision({
     actorId: "admin",
-    workspaceId: e.ws,
+    workspaceId,
     projectId: p.id,
     text,
     sourceEvidenceItemId,
@@ -306,6 +310,20 @@ describe("cô lập workspace", () => {
     await e.t.db.insert(replySources).values({
       workspaceId: e.ws,
       evidenceItemId: b,
+      audience: "customer",
+      kind: "policy",
+      updatedBy: "admin",
+    });
+    expect(await ids()).toEqual([]);
+    expect(await ids(wsB)).toEqual([]);
+  });
+
+  it("quyết định của B ghi dưới A bị loại ở cả hai phía; không cho phép được từ A", async () => {
+    const d = await decide("Chính sách của B", await doc("X", "X", wsB), wsB);
+    await expect(allow("decision", d.id)).rejects.toBeInstanceOf(NotFoundError);
+    await e.t.db.insert(replySources).values({
+      workspaceId: e.ws,
+      decisionId: d.id,
       audience: "customer",
       kind: "policy",
       updatedBy: "admin",
