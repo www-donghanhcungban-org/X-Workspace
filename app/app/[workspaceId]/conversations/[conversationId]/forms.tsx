@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import {
@@ -50,8 +50,8 @@ export function DraftEditor({
   draft: { id: string; currentVersion: number; text: string } | null;
   /** Lý do chưa sửa được lúc này; null là sửa bình thường. */
   locked?: string | null;
-  /** Báo ô soạn có chữ hay không, mỗi lần người gõ. */
-  onText?: (hasText: boolean) => void;
+  /** Báo chữ đang có trong ô soạn: lúc dựng xong và mỗi lần người gõ. */
+  onText?: (text: string) => void;
 }) {
   const [state, action, pending] = useActionState(
     saveDraftAction.bind(null, workspaceId, conversationId),
@@ -63,6 +63,11 @@ export function DraftEditor({
     outcomeOfRuns(state),
     pending,
   );
+  // Trình duyệt có thể khôi phục chữ cũ, hoặc người gõ trước khi trang chạy xong mã: cả hai không phát `onChange`.
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (box.current) onText?.(box.current.value);
+  }, [onText]);
   return (
     <form action={action} onSubmit={f.onSubmit} className="flex flex-col gap-2">
       <input type="hidden" name="draftId" value={draft?.id ?? ""} />
@@ -75,13 +80,14 @@ export function DraftEditor({
         {draft ? `Nháp (phiên bản ${draft.currentVersion})` : "Soạn trả lời"}
       </label>
       <textarea
+        ref={box}
         id="draft-text"
         name="text"
         required
         maxLength={MAX_DRAFT_CHARS}
         rows={4}
         readOnly={locked !== null}
-        onChange={(e) => onText?.(e.target.value.trim() !== "")}
+        onChange={(e) => onText?.(e.target.value)}
         // Giữ chữ đã gõ khi server từ chối (vd nháp vừa bị người khác sửa): React đặt lại form khi action xong, kể cả
         // khi trả lỗi, nên không giữ thì người dùng mất cả bản đang soạn. Thành công thì về nội dung nháp mới của trang.
         defaultValue={f.kept?.text ?? draft?.text ?? ""}
@@ -129,7 +135,8 @@ export function NewReply({
     proposeDraftAction.bind(null, workspaceId, conversationId),
     initial,
   );
-  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState("");
+  const typing = text.trim() !== "";
   return (
     <>
       <form action={action} className="flex flex-wrap items-center gap-3">
@@ -143,8 +150,69 @@ export function NewReply({
         conversationId={conversationId}
         draft={null}
         locked={pending ? "Chờ gợi ý của AI rồi soạn tiếp." : null}
-        onText={setTyping}
+        onText={setText}
       />
+    </>
+  );
+}
+
+const lf = (s: string) => s.replace(/\r\n?/g, "\n");
+
+/**
+ * Nháp đang mở: ô soạn, nút gửi và nút bỏ. Tin đi là bản đã LƯU, nên khi ô soạn khác bản đó thì khoá nút gửi; không khoá thì
+ * khách nhận bản cũ trong khi người bấm nhìn thấy bản mới. Nơi dùng đặt `key` theo phiên bản nháp để lưu xong thì tính lại.
+ */
+export function OpenReply({
+  workspaceId,
+  conversationId,
+  draft,
+  locked,
+  send,
+}: {
+  workspaceId: string;
+  conversationId: string;
+  draft: { id: string; currentVersion: number; text: string };
+  /** Lý do chưa sửa hay gửi được (tin đang chờ gửi); null là bình thường. */
+  locked: string | null;
+  /** null khi không có ngữ cảnh cho người duyệt xem (D-142): không có nút gửi. */
+  send: { contextRevision: string; idempotencyKey: string } | null;
+}) {
+  const [text, setText] = useState(draft.text);
+  const unsaved = lf(text) !== lf(draft.text);
+  return (
+    <>
+      <DraftEditor
+        workspaceId={workspaceId}
+        conversationId={conversationId}
+        draft={draft}
+        locked={locked}
+        onText={setText}
+      />
+      {locked !== null && unsaved && (
+        <p role="note" className="rounded border border-border p-3">
+          Chữ trong ô soạn chưa được lưu và không nằm trong tin đang chờ gửi.
+        </p>
+      )}
+      {locked === null && (
+        <div className="flex flex-wrap gap-4">
+          {send && (
+            <SendButton
+              workspaceId={workspaceId}
+              conversationId={conversationId}
+              draftId={draft.id}
+              draftVersion={draft.currentVersion}
+              contextRevision={send.contextRevision}
+              idempotencyKey={send.idempotencyKey}
+              unsaved={unsaved}
+            />
+          )}
+          <DiscardButton
+            workspaceId={workspaceId}
+            conversationId={conversationId}
+            draftId={draft.id}
+          />
+        </div>
+      )}
     </>
   );
 }
@@ -157,6 +225,7 @@ export function SendButton({
   draftVersion,
   contextRevision,
   idempotencyKey,
+  unsaved,
 }: {
   workspaceId: string;
   conversationId: string;
@@ -166,6 +235,8 @@ export function SendButton({
   /** `revision` của ngữ cảnh đang hiển thị (bắt buộc, D-142): lệch lúc gửi thì bắt đọc lại. */
   contextRevision: string;
   idempotencyKey: string;
+  /** Ô soạn đang khác bản đã lưu: chưa cho gửi. */
+  unsaved: boolean;
 }) {
   const [state, action, pending] = useActionState(
     requestSendAction.bind(null, workspaceId, conversationId, draftId),
@@ -180,9 +251,19 @@ export function SendButton({
         value={contextRevision}
       />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
-      <button type="submit" disabled={pending} className={btn}>
+      <button
+        type="submit"
+        disabled={pending || unsaved}
+        aria-describedby={unsaved ? "send-unsaved" : undefined}
+        className={btn}
+      >
         {pending ? "Đang yêu cầu…" : "Yêu cầu gửi"}
       </button>
+      {unsaved && (
+        <span id="send-unsaved" className="text-muted-foreground">
+          Bấm Lưu nháp trước, rồi mới gửi được bản vừa sửa.
+        </span>
+      )}
       <Status state={state} />
     </form>
   );

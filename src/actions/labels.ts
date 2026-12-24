@@ -82,7 +82,7 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
   context_changed:
     "Hội thoại đã thay đổi. Hãy tải lại trang, kiểm tra người nhận và đọc lại tin nhắn trước khi gửi.",
   draft_send_pending:
-    "Nháp đang được gửi hoặc chưa rõ đã gửi hay chưa nên chưa bỏ được. Chờ kết quả hoặc nhờ quản trị xác nhận.",
+    "Nháp đang được gửi hoặc chưa rõ đã gửi hay chưa nên chưa sửa hay bỏ được. Hãy tải lại trang: còn chờ gửi thì huỷ gửi được, chưa rõ kết quả thì nhờ quản trị xác nhận.",
   conversation_send_pending:
     "Hội thoại có yêu cầu gửi đang xử lý hoặc chưa rõ kết quả. Hãy kiểm tra trước khi gửi tiếp.",
   action_not_cancellable: "Hành động này không còn huỷ được.",

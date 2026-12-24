@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // FE-FORM-001 + FE-FORM-002 cho form soạn/sửa nháp: schema dùng chung chặn ở client, lỗi theo ô, và GIỮ chữ đang soạn
@@ -15,7 +16,7 @@ vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
   resolveUnknownAction: vi.fn(),
 }));
 
-const { DraftEditor, NewReply, ResolveButtons } =
+const { DraftEditor, NewReply, OpenReply, ResolveButtons } =
   await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
 
 const submit = (el: HTMLElement) => {
@@ -161,6 +162,22 @@ describe("NewReply: nhờ AI và tự soạn không giẫm lên nhau", () => {
     expect(ask).toBeEnabled();
   });
 
+  it("chữ gõ trước khi trang chạy xong mã (không có sự kiện gõ): vẫn không nhờ AI được", async () => {
+    const view = <NewReply workspaceId="ws-1" conversationId="cv1" />;
+    const host = document.createElement("div");
+    document.body.append(host);
+    host.innerHTML = renderToString(view);
+    screen.getByLabelText<HTMLTextAreaElement>("Soạn trả lời").value =
+      "Bản gõ sớm";
+    render(view, { container: host, hydrate: true });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Nhờ AI gợi ý nháp" }),
+      ).toBeDisabled(),
+    );
+    expect(screen.getByLabelText("Soạn trả lời")).toHaveValue("Bản gõ sớm");
+  });
+
   it("AI đang soạn thì ô soạn bị khoá; AI trả lỗi thì mở lại", async () => {
     let answer!: (v: unknown) => void;
     proposeDraft.mockReturnValue(new Promise((r) => (answer = r)));
@@ -172,6 +189,65 @@ describe("NewReply: nhờ AI và tự soạn không giẫm lên nhau", () => {
     answer({ message: "AI chưa được bật.", error: true, runs: 1 });
     await waitFor(() => expect(text).not.toHaveAttribute("readonly"));
     expect(screen.getByRole("button", { name: "Lưu nháp" })).toBeEnabled();
+  });
+});
+
+describe("OpenReply: tin đi là bản đã lưu, nên không cho gửi khi ô soạn khác bản đó", () => {
+  const view = (locked: string | null = null, text = "Bản đã lưu") => (
+    <OpenReply
+      workspaceId="ws-1"
+      conversationId="cv1"
+      draft={{ id: "d1", currentVersion: 1, text }}
+      locked={locked}
+      send={{ contextRevision: "r1", idempotencyKey: "k1" }}
+    />
+  );
+  const sendButton = () => screen.getByRole("button", { name: "Yêu cầu gửi" });
+  const box = () => screen.getByLabelText("Nháp (phiên bản 1)");
+
+  it("sửa chưa lưu thì khoá nút gửi và nói vì sao; trả về như cũ thì mở lại", () => {
+    render(view());
+    expect(sendButton()).toBeEnabled();
+    type(box(), "Bản tôi sửa");
+    expect(sendButton()).toBeDisabled();
+    expect(sendButton()).toHaveAccessibleDescription(/Lưu nháp trước/);
+    type(box(), "Bản đã lưu");
+    expect(sendButton()).toBeEnabled();
+    expect(sendButton()).not.toHaveAccessibleDescription();
+  });
+
+  it("chỉ thêm khoảng trắng hoặc xoá trắng cũng là chưa lưu", () => {
+    render(view());
+    type(box(), "Bản đã lưu ");
+    expect(sendButton()).toBeDisabled();
+    type(box(), "");
+    expect(sendButton()).toBeDisabled();
+  });
+
+  it("server từ chối lưu: chữ còn trong ô nên nút gửi vẫn khoá", async () => {
+    saveDraft.mockResolvedValue(ERR);
+    render(view());
+    type(box(), "Bản tôi sửa");
+    submit(box());
+    await waitFor(() => expect(box()).toHaveAccessibleDescription(GENERAL));
+    expect(box()).toHaveValue("Bản tôi sửa");
+    expect(sendButton()).toBeDisabled();
+  });
+
+  it("nháp lưu với xuống dòng CRLF: chưa sửa gì thì vẫn gửi được", () => {
+    render(view(null, "dòng một\r\ndòng hai"));
+    expect(sendButton()).toBeEnabled();
+  });
+
+  it("tin đang chờ gửi: không có nút gửi; chữ chưa lưu còn nguyên và được nói rõ", () => {
+    const { rerender } = render(view());
+    type(box(), "Bản tôi sửa");
+    rerender(view("Nháp này đang chờ gửi."));
+    expect(box()).toHaveValue("Bản tôi sửa");
+    expect(screen.queryByRole("button", { name: "Yêu cầu gửi" })).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "không nằm trong tin đang chờ gửi",
+    );
   });
 });
 

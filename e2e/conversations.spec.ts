@@ -63,6 +63,14 @@ test("hội thoại → soạn nháp → sửa tạo phiên bản mới → yêu
     "Dạ còn hàng, mời bạn ạ",
   );
 
+  // sửa mà chưa lưu: không gửi được, vì tin đi là bản đã lưu
+  const send = page.getByRole("button", { name: "Yêu cầu gửi" });
+  await page.getByLabel("Nháp (phiên bản 2)").fill("Bản chưa lưu");
+  await expect(send).toBeDisabled();
+  await expect(send).toHaveAccessibleDescription(/Lưu nháp trước/);
+  await page.getByLabel("Nháp (phiên bản 2)").fill("Dạ còn hàng, mời bạn ạ");
+  await expect(send).toBeEnabled();
+
   // yêu cầu gửi: bị chặn, không có gì ra ngoài; lịch sử ghi trạng thái
   await page.getByRole("button", { name: "Yêu cầu gửi" }).click();
   await expect(
