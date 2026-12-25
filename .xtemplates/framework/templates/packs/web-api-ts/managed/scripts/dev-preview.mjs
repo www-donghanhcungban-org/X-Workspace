@@ -1,6 +1,6 @@
 // Local Docker preview adapter. Each checkout owns its credentials, Compose project and previous images.
 import { execFileSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -105,6 +105,8 @@ function compose(docker, access, file, image, ...args) {
   docker(["compose", "--env-file", "/dev/null", "-f", file, "-p", project(), ...args], {
     XT_PREVIEW_IMAGE: image,
     XT_PREVIEW_DB_PASSWORD: access.database,
+    // Mật khẩu của tài khoản ứng dụng suy ra một chiều từ mật khẩu quản trị: tệp tài khoản đã có không phải đổi dạng.
+    XT_PREVIEW_APP_DB_PASSWORD: createHmac("sha256", access.database).update("app-login").digest("hex"),
     XT_DEMO_OWNER_PASSWORD: access.owner.password,
     XT_DEMO_GUEST_PASSWORD: access.guest.password,
   });

@@ -268,6 +268,10 @@ noscript {
   background: var(--surface-error);
   border-color: var(--border-error);
 }
+/* Thông báo của khung đăng nhập nằm trên biểu mẫu: còn trong vùng nhìn khi focus trở về ô Email ở màn hẹp. */
+#login-status:not(:empty) {
+  margin: 0 0 1.2rem;
+}
 @media (max-width: 44rem) {
   .masthead,
   main {

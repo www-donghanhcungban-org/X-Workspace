@@ -14,17 +14,23 @@ const crumbs = [
 <Base title="Tin tức" description={`Tin tức mới nhất của ${SITE.name}.`} jsonLd={[breadcrumbs(SITE.url, crumbs)]}>
   <nav aria-label="Đường dẫn"><a href="/">Trang chủ</a> › <span>Tin tức</span></nav>
   <h1>Tin tức</h1>
-  <ul class="cards">
-    {
-      posts.map((post) => (
-        <li class="card">
-          <h2><a href={`/news/${post.id}/`}>{post.data.title}</a></h2>
-          <p class="muted">
-            <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
-          </p>
-          <p>{post.data.description}</p>
-        </li>
-      ))
-    }
-  </ul>
+  {
+    posts.length === 0 ? (
+      <p class="muted">Chưa có tin nào được đăng.</p>
+    ) : (
+      <ul class="cards">
+        {posts.map((post) => (
+          <li class="card">
+            <h2>
+              <a href={`/news/${post.id}/`}>{post.data.title}</a>
+            </h2>
+            <p class="muted">
+              <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+            </p>
+            <p>{post.data.description}</p>
+          </li>
+        ))}
+      </ul>
+    )
+  }
 </Base>

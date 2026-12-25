@@ -15,9 +15,10 @@ const latest = (await publishedNews()).slice(0, 3);
   <section class="hero">
     <h1 class="enter">{SITE.name}</h1>
     <p class="enter muted">{SITE.description}</p>
+    <a href="#services">Khám phá dịch vụ <span aria-hidden="true">↓</span></a>
   </section>
 
-  <section class="reveal" aria-labelledby="services">
+  <section aria-labelledby="services">
     <h2 id="services">Dịch vụ</h2>
     <ul class="cards">
       <li class="card"><h3>Tư vấn</h3><p>Đánh giá nhu cầu và đề xuất giải pháp.</p></li>
@@ -26,19 +27,21 @@ const latest = (await publishedNews()).slice(0, 3);
     </ul>
   </section>
 
-  <section class="reveal" aria-labelledby="latest">
-    <h2 id="latest">Tin mới</h2>
-    <ul class="cards">
-      {
-        latest.map((post) => (
-          <li class="card">
-            <a href={`/news/${post.id}/`}>{post.data.title}</a>
-            <p class="muted">
-              <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
-            </p>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
+  {latest.length > 0 && (
+    <section aria-labelledby="latest">
+      <h2 id="latest">Tin mới</h2>
+      <ul class="cards">
+        {
+          latest.map((post) => (
+            <li class="card">
+              <a href={`/news/${post.id}/`}>{post.data.title}</a>
+              <p class="muted">
+                <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+              </p>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+  )}
 </Base>

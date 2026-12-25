@@ -9,7 +9,6 @@ import { attr, jsonLdBlocks, textOf, walk } from "./helpers.ts";
 const SITE_URL = "https://site.example.org";
 let work = "";
 let out = "";
-let news = "";
 const pages = new Map<string, string>();
 
 const XSS_POST = `---
@@ -58,20 +57,28 @@ Nháp.
   "2026-03-01-xss.md": XSS_POST,
 };
 
+// Dựng site với bộ bài `posts` vào `dir/dist`; trả HTML của từng trang theo đường dẫn.
+function build(dir: string, posts: Record<string, string>): Map<string, string> {
+  const dist = join(dir, "dist");
+  const source = join(dir, "news");
+  mkdirSync(source);
+  for (const [name, body] of Object.entries(posts)) writeFileSync(join(source, name), body);
+  execFileSync(process.execPath, ["node_modules/astro/bin/astro.mjs", "build", "--force", "--outDir", dist], {
+    env: { ...process.env, SITE_URL, NEWS_DIR: source, ASTRO_TELEMETRY_DISABLED: "1" },
+    stdio: "pipe",
+  });
+  const built = new Map<string, string>();
+  for (const file of walk(dist).filter((f) => f.endsWith(".html"))) {
+    built.set(`/${relative(dist, file)}`, readFileSync(file, "utf8"));
+  }
+  return built;
+}
+
 beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), "site-build-"));
   out = join(work, "dist");
-  news = join(work, "news");
   // Bài thật của dự án (src/content/news) có thể đổi bất cứ lúc nào; test dựng trên bộ bài cố định của chính nó.
-  mkdirSync(news);
-  for (const [name, body] of Object.entries(POSTS)) writeFileSync(join(news, name), body);
-  execFileSync(process.execPath, ["node_modules/astro/bin/astro.mjs", "build", "--force", "--outDir", out], {
-    env: { ...process.env, SITE_URL, NEWS_DIR: news, ASTRO_TELEMETRY_DISABLED: "1" },
-    stdio: "pipe",
-  });
-  for (const file of walk(out).filter((f) => f.endsWith(".html"))) {
-    pages.set(`/${relative(out, file)}`, readFileSync(file, "utf8"));
-  }
+  for (const [path, html] of build(work, POSTS)) pages.set(path, html);
 });
 
 afterAll(() => {
@@ -87,6 +94,18 @@ function page(path: string): string {
 const publicPages = () => [...pages.entries()].filter(([p]) => !p.startsWith("/admin/"));
 
 describe("build tĩnh", () => {
+  it("trang chủ dẫn tới phần dịch vụ ngay trong HTML và có tin đã xuất bản", () => {
+    const html = page("/index.html");
+    expect(html).toContain('href="#services"');
+    expect(html).toContain('id="services"');
+    expect(html).not.toContain('class="reveal"');
+    expect(html).not.toMatch(/animation-timeline\s*:\s*view\(/);
+    expect(html).toContain('id="latest"');
+    // Mũi tên chỉ để nhìn: tên truy cập của liên kết là chữ, không có "mũi tên xuống".
+    expect(html).toMatch(/<a href="#services">Khám phá dịch vụ <span aria-hidden="true">↓<\/span><\/a>/);
+    expect(page("/news/index.html")).not.toContain("Chưa có tin nào được đăng.");
+  });
+
   it("dựng đủ trang chủ, danh sách tin và mỗi bài", () => {
     expect([...pages.keys()].sort()).toEqual([
       "/admin/index.html",
@@ -119,6 +138,37 @@ describe("build tĩnh", () => {
     }
     const titles = publicPages().map(([, html]) => textOf(html, "title"));
     expect(new Set(titles).size).toBe(titles.length);
+  });
+});
+
+// Starter giao đi chưa có bài nào và bản nháp không được đăng: đây là trạng thái đầu tiên chủ site nhìn thấy.
+describe("site chưa có tin đã đăng", () => {
+  let dir = "";
+  let empty = new Map<string, string>();
+
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "site-empty-"));
+    empty = build(dir, { "2026-02-10-ban-nhap.md": POSTS["2026-02-10-ban-nhap.md"] ?? "" });
+  });
+
+  afterAll(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("trang chủ bỏ hẳn khối tin thay vì để tiêu đề trống; dịch vụ vẫn tới được", () => {
+    const html = empty.get("/index.html") ?? "";
+    expect(html).not.toContain('id="latest"');
+    expect(html).not.toContain("Tin mới");
+    expect(html).toContain('href="#services"');
+    expect(html).toContain('id="services"');
+  });
+
+  it("trang tin nói rõ chưa có tin, không để danh sách rỗng", () => {
+    const html = empty.get("/news/index.html") ?? "";
+    expect(html).toContain("Chưa có tin nào được đăng.");
+    expect(html).not.toMatch(/<ul class="cards"[^>]*>\s*<\/ul>/);
+    expect(html).not.toContain("Bản nháp chưa đăng");
+    expect([...empty.keys()].sort()).toEqual(["/admin/index.html", "/index.html", "/news/index.html"]);
   });
 });
 

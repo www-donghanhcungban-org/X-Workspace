@@ -105,8 +105,8 @@ def make_record(args: argparse.Namespace, now: float, sha: str, branch: str) -> 
 
 def git_branch(run: Runner = subprocess.run) -> str:
     try:
-        done = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError):
+        done = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True, check=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
         return baseline.UNKNOWN
     return str(done.stdout).strip() or baseline.UNKNOWN
 
@@ -334,7 +334,11 @@ def cmd_summary(args: argparse.Namespace, env: Mapping[str, str] = os.environ) -
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="xt_history", description=__doc__.splitlines()[0] if __doc__ else "")
+    p = argparse.ArgumentParser(
+        prog="xt_history",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="ví dụ:\n  python3 scripts/xt_history.py summary\n\nSổ lịch sử chạy cục bộ và shard theo tháng (T-5251)",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
     rec = sub.add_parser("record", help="nối một bản ghi vào sổ cục bộ (fail-open)")
     rec.add_argument("--task", required=True)

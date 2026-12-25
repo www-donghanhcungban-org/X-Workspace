@@ -1,7 +1,7 @@
 ---
 title: Kiểm thử bản dev của dự án bằng trình duyệt
 kind: index
-updated: 2026-11-25
+updated: 2026-12-17
 ---
 
 # Kiểm thử bản dev
@@ -18,6 +18,12 @@ Mở <http://127.0.0.1:4317/> sau khi kiểm thử để dùng bản dev. Chạy
 
 Workflow `.github/workflows/dev-preview.yml` gọi cùng lệnh trên pull request và cho phép chạy thủ công bằng **Actions → dev-preview → Run workflow**. Artifact `dev-preview-evidence` chứa kết quả browser và receipt. Để chỉ chạy thủ công, bỏ sự kiện `pull_request` trong workflow của dự án.
 
+
+## Prototype giao diện (chưa cần backend)
+
+`python tests_e2e/pack_prototype.py` tự khởi động `node prototype/server.ts` trên một cổng loopback trống và đi luồng demo bằng Chromium ở 1280 và 390 CSS px: tài khoản lạ bị từ chối, đăng nhập demo, tạo ghi chú, tải lại, đặt lại, rồi các kịch bản rỗng, lỗi và đang tải. Bài kiểm đỏ khi trang gọi `/v1` qua mạng, gọi ra ngoài origin, báo lỗi console hoặc tràn ngang. Không cần Docker hay PostgreSQL; cần Node 24 và Playwright cài theo `requirements.txt`.
+
+Thêm `--evidence THU_MUC_MOI` để lưu ảnh từng trạng thái và `manifest.json` (SHA-256 của ảnh và của các tệp trong `src/notes-ui/`, `prototype/`). Ghi SHA-256 của manifest vào `docs/design/DESIGN-BASELINE.md` khi trình duyệt thiết kế.
 
 ## Ma trận giao diện của starter
 

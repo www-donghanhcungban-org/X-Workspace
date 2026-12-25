@@ -3,9 +3,9 @@
 auditConfig:
   ignoreGhsas: []
 
-# SVGO 4.1.0 (bản mới nhất, qua Astro) vẫn yêu cầu css-what 7 và css-select 6 (kéo domutils 3 dính lỗi find()/findAll()).
-# css-select 7.0.0 dùng sẵn domutils 4 và css-what 8; SVGO chỉ gọi is/selectAll/selectOne với adapter riêng nên tương thích.
-# Bỏ override khi SVGO hỗ trợ bản đã vá.
+# SVGO 4.1.0 (qua Astro) vẫn đòi css-what 7 và css-select 6; css-select 6 kéo domutils 3 có lỗ hổng (GHSA-42h4-gpjh-8xhf,
+# GHSA-67qx-9g9r-35qr…, vá từ 4.1.0). css-select 7 dùng sẵn css-what 8 và domutils 4. Bỏ override khi SVGO nhận bản đã vá.
+# Mẫu không bật SVGO. Bật thì xem lại SVG có `<style>` dùng `:not(:hover)`, `:link`, `:lang()`, `:enabled`: đầu ra khác css-select 6.
 overrides:
   "svgo@4.1.0>css-what": 8.1.0
   "svgo@4.1.0>css-select": 7.0.0

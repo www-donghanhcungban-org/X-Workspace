@@ -1,6 +1,8 @@
 // Kiểm ngoại lệ quét phụ thuộc (BASE-DEP-004): mỗi GHSA/CVE bị `pnpm audit` bỏ qua (`auditConfig.ignoreGhsas`/
 // `ignoreCves` của pnpm-workspace.yaml) phải có dòng trong audit-exceptions.json còn hạn, đủ khoá; mỗi dòng ngoại lệ
-// phải đang được bỏ qua. Dạng danh sách không đọc chắc được → đỏ. Chạy: `pnpm audit:exceptions` (exit 1 khi sai).
+// phải đang được bỏ qua. Danh sách lấy từ chính pnpm (`pnpm config list --json`), gộp với bộ đọc dòng của file; dạng
+// không đọc chắc được → đỏ. Chạy: `pnpm audit:exceptions` (exit 1 khi sai).
+import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const KEYS = ["ghsa", "cve", "package", "reason", "owner", "approved_by", "expires"];
@@ -96,10 +98,49 @@ function readIds(workspace: string, key: string, errs: string[]): string[] {
   }
 }
 
-export function problems(workspace: string, exceptions: Exception[], today: string): string[] {
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+// Danh sách pnpm thật sự áp dụng (AUD-DEP-037): YAML dạng nào pnpm cũng đã giải xong. pnpm 10 in `audit-config`
+// (`ignoreGhsas`/`ignoreCves`), pnpm 12 in `audit.ignore`. Đầu ra lạ → ném lỗi, không coi là rỗng.
+export function effectiveIds(json: string): string[] {
+  const config: unknown = JSON.parse(json);
+  if (!isObject(config)) {
+    throw new Error("đầu ra không phải object");
+  }
+  const lists = [
+    ["audit", "ignore"],
+    ["auditConfig", "ignoreGhsas"],
+    ["auditConfig", "ignoreCves"],
+    ["audit-config", "ignoreGhsas"],
+    ["audit-config", "ignoreCves"],
+  ] as const;
+  return lists.flatMap(([section, key]) => {
+    const raw = config[section] ?? {};
+    // pnpm 10 in công tắc `audit: false` của npmrc ở cùng khoá: không phải danh sách.
+    const block = section === "audit" && typeof raw === "boolean" ? {} : raw;
+    const list = isObject(block) ? (block[key] ?? []) : null;
+    if (!Array.isArray(list) || !list.every((id) => typeof id === "string")) {
+      throw new Error(`${section}.${key} không phải danh sách ID`);
+    }
+    return list as string[];
+  });
+}
+
+export function problems(
+  workspace: string,
+  exceptions: Exception[],
+  today: string,
+  effective: string[] = [],
+): string[] {
   const errs: string[] = auditConfigProblems(workspace);
-  const ghsas = readIds(workspace, "ignoreGhsas", errs);
-  const cves = readIds(workspace, "ignoreCves", errs);
+  const ids = (key: string, cve: boolean): string[] => {
+    const fromPnpm = effective.filter((id) => id.startsWith("CVE-") === cve);
+    return [...new Set([...readIds(workspace, key, errs), ...fromPnpm])];
+  };
+  const ghsas = ids("ignoreGhsas", false);
+  const cves = ids("ignoreCves", true);
   for (const e of exceptions) {
     const id = e.ghsa ?? e.cve ?? "?";
     const missing = KEYS.filter((k) => !(k in e));
@@ -136,7 +177,14 @@ export function problems(workspace: string, exceptions: Exception[], today: stri
 if (import.meta.main) {
   const workspace = readFileSync("pnpm-workspace.yaml", "utf8");
   const data = JSON.parse(readFileSync("audit-exceptions.json", "utf8")) as { exceptions: Exception[] };
-  const errs = problems(workspace, data.exceptions, new Date().toISOString().slice(0, 10)); // ngày UTC
+  const errs: string[] = [];
+  let effective: string[] = [];
+  try {
+    effective = effectiveIds(execSync("pnpm config list --json", { encoding: "utf8" }));
+  } catch (e) {
+    errs.push(`không đọc được \`pnpm config list --json\`: ${(e as Error).message}`);
+  }
+  errs.push(...problems(workspace, data.exceptions, new Date().toISOString().slice(0, 10), effective)); // ngày UTC
   for (const e of errs) {
     console.error(e);
   }

@@ -1,5 +1,5 @@
-// Kết nối và ngữ cảnh tenant. Mọi truy vấn dữ liệu nghiệp vụ chạy qua `withTenant`: vai trò `app_rw` (không sở hữu bảng,
-// chịu RLS) + `app.tenant_id` đặt bằng SET LOCAL trong transaction — hết transaction là hết ngữ cảnh, kết nối trả về pool
+// Kết nối và ngữ cảnh tenant. Tài khoản kết nối của ứng dụng không sở hữu bảng và không có sẵn quyền trên dữ liệu theo
+// tenant (src/roles.ts). Mọi truy vấn dữ liệu nghiệp vụ chạy qua `withTenant`: vai trò `app_rw` (chịu RLS) + `app.tenant_id` đặt bằng SET LOCAL trong transaction — hết transaction là hết ngữ cảnh, kết nối trả về pool
 // không mang tenant cũ. Thiếu ngữ cảnh → hàm `app.current_tenant()` ném lỗi (đóng an toàn).
 import { type Generated, Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import pg from "pg";
@@ -20,6 +20,9 @@ export interface Database {
     expires_at: Date;
     created_at: Generated<Date>;
   };
+  login_attempts: { account_ref: string; attempts: number; expires_at: Date };
+  login_ref_key: { id: Generated<boolean>; key: Buffer };
+  note_requests: { tenant_id: Generated<string>; user_id: string; request_id: string; note_id: string };
   notes: {
     id: Generated<string>;
     tenant_id: Generated<string>;

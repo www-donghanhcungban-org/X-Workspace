@@ -1,0 +1,16 @@
+/* Thanh báo chế độ prototype: nằm ngoài giao diện sản phẩm, dùng token của app.css (cặp `text-main on surface-notice`). */
+.prototype-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem max(1.5rem, calc((100% - 66rem) / 2));
+  border-bottom: 2px solid var(--primary);
+  background: var(--surface-notice);
+  color: var(--text-main);
+}
+.prototype-bar p {
+  flex: 1 1 18rem;
+  margin: 0;
+}

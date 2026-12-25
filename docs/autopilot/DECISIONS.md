@@ -860,3 +860,10 @@
 - Chọn: npm ci chỉ tự tạo lối tắt, đổi tên cần người xác nhận; miễn hẹp BASE-SEC-007 cho đúng tệp khởi chạy
 - Lý do (tiêu chí chất lượng cuối): Đổi tên không hỏi có thể làm hỏng liên kết và ảnh hưởng người dùng chung OneDrive; lối tắt không đổi dữ liệu và gỡ được. Tệp miễn không thuộc server, chỉ gọi powershell.exe với mảng tham số cố định, có test khoá.
 - Đường lùi: Gỡ postinstall và các tệp excel-long-paths; trên máy đã cài chạy npm run excel:undo trước.
+
+### D-182 · 2026-12-25T15:07:11+00:00 · Nâng khung xw-5 lên X-Templates v3.51.0 thế nào?
+
+- Phương án: (1) Đổi sang bộ cài install.py của khung · (2) Ghép ba phía từ v3.43.0, giữ phần riêng của dự án, ghép lại blueprint ở PR sau
+- Chọn: Ghép ba phía từ v3.43.0, giữ phần riêng của dự án, ghép lại blueprint ở PR sau
+- Lý do (tiêu chí chất lượng cuối): Tag 12c010c0 có attestation hợp lệ. Bộ cài sẽ đè phần dự án đã tiếp quản theo ADR-0003; ghép ba phía giữ quyền, chính sách review ADR-0012 và các bản vá riêng. Blueprint đổi 21 mục cần rà riêng.
+- Đường lùi: Revert PR nâng khung về xw-5.

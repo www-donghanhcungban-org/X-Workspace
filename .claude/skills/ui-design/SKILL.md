@@ -11,7 +11,7 @@ Với màn hình/luồng mới, đổi định hướng hoặc chưa rõ cách c
 `<FW>/06-design-ux/interface-design-workflow.md`. Với sửa nhỏ đã rõ phạm vi, dùng các bước dưới đây;
 chỉ đọc phần phương pháp và reference cần để giải quyết điều còn thiếu.
 Đây là kỹ năng thực thi trong giai đoạn hiện tại; quyền, cổng và mốc duyệt vẫn theo dự án.
-Yêu cầu chỉ kiểm giao diện đã chạy dùng `/ui-verify`.
+Yêu cầu chỉ kiểm giao diện web đã chạy dùng `/ui-verify`.
 Với đầu ra chuyên biệt, đọc `<FW>/06-design-ux/skill-catalog.md` để chọn theo nhiệm vụ, stack và công cụ:
 Figma/native, nghiên cứu/đo lường, nội dung, chart/diagram, minh họa, brand, marketing/demo/store hoặc presentation.
 Prototype chức năng vẫn thuộc `/ui-design`; không nạp cả catalog method vào mỗi task.
@@ -31,12 +31,20 @@ Prototype chức năng vẫn thuộc `/ui-design`; không nạp cả catalog met
 4. Với UI mới hoặc thay định hướng: phác **2–3 phương án nhẹ** theo
    `<FW>/templates/DESIGN-OPTIONS.md`, dùng cùng tác vụ, nội dung và trạng thái.
    So sánh cấu trúc thông tin/bố cục/cách thao tác; không dựng nhiều app hoàn chỉnh chỉ để chọn màu.
-   Chọn một hướng bằng tiêu chí brief. Sửa nhỏ chỉ cần ghi lựa chọn tại vùng đổi.
+   Chọn một hướng bằng tiêu chí brief. Tham khảo dòng ngành, chuyển động và điều kiện kiểm ở
+   `<FW>/06-design-ux/industry-taste.md`. Sửa nhỏ chỉ cần ghi lựa chọn tại vùng đổi.
 5. Làm rõ thứ bậc chữ, nhịp khoảng cách, mật độ, điểm nhấn và vai trò hình ảnh bằng nội dung thật.
    Màn vận hành ưu tiên thao tác và khả năng quét; trang đọc ưu tiên hiểu; marketing ưu tiên quyết định.
    Giữ hệ token và component của dự án; thay đổi hệ thống chỉ trong phạm vi được giao.
 
 ## 3. Xây một lát hoàn chỉnh
+
+Với hướng mới, chọn một màn đại diện theo `<FW>/02-profiles/README.md`. Dựng trực tiếp trong UI sản phẩm bằng
+điều khiển sẵn có. Xem bản chạy với nội dung ngắn và dài trước khi nhân rộng. Trên khung hẹp, chọn lại thứ tự
+thông tin và vị trí hành động theo tác vụ. So hai phương án trên cùng dữ liệu nếu chưa rõ hướng nào tốt hơn.
+Sửa vấn đề lớn nhất quan sát được rồi kiểm lại đúng trạng thái đó. Ghi lựa chọn vào brief hiện có.
+Chia sẻ vai trò token và hợp đồng dữ liệu giữa các client, giữ điều hướng, nhập liệu và vòng đời theo nền tảng.
+Ưu tiên HTML/CSS hoặc control native trước khi thêm thư viện. Chỉ tách phần dùng lại khi có hành vi chung cụ thể.
 
 6. Thực thi một luồng từ điểm vào tới kết quả với các trạng thái/ca biên áp dụng; dùng lại thành phần sẵn có.
    Xử lý dữ liệu dài/rỗng, phản hồi lỗi và nội dung tiếng Việt trước khi nhân rộng sang màn khác.
@@ -61,7 +69,7 @@ Chỉ dùng skill chuyên sâu khớp việc còn thiếu; không chạy cả da
 
 ## 4. Nhìn, sửa và chứng minh
 
-8. Dùng `/ui-verify` trên bản chạy và ma trận kiểm hiện hành. Đối chiếu ảnh, thao tác và trạng thái
+8. Dùng `/ui-verify` cho web, công cụ UI của nền tảng cho native trên bản chạy và ma trận kiểm hiện hành. Đối chiếu ảnh, thao tác và trạng thái
    với brief bằng `<FW>/templates/DESIGN-QUALITY-REVIEW.md`; ghi vấn đề theo vùng và bằng chứng.
 9. Sửa các vấn đề cùng nguyên nhân theo lô, chạy lại kiểm liên quan, nhìn lại vùng và luồng chịu ảnh hưởng.
    Lặp tới tiêu chí đã chốt; nếu bị chặn, ghi rõ phần còn thiếu và xử lý theo giao thức dự án.

@@ -77,8 +77,10 @@ acceptance_report: "" # vd reports/junit.xml — trong dự án VÀ trong .gitig
 release_artifacts: "" # artifact ứng viên, cách nhau bởi khoảng trắng (sidecar <file>.sha256 nếu có) → `subject.digest`; GO-NO-GO ghi dòng `subject: digest` (mẫu GO-NO-GO.md §1)
 # Triển khai theo ADR-0077: khai deploy_envs, deploy_<env>, smoke_<env>, digest_<env>, rollback_<env>, url_<env> khi đã có đích.
 # deploy_env_pass: tên biến môi trường lệnh triển khai cần, cách nhau bằng dấu cách hoặc phẩy. Phải khai cho mọi đích khác
-# dev. Khai rỗng để chỉ truyền biến hệ thống (PATH, HOME…); thiếu tên đã khai thì dừng trước khi chạy. Dev chưa khai sẽ
-# thừa kế biến thông thường của phiên. Biến GIT_* bị lọc, chỉ GIT_SSL_CAINFO và GIT_SSL_CAPATH có thể khai tường minh.
+# dev. Khai rỗng để chỉ truyền biến hệ thống (PATH, HOME, TMPDIR của phiên chạy; proxy và CA như HTTPS_PROXY, SSL_CERT_FILE,
+# NODE_EXTRA_CA_CERTS khi máy có); thiếu tên đã khai thì dừng trước khi chạy (trừ proxy/CA). Dev chưa khai sẽ thừa kế biến
+# thông thường của phiên, trừ biến nạp mã (JAVA_TOOL_OPTIONS, NODE_OPTIONS, OPENSSL_CONF…): tên bị bỏ in ra stderr.
+# Biến GIT_* bị lọc, chỉ GIT_SSL_CAINFO và GIT_SSL_CAPATH có thể khai tường minh.
 # Adapter đọc artifact tại $XT_DEPLOY_ARTIFACT_ROOT/<tên trong XT_DEPLOY_ARTIFACTS> khi deploy/rollback. Lệnh digest hỏi bản đang chạy.
 release_approval_days: "" # hạn chữ ký GO-NO-GO §5 để `promotion: approved` (mặc định 30 ngày)
 # release_signoff_scale: M # Trần mặc định S. M/L cần bằng chứng máy và quyền ở nhánh chính.
@@ -87,7 +89,7 @@ preview: "" # cách chạy thử bản trình người duyệt (`xt.py stage sub
 preview_smoke: "" # Gate bản trình: `stage submit` chạy (qua guard), exit ≠ 0 → không trình (D-247); vd npm run build && npx playwright test smoke
 # stage_approval_max: 2 # Trần mặc định 1. Mức 2/3 cần nghiệm thu đã khoá và receipt dev.
 stage_approval: agent # agent tự nghiệm thu giai đoạn (`stage approve` bản trình còn nguyên — ADR-0069, chủ dự án 2026-11-04); human = chỉ người ngoài phiên agent (ADR-0058). Có hiệu lực khi cả cây lẫn bản đã commit ở nhánh chính khai
-claude_min_version: "" # doctor cảnh báo khi Claude Code thấp hơn (LOOP-HARNESS-026)
+claude_min_version: "" # install.py điền mức hook của khung cần khi trống; doctor cảnh báo khi thiếu hoặc Claude Code thấp hơn (LOOP-HARNESS-026)
 ai_attribution: "" # forbid = guard chặn commit/PR ghi tên model hay URL phiên AI (LOOP-HARNESS-027)
 tmp_prefix: "" # `xt.py tmp-clean` chỉ dọn <thư mục tạm>/<tiền tố>* của dự án này (vd xw-); trống ở dự án đích (có .xtemplates/) = `tmp-clean` từ chối (exit 2) — `xt-` là tiền tố của chính khung, khai riêng của dự án (D-729, AUD-HAR-725)
 pr_title_check: "" # off = không đòi tiêu đề PR `<type>(scope): mô tả` ≤ 100 ký tự

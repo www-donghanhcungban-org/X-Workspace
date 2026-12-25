@@ -1,5 +1,8 @@
-// Mỗi file test: một cơ sở dữ liệu mới trên Postgres thật (DATABASE_URL trỏ tới cơ sở quản trị, vai trò có CREATEDB).
-// Không có DATABASE_URL → ném lỗi: test đỏ, không bỏ qua.
+// Mỗi file test: một cơ sở dữ liệu mới trên Postgres thật, dành riêng cho test. Tài khoản quản trị phải là superuser
+// (roles.test.ts đọc pg_authid, cấp vai trò pg_*), lấy từ MIGRATION_DATABASE_URL; chưa đặt biến đó thì lấy DATABASE_URL, như src/migrate.ts. Khi có cả hai, DATABASE_URL là tài
+// khoản của ứng dụng, có thể chưa được tạo, nên test không dùng tới. Thiếu cả hai → ném lỗi: test đỏ, không bỏ qua.
+// `owner` là tài khoản migration, chỉ dùng để dựng dữ liệu mẫu và soi lược đồ. `db` là tài khoản ứng dụng như khi chạy
+// thật; server và worker trong test luôn dùng `db`.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { Kysely } from "kysely";
@@ -7,12 +10,13 @@ import pg from "pg";
 import { createUser } from "../src/auth.ts";
 import { createDb, type Db } from "../src/db.ts";
 import { migrate } from "../src/migrate.ts";
+import { ensureAppLogin } from "../src/roles.ts";
 import { type AppOptions, createApp } from "../src/server.ts";
 
-export function adminUrl(): string {
-  const url = process.env.DATABASE_URL;
+export function adminUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const url = env.MIGRATION_DATABASE_URL || env.DATABASE_URL;
   if (!url) {
-    throw new Error("cần DATABASE_URL tới Postgres thật cho test tích hợp");
+    throw new Error("cần MIGRATION_DATABASE_URL hoặc DATABASE_URL tới Postgres thật cho test tích hợp");
   }
   return url;
 }
@@ -33,19 +37,36 @@ export async function admin(statement: string): Promise<void> {
   }
 }
 
-export async function freshDatabase(): Promise<{ name: string; db: Db }> {
-  const name = `t_${randomBytes(6).toString("hex")}`;
-  await admin(`CREATE DATABASE ${name}`);
-  const db = createDb(dbUrl(name));
-  await migrate(db as unknown as Kysely<unknown>, "up");
-  return { name, db };
+export interface Fresh {
+  name: string;
+  owner: Db;
+  db: Db;
+  url: string; // chuỗi kết nối của tài khoản ứng dụng
 }
 
-export async function dropDatabase(db: Db, name: string): Promise<void> {
-  await db.destroy();
+// Tài khoản ứng dụng riêng cho từng database: vai trò là của cả cụm mà các file test chạy song song.
+export async function openAs(name: string, owner: Db): Promise<Fresh> {
+  const url = new URL(dbUrl(name));
+  url.username = `${name}_app`;
+  url.password = randomBytes(16).toString("hex");
+  await ensureAppLogin(owner, url.toString());
+  return { name, owner, db: createDb(url.toString()), url: url.toString() };
+}
+
+export async function freshDatabase(): Promise<Fresh> {
+  const name = `t_${randomBytes(6).toString("hex")}`;
+  await admin(`CREATE DATABASE ${name}`);
+  const owner = createDb(dbUrl(name));
+  await migrate(owner as unknown as Kysely<unknown>, "up");
+  return openAs(name, owner);
+}
+
+export async function dropDatabase({ name, owner, db }: Fresh): Promise<void> {
+  await Promise.all([db.destroy(), owner.destroy()]);
   // pg-pool có thể hoàn tất end() trước khi PostgreSQL nhận Terminate của mọi kết nối rảnh.
   // DROP thường đợi các phiên đó đóng và báo 55006 nếu còn người dùng cơ sở dữ liệu.
   await admin(`DROP DATABASE IF EXISTS ${name}`);
+  await admin(`DROP ROLE IF EXISTS ${name}_app`);
 }
 
 export interface Tenant {
@@ -55,12 +76,12 @@ export interface Tenant {
   password: string;
 }
 
-export async function seedTenant(db: Db, label: string): Promise<Tenant> {
+export async function seedTenant(owner: Db, label: string): Promise<Tenant> {
   const id = randomUUID();
-  await db.insertInto("tenants").values({ id, name: label }).execute();
+  await owner.insertInto("tenants").values({ id, name: label }).execute();
   const email = `${label}-${id.slice(0, 8)}@example.test`;
   const password = randomBytes(12).toString("base64url");
-  const userId = await createUser(db, id, email, password);
+  const userId = await createUser(owner, id, email, password);
   return { id, userId, email, password };
 }
 

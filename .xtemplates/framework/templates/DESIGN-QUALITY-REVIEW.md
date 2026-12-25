@@ -1,7 +1,7 @@
 ---
 title: Mẫu ghi nhận chất lượng thiết kế và bằng chứng UI
 kind: template
-updated: 2026-12-07
+updated: 2026-12-17
 ---
 
 # Mẫu DESIGN-QUALITY-REVIEW.md
@@ -37,11 +37,21 @@ updated: 2026-12-07
 | Chiều | Câu hỏi cần trả lời | Trạng thái | Điểm tùy chọn | Bằng chứng / vấn đề |
 |---|---|---|---|---|
 | Tác vụ và cấu trúc | Nhìn ra hành động chính, hiểu thứ tự thông tin và đi đến kết quả? | <...> | <...> | <test / bước / ảnh> |
-| Phù hợp và bản sắc | Thiết kế có lý do từ nội dung, người dùng và thương hiệu? | <...> | <...> | <quyết định trong brief + ảnh> |
+| Phù hợp và bản sắc | Thiết kế có lý do từ nội dung, người dùng và thương hiệu? Có 1–3 lựa chọn nhận diện có chủ đích? | <...> | <...> | <quyết định trong brief + ảnh> |
 | Typography và bố cục | Chữ, nhịp khoảng cách, alignment, mật độ, dữ liệu dài có rõ? | <...> | <...> | <ảnh ở kích thước thật> |
 | Tương tác và phục hồi | Loading/empty/error liên quan có hành động tiếp theo; giữ dữ liệu khi lỗi? | <...> | <...> | <luồng + state> |
 | Responsive và tiếp cận | Nội dung/thao tác còn đủ khi hẹp, zoom, keyboard và reduced motion? | <...> | <...> | <phép đã chạy; scanner + kiểm tay tách riêng> |
 | Chất lượng triển khai | Token/component đúng hệ, không đổi hợp đồng ngoài phạm vi; tải mượt theo budget? | <...> | <...> | <diff, lệnh, trace hoặc Not tested> |
+
+## Phản biện AI Slop
+
+| Tín hiệu nghi vấn | Ngữ cảnh/tác vụ liên quan | Giữ hay sửa? | Rationale và bằng chứng |
+|---|---|---|---|
+| <pattern; ví dụ card lặp, gradient, hero chung, motion> | <brief criterion + viewport/state> | <giữ / sửa / Not tested> | <lý do theo sản phẩm, ảnh hoặc thao tác> |
+
+- **Genericity test** — <nếu thay tên/logo, UI có thể thuộc bất kỳ sản phẩm nào? phần nào cần cụ thể hóa?>
+- **Signature choices** — <1–3 quyết định tạo bản sắc, hoặc lý do không cần trang trí thêm>
+- **False-positive check** — <pattern phổ biến nào vẫn phù hợp với tác vụ và vì sao?>
 
 ## Sửa theo tác động
 

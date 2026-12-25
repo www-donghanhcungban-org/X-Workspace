@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.data/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+__pycache__/
+junit.xml
+*.log
+.env
+.env.*

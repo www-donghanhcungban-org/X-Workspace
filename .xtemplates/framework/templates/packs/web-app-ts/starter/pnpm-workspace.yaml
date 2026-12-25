@@ -1,0 +1,6 @@
+# Script cài đặt của gói phụ thuộc bị chặn trừ khi khai ở đây; hiện không gói nào cần.
+allowBuilds:
+  esbuild: false
+  sharp: false
+auditConfig:
+  ignoreGhsas: []

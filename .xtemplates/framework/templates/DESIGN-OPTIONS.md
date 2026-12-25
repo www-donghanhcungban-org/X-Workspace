@@ -1,7 +1,7 @@
 ---
 title: Mẫu so sánh phương án thiết kế
 kind: template
-updated: 2026-12-07
+updated: 2026-12-17
 ---
 
 # Mẫu DESIGN-OPTIONS.md
@@ -13,10 +13,10 @@ updated: 2026-12-07
 
 **Brief** — <đường dẫn DESIGN-BRIEF.md>
 
-| ID | Phương án và luồng thao tác | Đánh đổi theo tiêu chí thành công |
-|---|---|---|
-| A | <mô tả hoặc gắn bản phác thảo có các bước> | <điểm mạnh, điểm yếu và điều chưa rõ> |
-| B | <mô tả hoặc gắn bản phác thảo có các bước> | <điểm mạnh, điểm yếu và điều chưa rõ> |
+| ID | Phương án và luồng thao tác | Khác biệt thực chất về cấu trúc/interaction/art direction | Đánh đổi theo tiêu chí thành công |
+|---|---|---|---|
+| A | <mô tả hoặc gắn bản phác thảo có các bước> | <khác gì ngoài màu/bo góc> | <điểm mạnh, điểm yếu và điều chưa rõ> |
+| B | <mô tả hoặc gắn bản phác thảo có các bước> | <khác gì ngoài màu/bo góc> | <điểm mạnh, điểm yếu và điều chưa rõ> |
 
 - **Phương án chọn** — <ID trong bảng>
 - **Lý do chọn** — <tiêu chí quyết định, quan sát hỗ trợ và đánh đổi chấp nhận>

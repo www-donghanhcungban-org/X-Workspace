@@ -2,7 +2,8 @@
 import { createUser } from "../../src/auth.ts";
 import { createDb } from "../../src/db.ts";
 
-const url = new URL(process.env.DATABASE_URL);
+// Tạo tài khoản cần quyền của tài khoản migration; tài khoản ứng dụng chỉ đọc bảng users.
+const url = new URL(process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL);
 if (
   process.env.XT_PREVIEW_BUILD !== "1" ||
   url.pathname !== "/xt_preview" ||

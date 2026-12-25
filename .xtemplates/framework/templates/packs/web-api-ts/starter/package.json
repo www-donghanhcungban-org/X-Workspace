@@ -11,22 +11,25 @@
   "scripts": {
     "lint": "biome ci --error-on-warnings .",
     "format": "biome format --write .",
-    "dev": "node --watch scripts/dev.ts",
+    "db:dev": "node scripts/dev-db.ts",
+    "dev": "node scripts/dev-check.ts && node --watch scripts/dev.ts",
+    "prototype": "node prototype/server.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "bash scripts/test-with-postgres.sh",
     "test:watch": "vitest watch",
+    "test:prototype": "vitest run test/prototype.test.ts test/prototype-server.test.ts",
     "build": "node scripts/build.ts",
     "audit:exceptions": "node scripts/check-audit-exceptions.ts",
-    "migrate": "node src/migrate.ts",
+    "migrate": "node --env-file-if-exists=.env src/migrate.ts",
     "start": "node src/server.ts"
   },
   "dependencies": {
-    "kysely": "0.29.9",
+    "kysely": "0.29.10",
     "pg": "8.23.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@types/node": "26.6.11",
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

@@ -21,12 +21,24 @@ services:
     ports:
       - "127.0.0.1:4317:3000"
     environment:
-      DATABASE_URL: postgres://postgres:${XT_PREVIEW_DB_PASSWORD}@db:5432/xt_preview
+      # Migration và seed dùng tài khoản sở hữu bảng; server chỉ có tài khoản ứng dụng (chịu RLS).
+      MIGRATION_DATABASE_URL: postgres://postgres:${XT_PREVIEW_DB_PASSWORD}@db:5432/xt_preview
+      DATABASE_URL: postgres://app_login:${XT_PREVIEW_APP_DB_PASSWORD:?missing dev app database password}@db:5432/xt_preview
       XT_DEMO_OWNER_PASSWORD: ${XT_DEMO_OWNER_PASSWORD:?missing dev owner password}
       XT_DEMO_GUEST_PASSWORD: ${XT_DEMO_GUEST_PASSWORD:?missing dev guest password}
     command:
       - sh
       - -ec
-      - node src/migrate.ts up && node ops/dev/seed.mjs && unset XT_DEMO_OWNER_PASSWORD XT_DEMO_GUEST_PASSWORD && exec node src/server.ts
+      # Dự án chép starter trước khi có tài khoản riêng vẫn chạy như cũ bằng tài khoản postgres cho tới khi gộp bản mới.
+      # Nhận ra mô-đun của gói qua hàm nó xuất: dự án có thể có sẵn src/roles.ts của mình cho việc khác.
+      - |
+        split=no
+        if grep -qs "export async function ensureAppLogin" src/roles.ts; then split=yes; fi
+        [ "$$split" = yes ] || export DATABASE_URL="$$MIGRATION_DATABASE_URL"
+        node src/migrate.ts up
+        [ "$$split" = no ] || node src/roles.ts
+        node ops/dev/seed.mjs
+        unset MIGRATION_DATABASE_URL XT_DEMO_OWNER_PASSWORD XT_DEMO_GUEST_PASSWORD
+        exec node src/server.ts
 volumes:
   db: {}

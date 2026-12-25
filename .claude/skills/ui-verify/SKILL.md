@@ -16,6 +16,13 @@ các trang đại diện sử dụng chúng. Chọn phép kiểm theo phạm vi 
 (`FE-TEST-002`, `UX-VISUAL-008`); không hạ số trang, theme hay ngưỡng mà các mục đó yêu cầu.
 Theme/chuyển động không tồn tại và không bắt buộc → N/A kèm lý do; còn thiếu một yêu cầu bắt buộc → Fail hoặc Not tested, không N/A.
 
+Đối chiếu ca theo `<FW>/02-profiles/README.md`. Với trang công khai, kiểm HTML ban đầu và đích của hành động chính.
+Với web app, dùng danh sách dài, kiểm phản hồi nằm trong vùng nhìn ngay sau thao tác, thử lại sau lỗi và mở lại URL.
+Kiểm riêng bản native bằng công cụ nền tảng. Ghi rõ thiết bị thật, giả lập hay phần chưa chạy.
+
+Với native, dùng `<FW>/templates/ui-gates/native-evidence.py` theo README cùng thư mục khi đã có báo cáo và ảnh.
+Không ghi trình duyệt giả. Với web, so cả bản sau build, nhất là khi có CSS chuyển động và chế độ giảm chuyển động.
+
 ## Chuẩn bị
 
 1. Khởi động app bằng lệnh của `xt.yaml` (hoặc README), ghi URL `http://127.0.0.1:<cổng>`. Không kiểm trên production.

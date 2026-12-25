@@ -20,6 +20,7 @@
         <div class="login-card">
           <h1 id="login-title">Đăng nhập</h1>
           <p class="subtitle">Mở sổ tay của nhóm bạn.</p>
+          <p id="login-status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
           <form id="login-form" method="post">
             <label for="email">Email</label>
             <input id="email" type="email" autocomplete="username" maxlength="320" required />
@@ -39,6 +40,7 @@
               <textarea id="note-body" rows="6" maxlength="10000" required></textarea>
               <button type="submit" class="primary">Lưu ghi chú</button>
             </form>
+            <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
           </section>
           <section class="entries" aria-labelledby="entries-title">
             <div class="list-head">
@@ -50,7 +52,6 @@
           </section>
         </div>
       </section>
-      <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
     </main>
   </body>
 </html>
