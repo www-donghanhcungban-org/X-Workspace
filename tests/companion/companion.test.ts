@@ -866,6 +866,19 @@ describe("F-010/AC-08: nhớ tuỳ chọn và chỉ chạy một Companion", () 
     expect(parseConfig(back).proxy).toEqual({ server: tunnel });
   });
 
+  it("tệp cũ không ghi proxy dùng ở đâu thì không kéo proxy sang máy này, và vẫn chạy được", () => {
+    for (const old of [
+      { url: local, proxy },
+      { url: local, proxy: tunnel },
+    ]) {
+      expect(parseConfig(withSaved(old, [])).proxy).toBeNull();
+      // Gác lại chứ không quên, kể cả sau nhiều lần chạy tại máy này.
+      const here = toRemember(withSaved(old, []), old);
+      expect(parseConfig(withSaved(here, [])).proxy).toBeNull();
+      expect(here.proxy).toBe(old.proxy);
+    }
+  });
+
   it("đã chuyển sang biến môi trường có mật khẩu thì proxy cũ không quay lại", () => {
     const saved = toRemember(first);
     const env = { XW_COMPANION_PROXY: "http://an:bi-mat@khac:1" };

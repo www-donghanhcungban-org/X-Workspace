@@ -837,6 +837,11 @@ test.describe("vòng đời phiên", () => {
 
       // Hai lệnh sát nhau (bấm đúp) không được làm hỏng lượt đầu.
       await Promise.all([zoom(one), zoom(one)]);
+      // Ô cũ khớp ngay cả khi lệnh chưa chạy: chờ một lượt phóng to sau đó rồi mới đọc log.
+      await zoom(two);
+      await expect
+        .poll(async () => (await windowOf(two)).width)
+        .toBeGreaterThan(cells[1]!.width!);
       await expect.poll(() => windowOf(one)).toMatchObject(cells[0]!);
       expect(s.lines.join("\n")).not.toMatch(/Cannot read properties/);
     } finally {
