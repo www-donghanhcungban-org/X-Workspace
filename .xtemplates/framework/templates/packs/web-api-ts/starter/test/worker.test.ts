@@ -2,21 +2,22 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Db, withTenant } from "../src/db.ts";
 import { claim, complete, enqueue, fail, MAX_ATTEMPTS, reconcile } from "../src/worker.ts";
-import { dropDatabase, freshDatabase, seedTenant, type Tenant } from "./helpers.ts";
+import { dropDatabase, type Fresh, freshDatabase, seedTenant, type Tenant } from "./helpers.ts";
 
+let fresh: Fresh;
 let db: Db;
-let name: string;
+let owner: Db;
 let a: Tenant;
 let b: Tenant;
 
 beforeAll(async () => {
-  ({ db, name } = await freshDatabase());
-  a = await seedTenant(db, "a");
-  b = await seedTenant(db, "b");
+  ({ db, owner } = fresh = await freshDatabase());
+  a = await seedTenant(owner, "a");
+  b = await seedTenant(owner, "b");
 });
 
 afterAll(async () => {
-  await dropDatabase(db, name);
+  await dropDatabase(fresh);
 });
 
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

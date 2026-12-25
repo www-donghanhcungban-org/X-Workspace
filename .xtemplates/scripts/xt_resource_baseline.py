@@ -2,22 +2,27 @@
 
 Chạy một lệnh `--repeat` lần và ghi manifest JSON: schema, SHA, host, toolchain, công thức, grant applied (số lõi
 `sched_getaffinity` và hạn mức cgroup), mỗi mẫu có wall, CPU-time con (user+sys), đỉnh RSS và độ lệch PSI. Số không
-quan sát được ghi `unknown`, không bao giờ `0`/`null`. Công cụ chỉ đo, không đổi chính sách cấp phát."""
+quan sát được ghi `unknown`, không bao giờ `0`/`null`. Công cụ chỉ đo, không đổi chính sách cấp phát.
+Ctrl-C, Ctrl-\\ hay `kill` dừng cả lệnh đo; Ctrl-Z chỉ tạm dừng công cụ, lệnh đo vẫn chạy tiếp (`stop_signals`)."""
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import math
 import os
 import re
 import resource
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
+from types import FrameType
 from typing import Any, Final
 
 if __name__ == "__main__":
@@ -45,6 +50,8 @@ FORMULAS: Final = {
 PEAK_SCOPE: Final = "single_process"
 PEAK_TREE_SCOPE: Final = "process_tree_sampled"
 INTERVAL: Final = 0.5
+TIMEOUT: Final = 6 * 3600.0  # giây mỗi lần chạy; đổi bằng --timeout
+GROUP_GRACE = 2.0  # giây chờ các tiến trình còn lại trong nhóm tự thoát, sau khi tiến trình dẫn đầu đã thoát
 PAGE_BYTES: Final = os.sysconf("SC_PAGE_SIZE")
 # Tên cờ/header là bí mật khi: một đoạn (cắt theo `-` và `_`) là `auth`/`pass`/`pw`/... nguyên tên (không bắt `--author`,
 # `--passthrough`, `compass`), đoạn cuối kết thúc bằng `key` (`--key`, `--ssh_key`; không bắt `--sort-keys`, `--key-file`), hoặc
@@ -145,8 +152,8 @@ def mem_total_mib(read: Reader = read_text) -> int | str:
 def git_sha(run: Callable[..., Any] = subprocess.run) -> str:
     """SHA `HEAD` của repo ở thư mục làm việc hiện tại (mã đang đo, không phải repo của công cụ); ngoài repo → `unknown`."""
     try:
-        done = run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError):
+        done = run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
         return UNKNOWN
     return str(done.stdout).strip() or UNKNOWN
 
@@ -292,18 +299,23 @@ def watch(
     read: Reader,
     ls: Listing,
     phase_file: str | None = None,
+    timeout: float = math.inf,
 ) -> list[Point]:
     """Chờ `proc` xong, cứ `interval` giây chụp cây tiến trình một lần; lệnh ngắn hơn khoảng đó thì không có điểm nào.
+    Quá `timeout` giây kể từ `start` thì trả các điểm đã có; `proc` còn chạy, nơi gọi phải dừng nó.
     Nhãn pha là tên pha lệnh đo tự khai nếu có, không thì tên tiến trình con trực tiếp."""
     points: list[Point] = []
     while True:
+        left = start + timeout - time.monotonic()
         try:
-            proc.wait(timeout=interval)
+            proc.wait(timeout=max(0.0, min(interval, left)))
             return points
         except subprocess.TimeoutExpired:
             snap = tree_snapshot(proc_table(read, ls), proc.pid)
             if snap is not None:
                 points.append((time.monotonic() - start, snap[0], snap[1], phase_name(read, phase_file) or snap[2]))
+            if time.monotonic() - start >= timeout:
+                return points
 
 
 def phases_of(points: Sequence[Point]) -> list[dict[str, Any]]:
@@ -327,26 +339,69 @@ def tree_metrics(points: Sequence[Point]) -> dict[str, Any]:
     }
 
 
+def stop_tree(proc: subprocess.Popen[bytes]) -> None:
+    """Dừng cả nhóm tiến trình của lệnh đo: SIGTERM, chờ tiến trình dẫn đầu, chờ thêm tối đa `GROUP_GRACE` giây cho phần
+    còn lại dọn dẹp, rồi SIGKILL. Bị ngắt giữa chừng (Ctrl-C lần hai, SIGTERM) thì vẫn SIGKILL trước khi thoát."""
+    try:
+        xt._stop_group(proc)
+        until = time.monotonic() + GROUP_GRACE
+        with contextlib.suppress(ProcessLookupError):  # nhóm không còn ai
+            while time.monotonic() < until:
+                os.killpg(proc.pid, 0)
+                time.sleep(0.05)
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+
+
+def _stop(signum: int, _frame: FrameType | None) -> None:
+    raise SystemExit(128 + signum)
+
+
+@contextlib.contextmanager
+def stop_signals() -> Iterator[None]:
+    """SIGTERM, SIGHUP và SIGQUIT (Ctrl-\\) thành `SystemExit` để `run_sample` kịp dừng lệnh đo, vốn ở phiên riêng nên không
+    nhận tín hiệu của công cụ. Ctrl-Z chỉ tạm dừng công cụ: lệnh đo vẫn chạy, `--timeout` không ai canh, và thời gian dừng bị tính
+    vào mẫu; gõ `fg` để đo tiếp, hoặc `kill` công cụ rồi `fg` để dừng cả hai.
+
+    Tín hiệu mà nơi gọi đã cho bỏ qua (`nohup`) thì giữ nguyên; ra khỏi khối thì trả lại cách xử lý cũ."""
+    old = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)}
+    caught = {sig: handler for sig, handler in old.items() if handler != signal.SIG_IGN}
+    try:
+        for sig in caught:
+            signal.signal(sig, _stop)
+        yield
+    finally:
+        for sig, handler in caught.items():
+            signal.signal(sig, handler)
+
+
 def run_sample(
     argv: Sequence[str],
     applied: float,
     read: Reader = read_text,
     interval: float = INTERVAL,
     ls: Listing = os.listdir,
+    timeout: float = TIMEOUT,
 ) -> dict[str, Any]:
-    """Chạy `argv` một lần, trả một mẫu đủ `SAMPLE_KEYS`; đầu ra của lệnh bị bỏ (chỉ đo)."""
+    """Chạy `argv` một lần, trả một mẫu đủ `SAMPLE_KEYS`; đầu ra của lệnh bị bỏ (chỉ đo). Quá `timeout` giây thì cả nhóm
+    tiến trình bị dừng và `exit_code` là 124, nên manifest không hợp lệ."""
     before_psi, before_t, start = psi_snapshot(read), os.times(), time.monotonic()
     with tempfile.TemporaryDirectory(prefix="xt-baseline-") as tmp:
         phase_file = str(Path(tmp) / "phase")
         env = {**os.environ, "XT_PHASE_FILE": phase_file}
-        with subprocess.Popen(list(argv), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env) as proc:
+        quiet = subprocess.DEVNULL
+        with subprocess.Popen(list(argv), stdout=quiet, stderr=quiet, env=env, start_new_session=True) as proc:
             try:
-                points = watch(proc, start, interval, read, ls, phase_file)
-            except BaseException:  # Ctrl-C/ngoại lệ: không để lệnh đo mồ côi (`Popen.__exit__` không kill, khác `run`)
-                proc.kill()
+                points = watch(proc, start, interval, read, ls, phase_file, timeout=timeout)
+                if timed_out := proc.poll() is None:
+                    stop_tree(proc)
+            except BaseException:
+                # Ctrl-C hay tín hiệu dừng chỉ tới công cụ, không tới nhóm riêng; `Popen.__exit__` không kill
+                stop_tree(proc)
                 raise
-    code = proc.returncode
     wall, after_t = time.monotonic() - start, os.times()
+    code = 124 if timed_out else proc.returncode
     cpu = (after_t.children_user - before_t.children_user) + (after_t.children_system - before_t.children_system)
     own = (after_t.user - before_t.user) + (after_t.system - before_t.system)
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
@@ -363,11 +418,16 @@ def run_sample(
 
 
 def build_manifest(
-    label: str, argv: Sequence[str], repeat: int, read: Reader = read_text, interval: float = INTERVAL
+    label: str,
+    argv: Sequence[str],
+    repeat: int,
+    read: Reader = read_text,
+    interval: float = INTERVAL,
+    timeout: float = TIMEOUT,
 ) -> dict[str, Any]:
     grant = applied_grant(read)
     applied = effective_cpus(grant)
-    samples = [run_sample(argv, applied, read, interval) for _ in range(repeat)]
+    samples = [run_sample(argv, applied, read, interval, timeout=timeout) for _ in range(repeat)]
     return {
         "schema": SCHEMA,
         "label": label,
@@ -410,13 +470,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--label", required=True)
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--interval", type=float, default=INTERVAL, help="giây giữa hai lần chụp cây tiến trình")
+    ap.add_argument(
+        "--timeout",
+        type=float,
+        default=TIMEOUT,
+        help="giây tối đa mỗi lần chạy; quá thì dừng cả nhóm tiến trình, mã 124. Ctrl-Z chỉ tạm dừng công cụ, không dừng lệnh đo",
+    )
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("command", nargs=argparse.REMAINDER, help="sau `--`")
     args = ap.parse_args(argv)
     cmd = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not cmd or args.repeat < 1 or not MIN_INTERVAL <= args.interval < float("inf"):
         ap.error(f"cần lệnh sau `--`, --repeat ≥ 1 và --interval từ {MIN_INTERVAL} giây (hữu hạn)")
-    manifest = build_manifest(args.label, cmd, args.repeat, interval=args.interval)
+    if not 0 < args.timeout < math.inf:
+        ap.error("--timeout phải là số giây hữu hạn, lớn hơn 0")
+    with stop_signals():
+        manifest = build_manifest(args.label, cmd, args.repeat, interval=args.interval, timeout=args.timeout)
     errors = validate_manifest(manifest)
     for err in errors:
         print(f"LỖI: {err}", file=sys.stderr)

@@ -14,6 +14,7 @@
 
 body {
   margin: 0;
+  overflow-wrap: anywhere;
   font-family: system-ui, sans-serif;
   line-height: 1.6;
   color: var(--color-fg);
@@ -37,6 +38,7 @@ a {
 
 .site-header nav {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
@@ -44,6 +46,11 @@ a {
 
 .hero {
   padding: var(--space-4) 0;
+}
+
+.hero p {
+  max-width: 56ch;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
 }
 
 .hero h1 {
@@ -68,18 +75,9 @@ a {
   }
 }
 
-/* Hiện khi cuộn tới (CSS scroll-driven): chỉ khi trình duyệt hỗ trợ; không hỗ trợ thì khối hiện sẵn. */
-@supports (animation-timeline: view()) {
-  .reveal {
-    animation: enter linear both;
-    animation-timeline: view();
-    animation-range: entry 0% cover 30%;
-  }
-}
-
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--space-2);
   padding: 0;
   list-style: none;
@@ -94,7 +92,7 @@ a {
     opacity var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
-.card:hover {
+.card:has(a):hover {
   transform: translateY(calc(var(--motion-distance) / -6));
 }
 

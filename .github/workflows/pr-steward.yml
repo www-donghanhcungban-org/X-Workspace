@@ -116,8 +116,8 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           set -uo pipefail
-          xt=scripts/xt.py
-          [ -f "$xt" ] || xt=.xtemplates/scripts/xt.py # dự án đích: công cụ quy trình ở .xtemplates/
+          xt=.xtemplates/scripts/xt.py # dự án đích; xét trước để không chạy nhầm `scripts/xt.py` riêng của dự án
+          [ -f "$xt" ] || xt=scripts/xt.py # repo khung
           if [ -n "$PR" ]; then
             python3 "$xt" pr steward --apply --repo "$GH_REPO" --pr "$PR"
           elif [ "$EVENT" = check_suite ] || [ "$EVENT" = workflow_run ]; then

@@ -1,0 +1,58 @@
+/* Chỉ quét `src/`: quét cả dự án sẽ dính `.data/` đang được ghi liên tục và bản dev treo ở bước biên dịch. */
+@import "tailwindcss" source("..");
+
+/* Màu chỉ khai ở đây. Component dùng tên theo vai trò (bg-surface, text-muted), nên đổi thương hiệu là đổi một chỗ. */
+:root {
+  color-scheme: light dark;
+  --canvas: #f6f5f1;
+  --surface: #ffffff;
+  --ink: #1c211e;
+  --muted: #5a635d;
+  --line: #dcdcd3;
+  --control: #7d867f;
+  --accent: #1f5c45;
+  --on-accent: #ffffff;
+  --accent-soft: #e2ede6;
+  --danger: #a5301f;
+  --on-danger: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #121614;
+    --surface: #1a1f1c;
+    --ink: #e9ece8;
+    --muted: #a3ada6;
+    --line: #2e3631;
+    --control: #78837c;
+    --accent: #86cfab;
+    --on-accent: #0e1a14;
+    --accent-soft: #22352b;
+    --danger: #f0998a;
+    --on-danger: #230a05;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink font-sans text-[0.9375rem] leading-relaxed antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}

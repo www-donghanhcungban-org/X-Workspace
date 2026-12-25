@@ -54,3 +54,17 @@ Guard tại ffbb7b43 đã trùng v3.40.0. Bản mới dùng guard v3.43.0 và b�
 
 Giữ chính sách review ADR-0012, đối chiếu báo cáo phát hành với checkout qua `xt_release_binding`,
 quy ước nghiệm thu riêng và Vite 8.4.4 của mẫu web-api-ts (#197). Để quay về xw-4, revert toàn bộ PR này.
+
+## Đồng bộ xw-6 (2026-12-25)
+
+Ghép ba phía từ v3.43.0 đến [v3.51.0](https://github.com/www-donghanhcungban-org/X-Templates/commit/12c010c0dee397683fd3aa0c3e28f5de7267619c).
+Đã xác minh nguồn bằng `python3 .xtemplates/scripts/xt.py release-verify --tag v3.51.0 --repo www-donghanhcungban-org/X-Templates`.
+
+- Đã nhận: `scripts/`, `framework/` (thêm gói mẫu `web-app-ts`), hook, agent và skill dự án đang dùng. Guard xét thêm tool PowerShell và
+  tool MCP cục bộ (`pre-mcp-local-guard.sh`); thiếu `python3` hoặc guard hỏng thì hook chặn thay vì cho qua (`fence.sh`).
+- Giữ của dự án: `xt_release_binding.py`, hàm riêng ở `_lib.sh`, quyền trong `settings.json`, Vite 8.4.4 của mẫu web-api-ts (#197), chính sách
+  review ADR-0012, `xt.yaml` và các workflow (riêng `pr-steward.yml` nhận thứ tự tìm `xt.py`).
+- Chưa nhận: bộ cài và kiểu cài một tệp `xt.pyz`, `scripts/xt_eng/`, bước chờ CI và SBOM ở `release-tag.yml`, workflow riêng của repo khung.
+- Chưa ghép lại `BLUEPRINT.md`: `doctor` cảnh báo thêm 11 mục, đổi chữ 10 mục. Làm ở PR riêng bằng `xt.py compose --refresh`.
+
+Để quay về xw-5, revert toàn bộ PR này.

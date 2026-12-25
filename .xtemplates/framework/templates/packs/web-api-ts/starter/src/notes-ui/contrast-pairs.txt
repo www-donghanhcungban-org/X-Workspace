@@ -24,3 +24,7 @@ ring-focus on surface-page min 3
 ring-focus on surface-card min 3
 ring-focus on surface-editor min 3
 border-error on surface-error min 3
+# Thanh báo chế độ prototype (prototype/prototype.css): nút quiet và viền focus trên nền notice.
+primary on surface-notice
+border-control on surface-notice min 3
+ring-focus on surface-notice min 3

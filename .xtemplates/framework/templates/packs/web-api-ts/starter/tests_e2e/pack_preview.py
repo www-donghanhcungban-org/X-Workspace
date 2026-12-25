@@ -63,7 +63,7 @@ def preview_context(browser: Browser) -> BrowserContext:
     return context
 
 
-def login(page: Page, account: dict[str, str]) -> None:
+def login(page: Page, account: dict[str, str]) -> str:
     page.goto(PREVIEW_ORIGIN + "/")
     require(page.url == PREVIEW_ORIGIN + "/", "Trang đăng nhập phải thuộc origin preview")
     page.locator("#email").fill(account["email"])
@@ -72,6 +72,19 @@ def login(page: Page, account: dict[str, str]) -> None:
         page.locator("#login-form").get_by_role("button", name="Đăng nhập").click()
     require(result.value.status == 200, "Không đăng nhập được vào API")
     expect(page.locator("#note-form")).to_be_visible()
+    return str(result.value.json()["token"])
+
+
+def logout(page: Page, context: BrowserContext, token: str) -> None:
+    """Nút Đăng xuất huỷ phiên ở máy chủ: token vừa dùng phải nhận 401."""
+    with page.expect_response(lambda r: r.url == PREVIEW_ORIGIN + "/v1/logout" and r.request.method == "POST") as left:
+        page.get_by_role("button", name="Đăng xuất").click()
+    require(left.value.status == 200, "Máy chủ chưa huỷ phiên")
+    expect(page.locator("#login-form")).to_be_visible()
+    notes = context.request.get(
+        PREVIEW_ORIGIN + "/v1/notes", headers={"authorization": f"Bearer {token}"}, max_redirects=0
+    )
+    require(notes.status == 401, "Token đã đăng xuất vẫn đọc được ghi chú")
 
 
 def served_digest(context: BrowserContext, expected_digest: str) -> str:
@@ -105,11 +118,12 @@ def browser_flow(expected_digest: str, account: dict[str, str]) -> str:
             with page.expect_response(
                 lambda r: r.url == PREVIEW_ORIGIN + "/v1/notes" and r.request.method == "GET"
             ) as loaded:
-                login(page, account)
+                token = login(page, account)
             require(loaded.value.status == 200, "Không lấy lại được ghi chú từ API")
             matches = [item for item in loaded.value.json()["notes"] if item["id"] == note["id"]]
             require(len(matches) == 1 and matches[0]["body"] == body, "Ghi chú không tồn tại ở phiên mới")
             expect(page.locator("#notes-list")).to_contain_text(body)
+            logout(page, second, token)
         browser.close()
     return observed
 

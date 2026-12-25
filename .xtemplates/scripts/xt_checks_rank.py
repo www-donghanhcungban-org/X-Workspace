@@ -15,7 +15,8 @@ from typing import Any, NamedTuple
 
 RUN_RE = re.compile(r"/actions/runs/(\d+)(?:/|$)")
 # Bản chỉ có ở lần chạy cũ mà không chặn gì (xanh, bị bỏ qua) → bỏ hẳn. CANCELLED/STALE KHÔNG nằm đây: bản khởi
-# `CI_RED` ở base và job quá `timeout-minutes` cũng ra CANCELLED — bỏ đi là xanh giả; chúng thành `QUEUED` (chờ).
+# `CI_RED` ở base và job quá `timeout-minutes` cũng ra CANCELLED — bỏ đi là xanh giả; lần mới chưa xong thì chúng
+# thành `QUEUED` (chờ), xong hẳn thì giữ nguyên trạng thái.
 SUPERSEDED_QUIET = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 NOT_RUN_QUIET = {"SKIPPED", "NEUTRAL"}  # check-run kết thúc mà không chạy gì (GitHub tính là đạt)
 
@@ -82,14 +83,26 @@ def supersede(rollup: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _unknown_run(c: dict[str, Any]) -> bool:
+    """Biết bản check thuộc lần chạy nào nhưng không biết workflow (token thiếu `actions: read`) và bản chưa đạt. Hai lần
+    chạy cùng app/tên khi đó có thể là hai workflow, nên bản này không bị bản xanh của lần khác thay (AUD-HAR-617)."""
+    return run_order(c) >= 0 and _workflow(c) is None and _state(c) not in SUPERSEDED_QUIET
+
+
 def latest(rollup: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Mỗi khoá (loại, app, workflow, tên) chỉ giữ bản xếp hạng cao nhất; hoà (không có gì để xếp) → giữ cả. Khác app,
-    khác workflow hoặc khác nguồn (check-run/commit status) là check khác (AUD-CODE-007), trừ `not_run_shadows`."""
+    khác workflow hoặc khác nguồn (check-run/commit status) là check khác (AUD-CODE-007), trừ `not_run_shadows`. Không
+    biết workflow thì khoá thêm lần chạy (suite) cho bản chưa đạt: đỏ hoặc đang chạy ở suite nào cũng còn hiệu lực."""
     rollup = supersede(rollup)
     best: dict[Key, Rank] = {}
+    by_run: dict[tuple[Key, int], Rank] = {}
     for c in rollup:
-        best[_key(c)] = max(best.get(_key(c), rank(c)), rank(c))
-    return not_run_shadows([c for c in rollup if rank(c) == best[_key(c)]])
+        key, order = _key(c), rank(c)
+        best[key] = max(best.get(key, order), order)
+        by_run[key, run_order(c)] = max(by_run.get((key, run_order(c)), order), order)
+    return not_run_shadows(
+        [c for c in rollup if rank(c) == (by_run[_key(c), run_order(c)] if _unknown_run(c) else best[_key(c)])]
+    )
 
 
 def not_run_shadows(rollup: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -156,7 +169,7 @@ def wants_runs(runs: list[dict[str, Any]]) -> bool:
 
 def shared_suites(runs: list[dict[str, Any]]) -> bool:
     """Có tên check (cùng app) nằm ở ≥ 2 check suite của head — dấu hiệu một workflow chạy nhiều lần, chỉ khi đó mới
-    cần hỏi thêm bản đồ suite → workflow (`suite_workflows`)."""
+    cần hỏi thêm lần chạy của head (`suite_runs`)."""
     seen: dict[tuple[str, str], int] = {}
     for c in runs:
         entry = rest_entry(c, {})
@@ -178,22 +191,19 @@ class Suite(NamedTuple):
     name: str
 
 
-def suite_runs(pages: list[Any]) -> list[Suite]:
-    """`GET actions/runs?head_sha=…` (các trang) → các lần chạy. Lần chạy chỉ `completed` khi mọi job (kể cả job
-    `needs`) đã xong, nên lần đã xong không còn sinh thêm check-run."""
+def suite_runs(pages: list[Any], sha: str) -> list[Suite]:
+    """`GET actions/runs?head_sha=…` (các trang) → các lần chạy của head `sha` (lần chạy khai head khác bị bỏ, không tin
+    riêng bộ lọc của API). Lần chạy chỉ `completed` khi mọi job (kể cả job `needs`) đã xong, nên lần đã xong không còn
+    sinh thêm check-run."""
     out: list[Suite] = []
     for page in pages:
         for run in page.get("workflow_runs") or [] if isinstance(page, dict) else []:
-            if isinstance(run, dict) and type(run.get("check_suite_id")) is int and run.get("workflow_id") is not None:
+            if not isinstance(run, dict) or run.get("head_sha", sha) != sha:
+                continue
+            if type(run.get("check_suite_id")) is int and run.get("workflow_id") is not None:
                 event, name = run.get("event"), run.get("name")
                 # Cùng workflow nhưng khác sự kiện (push + pull_request trên một head) là hai dòng chạy độc lập.
                 flow = f"workflow:{run['workflow_id']}" + (f":{event}" if isinstance(event, str) else "")
                 done = run.get("status") == "completed"
                 out.append(Suite(run["check_suite_id"], flow, done, name if isinstance(name, str) else flow))
     return out
-
-
-def suite_workflows(pages: list[Any]) -> dict[int, str]:
-    """{id check suite: định danh workflow} từ `actions/runs`. REST check-run không mang workflow; thiếu bản đồ thì
-    `supersede` không áp cho REST (chỉ còn xếp theo suite trong cùng tên)."""
-    return {s.sid: s.flow for s in suite_runs(pages)}

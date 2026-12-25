@@ -1,13 +1,22 @@
 // API HTTP tối giản (node:http, không framework). Hợp đồng: contract/openapi.json — test/contract.test.ts kiểm cả hai
 // chiều (không đổi không tương thích so với contract/baseline.json; phản hồi thật có đủ trường bắt buộc).
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { authenticate, login, type Principal } from "./auth.ts";
-import { createDb, type Db, withTenant } from "./db.ts";
+import { sql } from "kysely";
+import { type AuditEvent, type AuditSink, auditLine, stdoutSink } from "./audit.ts";
+import { authenticate, login, logout, type Principal } from "./auth.ts";
+import { createDb, type Db, type Tx, withTenant } from "./db.ts";
+import { type LoginPolicy, loginPolicyFromEnv } from "./login-limit.ts";
+import { pendingMigrations } from "./migrate.ts";
 import { serveNotesUi } from "./notes-ui.ts";
+import { canEnterTenant, overPrivileged } from "./roles.ts";
 
 const MAX_BODY = 64 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// `Idempotency-Key` là một UUID. Nhận dạng trần lẫn dạng chuỗi có ngoặc kép của Structured Fields (bản nháp IETF
+// idempotency-key-header), không phân biệt hoa thường (RFC 9562 §4). Lưu và khoá theo dạng chữ thường.
+const KEY_RE = /^("?)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\1$/i;
 
 // Số `POST /v1/login` chạy scrypt cùng lúc (mỗi lần ~128 MiB + ~0,3 s trên threadpool libuv dùng chung với DNS/fs):
 // đầy → 503 `busy` + `retry-after`, không xếp hàng vô hạn (AUD-SEC-532). Ghi đè: env LOGIN_CONCURRENCY.
@@ -87,9 +96,13 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new HttpError(400, "invalid_json");
 }
 
-async function principal(db: Db, req: IncomingMessage): Promise<Principal> {
+function bearer(req: IncomingMessage): string {
   const auth = req.headers.authorization ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  return auth.startsWith("Bearer ") ? auth.slice(7) : "";
+}
+
+async function principal(db: Db, req: IncomingMessage): Promise<Principal> {
+  const token = bearer(req);
   const who = token ? await authenticate(db, token) : null;
   if (!who) {
     throw new HttpError(401, "unauthorized");
@@ -97,39 +110,117 @@ async function principal(db: Db, req: IncomingMessage): Promise<Principal> {
   return who;
 }
 
-function text(body: Record<string, unknown>, key: string, max: number): string {
+function text(body: Record<string, unknown>, key: string, max: number, stored = true): string {
   const v = body[key];
   if (typeof v !== "string" || v.length < 1 || v.length > max) {
+    throw new HttpError(422, `invalid_${key}`);
+  }
+  // Nửa cặp thay thế bị đổi thành U+FFFD khi mã hoá UTF-8: từ chối ở mọi trường, kể cả mật khẩu — nếu không
+  // "ab\ud800cd", "ab\udfffcd" và "ab\ufffdcd" cho cùng một hash (createUser cũng từ chối, D-898). PostgreSQL không lưu
+  // được U+0000: chỉ từ chối ở trường lưu vào DB; mật khẩu chỉ được băm nên khai `stored = false` và nhận NUL (AUD-CODE-094).
+  if (!v.isWellFormed() || (stored && v.includes("\u0000"))) {
     throw new HttpError(422, `invalid_${key}`);
   }
   return v;
 }
 
+function requestKey(header: string | string[] | undefined): string | undefined {
+  if (header === undefined) return undefined;
+  const match = typeof header === "string" ? KEY_RE.exec(header) : null;
+  if (!match?.[2]) throw new HttpError(400, "invalid_key");
+  return match[2].toLowerCase();
+}
+
+// Số 64 bit của khoá advisory cho một lần tạo, tính ở ứng dụng để không dựa vào hàm băm nội bộ của PostgreSQL.
+// Hai phạm vi trùng số chỉ làm một bên nhận 409 oan; tra cứu luôn dùng đủ tenant, người dùng và khoá.
+export function noteLockId(tenantId: string, userId: string, key: string): string {
+  const scope = `notes:${tenantId}:${userId}:${key}`;
+  return createHash("sha256").update(scope).digest().readBigInt64BE(0).toString();
+}
+
+// Ghi chú đã tạo bằng khoá này của chính người gọi (RLS giới hạn theo tenant). Cùng khoá mà khác nội dung là lỗi client.
+async function replayed(tx: Tx, who: Principal, key: string, body: string) {
+  const old = await tx
+    .selectFrom("note_requests")
+    .innerJoin("notes", "notes.id", "note_requests.note_id")
+    .select(["notes.id", "notes.body", "notes.created_at"])
+    .where("note_requests.user_id", "=", who.userId)
+    .where("note_requests.request_id", "=", key)
+    .executeTakeFirst();
+  if (old && old.body !== body) throw new HttpError(422, "key_reused");
+  return old;
+}
+
+function inProgress(): HttpError {
+  return new HttpError(409, "in_progress", { "retry-after": RETRY_AFTER_S });
+}
+
+function isDuplicateRequest(err: unknown): boolean {
+  const e = err as { code?: unknown; constraint?: unknown } | null;
+  return e?.code === "23505" && e.constraint === "note_requests_pkey";
+}
+
+// Ở mức cô lập SERIALIZABLE, hai yêu cầu cùng khoá chạy đua có thể nhận 40001 thay vì 23505 (AUD-CODE-095). Transaction
+// đã lùi hết, nên với yêu cầu có khoá thì trả cùng 409 để client gửi lại nhận bản đã lưu.
+function isSerializationFailure(err: unknown): boolean {
+  return (err as { code?: unknown } | null)?.code === "40001";
+}
+
 interface Ctx {
   db: Db;
   loginSlots: Slots;
+  loginPolicy: LoginPolicy;
+  audit: (req: IncomingMessage, event: AuditEvent) => void;
 }
 
 type Handler = (ctx: Ctx, req: IncomingMessage, id: string) => Promise<[number, unknown]>;
 
-const postLogin: Handler = async ({ db, loginSlots }, req) => {
+const postLogin: Handler = async ({ db, loginSlots, loginPolicy, audit }, req) => {
   // Đọc + kiểm body trước khi giữ chỗ: client gửi chậm không chiếm chỗ của scrypt.
   const body = await readJson(req);
   const email = text(body, "email", 320);
-  const password = text(body, "password", 1000);
+  const password = text(body, "password", 1000, false);
+  // Mã thiết bị cũ hoặc hỏng không phải lỗi của người dùng: bỏ qua và đếm như người lạ.
+  const device = typeof body.deviceToken === "string" ? body.deviceToken : "";
   if (!loginSlots.tryAcquire()) {
     throw new HttpError(503, "busy", { "retry-after": RETRY_AFTER_S });
   }
-  let token: string | null;
+  let result: Awaited<ReturnType<typeof login>>;
   try {
-    token = await login(db, email, password);
+    result = await login(db, email, password, loginPolicy, device);
   } finally {
     loginSlots.release();
   }
-  if (!token) {
+  const who = {
+    event: "auth.login",
+    account_ref: result.accountRef,
+    known_device: result.knownDevice,
+  } as const;
+  if (result.outcome === "locked") {
+    audit(req, { ...who, outcome: "denied", reason: "locked" });
+    throw new HttpError(429, "too_many_attempts", { "retry-after": String(result.retryAfterS) });
+  }
+  if (result.outcome === "failure") {
+    audit(req, { ...who, outcome: "denied", reason: "invalid_credentials" });
+    if (result.lockSeconds > 0) {
+      audit(req, { ...who, event: "auth.lockout", outcome: "denied", lock_seconds: result.lockSeconds });
+    }
     throw new HttpError(401, "invalid_credentials");
   }
-  return [200, { token }];
+  audit(req, { ...who, outcome: "success", actor: result.userId });
+  const { token, draftScope, deviceToken } = result;
+  return [200, { token, draftScope, deviceToken }];
+};
+
+// Lũy đẳng: token đã huỷ hoặc không còn trong DB cũng nhận 200, nên client gửi lại được sau khi mất phản hồi.
+const postLogout: Handler = async ({ db, audit }, req) => {
+  const token = bearer(req);
+  if (!token) {
+    throw new HttpError(401, "unauthorized");
+  }
+  const userId = await logout(db, token);
+  if (userId) audit(req, { event: "auth.logout", outcome: "success", actor: userId });
+  return [200, { status: "signed_out" }];
 };
 
 const listNotes: Handler = async ({ db }, req) => {
@@ -139,6 +230,7 @@ const listNotes: Handler = async ({ db }, req) => {
       .selectFrom("notes")
       .select(["id", "body", "created_at"])
       .orderBy("created_at", "desc")
+      .orderBy("id", "desc")
       .limit(100)
       .execute(),
   );
@@ -148,13 +240,45 @@ const listNotes: Handler = async ({ db }, req) => {
 const createNote: Handler = async ({ db }, req) => {
   const who = await principal(db, req);
   const body = text(await readJson(req), "body", 10000);
-  const note = await withTenant(db, who.tenantId, (tx) =>
-    tx
+  const key = requestKey(req.headers["idempotency-key"]);
+  const note = await withTenant(db, who.tenantId, async (tx) => {
+    if (key) {
+      // Tra trước khi khoá: lần gửi lại của yêu cầu đã xong luôn nhận lại kết quả, không bao giờ gặp 409.
+      const done = await replayed(tx, who, key, body);
+      if (done) return done;
+      // Khoá giữ tới hết transaction và chỉ để báo bận ngay thay vì chờ ở khoá chính. Yêu cầu cùng khoá có thể vừa
+      // commit giữa lần tra trên và lúc lấy được khoá, nên tra lại.
+      const lockId = noteLockId(who.tenantId, who.userId, key);
+      const lock = await sql<{
+        ok: boolean;
+      }>`SELECT pg_try_advisory_xact_lock(${lockId}::bigint) AS ok`.execute(tx);
+      if (!lock.rows[0]?.ok) throw inProgress();
+      const raced = await replayed(tx, who, key, body);
+      if (raced) return raced;
+    }
+    const created = await tx
       .insertInto("notes")
       .values({ body, created_by: who.userId })
       .returning(["id", "body", "created_at"])
-      .executeTakeFirstOrThrow(),
-  );
+      .executeTakeFirstOrThrow();
+    if (key) {
+      try {
+        await tx
+          .insertInto("note_requests")
+          .values({ user_id: who.userId, request_id: key, note_id: created.id })
+          .execute();
+      } catch (err) {
+        // Khoá chính là hàng rào cuối: mức cô lập cao hơn READ COMMITTED không thấy hàng vừa commit ở lần tra lại,
+        // hoặc có mã ghi bảng mà không lấy khoá. Transaction lùi cả ghi chú vừa chèn; client gửi lại sẽ nhận bản đã lưu.
+        if (isDuplicateRequest(err)) throw inProgress();
+        throw err;
+      }
+    }
+    return created;
+  }).catch((err: unknown) => {
+    if (key && isSerializationFailure(err)) throw inProgress();
+    throw err;
+  });
   return [201, note];
 };
 
@@ -173,6 +297,7 @@ const getNote: Handler = async ({ db }, req, id) => {
 
 function route(method: string, path: string): [Handler, string] | null {
   if (method === "POST" && path === "/v1/login") return [postLogin, ""];
+  if (method === "POST" && path === "/v1/logout") return [postLogout, ""];
   if (method === "GET" && path === "/v1/notes") return [listNotes, ""];
   if (method === "POST" && path === "/v1/notes") return [createNote, ""];
   const m = /^\/v1\/notes\/([^/]+)$/.exec(path);
@@ -197,14 +322,51 @@ export function loginConcurrencyFromEnv(env: NodeJS.ProcessEnv = process.env): n
   return Number(raw);
 }
 
+const UNSAFE_ROLE =
+  "DATABASE_URL đang dùng tài khoản quản trị hoặc tài khoản sở hữu bảng nên RLS không bảo vệ được dữ liệu. " +
+  "Tạo tài khoản riêng cho ứng dụng bằng `node src/roles.ts` rồi chạy lại.";
+
+const NO_TENANT_ROLE =
+  "Tài khoản DB không đổi sang được vai trò app_rw nên mọi yêu cầu theo tenant sẽ hỏng (thường gặp sau khi khôi phục " +
+  "sang cụm mới). Chạy lại `node src/roles.ts`.";
+
+// `/healthz` chỉ nói tiến trình còn sống; `/readyz` nói đã phục vụ được: nối được database bằng tài khoản đúng quyền và
+// đủ migration. Lý do sai tài khoản chỉ ghi log, không trả ra ngoài.
+async function notReady(db: Db): Promise<"database" | "migrations" | null> {
+  try {
+    if (await overPrivileged(db)) throw new Error(UNSAFE_ROLE);
+    if (!(await canEnterTenant(db))) throw new Error(NO_TENANT_ROLE);
+    return (await pendingMigrations(db)).length === 0 ? null : "migrations";
+  } catch (err) {
+    console.error(err);
+    return "database";
+  }
+}
+
 export interface AppOptions {
   loginConcurrency?: number;
+  loginPolicy?: LoginPolicy;
+  audit?: AuditSink;
   buildDigest?: string;
   liveAssets?: boolean;
 }
 
 export function createApp(db: Db, opts: AppOptions = {}): Server {
-  const ctx: Ctx = { db, loginSlots: new Slots(opts.loginConcurrency ?? loginConcurrencyFromEnv()) };
+  const sink = opts.audit ?? stdoutSink;
+  const ctx: Ctx = {
+    db,
+    loginSlots: new Slots(opts.loginConcurrency ?? loginConcurrencyFromEnv()),
+    loginPolicy: opts.loginPolicy ?? loginPolicyFromEnv(),
+    audit: (req, event) => sink(auditLine(req, event)),
+  };
+  // Không phục vụ /v1 cho tới khi biết chắc tài khoản DB chịu RLS: lúc khởi động database có thể chưa nối được nên lần
+  // kiểm ở đó không đủ. Kiểm đạt một lần thì thôi hỏi lại.
+  let vetted = false;
+  const vet = async () => {
+    if (vetted) return;
+    if (await overPrivileged(db)) throw new Error(UNSAFE_ROLE);
+    vetted = true;
+  };
   return createServer(async (req, res) => {
     // Mọi bước, kể cả parse URL, nằm trong try: llhttp nhận request-target mà WHATWG URL không parse được
     // (`GET http://[::1 HTTP/1.1`) — lỗi lọt ra ngoài handler async là unhandled rejection, Node thoát.
@@ -215,10 +377,16 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
         send(res, 200, { status: "ok", ...(opts.buildDigest ? { digest: opts.buildDigest } : {}) });
         return;
       }
+      if (req.method === "GET" && path === "/readyz") {
+        const reason = await notReady(db);
+        send(res, reason ? 503 : 200, reason ? { status: "not_ready", reason } : { status: "ready" });
+        return;
+      }
       const found = route(req.method ?? "", path);
       if (!found) {
         throw new HttpError(404, "not_found");
       }
+      await vet();
       const [status, body] = await found[0](ctx, req, found[1]);
       send(res, status, body);
     } catch (err) {
@@ -244,5 +412,15 @@ if (import.meta.main) {
     opts.buildDigest = readFileSync(new URL("../.build-digest", import.meta.url), "utf8").trim();
     if (!/^[a-f0-9]{64}$/.test(opts.buildDigest)) throw new Error("Digest bản dev không hợp lệ");
   }
-  createApp(createDb(url), opts).listen(port, () => console.log(`nghe :${port}`));
+  const db = createDb(url);
+  // Database chưa nối được thì vẫn mở cổng: `/readyz` báo 503, và /v1 chỉ phục vụ sau khi tài khoản được kiểm (createApp).
+  const unsafe = await overPrivileged(db).catch((err: unknown) => {
+    console.error("Chưa kiểm được tài khoản trong DATABASE_URL, sẽ kiểm lại trước yêu cầu đầu tiên.", err);
+    return false;
+  });
+  if (unsafe) {
+    console.error(UNSAFE_ROLE);
+    process.exit(2);
+  }
+  createApp(db, opts).listen(port, () => console.log(`nghe :${port}`));
 }

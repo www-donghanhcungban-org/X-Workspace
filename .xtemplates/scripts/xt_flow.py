@@ -11,6 +11,7 @@ import math
 import os
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, TypeGuard
 
@@ -386,6 +387,15 @@ def merged_events(base: Path, history: list[Path]) -> tuple[list[Doc], int, Doc]
     return list(unique.values()), invalid + bad, doc
 
 
+def _append_record(fd: int, line: bytes, size: int) -> None:
+    try:
+        if os.write(fd, line) != len(line):
+            raise OSError("ghi thiếu byte lịch sử")
+    except OSError:
+        os.ftruncate(fd, size)
+        raise
+
+
 def export_slices(base: Path, out: Path) -> Doc:
     """Gộp sổ lát của checkout `base` vào tệp lịch sử `out` (tạo nếu chưa có, chỉ nối thêm, không theo liên kết): sự kiện
     đã có trong `out` không ghi lại; mỗi dòng mới kèm `origin.commit` = HEAD của checkout. Không đọc được HEAD → ValueError."""
@@ -393,17 +403,25 @@ def export_slices(base: Path, out: Path) -> Doc:
     if not commit or not COMMIT_RE.fullmatch(commit):
         raise ValueError("không đọc được commit HEAD của dự án — bản xuất cần nguồn gốc commit")
     events, invalid = read_slices(base)
-    known = {event_key(r["event"]) for r in read_history([out])[0]} if out.is_file() else set()
+    fc = xt._fcntl()
+    if fc is None:
+        raise OSError("không có flock để khóa lịch sử")
     origin = {"commit": commit, "exported_at": xt.now_iso()}
-    fd = os.open(out, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    fd = os.open(out, os.O_RDWR | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     written = 0
     try:
+        fc.flock(fd, fc.LOCK_EX)
+        known = {event_key(r["event"]) for r in read_history([out])[0]}
+        size = os.fstat(fd).st_size
+        prefix = b"\n" if size and os.pread(fd, 1, size - 1) != b"\n" else b""
         for ev in events:
             if (key := event_key(ev)) not in known:
                 known.add(key)
                 rec = {"schema": HISTORY_SCHEMA, "event": ev, "origin": origin}
                 # một lệnh write mỗi dòng trên O_APPEND: hai checkout xuất cùng lúc không xen dòng của nhau
-                os.write(fd, (json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8"))
+                line = prefix + (json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+                _append_record(fd, line, size)
+                prefix = b""
                 written += 1
     finally:
         os.close(fd)
@@ -432,15 +450,15 @@ def _layer_price(price: Doc, layer: str) -> object:
     return price.get("usd_per_mtok_out") if value is None and layer == "rs" else value
 
 
-def _cost_usd(data: Doc) -> float | None:
+def _cost_usd_exact(data: Doc) -> Fraction | None:
     """`usd` khai thẳng, hoặc token quy đổi bằng giá có nguồn và ngày; thiếu giá của một lớp có token → None (không đoán
     giá, không mượn giá lớp khác); lớp 0 token không cần giá."""
     if _amount(data.get("usd")):
-        return float(data["usd"])
+        return Fraction(str(data["usd"]))
     price, tokens = data.get("price"), data.get("tokens")
     if not (isinstance(price, dict) and isinstance(tokens, dict) and price.get("source") and price.get("as_of")):
         return None
-    total = 0.0
+    total = Fraction()
     for k in ("in", "out", *LAYER_KEYS):
         n = tokens.get(k)
         if k in LAYER_KEYS and n in (None, 0):
@@ -448,8 +466,21 @@ def _cost_usd(data: Doc) -> float | None:
         p = _layer_price(price, k)
         if not (_amount(n) and _amount(p)):
             return None
-        total += float(n) * float(p)
+        total += Fraction(str(n)) * Fraction(str(p))
     return total / 1_000_000
+
+
+def _usd_float(usd: Fraction) -> float:
+    """Giữ biểu diễn float cũ ở ranh giới báo cáo, kể cả tổng quá miền float."""
+    try:
+        return float(usd)
+    except OverflowError:
+        return math.inf
+
+
+def _cost_usd(data: Doc) -> float | None:
+    usd = _cost_usd_exact(data)
+    return None if usd is None else _usd_float(usd)
 
 
 def cost_per_slice(events: list[Doc]) -> tuple[Doc | None, str]:
@@ -606,7 +637,11 @@ def lead_time_hours(events: list[Doc]) -> tuple[Doc | None, str]:
     """{lát: giờ} từ `requirement` đầu tiên tới `deployed` production đầu tiên — theo đồng hồ, không cộng việc song song."""
     first: dict[tuple[str, str], Any] = {}
     for ev in events:
-        kind = f"deployed:{ev['ref']}" if ev["kind"] == "deployed" and ev["ref"] != "production" else ev["kind"]
+        kind = (
+            f"deployed:{ev['ref']}"
+            if ev["kind"] == "deployed" and ev["ref"] not in ("prod", "production")
+            else ev["kind"]
+        )
         at, key = xt._deploy_utc(ev["at"]), (ev["slice"], kind)
         first[key] = at if key not in first or at < first[key] else first[key]
     hours = {
@@ -782,7 +817,7 @@ def change_failure(receipts: list[Doc], now: datetime.datetime) -> Measured:
     """`rollback_rate` của production trong 28 ngày so với 56 ngày trước đó, theo `finished` của receipt."""
     recent_lo, base_lo = now - RECENT_DAYS * DAY, now - (RECENT_DAYS + BASELINE_DAYS) * DAY
     prod = [
-        (at, r["result"] == "rolled_back")
+        (at, r["result"] in ("rolled_back", "rollback_failed"))  # lùi hỏng cũng là đổi hỏng
         for r in _releases(receipts)
         if r["env"] in PRODUCTION_ENVS and (at := xt._deploy_utc(r["finished"])) is not None
     ]
@@ -819,6 +854,38 @@ def escaped_two_weeks(events: list[Doc], now: datetime.datetime) -> Measured:
     base_lo, base_hi = now - (RECENT_DAYS + BASELINE_DAYS) * DAY, now - RECENT_DAYS * DAY
     baseline = sum(base_lo < at <= base_hi for at in times) / (BASELINE_DAYS / 7)
     return min(weeks), round(baseline, 4), ""
+
+
+INTERVENTIONS = ("manual_rollback", "halted", "halt_failed")  # kết cục canary tính là can thiệp
+
+
+def _canary_outcome(event: Doc) -> str:
+    """Kết cục của một sự kiện canary đã quyết: `halted`/`halt_failed` (kill switch), `manual_rollback` (`deploy rollback`
+    lùi canary), `gate_rollback` (cổng SLO tự lùi) hoặc `promoted`."""
+    state = event["state"]
+    if state != "rolled_back":
+        return str(state)
+    return "manual_rollback" if event.get("reason") == "manual" else "gate_rollback"
+
+
+def deploy_interventions(receipts: list[Doc], now: datetime.datetime) -> Doc:
+    """Can thiệp trên đường canary (SPEC-l4-canary §2.5, §9; T-5258) trong 28 ngày trước `now`, theo `decided` của sự kiện
+    `kind: canary`: kill switch (`halted`, `halt_failed`) và quay lui tay (`reason: manual`) là can thiệp; `by` đếm theo
+    sổ (`human`/`agent`, vắng là `unrecorded` — `deploy rollback` không ghi người bấm). Chỉ để đọc, không vào `eligible`."""
+    lo = now - RECENT_DAYS * DAY
+    states = dict.fromkeys(("promoted", "gate_rollback", "manual_rollback", "halted", "halt_failed"), 0)
+    by = dict.fromkeys(("human", "agent", "unrecorded"), 0)
+    for event in receipts:
+        if event.get("kind") != "canary" or event.get("state") == "canary":
+            continue
+        at = xt._deploy_utc(event.get("decided"))
+        if at is None or not lo < at <= now:
+            continue
+        outcome = _canary_outcome(event)
+        states[outcome] += 1
+        if outcome in INTERVENTIONS:
+            by[event.get("by") or "unrecorded"] += 1
+    return {"window_days": RECENT_DAYS, "interventions": sum(by.values()), "by": by, "states": states}
 
 
 def _fixed(measured: tuple[Any, str], threshold: Any) -> Measured:
@@ -885,6 +952,7 @@ def autonomy(base: Path, as_of: str, state: Doc, receipts: list[Doc], history: l
         "as_of": as_of,
         "checks": checks,
         "rollback": {"triggered": triggered, "checks": rollback},
+        "deploy_interventions": deploy_interventions(receipts, now),
         "missing": notes
         + [
             f"{c['id']}: {NO_SOURCE_TEXT.get(c['id']) or REASON_TEXT[c['reason']]}"
@@ -1028,7 +1096,10 @@ def report(base: Path, args: argparse.Namespace) -> Doc:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=f"ví dụ:\n  python3 scripts/xt_flow.py --project ../shop --json\n\n{__doc__}",
+    )
     parser.add_argument("--project", type=Path, default=Path.cwd())
     parser.add_argument("--prs", help="JSON pr next --json của các PR trong đợt")
     parser.add_argument("--release", help="Báo cáo release-check --json đã chạy")

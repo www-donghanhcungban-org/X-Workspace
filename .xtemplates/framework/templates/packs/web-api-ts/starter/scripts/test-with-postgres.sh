@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# CI sạch cần một server cho Vitest; dự án đã cấp DATABASE_URL dùng nguyên server và pg tools của dự án.
+# CI sạch cần một server cho Vitest; dự án đã cấp MIGRATION_DATABASE_URL hoặc DATABASE_URL thì dùng nguyên server
+# và pg tools của dự án.
 set -euo pipefail
-if [[ -n ${DATABASE_URL:-} || ${GITHUB_ACTIONS:-} != true ]]; then exec pnpm exec vitest run "$@"; fi
+if [[ -n ${MIGRATION_DATABASE_URL:-}${DATABASE_URL:-} || ${GITHUB_ACTIONS:-} != true ]]; then exec pnpm exec vitest run "$@"; fi
 
 export POSTGRES_PASSWORD
 POSTGRES_PASSWORD=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")

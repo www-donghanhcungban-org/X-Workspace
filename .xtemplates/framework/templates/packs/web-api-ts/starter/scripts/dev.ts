@@ -1,9 +1,12 @@
 // Node theo dõi các module TypeScript; chỉ phục vụ cây đang sửa trên loopback.
 
+import { existsSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { createDb } from "../src/db.ts";
 import { createApp } from "../src/server.ts";
 
+// `.env` do `pnpm db:dev` ghi; biến đã có trong môi trường được giữ nguyên.
+if (existsSync(".env")) process.loadEnvFile(".env");
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("Đặt DATABASE_URL tới PostgreSQL phát triển trước khi chạy pnpm dev");
 const port = Number(process.env.PORT ?? 3000);

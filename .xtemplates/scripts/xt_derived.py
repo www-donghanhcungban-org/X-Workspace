@@ -293,7 +293,7 @@ def check_pr_files(files: list[Any], head_repo: str) -> list[str]:
 
 def released_versions(core: Any, ref: str) -> Optional[frozenset[str]]:
     """Bản khung đã phát hành = mục `## [X.Y.Z]` của CHANGELOG.md đã commit ở `ref` (nhánh đích — không lấy của PR)."""
-    r = core._git(core.project_dir(), "show", f"{ref}:./CHANGELOG.md")
+    r = core._git(core.project_dir(), "show", f"{ref}:./CHANGELOG.md", env=core._go_git_env())
     found = frozenset(RELEASE_RE.findall(r.stdout)) if r.returncode == 0 else frozenset()
     return found or None
 
@@ -422,7 +422,7 @@ def evaluate(core: Any, repo: str, pull: dict[str, Any]) -> dict[str, Any]:
     if not reasons:
         raw, reasons = _fetch(core, repo, str(head["sha"]), head_repo, files[0])
     if not reasons:
-        versions = released_versions(core, f"origin/{_side(pull, 'base').get('ref') or 'main'}")
+        versions = released_versions(core, f"refs/remotes/origin/{_side(pull, 'base').get('ref') or 'main'}")
         reasons = [CHANGELOG_MISSING] if versions is None else check_bytes(raw, head_repo, today(), versions)[1]
     name = record_name(head_repo)
     return {

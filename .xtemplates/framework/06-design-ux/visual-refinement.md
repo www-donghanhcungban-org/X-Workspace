@@ -1,7 +1,7 @@
 ---
 title: Tinh chỉnh thị giác theo nội dung và bằng chứng
 kind: method
-updated: 2026-12-08
+updated: 2026-12-17
 ---
 
 # Tinh chỉnh thị giác theo nội dung và bằng chứng
@@ -12,7 +12,7 @@ updated: 2026-12-08
 
 **Mục lục:** [Bối cảnh](#1-đọc-bối-cảnh-và-khoanh-vùng) · [Chẩn đoán](#2-từ-dấu-hiệu-tới-can-thiệp) ·
 [Chữ](#3-chữ-và-nội-dung-thật) · [Khoảng cách](#4-nhóm-khoảng-cách-và-mật-độ) ·
-[Màu và hình](#5-màu-bề-mặt-và-hình-ảnh) · [Kiểm lại](#6-kiểm-lại-và-bàn-giao) · [Nguồn](#nguồn).
+[Màu và hình](#5-màu-bề-mặt-và-hình-ảnh) · [Chống AI Slop](#6-phản-biện-giao-diện-generic) · [Kiểm lại](#7-kiểm-lại-và-bàn-giao) · [Nguồn](#nguồn).
 
 ## 1. Đọc bối cảnh và khoanh vùng
 
@@ -91,7 +91,54 @@ Kiểm crop và focal point theo khung, kích thước tải theo nhu cầu, ch�
 Chỉ thêm chuyển động khi giải thích trạng thái hoặc giúp thao tác; dùng
 [phương pháp motion](interaction-motion-workflow.md) cho vòng đời tương tác cần xử lý.
 
-## 6. Kiểm lại và bàn giao
+## 6. Phản biện giao diện generic
+
+Mục tiêu không phải làm mọi sản phẩm trông khác lạ bằng mọi giá. Mục tiêu là loại bỏ những quyết định
+không xuất phát từ người dùng, nội dung, domain hoặc hệ thiết kế của sản phẩm. Một pattern phổ biến
+vẫn đúng nếu nó giải quyết tác vụ tốt và có rationale.
+
+### 6.1 Tín hiệu cần đặt câu hỏi, không phải lệnh cấm
+
+| Tín hiệu | Câu hỏi phản biện | Bằng chứng cần tìm |
+|---|---|---|
+| Hero căn giữa + headline chung chung | Nội dung này có nói rõ sản phẩm và người dùng cụ thể không? | Brief, copy thật, hành động chính |
+| Nhiều hàng card giống hệt nhau | Các nhóm dữ liệu/tác vụ có thực sự cùng vai trò không? | IA, task flow, dữ liệu đại diện |
+| Gradient/blur/glow trang trí | Nó truyền trạng thái, chiều sâu hay bản sắc nào? | Design rationale, trạng thái tương tác |
+| Inter hoặc font mặc định ở mọi dự án | Font có hỗ trợ giọng thương hiệu, tiếng Việt và khả năng đọc không? | Typography rationale, glyph coverage, render |
+| Icon stock hoặc icon trộn nhiều bộ | Icon có giúp nhận diện nhanh và nhất quán không? | Icon source, semantic mapping |
+| Animation trên mọi phần tử | Chuyển động có phản hồi hành động hoặc giải thích thay đổi không? | Interaction spec, reduced-motion, browser run |
+| Ảnh stock/illustration vô danh | Hình ảnh có thể thuộc bất kỳ sản phẩm nào không? | Asset provenance, product context |
+| Copy kiểu “Empower your workflow” | Người dùng có hiểu giá trị và bước tiếp theo không? | Nội dung thật, task trial |
+| Dashboard có quá nhiều KPI | Mỗi chỉ số có hỗ trợ quyết định nào? | Metric definition, owner, data source |
+
+Không tự động fail chỉ vì thấy một pattern. Đặc biệt không cấm tuyệt đối gradient, card, hero centered,
+font phổ biến, icon hoặc animation. Nếu pattern phù hợp, giữ lại và ghi lý do.
+
+### 6.2 Quy trình critique
+
+1. **Brief fit:** nêu ba điều quan trọng nhất mà giao diện phải giúp người dùng hiểu/làm.
+2. **Genericity test:** nếu thay logo và tên sản phẩm, phần lớn giao diện có thể dùng cho một sản phẩm
+   bất kỳ không? Nếu có, xác định phần thiếu nội dung, domain detail hoặc signature.
+3. **Signature test:** chỉ ra 1–3 lựa chọn thiết kế có chủ đích làm sản phẩm dễ nhận diện; không cần
+   thêm chi tiết trang trí nếu bản sắc đến từ typography, dữ liệu hoặc cách tương tác.
+4. **Evidence test:** mở đúng viewport/state; kiểm nội dung dài, rỗng, lỗi và thao tác. Không phê bình
+   ảnh tĩnh như thể đã thử sản phẩm.
+5. **Counter-argument:** nêu một lý do hợp lý để giữ pattern bị nghi ngờ. Nếu lý do dựa trên tác vụ,
+   brand hoặc accessibility, không xóa chỉ để “trông ít AI hơn”.
+6. **Action:** sửa tối đa các nguyên nhân có tác động rõ; không thêm polish vô hạn.
+
+### 6.3 Cấu trúc finding
+
+Mỗi finding phải ghi: mã/loại tín hiệu, vùng + viewport + state, tiêu chí brief liên quan, ảnh hoặc
+bước tái hiện, tác động với người dùng, mức nghiêm trọng, đề xuất, độ tin cậy và rationale/waiver nếu
+giữ pattern. Phân biệt lỗi chức năng, usability, visual identity và sở thích cá nhân.
+
+Static checker chỉ được phát hiện dấu hiệu có thể giải thích bằng code/DOM/CSS. Nó không được kết luận
+“xấu”, “thiếu taste” hoặc tự fail chỉ vì màu/gradient/font/card. Mỗi rule phải có fixture dương/âm,
+kiểm false-positive trên pattern hợp lệ và cơ chế miễn trừ có lý do. Visual critique do LLM sinh là
+giả thuyết cho reviewer, không phải bằng chứng độc lập.
+
+## 7. Kiểm lại và bàn giao
 
 Chọn những can thiệp cùng nguyên nhân trong vùng đã giao, kiểm trên cùng nội dung/trạng thái trước
 và sau. Dùng `/ui-verify` với ma trận hiện hành; giữ các test bắt buộc. Không bắt mọi sửa nhỏ phải đi

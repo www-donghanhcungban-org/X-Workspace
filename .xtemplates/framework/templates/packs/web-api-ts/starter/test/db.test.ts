@@ -26,6 +26,24 @@ describe("timeoutsFromEnv", () => {
   });
 });
 
+describe("tài khoản quản trị của bộ test", () => {
+  const owner = "postgres://quan-tri@h/app";
+  const app = "postgres://ung-dung@h/app";
+
+  it("MIGRATION_DATABASE_URL thắng DATABASE_URL, thiếu hoặc rỗng thì dùng DATABASE_URL", () => {
+    expect(adminUrl({ MIGRATION_DATABASE_URL: owner, DATABASE_URL: app })).toBe(owner);
+    expect(adminUrl({ MIGRATION_DATABASE_URL: owner })).toBe(owner);
+    expect(adminUrl({ DATABASE_URL: app })).toBe(app);
+    expect(adminUrl({ MIGRATION_DATABASE_URL: "", DATABASE_URL: app })).toBe(app);
+  });
+
+  it("thiếu cả hai biến thì ném lỗi nêu tên biến", () => {
+    for (const env of [{}, { MIGRATION_DATABASE_URL: "", DATABASE_URL: "" }]) {
+      expect(() => adminUrl(env)).toThrow(/MIGRATION_DATABASE_URL hoặc DATABASE_URL/);
+    }
+  });
+});
+
 describe("kết nối ứng dụng có giới hạn thời gian", () => {
   // Máy chủ TCP nhận kết nối nhưng không bao giờ trả lời — giống DB treo.
   let silent: Server;
@@ -105,17 +123,19 @@ describe("kết nối ứng dụng có giới hạn thời gian", () => {
 });
 
 it("dọn DB báo lỗi cho kết nối còn mở và để chính chủ đóng phiên", async () => {
-  const { name, db } = await freshDatabase();
+  const fresh = await freshDatabase();
+  const { name } = fresh;
   const held = new pg.Client({ connectionString: dbUrl(name) });
   const errors: Error[] = [];
   held.on("error", (error: Error) => errors.push(error));
   await held.connect();
   try {
-    await expect(dropDatabase(db, name)).rejects.toMatchObject({ code: "55006" });
+    await expect(dropDatabase(fresh)).rejects.toMatchObject({ code: "55006" });
     expect((await held.query("SELECT 1 AS n")).rows[0]?.n).toBe(1);
     expect(errors).toEqual([]);
   } finally {
     await held.end();
     await admin(`DROP DATABASE IF EXISTS ${name}`);
+    await admin(`DROP ROLE IF EXISTS ${name}_app`);
   }
 });

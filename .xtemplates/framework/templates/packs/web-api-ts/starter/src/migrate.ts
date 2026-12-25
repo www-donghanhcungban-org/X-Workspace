@@ -1,5 +1,6 @@
-// Migration có thứ tự cố định (danh sách tĩnh, không quét thư mục). CLI: `node src/migrate.ts up|down|reset`.
-import type { Kysely } from "kysely";
+// Migration có thứ tự cố định (danh sách tĩnh, không quét thư mục). CLI: `node src/migrate.ts up|down|reset`, chạy bằng
+// tài khoản sở hữu bảng ở MIGRATION_DATABASE_URL. Chưa đặt biến đó thì dùng DATABASE_URL.
+import { type Kysely, sql } from "kysely";
 import { type Migration, Migrator, NO_MIGRATIONS } from "kysely/migration";
 import { createDb } from "./db.ts";
 import * as m0001 from "./migrations/0001_tenancy.ts";
@@ -8,12 +9,19 @@ import * as m0003 from "./migrations/0003_jobs.ts";
 import * as m0004 from "./migrations/0004_job_lease_token.ts";
 import * as m0005 from "./migrations/0005_sessions_expiry.ts";
 
+import * as m0006 from "./migrations/0006_note_requests.ts";
+import * as m0007 from "./migrations/0007_app_runtime.ts";
+import * as m0008 from "./migrations/0008_login_attempts.ts";
+
 export const MIGRATIONS: Record<string, Migration> = {
   "0001_tenancy": m0001,
   "0002_notes": m0002,
   "0003_jobs": m0003,
   "0004_job_lease_token": m0004,
   "0005_sessions_expiry": m0005,
+  "0006_note_requests": m0006,
+  "0007_app_runtime": m0007,
+  "0008_login_attempts": m0008,
 };
 
 function migrator(db: Kysely<unknown>): Migrator {
@@ -36,11 +44,30 @@ export async function migrate(db: Kysely<unknown>, direction: Direction): Promis
   return (results ?? []).map((r) => `${r.direction} ${r.migrationName} ${r.status}`);
 }
 
+// Tên migration ảnh này biết mà database chưa áp. Chỉ đọc: database trống không bị tạo bảng.
+export async function pendingMigrations<T>(db: Kysely<T>): Promise<string[]> {
+  const all = await migrator(db as unknown as Kysely<unknown>).getMigrations();
+  return all.filter((m) => !m.executedAt).map((m) => m.name);
+}
+
+// Tạo database ghi trong URL, qua database `postgres` của cùng máy chủ (chỉ `pnpm db:dev` gọi).
+export async function createDatabase(url: string): Promise<void> {
+  const target = new URL(url);
+  const name = decodeURIComponent(target.pathname.slice(1));
+  target.pathname = "/postgres";
+  const db = createDb(target.toString(), 1);
+  try {
+    await sql`CREATE DATABASE ${sql.id(name)}`.execute(db);
+  } finally {
+    await db.destroy();
+  }
+}
+
 async function main(argv: string[]): Promise<number> {
   const direction = argv[0] ?? "up";
-  const url = process.env.DATABASE_URL;
+  const url = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL;
   if (!url || !["up", "down", "reset"].includes(direction)) {
-    console.error("dùng: DATABASE_URL=… node src/migrate.ts up|down|reset");
+    console.error("dùng: MIGRATION_DATABASE_URL=… node src/migrate.ts up|down|reset");
     return 2;
   }
   const db = createDb(url, 1);
@@ -49,6 +76,13 @@ async function main(argv: string[]): Promise<number> {
       console.log(line);
     }
     return 0;
+  } catch (err) {
+    const { code, message } = err as { code?: unknown; message?: string };
+    if (code !== "42501") throw err;
+    console.error(
+      `PostgreSQL từ chối quyền (${message}): đặt MIGRATION_DATABASE_URL bằng tài khoản sở hữu bảng rồi chạy lại. Lỗi khi tạo hoặc cấp vai trò: xem mục “Quyền của tài khoản migration” trong README của gói.`,
+    );
+    return 1;
   } finally {
     await db.destroy();
   }

@@ -4,9 +4,14 @@
 # đĩa), git branch/dirty/3 commit, và nhắc đọc AGENTS.md.
 # Tổng additionalContext ≤ 9 800 ký tự: vượt 10 000 thì Claude Code thay cả chuỗi bằng đường dẫn tệp + 2 000 ký tự đầu
 # (AUD-HAR-461), nên khối Autopilot (≤ 2 400)/Git (tên nhánh, repo ≤ 200; log ≤ 1 200)/luật dựng trước, PROGRESS lấy
-# phần ngân sách còn lại theo thứ tự ưu tiên mục (ADR-0125). Cần python3 (như `utf8_head`, `context_output`); thiếu thì
-# hook không in gì. Chỉ đọc, không đổi gì. Fail-open.
+# phần ngân sách còn lại theo thứ tự ưu tiên mục (ADR-0125); khối Luật lõi (≤ 1 200), khối Phiên (session-check,
+# ≤ 1 800) rồi khối Quyền (perm-check, ≤ 900) chỉ lấy chỗ còn sau cùng.
+# Cần python3 (như `utf8_head`, `context_output`); thiếu thì chỉ in cảnh báo hàng rào. Chỉ đọc, không đổi gì. Fail-open.
 set -uo pipefail
+if ! command -v python3 >/dev/null 2>&1; then # stdout chữ thường của SessionStart vào thẳng ngữ cảnh
+  echo "⚠️ Hàng rào của khung không chạy đủ: máy không có python3. Chỉ còn lệnh chỉ đọc đơn giản và lệnh khôi phục hàng rào được chạy, mọi lệnh khác và lần sửa tệp bị chặn. Báo người dùng cài CPython 3.13 trở lên vào PATH rồi mở lại phiên."
+  exit 0
+fi
 . "$(dirname "$0")/_lib.sh"
 
 # Hai trần của `xt.py progress-check`, đo bằng ký tự (test ghim bằng PROGRESS_MAX_CHARS/PROGRESS_PRIORITY_MAX_CHARS; phép
@@ -28,8 +33,13 @@ progress_block() {
   printf '%s' "$prog"
 }
 
+payload="$(cat 2>/dev/null)" || payload=""
 rest=""
 XT="$(xt_py)" || true
+# Đổ bytecode đã ghim của guard vào kho ở máy cho các lời gọi sau (ADR-0190). Chạy nền, tách khỏi stdout: hook không chờ.
+if [ -f "${XT%/*}/xt_guard_pin.py" ]; then
+  python3 -X utf8 -I -S -B "${XT%/*}/xt_guard_pin.py" warm "$XT_ROOT" </dev/null >/dev/null 2>&1 &
+fi
 if [ -n "${XT:-}" ] && [ -f "$XT_ROOT/.autopilot/state.json" ]; then
   status="$(py_run "$XT" loop status 2>/dev/null)" || status='không đọc được trạng thái'
   # Quá 2 400 ký tự: giữ dòng verdict đầu (chặn ở 1 200 ký tự kèm "…"), bỏ các dòng giữa, giữ nguyên các dòng cuối còn
@@ -94,6 +104,28 @@ $(git -C "$XT_ROOT" log --oneline -3 2>/dev/null | utf8_head 1200)
 "
 fi
 
+# Quyền (SPEC-perm-check §3.1): chỉ kiểm cục bộ, chỉ dòng WARN/FAIL/UNK, ≤ 900 ký tự (xt_perm cắt; 2 700 byte ở đây là
+# lưới đỡ cho xt.py lạ). Lỗi, xt.py cũ chưa có lệnh hay thiếu python → không in gì. Khối này xếp SAU PROGRESS: chỉ lấy
+# chỗ còn trong 9 800 (cuối tệp), không lấn ngân sách mục ưu tiên của ADR-0125. Đường lùi: xoá khối này và khối nối cuối.
+perm=""
+if [ -n "${XT:-}" ]; then
+  perm="$(printf '%s' "$payload" | py_run "$XT" perm-check --hook 2>/dev/null | utf8_head 2700)" || perm=""
+fi
+# Phiên (SPEC-session-check §2.1, T-5757): chỉ dòng lệch, ≤ 1 800 ký tự (xt_session cắt). Lưới đỡ byte tính cho CẢ hai
+# khối đi chung lệnh (1 200 + 1 800 ký tự, ≤ 4 byte UTF-8 mỗi ký tự, + dòng trống ≈ 12 002 byte): lưới cũ 5 400 cắt giữa
+# dòng khi khối nhiều chữ có dấu (D-898). Lưới chỉ đỡ xt.py lạ; chỗ thật vẫn do vòng nối theo dòng nguyên bên dưới. Lệch SPEC
+# có chủ ý: SPEC đặt khối lên đầu, ở đây xếp sau PROGRESS như khối Quyền để giữ ngân sách mục ưu tiên của ADR-0125.
+# Khối Luật lõi (SPEC §2.3, T-5758) đi cùng lệnh, trước dòng trống đầu tiên: mọi nguồn (kể cả `compact`), dòng lấy từ
+# `core_rules` của hồ sơ, ≤ 1 200 ký tự (xt_session cắt). Tách ra để khối Luật lõi lấy chỗ trước, mỗi khối cắt riêng.
+sess=""
+core=""
+if [ -n "${XT:-}" ]; then
+  sess="$(printf '%s' "$payload" | py_run "$XT" session-check --hook 2>/dev/null | utf8_head 12100)" || sess=""
+fi
+case "$sess" in
+  *$'\n\n'*) core="${sess%%$'\n\n'*}"; sess="${sess#*$'\n\n'}" ;;
+esac
+
 fw="framework"; [ -d "$XT_ROOT/.xtemplates/framework" ] && fw=".xtemplates/framework"
 rest+="Luật vận hành: AGENTS.md ở gốc dự án (Claude Code đã nạp qua CLAUDE.md; agent khác tự đọc); chạy autopilot thì đọc thêm $fw/11-autonomous-loop/README.md. Khi người dùng nhắn \"tiếp tục\": nối tiếp mục Đang làm/Bàn giao ở trên, không hỏi lại điều đã có trong file."
 
@@ -133,6 +165,22 @@ if len(prog) > budget:
 sys.stdout.buffer.write((head + prog + "\n\n" + rest).encode("utf-8", "replace"))
 ' "$rest" 2>/dev/null)" || ctx="$rest"
 fi
+
+for blk in "$core" "$sess" "$perm"; do
+  [ -n "$blk" ] || continue
+  # Nối khối luật lõi, khối phiên rồi khối quyền theo dòng nguyên vẹn vào chỗ còn lại của 9 800 ký tự; không vừa cả tiêu đề và một dòng
+  # thì bỏ cả khối.
+  joined="$(python3 -I -S -c '
+import sys
+ctx, perm = sys.argv[1], sys.argv[2]
+room, keep = 9800 - len(ctx) - 2, []
+for line in perm.split("\n"):
+    if len("\n".join(keep + [line])) > room:
+        break
+    keep.append(line)
+sys.stdout.buffer.write((ctx + ("\n\n" + "\n".join(keep) if len(keep) > 1 else "")).encode("utf-8", "replace"))
+' "$ctx" "$blk" 2>/dev/null)" && ctx="$joined"
+done
 
 context_output SessionStart "$ctx"
 exit 0

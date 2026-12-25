@@ -11,6 +11,18 @@
         }
       }
     },
+    "/readyz": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Readiness" } } }
+          },
+          "503": {
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Readiness" } } }
+          }
+        }
+      }
+    },
     "/v1/login": {
       "post": {
         "requestBody": {
@@ -27,8 +39,27 @@
           "422": {
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
+          "429": {
+            "description": "error: too_many_attempts. Email này đã sai quá số lần cho phép; thử lại sau số giây ở header Retry-After. Email không có tài khoản cũng nhận đúng phản hồi này.",
+            "headers": { "retry-after": { "schema": { "type": "string" } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
           "503": {
             "headers": { "retry-after": { "schema": { "type": "string" } } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/v1/logout": {
+      "post": {
+        "description": "Huỷ phiên của token ở header Authorization; phiên khác của cùng tài khoản giữ nguyên. Gọi lại với token đã huỷ vẫn trả 200.",
+        "responses": {
+          "200": {
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SignedOut" } } }
+          },
+          "401": {
+            "description": "error: unauthorized. Thiếu token.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           }
         }
@@ -44,16 +75,39 @@
         }
       },
       "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "description": "UUID của một lần tạo, phạm vi theo tài khoản và tenant. Dạng chuẩn là String có ngoặc kép của Structured Fields (RFC 9651, draft-ietf-httpapi-idempotency-key-header-09); dạng trần cũng được nhận. Không phân biệt hoa thường. Gửi lại cùng body trả 201 với ghi chú đã lưu, khác body trả 422, bản cùng khoá đang xử lý trả 409. Khoá không hết hạn: nó sống cùng ghi chú. Thiếu khoá thì mỗi lần gửi tạo một ghi chú.",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|\"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\")$"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NoteInput" } } }
         },
         "responses": {
           "201": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Note" } } } },
+          "400": {
+            "description": "error: invalid_json (body không phải object JSON) hoặc invalid_key (khoá sai dạng).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
           "401": {
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
-          "422": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+          "409": {
+            "description": "error: in_progress. Bản cùng khoá đang xử lý; gửi lại sau số giây ở header Retry-After.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "422": {
+            "description": "error: invalid_body (rỗng, quá 10000 ký tự hoặc chứa ký tự không lưu được) hoặc key_reused (khoá đã dùng cho nội dung khác).",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
         }
       }
     },
@@ -76,12 +130,40 @@
         "required": ["status"],
         "properties": { "status": { "type": "string" }, "digest": { "type": "string" } }
       },
+      "Readiness": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string" }, "reason": { "type": "string" } }
+      },
       "LoginRequest": {
         "type": "object",
         "required": ["email", "password"],
-        "properties": { "email": { "type": "string" }, "password": { "type": "string" } }
+        "properties": {
+          "email": { "type": "string" },
+          "password": { "type": "string" },
+          "deviceToken": {
+            "type": "string",
+            "description": "Giá trị deviceToken của lần đăng nhập đúng trước đó trên thiết bị này, nếu có. Lần thử được đếm riêng cho thiết bị. Mã sai hoặc cũ bị bỏ qua, không gây lỗi."
+          }
+        }
       },
-      "Session": { "type": "object", "required": ["token"], "properties": { "token": { "type": "string" } } },
+      "Session": {
+        "type": "object",
+        "required": ["token"],
+        "properties": {
+          "token": { "type": "string" },
+          "draftScope": { "type": "string" },
+          "deviceToken": {
+            "type": "string",
+            "description": "Lưu lại trên thiết bị và gửi kèm lần đăng nhập sau, kể cả sau khi đăng xuất. Không dùng để xác thực."
+          }
+        }
+      },
+      "SignedOut": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string" } }
+      },
       "NoteInput": { "type": "object", "required": ["body"], "properties": { "body": { "type": "string" } } },
       "Note": {
         "type": "object",
