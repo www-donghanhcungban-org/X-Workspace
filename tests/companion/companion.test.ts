@@ -848,7 +848,30 @@ describe("F-010/AC-08: nhớ tuỳ chọn và chỉ chạy một Companion", () 
   it("đường dẫn quá dài cho socket thì bỏ kênh gọi cửa sổ, không chặn khởi động", async () => {
     const address = instanceAddress(`/home/${"a".repeat(120)}`, "linux");
     expect(await claimInstance(address, () => {})).not.toBeNull();
+    expect(await claimInstance(address, () => {})).not.toBeNull();
     expect(existsSync(address)).toBe(false);
+  });
+
+  const remote = "https://may-chu.vn/app/00000000-0000-4000-8000-000000000001";
+  const tunnel = "http://127.0.0.1:7890";
+
+  it("proxy cục bộ đặt cho máy chủ xa không tự đi theo sang X-Workspace trên máy này", () => {
+    const saved = toRemember(["--url", remote, "--proxy", tunnel]);
+    const merged = withSaved(saved, ["--url", local]);
+    expect(parseConfig(merged).proxy).toBeNull();
+    // Gác lại chứ không quên: lần chạy trống ở máy cục bộ vẫn nối thẳng, quay về máy chủ thì có lại.
+    const here = toRemember(merged, saved);
+    expect(parseConfig(withSaved(here, [])).proxy).toBeNull();
+    const back = withSaved(here, ["--url", remote]);
+    expect(parseConfig(back).proxy).toEqual({ server: tunnel });
+  });
+
+  it("đã chuyển sang biến môi trường có mật khẩu thì proxy cũ không quay lại", () => {
+    const saved = toRemember(first);
+    const env = { XW_COMPANION_PROXY: "http://an:bi-mat@khac:1" };
+    const next = toRemember(withSaved(saved, [], env), saved, env);
+    expect(next.proxy).toBeUndefined();
+    expect(JSON.stringify(next)).not.toContain("bi-mat");
   });
 
   const run = (home: string, args: string[]) =>
@@ -872,6 +895,29 @@ describe("F-010/AC-08: nhớ tuỳ chọn và chỉ chạy một Companion", () 
     expect(result).toMatchObject({ code: 0 });
     expect(result.out).toContain("Đã quên");
     expect(existsSync(file)).toBe(false);
+  });
+
+  it("--reset kèm tuỳ chọn khi đang có bản chạy thì không mất điều đã nhớ", async () => {
+    const home = mkdtempSync(join(tmpdir(), "xw-rk-"));
+    mkdirSync(dataDir(home), { recursive: true });
+    const file = join(dataDir(home), "settings.json");
+    writeSettings(file, { url });
+    const release = await claimInstance(
+      instanceAddress(dataDir(home)),
+      () => {},
+    );
+    const result = await run(home, ["--reset", "--url", local]);
+    release!();
+    expect(result.out).toContain("đang chạy rồi");
+    expect(readSettings(file)).toEqual({ url });
+  });
+
+  it("thoát bình thường thì không để lại socket", async () => {
+    const home = mkdtempSync(join(tmpdir(), "xw-ex-"));
+    // Thiếu proxy: dừng ngay sau khi đã giữ chỗ.
+    const result = await run(home, ["--url", url]);
+    expect(result.code).toBe(1);
+    expect(existsSync(instanceAddress(dataDir(home)))).toBe(false);
   });
 
   it("đang chạy thì lần sau gọi cửa sổ lên, kể cả khi thiếu tuỳ chọn không được nhớ", async () => {

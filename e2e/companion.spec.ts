@@ -834,6 +834,11 @@ test.describe("vòng đời phiên", () => {
         .toBeGreaterThan(cells[1]!.width!);
       await zoom(two);
       await expect.poll(() => windowOf(two)).toMatchObject(cells[1]!);
+
+      // Hai lệnh sát nhau (bấm đúp) không được làm hỏng lượt đầu.
+      await Promise.all([zoom(one), zoom(one)]);
+      await expect.poll(() => windowOf(one)).toMatchObject(cells[0]!);
+      expect(s.lines.join("\n")).not.toMatch(/Cannot read properties/);
     } finally {
       s.session.stop();
       await s.session.done;
