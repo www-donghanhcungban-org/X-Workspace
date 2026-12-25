@@ -819,14 +819,15 @@ test.describe("vòng đời phiên", () => {
       await working(s, 1);
 
       // Phóng to cửa sổ khác thì cửa sổ trước tự về ô của nó.
+      // Không chờ phản hồi: agent chuyển trang giữa chừng thì ngữ cảnh mất dù lệnh đã đi.
       const zoom = (page: Page) =>
-        page.evaluate(() =>
-          (
+        page.evaluate(() => {
+          void (
             window as unknown as {
               __xwCompanionEvent(kind: string): Promise<void>;
             }
-          ).__xwCompanionEvent("zoom"),
-        );
+          ).__xwCompanionEvent("zoom");
+        });
       await zoom(two);
       await expect.poll(() => windowOf(one)).toMatchObject(cells[0]!);
       await expect
@@ -837,6 +838,8 @@ test.describe("vòng đời phiên", () => {
 
       // Hai lệnh sát nhau (bấm đúp) không được làm hỏng lượt đầu.
       await Promise.all([zoom(one), zoom(one)]);
+      // Lượt đầu còn đang chờ đặt cửa sổ; lệnh sau đó đến sớm sẽ che mất lỗi.
+      await one.waitForTimeout(500);
       // Ô cũ khớp ngay cả khi lệnh chưa chạy: chờ một lượt phóng to sau đó rồi mới đọc log.
       await zoom(two);
       await expect
