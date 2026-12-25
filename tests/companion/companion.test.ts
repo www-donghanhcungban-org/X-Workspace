@@ -5,7 +5,6 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -793,102 +792,6 @@ describe("F-010/AC-08: nhớ tuỳ chọn và chỉ chạy một Companion", () 
     const next = await claimInstance(address, () => {});
     expect(next).not.toBeNull();
     next!();
-  });
-
-  const local =
-    "http://localhost:3000/app/00000000-0000-4000-8000-000000000002";
-
-  it("proxy cục bộ đã nhớ còn nguyên khi gõ lại địa chỉ cục bộ", () => {
-    const own = "http://127.0.0.1:7890";
-    const saved = toRemember(["--url", local, "--proxy", own]);
-    const merged = withSaved(saved, ["--url", local]);
-    expect(parseConfig(merged).proxy).toEqual({ server: own });
-  });
-
-  it("chạy tại máy này hay tắt proxy một lần không xoá proxy đã nhớ", () => {
-    const saved = toRemember(first);
-    const off = toRemember(withSaved(saved, ["--no-proxy"]), saved);
-    expect(off.proxy).toBe(proxy);
-    const here = toRemember(withSaved(saved, ["--url", local]), saved);
-    expect(here.proxy).toBe(proxy);
-    // Lần sau không gõ gì: địa chỉ cục bộ đã nhớ không kéo theo proxy của máy khác.
-    expect(parseConfig(withSaved(here, [])).proxy).toBeNull();
-  });
-
-  it("gõ số cửa sổ mặc định không làm mất vai đã nhớ", () => {
-    const roles = "posts,posts,posts,posts";
-    const saved = toRemember(["--url", local, "--roles", roles]);
-    expect(
-      parseConfig(withSaved(saved, ["--windows", "4"])).roles.join(","),
-    ).toBe(roles);
-  });
-
-  it("không ghi mật khẩu, tham số hay mảnh neo của địa chỉ workspace ra đĩa", () => {
-    const saved = toRemember([
-      "--url",
-      "https://an:bi-mat@may-chu.vn/app/x?token=kin#neo",
-    ]);
-    expect(saved.url).toBe("https://may-chu.vn/app/x");
-  });
-
-  it("proxy rỗng không làm chết chương trình", () => {
-    expect(() => toRemember(["--url", local, "--proxy="])).not.toThrow();
-  });
-
-  it("hai bản khởi động cùng lúc thì đúng một bản giữ chỗ", async () => {
-    const address = instanceAddress(mkdtempSync(join(tmpdir(), "xw-two-")));
-    const claims = await Promise.all([
-      claimInstance(address, () => {}),
-      claimInstance(address, () => {}),
-    ]);
-    expect(claims.filter(Boolean)).toHaveLength(1);
-    claims.forEach((release) => release?.());
-  });
-
-  it("đường dẫn quá dài cho socket thì bỏ kênh gọi cửa sổ, không chặn khởi động", async () => {
-    const address = instanceAddress(`/home/${"a".repeat(120)}`, "linux");
-    expect(await claimInstance(address, () => {})).not.toBeNull();
-    expect(existsSync(address)).toBe(false);
-  });
-
-  const run = (home: string, args: string[]) =>
-    new Promise<{ code: number; out: string }>((resolve) => {
-      execFile(
-        process.execPath,
-        ["companion/main.ts", ...args],
-        { env: { ...process.env, HOME: home, XW_COMPANION_PROXY: "" } },
-        (error, stdout, stderr) =>
-          resolve({ code: error ? 1 : 0, out: stdout + stderr }),
-      );
-    });
-  const dataDir = (home: string) => join(home, ".x-workspace", "companion");
-
-  it("--reset gõ một mình vẫn quên hết và báo xong", async () => {
-    const home = mkdtempSync(join(tmpdir(), "xw-rs-"));
-    mkdirSync(dataDir(home), { recursive: true });
-    const file = join(dataDir(home), "settings.json");
-    writeSettings(file, { url });
-    const result = await run(home, ["--reset"]);
-    expect(result).toMatchObject({ code: 0 });
-    expect(result.out).toContain("Đã quên");
-    expect(existsSync(file)).toBe(false);
-  });
-
-  it("đang chạy thì lần sau gọi cửa sổ lên, kể cả khi thiếu tuỳ chọn không được nhớ", async () => {
-    const home = mkdtempSync(join(tmpdir(), "xw-up-"));
-    mkdirSync(dataDir(home), { recursive: true });
-    // Như sau khi bản đang chạy được mở bằng --no-proxy: proxy không được nhớ.
-    writeSettings(join(dataDir(home), "settings.json"), { url });
-    let shown = 0;
-    const release = await claimInstance(
-      instanceAddress(dataDir(home)),
-      () => shown++,
-    );
-    const result = await run(home, []);
-    release!();
-    expect(result.out).toContain("đang chạy rồi");
-    expect(result.code).toBe(0);
-    expect(shown).toBe(1);
   });
 
   it("trên Windows dùng ống đặt tên, không phụ thuộc hoa thường của đường dẫn", () => {

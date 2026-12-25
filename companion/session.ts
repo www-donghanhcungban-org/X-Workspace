@@ -253,12 +253,10 @@ export function startSession(o: SessionOptions) {
           await place(context, before, grid.cells.get(before)!);
           draw(before);
         }
-        // Lần bấm sau có thể đổi `zoomed` trong lúc lần này còn đang chờ.
-        const target = zoomed;
-        if (target) {
-          await place(context, target, grid.screen);
-          await target.bringToFront();
-          draw(target);
+        if (zoomed) {
+          await place(context, zoomed, grid.screen);
+          await zoomed.bringToFront();
+          draw(zoomed);
         }
       };
       show = async () => {
