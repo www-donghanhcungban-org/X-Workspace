@@ -56,7 +56,7 @@ Tuỳ chọn được nhớ cho lần sau, nên các lần sau chỉ cần: npm 
                       Không được nhớ: phải gõ mỗi lần
   --reset             Quên tuỳ chọn đã nhớ`;
 
-const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+export const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 const WORKSPACE_PATH =
   /^\/app\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/i;
 
