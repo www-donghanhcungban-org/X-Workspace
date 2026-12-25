@@ -66,6 +66,18 @@ Không làm: gửi tin, đăng bài, bỏ nháp, đánh dấu đã xử lý; tha
 - When cùng xem danh sách hội thoại
 - Then mỗi hội thoại chỉ một cửa sổ nhận; đã có nháp mở thì không soạn thêm, kể cả khi người vừa lưu nháp trong lúc AI soạn (máy chủ kiểm); không có tin mới thì không đọc lại; AI tắt hoặc hết ngân sách thì mọi cửa sổ nghỉ nhờ AI 30 phút; trong lúc đó mỗi hội thoại chỉ được đọc một lần; vừa trả lời xong mà khách chưa nhắn thêm thì không soạn nữa; người lưu hoặc gửi bản của mình thì nháp AI chưa ai sửa bị đóng; AI lỗi với riêng một hội thoại thì chỉ hội thoại đó bị lùi giờ, lỗi 3 lần thì để người trả lời; hai hội thoại khác nhau lỗi liên tiếp thì AI nghỉ chung, xong thử hội thoại khác trước.
 
+### AC-08 — Mở một lần là chạy, mở lần nữa không báo lỗi
+
+- Given Companion đã chạy một lần với các tuỳ chọn
+- When chạy `npm run companion` không kèm gì, hoặc chạy khi đang có một Companion
+- Then lần sau dùng lại địa chỉ, số cửa sổ, zoom, nhịp, giờ, vai và proxy không mật khẩu; không nhớ mật khẩu proxy và `--no-proxy`; điều gõ lần này thắng; `--reset` quên hết. Đang chạy rồi thì các cửa sổ được đưa lên trước, không mở thêm.
+
+### AC-09 — Phóng to một cửa sổ
+
+- Given các cửa sổ đang chia lưới
+- When người bấm "Phóng to" rồi "Về lưới" trên thanh của một cửa sổ
+- Then cửa sổ đó chiếm vùng làm việc của màn hình rồi trở về đúng ô; mỗi lúc chỉ một cửa sổ phóng to; hai nút này không tính là tiếp quản.
+
 ## 3. Ca biên
 
 | Nhóm                  | Ca                                                | Hành vi                                                                                                             | AC           |
@@ -99,3 +111,4 @@ Hàm thuần và chốt cho phép: `tests/companion/companion.test.ts`. Trình d
 | Ngày       | Thay đổi          |
 | ---------- | ----------------- |
 | 2026-12-24 | Tạo spec (D-178). |
+| 2026-12-25 | AC-08, AC-09.     |
