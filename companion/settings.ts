@@ -45,7 +45,8 @@ function isLocal(address: unknown): boolean {
 }
 
 function proxyFor(saved: Settings): string {
-  return saved.proxyFor ?? (isLocal(saved.url) ? "local" : "remote");
+  // Tệp cũ không ghi thì không đoán: áp nhầm là cookie cục bộ đi ra ngoài, hoặc chương trình không khởi động được.
+  return saved.proxyFor ?? "remote";
 }
 
 /** Ghép tuỳ chọn đã nhớ vào trước dòng lệnh: điều người dùng gõ lần này luôn thắng. */
@@ -61,7 +62,8 @@ export function withSaved(
     now["no-proxy"] ||
     env.XW_COMPANION_PROXY?.trim() ||
     // Cổng 127.0.0.1 đặt cho máy chủ có thể là đường hầm ra máy khác: cookie đăng nhập cục bộ sẽ đi theo.
-    (isLocal(now.url ?? saved.url) && proxyFor(saved) !== "local")
+    (isLocal(now.url ?? saved.url) &&
+      !(isLocal(saved.proxy) && proxyFor(saved) === "local"))
   )
     skip.add("proxy");
   // Vai chia theo từng cửa sổ: đổi số cửa sổ thì vai cũ không còn khớp.
