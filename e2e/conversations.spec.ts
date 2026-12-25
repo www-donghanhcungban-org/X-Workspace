@@ -95,6 +95,15 @@ test("hội thoại → soạn nháp → sửa tạo phiên bản mới → yêu
   ).toBeVisible();
   const history = page.getByRole("region", { name: "Lịch sử gửi" });
   await expect(history).toContainText("Bị chặn, chưa gửi");
+
+  // sửa tiếp sau khi bị chặn: lời báo cũ nhường chỗ cho lời nhắc, lưu xong thì gửi lại được
+  await page.getByLabel("Nháp (phiên bản 2)").fill("Dạ còn, mời bạn ghé ạ");
+  await expect(
+    page.getByRole("status").filter({ hasText: /chưa bật gửi|tắt/ }),
+  ).toBeHidden();
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 3)")).toBeEditable();
+  await expect(send).toBeEnabled();
 });
 
 test("FE-FORM-001: nháp chỉ khoảng trắng bị chặn ngay theo ô; nháp bị sửa ở tab khác báo xung đột và giữ bản đang soạn", async ({
@@ -166,4 +175,74 @@ test("FE-FORM-001: nháp nhiều dòng sát trần 4000 ký tự lưu được (
   await page.getByRole("button", { name: "Lưu nháp" }).click();
   await expect(page.getByLabel("Nháp (phiên bản 1)")).toHaveValue(text);
   await expect(page.getByText("Nội dung phải dài 1-4000 ký tự")).toHaveCount(0);
+});
+
+test("trang soạn tin: mất mạng lúc lưu không mất chữ; bỏ nháp còn chữ chưa lưu thì hỏi lại; bấm sớm khi mã chưa tải xong vẫn chạy", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  const list = page.getByRole("list", { name: "Danh sách hội thoại" });
+  await list.getByRole("link").first().click();
+
+  // server đã lưu nhưng phản hồi mất trên đường về; bấm lại không được tạo nháp thứ hai (kiểm ở cuối ca: bỏ nháp là hết nháp)
+  // chỉ tính POST: thanh bên tải trước trang khác bằng GET cùng lúc
+  let lost = false;
+  await page.route("**/app/**", async (route) => {
+    if (lost || route.request().method() !== "POST") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort();
+  });
+  await page.getByLabel("Soạn trả lời").fill("Bản đã lưu");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "chưa chắc nháp đã lưu" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  const box = page.getByLabel("Nháp (phiên bản 1)");
+  await expect(box).toHaveValue("Bản đã lưu");
+  await page.unroute("**/app/**");
+
+  // mất mạng: lời nhắn tại chỗ, chữ còn nguyên; có mạng lại thì lưu được
+  await page.route("**/app/**", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await box.fill("Bản gõ lúc mất mạng");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "chưa chắc nháp đã lưu" }),
+  ).toBeVisible();
+  await expect(box).toHaveValue("Bản gõ lúc mất mạng");
+  await page.unroute("**/app/**");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  const box2 = page.getByLabel("Nháp (phiên bản 2)");
+  await expect(box2).toHaveValue("Bản gõ lúc mất mạng");
+
+  // chỉ dùng bàn phím: Tab, Tab, Enter không được làm mất chữ
+  await box2.fill("Chữ chưa lưu");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Chữ chưa lưu trong ô soạn sẽ mất");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(box2).toHaveValue("Chữ chưa lưu");
+
+  // bấm khi mã chưa tải xong: không có trang treo, thao tác chạy khi mã tải xong
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "commit" });
+  await page.getByRole("button", { name: "Bỏ nháp" }).click();
+  await expect(box2).toHaveValue("Bản gõ lúc mất mạng");
+  release();
+  await expect(page.getByLabel("Soạn trả lời")).toHaveValue("");
+  await expect(
+    page.getByRole("button", { name: "Nhờ AI gợi ý nháp" }),
+  ).toBeEnabled();
 });

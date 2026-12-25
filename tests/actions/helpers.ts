@@ -41,7 +41,7 @@ export interface Env {
   list: ReturnType<typeof vi.fn<Lister>>;
   actions: ReturnType<typeof createActionService>;
   drafts: ReturnType<typeof createDraftService>;
-  /** Tạo nháp mới ở hội thoại chính và trả id. */
+  /** Tạo nháp mới ở hội thoại chính và trả id. Không nêu chữ thì mỗi nháp một chữ: lưu trùng chữ là trả lại nháp cũ. */
   draft(text?: string): Promise<string>;
   addMessage(over?: Partial<typeof messages.$inferInsert>): Promise<void>;
   /** `revision` ngữ cảnh phản hồi HIỆN TẠI của hội thoại chính, như người duyệt vừa mở trang (RM-05, D-142). */
@@ -120,6 +120,7 @@ export async function setup(
     now: () => state.now,
   });
   const drafts = createDraftService({ db: t.db, now: () => state.now });
+  let made = 0;
   const env: Env = {
     t,
     ws,
@@ -131,13 +132,14 @@ export async function setup(
     list,
     actions,
     drafts,
-    async draft(text = "Dạ còn ạ") {
+    async draft(text) {
+      made += 1;
       return (
         await drafts.create({
           actorId: "member",
           workspaceId: ws,
           conversationId: cv!.id,
-          text,
+          text: text ?? (made === 1 ? "Dạ còn ạ" : `Dạ còn ạ (${made})`),
         })
       ).id;
     },

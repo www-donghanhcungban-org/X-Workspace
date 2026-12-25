@@ -8,6 +8,9 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { unstable_isUnrecognizedActionError } from "next/navigation";
+
+import { ConfirmSubmitButton } from "@/app/_components/confirm-submit-button";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import {
   outcomeOfRuns,
@@ -27,6 +30,36 @@ import {
 import { DRAFT_FORM_KEYS, draftFormSchema } from "./draft-schema";
 
 const initial: FormState = { message: null, error: false, runs: 0 };
+
+/**
+ * Gọi server action từ client. Mất kết nối thì trả lời nhắn: để lỗi văng ra, biên lỗi thay cả trang và chữ đang soạn mất.
+ * Lỗi của chính server và chuyển trang (đều có `digest`) vẫn đi tiếp như cũ. Vì là hàm client, form trong HTML của server không
+ * có địa chỉ gửi: bấm trước khi trang chạy xong mã thì React giữ lại rồi chạy sau, trình duyệt không tự gửi.
+ */
+const online =
+  (
+    action: (prev: FormState, data: FormData) => Promise<FormState>,
+    lost: string,
+  ) =>
+  async (prev: FormState, data: FormData): Promise<FormState> => {
+    try {
+      return await action(prev, data);
+    } catch (e) {
+      if (e instanceof Error && "digest" in e) throw e;
+      return {
+        message: unstable_isUnrecognizedActionError(e) ? NEW_VERSION : lost,
+        error: true,
+        runs: prev.runs + 1,
+      };
+    }
+  };
+
+const LOST =
+  "Mất kết nối tới máy chủ nên chưa rõ thao tác đã chạy hay chưa. Chép lại chữ chưa lưu nếu có, rồi tải lại trang để xem.";
+
+/** Tab mở từ trước khi triển khai bản mới: server không còn nhận mã action cũ, thử lại bao nhiêu lần cũng không được. */
+const NEW_VERSION =
+  "Ứng dụng vừa có bản mới nên thao tác chưa chạy. Chép lại chữ chưa lưu nếu có, rồi tải lại trang.";
 
 function Status({ state, id }: { state: FormState; id?: string }) {
   return (
@@ -71,7 +104,10 @@ export function DraftEditor({
   onSaving?: (saving: boolean) => void;
 }) {
   const [state, action, pending] = useActionState(
-    saveDraftAction.bind(null, workspaceId, conversationId),
+    online(
+      saveDraftAction.bind(null, workspaceId, conversationId),
+      "Mất kết nối tới máy chủ nên chưa chắc nháp đã lưu. Chữ vẫn còn trong ô, hãy thử lại.",
+    ),
     initial,
   );
   const f = useActionForm(
@@ -91,6 +127,14 @@ export function DraftEditor({
   // nên chưa cho gõ.
   const hydrated = useHydrated();
   const settling = pending || (draft !== null && !hydrated);
+  // Tin chờ gửi vừa huỷ xong: lời từ chối lưu trước đó hết đúng, dù chữ người gõ vẫn giữ.
+  const [wasLocked, setWasLocked] = useState(locked !== null);
+  const [outdated, setOutdated] = useState<FormState | null>(null);
+  if (wasLocked !== (locked !== null)) {
+    setWasLocked(locked !== null);
+    if (locked === null) setOutdated(state);
+  }
+  const general = outdated === state ? null : f.general;
   return (
     <form action={action} onSubmit={f.onSubmit} className="flex flex-col gap-2">
       <input type="hidden" name="draftId" value={draft?.id ?? ""} />
@@ -118,13 +162,13 @@ export function DraftEditor({
         {...fieldErrorProps(
           f.idOf("text"),
           f.fe.text,
-          f.general ? f.statusId : undefined,
+          general ? f.statusId : undefined,
         )}
       />
       <FieldError id={f.idOf("text")} message={f.fe.text} />
       <div className="flex flex-wrap items-center gap-3">
         {locked === null ? (
-          <button type="submit" disabled={pending} className={btn}>
+          <button type="submit" disabled={pending || !hydrated} className={btn}>
             {pending ? "Đang lưu…" : "Lưu nháp"}
           </button>
         ) : (
@@ -134,9 +178,9 @@ export function DraftEditor({
           id={f.statusId}
           role="status"
           aria-live="polite"
-          className={f.general ? "text-danger" : "text-muted-foreground"}
+          className={general ? "text-danger" : "text-muted-foreground"}
         >
-          {f.general ?? (f.settled && !state.error ? state.message : null)}
+          {general ?? (f.settled && !state.error ? state.message : null)}
         </span>
       </div>
     </form>
@@ -155,15 +199,21 @@ export function NewReply({
   conversationId: string;
 }) {
   const [state, action, pending] = useActionState(
-    proposeDraftAction.bind(null, workspaceId, conversationId),
+    online(proposeDraftAction.bind(null, workspaceId, conversationId), LOST),
     initial,
   );
   const [text, setText] = useState("");
   const typing = text.trim() !== "";
+  // Chưa chạy xong mã thì chưa biết ô soạn đã có chữ hay chưa.
+  const hydrated = useHydrated();
   return (
     <>
       <form action={action} className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending || typing} className={btn}>
+        <button
+          type="submit"
+          disabled={pending || typing || !hydrated}
+          className={btn}
+        >
           {pending ? "AI đang soạn…" : "Nhờ AI gợi ý nháp"}
         </button>
         <Status state={state} />
@@ -232,9 +282,11 @@ export function OpenReply({
               idempotencyKey={send.idempotencyKey}
               ready={text !== null && !saving && !unsaved}
               hint={
-                unsaved && !saving
-                  ? "Bấm Lưu nháp trước, rồi mới gửi được bản vừa sửa."
-                  : null
+                saving
+                  ? ""
+                  : unsaved
+                    ? "Bấm Lưu nháp trước, rồi mới gửi được bản vừa sửa."
+                    : null
               }
             />
           )}
@@ -242,6 +294,7 @@ export function OpenReply({
             workspaceId={workspaceId}
             conversationId={conversationId}
             draftId={draft.id}
+            unsaved={unsaved}
           />
         </div>
       )}
@@ -270,11 +323,17 @@ export function SendButton({
   idempotencyKey: string;
   /** Ô soạn đang khớp bản đã lưu. */
   ready: boolean;
-  /** Vì sao chưa gửi được, đọc lên cho trình đọc màn hình vì nút bị khoá không nhận focus. */
+  /**
+   * Vì sao chưa gửi được, đọc lên cho trình đọc màn hình vì nút bị khoá không nhận focus. Chuỗi rỗng: không có gì để nói,
+   * nhưng cũng không hiện lại lời báo của lần gửi trước; null: hiện lời báo của lần gửi gần nhất.
+   */
   hint: string | null;
 }) {
   const [state, action, pending] = useActionState(
-    requestSendAction.bind(null, workspaceId, conversationId, draftId),
+    online(
+      requestSendAction.bind(null, workspaceId, conversationId, draftId),
+      "Mất kết nối tới máy chủ nên chưa rõ yêu cầu gửi đã tới hay chưa. Bấm lại không làm tin gửi hai lần.",
+    ),
     initial,
   );
   return (
@@ -296,7 +355,7 @@ export function SendButton({
       </button>
       <Status
         id="send-status"
-        state={hint ? { message: hint, error: false, runs: 0 } : state}
+        state={hint === null ? state : { message: hint, error: false, runs: 0 }}
       />
     </form>
   );
@@ -306,20 +365,36 @@ export function DiscardButton({
   workspaceId,
   conversationId,
   draftId,
+  unsaved,
 }: {
   workspaceId: string;
   conversationId: string;
   draftId: string;
+  /** Ô soạn còn chữ chưa lưu: hỏi lại, vì bỏ nháp là mất luôn chữ đó. */
+  unsaved: boolean;
 }) {
   const [state, action, pending] = useActionState(
-    discardDraftAction.bind(null, workspaceId, conversationId, draftId),
+    online(
+      discardDraftAction.bind(null, workspaceId, conversationId, draftId),
+      LOST,
+    ),
     initial,
   );
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
-      <button type="submit" disabled={pending} className={btn}>
-        Bỏ nháp
-      </button>
+      {unsaved ? (
+        <ConfirmSubmitButton
+          objectLabel="nháp"
+          consequence="Chữ chưa lưu trong ô soạn sẽ mất, không lấy lại được."
+          confirmLabel="Bỏ"
+          pending={pending}
+          triggerClassName={btn}
+        />
+      ) : (
+        <button type="submit" disabled={pending} className={btn}>
+          Bỏ nháp
+        </button>
+      )}
       <Status state={state} />
     </form>
   );
@@ -335,7 +410,10 @@ export function CancelButton({
   actionId: string;
 }) {
   const [state, action, pending] = useActionState(
-    cancelActionAction.bind(null, workspaceId, conversationId, actionId),
+    online(
+      cancelActionAction.bind(null, workspaceId, conversationId, actionId),
+      LOST,
+    ),
     initial,
   );
   return (
@@ -359,12 +437,15 @@ export function ResolveButtons({
   actionId: string;
 }) {
   const [s1, a1, p1] = useActionState(
-    resolveUnknownAction.bind(
-      null,
-      workspaceId,
-      conversationId,
-      actionId,
-      "sent",
+    online(
+      resolveUnknownAction.bind(
+        null,
+        workspaceId,
+        conversationId,
+        actionId,
+        "sent",
+      ),
+      LOST,
     ),
     initial,
   );

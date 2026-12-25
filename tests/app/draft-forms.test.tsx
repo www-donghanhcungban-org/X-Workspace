@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { Component, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,16 +15,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // khi server từ chối (vd nháp vừa bị người khác sửa) thay vì quay về nội dung nháp đã lưu (D-149).
 const saveDraft = vi.hoisted(() => vi.fn());
 const proposeDraft = vi.hoisted(() => vi.fn());
+const discardDraft = vi.hoisted(() => vi.fn());
+const requestSend = vi.hoisted(() => vi.fn());
+const cancelSend = vi.hoisted(() => vi.fn());
+const resolveSend = vi.hoisted(() => vi.fn());
 vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
   saveDraftAction: saveDraft,
-  cancelActionAction: vi.fn(),
-  discardDraftAction: vi.fn(),
+  cancelActionAction: cancelSend,
+  discardDraftAction: discardDraft,
   proposeDraftAction: proposeDraft,
-  requestSendAction: vi.fn(),
-  resolveUnknownAction: vi.fn(),
+  requestSendAction: requestSend,
+  resolveUnknownAction: resolveSend,
 }));
 
-const { DraftEditor, NewReply, OpenReply, ResolveButtons } =
+const { CancelButton, DraftEditor, NewReply, OpenReply, ResolveButtons } =
   await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
 
 const submit = (el: HTMLElement) => {
@@ -32,6 +44,8 @@ const ERR = { message: GENERAL, error: true, runs: 1 };
 
 beforeEach(() => {
   saveDraft.mockReset().mockResolvedValue(OK);
+  discardDraft.mockReset().mockResolvedValue(OK);
+  requestSend.mockReset().mockResolvedValue(OK);
 });
 
 describe("DraftEditor", () => {
@@ -169,6 +183,8 @@ describe("NewReply: nhờ AI và tự soạn không giẫm lên nhau", () => {
     host.innerHTML = renderToString(view);
     screen.getByLabelText<HTMLTextAreaElement>("Soạn trả lời").value =
       "Bản gõ sớm";
+    for (const name of ["Nhờ AI gợi ý nháp", "Lưu nháp"])
+      expect(screen.getByRole("button", { name })).toBeDisabled();
     render(view, { container: host, hydrate: true });
     await waitFor(() =>
       expect(
@@ -276,6 +292,116 @@ describe("OpenReply: tin đi là bản đã lưu, nên không cho gửi khi ô s
     expect(sendButton()).toBeDisabled();
   });
 
+  it("bỏ nháp khi còn chữ chưa lưu: hỏi lại, Huỷ thì giữ nguyên, xác nhận mới bỏ", async () => {
+    render(view());
+    type(box(), "Bản tôi sửa");
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ nháp" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Chữ chưa lưu trong ô soạn sẽ mất");
+    expect(discardDraft).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Huỷ" }));
+    expect(discardDraft).not.toHaveBeenCalled();
+    expect(box()).toHaveValue("Bản tôi sửa");
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ nháp" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Bỏ nháp" }));
+    await waitFor(() => expect(discardDraft).toHaveBeenCalledTimes(1));
+  });
+
+  it("bỏ nháp khi không có chữ chưa lưu: bỏ ngay", async () => {
+    render(view());
+    fireEvent.click(screen.getByRole("button", { name: "Bỏ nháp" }));
+    await waitFor(() => expect(discardDraft).toHaveBeenCalledTimes(1));
+  });
+
+  it("đang lưu: không hiện lại lời báo của lần gửi trước", async () => {
+    const BLOCKED = "Chủ workspace chưa bật gửi tin.";
+    requestSend.mockResolvedValue({ message: BLOCKED, error: true, runs: 1 });
+    let answer!: (v: unknown) => void;
+    saveDraft.mockReturnValue(new Promise((r) => (answer = r)));
+    render(view());
+    await act(async () => void fireEvent.click(sendButton()));
+    await screen.findByText(BLOCKED);
+    type(box(), "Bản tôi sửa");
+    expect(screen.queryByText(BLOCKED)).toBeNull();
+    await act(async () => submit(box()));
+    await screen.findByRole("button", { name: "Đang lưu…" });
+    expect(screen.queryByText(BLOCKED)).toBeNull();
+    // Action treo sẽ giữ cả action của ca sau (React gộp chung).
+    await act(async () => answer(OK));
+    expect(screen.getByRole("button", { name: "Lưu nháp" })).toBeEnabled();
+  });
+
+  it("bị từ chối vì tin đang chờ gửi, huỷ gửi xong thì lời từ chối mất, chữ còn; bị từ chối lần nữa thì hiện lại", async () => {
+    // Như server thật: mỗi lần trả một đối tượng mới.
+    saveDraft.mockImplementation(async () => ({ ...ERR }));
+    const { rerender } = render(view());
+    type(box(), "Bản tôi sửa");
+    await act(async () => submit(box()));
+    await screen.findByText(GENERAL);
+    rerender(view("Nháp này đang chờ gửi."));
+    expect(screen.getByText(GENERAL)).toBeVisible();
+    rerender(view());
+    expect(screen.queryByText(GENERAL)).toBeNull();
+    expect(box()).toHaveValue("Bản tôi sửa");
+    expect(box()).not.toHaveAccessibleDescription();
+    await act(async () => submit(box()));
+    await screen.findByText(GENERAL);
+  });
+
+  it("mất kết nối lúc lưu: báo tại chỗ, chữ còn, nút gửi vẫn khoá", async () => {
+    saveDraft.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(view());
+    type(box(), "Bản tôi sửa");
+    submit(box());
+    await screen.findByText(/chưa chắc nháp đã lưu/);
+    expect(box()).toHaveValue("Bản tôi sửa");
+    expect(sendButton()).toBeDisabled();
+  });
+
+  it("mất kết nối lúc yêu cầu gửi: nói rõ là chưa chắc, bấm lại dùng cùng khoá", async () => {
+    requestSend.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(view());
+    fireEvent.click(sendButton());
+    await screen.findByText(/chưa rõ yêu cầu gửi đã tới hay chưa/);
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(requestSend).toHaveBeenCalledTimes(2));
+    const keys = requestSend.mock.calls.map((c) =>
+      (c[4] as FormData).get("idempotencyKey"),
+    );
+    expect(keys).toEqual(["k1", "k1"]);
+  });
+
+  it("tab mở từ trước bản triển khai mới: bảo tải lại trang, không bảo thử lại", async () => {
+    const { UnrecognizedActionError } =
+      await import("next/dist/client/components/unrecognized-action-error");
+    saveDraft.mockRejectedValue(new UnrecognizedActionError("action lạ"));
+    render(view());
+    type(box(), "Bản tôi sửa");
+    submit(box());
+    await screen.findByText(/vừa có bản mới.*tải lại trang/);
+    expect(screen.queryByText(/thử lại/)).toBeNull();
+    expect(box()).toHaveValue("Bản tôi sửa");
+  });
+
+  it("lỗi của chính server vẫn ra biên lỗi, không bị coi là mất kết nối", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    saveDraft.mockRejectedValue(
+      Object.assign(new Error("lỗi server"), { digest: "123" }),
+    );
+    class Boundary extends Component<{ page: ReactNode }, { failed: boolean }> {
+      override state = { failed: false };
+      static getDerivedStateFromError = () => ({ failed: true });
+      override render() {
+        return this.state.failed ? "biên lỗi" : this.props.page;
+      }
+    }
+    render(<Boundary page={view()} />);
+    type(box(), "Bản tôi sửa");
+    submit(box());
+    expect(await screen.findByText("biên lỗi")).toBeVisible();
+    vi.restoreAllMocks();
+  });
+
   it("tin đang chờ gửi: không có nút gửi; chữ chưa lưu còn nguyên và được nói rõ", () => {
     const { rerender } = render(view());
     type(box(), "Bản tôi sửa");
@@ -312,4 +438,44 @@ it("chỉ cho xác nhận đã gửi khi kết quả chưa rõ", () => {
   expect(
     screen.queryByRole("button", { name: "Tin chưa được gửi" }),
   ).toBeNull();
+});
+
+it.each([
+  [
+    "Nhờ AI gợi ý nháp",
+    proposeDraft,
+    () => <NewReply workspaceId="ws-1" conversationId="cv1" />,
+  ],
+  [
+    "Huỷ gửi",
+    cancelSend,
+    () => (
+      <CancelButton workspaceId="ws-1" conversationId="cv1" actionId="a1" />
+    ),
+  ],
+  [
+    "Tin đã được gửi",
+    resolveSend,
+    () => (
+      <ResolveButtons workspaceId="ws-1" conversationId="cv1" actionId="a1" />
+    ),
+  ],
+  [
+    "Bỏ nháp",
+    discardDraft,
+    () => (
+      <OpenReply
+        workspaceId="ws-1"
+        conversationId="cv1"
+        draft={{ id: "d1", currentVersion: 1, text: "Bản đã lưu" }}
+        locked={null}
+        send={{ contextRevision: "r1", idempotencyKey: "k1" }}
+      />
+    ),
+  ],
+])("mất kết nối lúc bấm %s: báo tại chỗ", async (name, action, page) => {
+  action.mockReset().mockRejectedValue(new TypeError("Failed to fetch"));
+  render(page());
+  fireEvent.click(screen.getByRole("button", { name }));
+  await screen.findByText(/chưa rõ thao tác đã chạy hay chưa/);
 });

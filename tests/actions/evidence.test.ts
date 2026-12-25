@@ -77,7 +77,7 @@ describe("mức bằng chứng của action confirmed", () => {
   });
 
   it("mọi trạng thái khác confirmed không có mức bằng chứng (tránh nói đã gửi khi chưa)", async () => {
-    const queued = await request();
+    const queued = await request("Tin đang chờ");
     expect((await get(queued.id)).evidence).toBeNull();
 
     const u = await unknown();

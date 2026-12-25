@@ -127,6 +127,67 @@ export async function assertNoOpenDraft(
 }
 
 /**
+ * Nháp còn mở mà chính người này vừa lưu đúng chữ đó. Phản hồi của lần lưu trước có thể đã mất trên đường về và người dùng bấm lại:
+ * tạo thêm nháp giống hệt thì gửi xong bản này, bản kia hiện lại kèm nút gửi và khách có thể nhận tin hai lần.
+ */
+async function sameOpenDraft(
+  tx: Pick<Db, "select">,
+  mine: {
+    workspaceId: string;
+    conversationId: string;
+    actorId: string;
+    text: string;
+  },
+): Promise<typeof drafts.$inferSelect | undefined> {
+  const [same] = await tx
+    .select({ draft: drafts })
+    .from(drafts)
+    .innerJoin(
+      draftVersions,
+      and(
+        eq(draftVersions.draftId, drafts.id),
+        eq(draftVersions.version, drafts.currentVersion),
+      ),
+    )
+    .where(
+      and(
+        eq(drafts.conversationId, mine.conversationId),
+        eq(drafts.workspaceId, mine.workspaceId),
+        eq(drafts.status, "open"),
+        eq(draftVersions.source, "human"),
+        eq(draftVersions.createdBy, mine.actorId),
+        eq(draftVersions.text, mine.text),
+      ),
+    )
+    .orderBy(desc(drafts.updatedAt), desc(drafts.id))
+    .limit(1);
+  return same?.draft;
+}
+
+/**
+ * Đưa nháp đã có lên đầu khi người dùng lưu lại đúng chữ đó: trang hiện nháp mở có `updatedAt` mới nhất, không đưa lên thì người vừa
+ * bấm lưu thấy (và có thể gửi) nháp người khác chen vào giữa. Không trả gì nếu nháp vừa đổi phiên bản hoặc vừa đóng.
+ */
+async function bringToFront(
+  tx: Pick<Db, "update">,
+  draft: typeof drafts.$inferSelect,
+  at: Date,
+): Promise<typeof drafts.$inferSelect | undefined> {
+  const [row] = await tx
+    .update(drafts)
+    .set({ updatedAt: at })
+    .where(
+      and(
+        eq(drafts.id, draft.id),
+        eq(drafts.currentVersion, draft.currentVersion),
+        eq(drafts.status, "open"),
+      ),
+    )
+    .returning();
+  return row;
+}
+
+/**
  * Bản nháp có phiên bản. Mọi lần sửa tạo phiên bản mới (không ghi đè) và dùng khoá lạc quan: sửa phải nêu phiên bản đang
  * dựa vào, hai người sửa cùng lúc thì người sau nhận xung đột thay vì lặng lẽ đè lên bản của người kia.
  * `source: "ai"` chỉ do mã server truyền vào (gợi ý của mô hình); người vẫn phải duyệt trước khi gửi.
@@ -207,6 +268,16 @@ export function createDraftService({
               "already_answered",
               "Hội thoại vừa được trả lời",
             );
+        }
+        if (input.source !== "ai") {
+          const same = await sameOpenDraft(tx, {
+            workspaceId: input.workspaceId,
+            conversationId: conv.id,
+            actorId: input.actorId,
+            text,
+          });
+          const front = same && (await bringToFront(tx, same, now()));
+          if (front) return front;
         }
         const [row] = await tx
           .insert(drafts)
@@ -290,6 +361,29 @@ export function createDraftService({
         const fresh = await load(input.workspaceId, input.draftId);
         if (fresh.status !== "open")
           throw new ConflictError("draft_closed", "Bản nháp đã đóng");
+        // Bấm lại sau khi phản hồi lần lưu trước bị mất: phiên bản kế tiếp chính là chữ này của người này, coi như đã lưu.
+        if (
+          fresh.currentVersion === input.baseVersion + 1 &&
+          input.source !== "ai"
+        ) {
+          const [last] = await db
+            .select()
+            .from(draftVersions)
+            .where(
+              and(
+                eq(draftVersions.draftId, fresh.id),
+                eq(draftVersions.version, fresh.currentVersion),
+              ),
+            );
+          if (
+            last?.text === text &&
+            last.createdBy === input.actorId &&
+            last.source === "human"
+          ) {
+            const front = await bringToFront(db, fresh, now());
+            if (front) return view(front);
+          }
+        }
         throw new ConflictError(
           "version_conflict",
           `Bản nháp đã ở phiên bản ${fresh.currentVersion}; tải lại rồi sửa`,
