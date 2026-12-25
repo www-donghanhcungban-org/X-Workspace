@@ -52,7 +52,7 @@ Mặc định Companion bắt buộc có proxy: mọi kết nối của Chrome, 
 
 ## Dữ liệu trên máy
 
-Mọi thứ nằm ở `~/.x-workspace/companion`: `chrome/` là trình duyệt, `profile/` là phiên đăng nhập, `settings.json` là tuỳ chọn đã nhớ (không có mật khẩu proxy; `--max-cycles` và `--no-proxy` không được nhớ), `control.sock` là kênh cục bộ để lần chạy sau gọi cửa sổ lên (chỉ nhận lệnh đó). Ai đọc được `profile/` thì dùng được phiên của bạn. Xoá thư mục này là gỡ sạch.
+Mọi thứ nằm ở `~/.x-workspace/companion`: `chrome/` là trình duyệt, `profile/` là phiên đăng nhập, `settings.json` là tuỳ chọn đã nhớ (không có mật khẩu proxy; `--max-cycles` và `--no-proxy` không được nhớ; proxy `127.0.0.1` đã dùng cho máy chủ xa không tự áp cho X-Workspace chạy trên máy này), `control.sock` là kênh cục bộ để lần chạy sau gọi cửa sổ lên (chỉ nhận lệnh đó). Ai đọc được `profile/` thì dùng được phiên của bạn. Xoá thư mục này là gỡ sạch.
 
 ## Khi gặp lỗi
 

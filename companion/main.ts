@@ -52,14 +52,14 @@ async function main() {
   const home = join(homedir(), ".x-workspace", "companion");
   const settingsFile = join(home, "settings.json");
   const typed = args.filter((a) => a !== "--reset");
-  if (typed.length < args.length) {
+  const forget = typed.length < args.length;
+  if (forget && typed.length === 0) {
     rmSync(settingsFile, { force: true });
-    if (typed.length === 0) {
-      console.log("Đã quên các tuỳ chọn đã nhớ.");
-      return;
-    }
+    console.log("Đã quên các tuỳ chọn đã nhớ.");
+    return;
   }
-  const saved = readSettings(settingsFile);
+  // Kèm tuỳ chọn khác thì chỉ ghi đè sau khi đã giữ được chỗ: đang có bản chạy thì không mất gì.
+  const saved = forget ? {} : readSettings(settingsFile);
   const merged = withSaved(saved, typed, process.env);
   // Hồ sơ Chrome chứa phiên đăng nhập: chỉ chủ máy đọc được.
   const profileDir = join(home, "profile");
@@ -74,9 +74,11 @@ async function main() {
     );
     return;
   }
+  // Mọi đường thoát đều đi qua `process.exit`: không nhả thì tệp socket còn lại cho lần sau.
+  process.on("exit", release);
   // Kiểm sau khi hỏi bản đang chạy: gọi cửa sổ lên không cần gõ lại những gì không được nhớ.
   const config = parseConfig(merged, process.env);
-  writeSettings(settingsFile, toRemember(merged, saved));
+  writeSettings(settingsFile, toRemember(merged, saved, process.env));
   if (config.proxy) await routeDownloads(config.proxy);
   const store = chromeStore(join(home, "chrome"));
   const shared = new Shared();
