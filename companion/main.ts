@@ -5,8 +5,15 @@ import { emitKeypressEvents } from "node:readline";
 
 import { chromeStore, ensureLatestChrome, removeOldChrome } from "./chrome.ts";
 import { ConfigError, parseConfig, USAGE, type ProxyConfig } from "./config.ts";
+import { claimInstance, instanceAddress } from "./instance.ts";
 import { ROLE_LABEL, Shared } from "./routines.ts";
 import { startSession, type Session } from "./session.ts";
+import {
+  readSettings,
+  toRemember,
+  withSaved,
+  writeSettings,
+} from "./settings.ts";
 
 const CHROME_CHECK_MS = 6 * 3_600_000;
 /** Cửa sổ sập ngay sau khi mở thì mở lại cũng vô ích. */
@@ -42,16 +49,33 @@ async function main() {
     console.log(USAGE);
     return;
   }
-  const config = parseConfig(args, process.env);
-  if (config.proxy) await routeDownloads(config.proxy);
   const home = join(homedir(), ".x-workspace", "companion");
+  const settingsFile = join(home, "settings.json");
+  const forget = args.includes("--reset");
+  const merged = withSaved(
+    forget ? {} : readSettings(settingsFile),
+    args.filter((a) => a !== "--reset"),
+    process.env,
+  );
+  const config = parseConfig(merged, process.env);
   // Hồ sơ Chrome chứa phiên đăng nhập: chỉ chủ máy đọc được.
   const profileDir = join(home, "profile");
   mkdirSync(profileDir, { recursive: true, mode: 0o700 });
+  let session: Session | null = null;
+  const release = await claimInstance(instanceAddress(home), () => {
+    void session?.show();
+  });
+  if (!release) {
+    console.log(
+      "Companion đang chạy rồi: đã gọi các cửa sổ lên. Muốn đổi tuỳ chọn thì tắt nó trước.",
+    );
+    return;
+  }
+  writeSettings(settingsFile, toRemember(merged));
+  if (config.proxy) await routeDownloads(config.proxy);
   const store = chromeStore(join(home, "chrome"));
   const shared = new Shared();
 
-  let session: Session | null = null;
   let quitting = false;
   const quit = () => {
     if (quitting) process.exit(130);

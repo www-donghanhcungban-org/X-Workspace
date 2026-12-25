@@ -9,7 +9,7 @@ import { createAgent } from "./agent.ts";
 import { preparePreferences } from "./chrome.ts";
 import type { CompanionConfig } from "./config.ts";
 import { Control } from "./control.ts";
-import { tile } from "./layout.ts";
+import { tile, type Rect } from "./layout.ts";
 import type { Rng } from "./pacing.ts";
 import { installPanel, renderPanel, type PanelEvent } from "./panel.ts";
 import { Shared } from "./routines.ts";
@@ -80,7 +80,23 @@ async function openWindows(
   return pages;
 }
 
-async function arrange(context: BrowserContext, pages: Page[]): Promise<void> {
+async function place(
+  context: BrowserContext,
+  page: Page,
+  bounds: Rect,
+): Promise<void> {
+  const cdp = await context.newCDPSession(page);
+  const { windowId } = await cdp.send("Browser.getWindowForTarget");
+  await cdp.send("Browser.setWindowBounds", {
+    windowId,
+    bounds: { windowState: "normal" },
+  });
+  await cdp.send("Browser.setWindowBounds", { windowId, bounds });
+  await cdp.detach();
+}
+
+/** Chia màn hình cho các cửa sổ; trả vùng cả màn hình và chỗ của từng cửa sổ để phóng to rồi trả về. */
+async function arrange(context: BrowserContext, pages: Page[]) {
   const screen = await pages[0]!.evaluate(() => {
     const s = window.screen as Screen & {
       availLeft?: number;
@@ -94,16 +110,9 @@ async function arrange(context: BrowserContext, pages: Page[]): Promise<void> {
     };
   });
   const rects = tile(screen, pages.length);
-  for (const [i, page] of pages.entries()) {
-    const cdp = await context.newCDPSession(page);
-    const { windowId } = await cdp.send("Browser.getWindowForTarget");
-    await cdp.send("Browser.setWindowBounds", {
-      windowId,
-      bounds: { windowState: "normal" },
-    });
-    await cdp.send("Browser.setWindowBounds", { windowId, bounds: rects[i]! });
-    await cdp.detach();
-  }
+  for (const [i, page] of pages.entries())
+    await place(context, page, rects[i]!);
+  return { screen, cells: new Map(pages.map((page, i) => [page, rects[i]!])) };
 }
 
 /** Một phiên trình duyệt: mở và xếp cửa sổ, chạy mỗi cửa sổ một agent, đóng khi tất cả đã dừng. */
@@ -118,6 +127,10 @@ export function startSession(o: SessionOptions) {
   let ending = false;
   let allPaused = false;
   let loginTouchedAt = -Infinity;
+  /** Cửa sổ đang phóng to, và cách đổi cỡ (có sau khi đã xếp cửa sổ). */
+  let zoomed: Page | null = null;
+  let toggleZoom: (page: Page) => Promise<void> = async () => {};
+  let show: () => Promise<void> = async () => {};
 
   /** Chỉ tác động cửa sổ đang chạy và cửa sổ do chính lệnh này dừng: không giành lại cửa sổ người đã dừng hay tiếp quản. */
   const pauseAll = () => {
@@ -203,6 +216,10 @@ export function startSession(o: SessionOptions) {
         // Người gõ mật khẩu ở trang đăng nhập không phải là giành quyền điều khiển.
         const atLogin = new URL(page.url()).pathname === "/login";
         if (event === "takeover" && atLogin) loginTouchedAt = Date.now();
+        else if (event === "zoom")
+          void toggleZoom(page).catch((e: Error) =>
+            log(`Chưa đổi được cỡ cửa sổ: ${e.message}`),
+          );
         else onPanel(entry.control, event);
       });
       // Agent chỉ ở trong X-Workspace: trang chính của mọi cửa sổ không rời khỏi địa chỉ này.
@@ -217,7 +234,10 @@ export function startSession(o: SessionOptions) {
       const draw = (page: Page) => {
         const entry = agents.get(page);
         if (entry && !page.isClosed())
-          void renderPanel(page, entry.agent.panel());
+          void renderPanel(page, {
+            ...entry.agent.panel(),
+            zoomed: zoomed === page,
+          });
       };
 
       // Số thứ tự cửa sổ giữ nguyên qua các lần mở lại, kể cả khi người đã đóng bớt.
@@ -225,7 +245,30 @@ export function startSession(o: SessionOptions) {
         shared.closedByUser.has(i + 1) ? [] : [{ role, window: i + 1 }],
       );
       const pages = await openWindows(context, windows.length);
-      await arrange(context, pages);
+      const grid = await arrange(context, pages);
+      toggleZoom = async (page) => {
+        const before = zoomed;
+        zoomed = before === page ? null : page;
+        if (before && !before.isClosed()) {
+          await place(context, before, grid.cells.get(before)!);
+          draw(before);
+        }
+        if (zoomed) {
+          await place(context, zoomed, grid.screen);
+          await zoomed.bringToFront();
+          draw(zoomed);
+        }
+      };
+      show = async () => {
+        for (const page of context.pages()) {
+          const cell = grid.cells.get(page);
+          // Cửa sổ thu nhỏ thì trở lại đúng chỗ của nó.
+          if (cell)
+            await place(context, page, zoomed === page ? grid.screen : cell);
+          await page.bringToFront();
+        }
+        if (zoomed && !zoomed.isClosed()) await zoomed.bringToFront();
+      };
       const runs = pages.map((page, i) => {
         const { role, window } = windows[i]!;
         let broken = false;
@@ -255,7 +298,8 @@ export function startSession(o: SessionOptions) {
           rng,
           log,
           timeScale,
-          render: (state) => void renderPanel(page, state),
+          render: (state) =>
+            void renderPanel(page, { ...state, zoomed: zoomed === page }),
           draining,
           park: () => park(control),
         });
@@ -295,7 +339,10 @@ export function startSession(o: SessionOptions) {
     else if (event === "resume-all") resumeAll();
   }
 
-  function onPanel(control: Control, event: Exclude<PanelEvent, "ready">) {
+  function onPanel(
+    control: Control,
+    event: Exclude<PanelEvent, "ready" | "zoom">,
+  ) {
     if (event === "takeover") control.pause("takeover");
     else if (event === "pause") {
       if (!control.paused) control.pause("user");
@@ -308,6 +355,9 @@ export function startSession(o: SessionOptions) {
     done: run(),
     pauseAll,
     resumeAll,
+    /** Đưa mọi cửa sổ lên trước, đúng chỗ. */
+    show: () =>
+      show().catch((e: Error) => log(`Chưa đưa được cửa sổ lên: ${e.message}`)),
     /** Phím tắt chung: còn cửa sổ nào đang chạy thì dừng hết; chỉ chạy lại khi tất cả đã dừng. Trả việc vừa làm. */
     togglePause(): "paused" | "resumed" | "held" {
       const running = controls.length
