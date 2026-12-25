@@ -870,6 +870,8 @@ describe("F-010/AC-08: nhớ tuỳ chọn và chỉ chạy một Companion", () 
     for (const old of [
       { url: local, proxy },
       { url: local, proxy: tunnel },
+      // Bản trước ghi ra khi người dùng thêm --no-proxy một lần.
+      { url: local, proxy, proxyFor: "local" },
     ]) {
       expect(parseConfig(withSaved(old, [])).proxy).toBeNull();
       // Gác lại chứ không quên, kể cả sau nhiều lần chạy tại máy này.
