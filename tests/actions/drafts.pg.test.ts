@@ -153,7 +153,7 @@ d("tạo nháp đồng thời trên PostgreSQL", () => {
           await database.db.delete(schema.drafts);
         }),
       ),
-      loop(() => e.drafts.create({ ...base, text: "Người" })),
+      loop(() => e.drafts.create({ ...base, text: `Người ${n++}` })),
     ]);
     expect(errors).toEqual([]);
   });

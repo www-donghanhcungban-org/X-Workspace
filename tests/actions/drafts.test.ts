@@ -182,6 +182,42 @@ describe("bản nháp", () => {
     expect((await create("AI viết")).id).not.toBe(ai.id);
   });
 
+  it("lưu lại chữ của mình sau khi người khác vừa lưu nháp: nháp của mình lên đầu, vì trang hiện nháp mở mới nhất", async () => {
+    let at = Date.UTC(2026, 11, 25);
+    const s = createDraftService({
+      db: t.db,
+      now: () => new Date((at += 1000)),
+    });
+    const top = async () =>
+      (await s.listForConversation({ ...M, conversationId: conv }))[0];
+    const mine = { ...M, conversationId: conv, text: "của member" };
+    const theirs = { ...mine, actorId: "other" };
+
+    const d = await s.create(mine);
+    await s.create({ ...theirs, text: "của other" });
+    await s.create(mine);
+    expect(await top()).toMatchObject({ id: d.id, text: "của member" });
+
+    const edit = { ...M, draftId: d.id, baseVersion: 1, text: "member sửa" };
+    await s.edit(edit);
+    await s.create({ ...theirs, text: "other viết thêm" });
+    await s.edit(edit);
+    expect(await top()).toMatchObject({ id: d.id, text: "member sửa" });
+  });
+
+  it("cùng chữ nhưng ở hội thoại khác, hoặc nháp đã sửa sang chữ khác, thì tạo nháp mới", async () => {
+    const d = await create();
+    const conv2 = await conversation(ws, "pa2");
+    const elsewhere = await create(undefined, { conversationId: conv2 });
+    expect(elsewhere).toMatchObject({ conversationId: conv2 });
+    expect(elsewhere.id).not.toBe(d.id);
+
+    await svc().edit({ ...M, draftId: d.id, baseVersion: 1, text: "chữ mới" });
+    const again = await create();
+    expect(again).toMatchObject({ currentVersion: 1, text: "Dạ còn ạ" });
+    expect(again.id).not.toBe(d.id);
+  });
+
   it("sửa lại đúng chữ vừa lưu từ cùng phiên bản nền: coi như đã lưu; người khác thì vẫn xung đột", async () => {
     const d = await create();
     const save = (over: Record<string, unknown> = {}) =>

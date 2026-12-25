@@ -165,6 +165,29 @@ async function sameOpenDraft(
 }
 
 /**
+ * Đưa nháp đã có lên đầu khi người dùng lưu lại đúng chữ đó: trang hiện nháp mở có `updatedAt` mới nhất, không đưa lên thì người vừa
+ * bấm lưu thấy (và có thể gửi) nháp người khác chen vào giữa. Không trả gì nếu nháp vừa đổi phiên bản hoặc vừa đóng.
+ */
+async function bringToFront(
+  tx: Pick<Db, "update">,
+  draft: typeof drafts.$inferSelect,
+  at: Date,
+): Promise<typeof drafts.$inferSelect | undefined> {
+  const [row] = await tx
+    .update(drafts)
+    .set({ updatedAt: at })
+    .where(
+      and(
+        eq(drafts.id, draft.id),
+        eq(drafts.currentVersion, draft.currentVersion),
+        eq(drafts.status, "open"),
+      ),
+    )
+    .returning();
+  return row;
+}
+
+/**
  * Bản nháp có phiên bản. Mọi lần sửa tạo phiên bản mới (không ghi đè) và dùng khoá lạc quan: sửa phải nêu phiên bản đang
  * dựa vào, hai người sửa cùng lúc thì người sau nhận xung đột thay vì lặng lẽ đè lên bản của người kia.
  * `source: "ai"` chỉ do mã server truyền vào (gợi ý của mô hình); người vẫn phải duyệt trước khi gửi.
@@ -253,7 +276,8 @@ export function createDraftService({
             actorId: input.actorId,
             text,
           });
-          if (same) return same;
+          const front = same && (await bringToFront(tx, same, now()));
+          if (front) return front;
         }
         const [row] = await tx
           .insert(drafts)
@@ -355,8 +379,10 @@ export function createDraftService({
             last?.text === text &&
             last.createdBy === input.actorId &&
             last.source === "human"
-          )
-            return view(fresh);
+          ) {
+            const front = await bringToFront(db, fresh, now());
+            if (front) return view(front);
+          }
         }
         throw new ConflictError(
           "version_conflict",

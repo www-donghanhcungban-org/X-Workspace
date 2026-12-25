@@ -186,14 +186,14 @@ test("trang soạn tin: mất mạng lúc lưu không mất chữ; bỏ nháp c�
   await list.getByRole("link").first().click();
 
   // server đã lưu nhưng phản hồi mất trên đường về; bấm lại không được tạo nháp thứ hai (kiểm ở cuối ca: bỏ nháp là hết nháp)
-  await page.route(
-    "**/app/**",
-    async (route) => {
-      await route.fetch();
-      await route.abort();
-    },
-    { times: 1 },
-  );
+  // chỉ tính POST: thanh bên tải trước trang khác bằng GET cùng lúc
+  let lost = false;
+  await page.route("**/app/**", async (route) => {
+    if (lost || route.request().method() !== "POST") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort();
+  });
   await page.getByLabel("Soạn trả lời").fill("Bản đã lưu");
   await page.getByRole("button", { name: "Lưu nháp" }).click();
   await expect(
@@ -202,6 +202,7 @@ test("trang soạn tin: mất mạng lúc lưu không mất chữ; bỏ nháp c�
   await page.getByRole("button", { name: "Lưu nháp" }).click();
   const box = page.getByLabel("Nháp (phiên bản 1)");
   await expect(box).toHaveValue("Bản đã lưu");
+  await page.unroute("**/app/**");
 
   // mất mạng: lời nhắn tại chỗ, chữ còn nguyên; có mạng lại thì lưu được
   await page.route("**/app/**", (route) =>
