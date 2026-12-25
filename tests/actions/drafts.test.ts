@@ -160,6 +160,48 @@ describe("bản nháp", () => {
     });
   });
 
+  it("lưu lại đúng chữ vừa lưu (phản hồi trước bị mất): trả nháp đã có, không tạo nháp trùng", async () => {
+    const d = await create("Dạ còn ạ");
+    const again = await create("  Dạ còn ạ ");
+    expect(again.id).toBe(d.id);
+    // Hai lần bấm chồng nhau cũng chỉ một nháp.
+    const [x, y] = await Promise.all([create("Giá 90k"), create("Giá 90k")]);
+    expect(x.id).toBe(y.id);
+    expect(await t.db.select().from(drafts)).toHaveLength(2);
+  });
+
+  it("chữ khác, người khác, nháp AI hay nháp đã đóng thì vẫn là nháp riêng", async () => {
+    const d = await create();
+    expect((await create("Dạ hết ạ")).id).not.toBe(d.id);
+    const other = await create(undefined, { actorId: "other" });
+    expect(other.id).not.toBe(d.id);
+    await svc().discard({ ...M, draftId: d.id });
+    const fresh = await create();
+    expect([d.id, other.id]).not.toContain(fresh.id);
+    const ai = await create("AI viết", { source: "ai" });
+    expect((await create("AI viết")).id).not.toBe(ai.id);
+  });
+
+  it("sửa lại đúng chữ vừa lưu từ cùng phiên bản nền: coi như đã lưu; người khác thì vẫn xung đột", async () => {
+    const d = await create();
+    const save = (over: Record<string, unknown> = {}) =>
+      svc().edit({
+        ...M,
+        draftId: d.id,
+        baseVersion: 1,
+        text: "mới",
+        ...over,
+      });
+    await save();
+    expect(await save()).toMatchObject({ currentVersion: 2, text: "mới" });
+    expect(await t.db.select().from(draftVersions)).toHaveLength(2);
+    await expect(save({ actorId: "other" })).rejects.toMatchObject({
+      reason: "version_conflict",
+    });
+    await save({ baseVersion: 2, text: "mới hơn" });
+    await expect(save()).rejects.toMatchObject({ reason: "version_conflict" });
+  });
+
   it("nháp đã bỏ hoặc đã gửi không sửa được và không bỏ lại được", async () => {
     const d = await create();
     const off = await svc().discard({ ...M, draftId: d.id });

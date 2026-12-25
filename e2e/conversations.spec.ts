@@ -184,7 +184,21 @@ test("trang soạn tin: mất mạng lúc lưu không mất chữ; bỏ nháp c�
   await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
   const list = page.getByRole("list", { name: "Danh sách hội thoại" });
   await list.getByRole("link").first().click();
+
+  // server đã lưu nhưng phản hồi mất trên đường về; bấm lại không được tạo nháp thứ hai (kiểm ở cuối ca: bỏ nháp là hết nháp)
+  await page.route(
+    "**/app/**",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await page.getByLabel("Soạn trả lời").fill("Bản đã lưu");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "chưa chắc nháp đã lưu" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Lưu nháp" }).click();
   const box = page.getByLabel("Nháp (phiên bản 1)");
   await expect(box).toHaveValue("Bản đã lưu");

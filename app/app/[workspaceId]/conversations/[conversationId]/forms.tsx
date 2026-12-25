@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { unstable_rethrow } from "next/navigation";
+import { unstable_isUnrecognizedActionError } from "next/navigation";
 
 import { ConfirmSubmitButton } from "@/app/_components/confirm-submit-button";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
@@ -33,7 +33,7 @@ const initial: FormState = { message: null, error: false, runs: 0 };
 
 /**
  * Gọi server action từ client. Mất kết nối thì trả lời nhắn: để lỗi văng ra, biên lỗi thay cả trang và chữ đang soạn mất.
- * Lỗi của chính server (có `digest`) và chuyển trang vẫn đi tiếp như cũ. Vì là hàm client, form trong HTML của server không
+ * Lỗi của chính server và chuyển trang (đều có `digest`) vẫn đi tiếp như cũ. Vì là hàm client, form trong HTML của server không
  * có địa chỉ gửi: bấm trước khi trang chạy xong mã thì React giữ lại rồi chạy sau, trình duyệt không tự gửi.
  */
 const online =
@@ -45,14 +45,21 @@ const online =
     try {
       return await action(prev, data);
     } catch (e) {
-      unstable_rethrow(e);
       if (e instanceof Error && "digest" in e) throw e;
-      return { message: lost, error: true, runs: prev.runs + 1 };
+      return {
+        message: unstable_isUnrecognizedActionError(e) ? NEW_VERSION : lost,
+        error: true,
+        runs: prev.runs + 1,
+      };
     }
   };
 
 const LOST =
-  "Mất kết nối tới máy chủ nên chưa rõ thao tác đã chạy hay chưa. Hãy thử lại.";
+  "Mất kết nối tới máy chủ nên chưa rõ thao tác đã chạy hay chưa. Chép lại chữ chưa lưu nếu có, rồi tải lại trang để xem.";
+
+/** Tab mở từ trước khi triển khai bản mới: server không còn nhận mã action cũ, thử lại bao nhiêu lần cũng không được. */
+const NEW_VERSION =
+  "Ứng dụng vừa có bản mới nên thao tác chưa chạy. Chép lại chữ chưa lưu nếu có, rồi tải lại trang.";
 
 function Status({ state, id }: { state: FormState; id?: string }) {
   return (

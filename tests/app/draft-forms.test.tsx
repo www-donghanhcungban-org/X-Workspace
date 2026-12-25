@@ -17,16 +17,18 @@ const saveDraft = vi.hoisted(() => vi.fn());
 const proposeDraft = vi.hoisted(() => vi.fn());
 const discardDraft = vi.hoisted(() => vi.fn());
 const requestSend = vi.hoisted(() => vi.fn());
+const cancelSend = vi.hoisted(() => vi.fn());
+const resolveSend = vi.hoisted(() => vi.fn());
 vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
   saveDraftAction: saveDraft,
-  cancelActionAction: vi.fn(),
+  cancelActionAction: cancelSend,
   discardDraftAction: discardDraft,
   proposeDraftAction: proposeDraft,
   requestSendAction: requestSend,
-  resolveUnknownAction: vi.fn(),
+  resolveUnknownAction: resolveSend,
 }));
 
-const { DraftEditor, NewReply, OpenReply, ResolveButtons } =
+const { CancelButton, DraftEditor, NewReply, OpenReply, ResolveButtons } =
   await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
 
 const submit = (el: HTMLElement) => {
@@ -369,6 +371,18 @@ describe("OpenReply: tin đi là bản đã lưu, nên không cho gửi khi ô s
     expect(keys).toEqual(["k1", "k1"]);
   });
 
+  it("tab mở từ trước bản triển khai mới: bảo tải lại trang, không bảo thử lại", async () => {
+    const { UnrecognizedActionError } =
+      await import("next/dist/client/components/unrecognized-action-error");
+    saveDraft.mockRejectedValue(new UnrecognizedActionError("action lạ"));
+    render(view());
+    type(box(), "Bản tôi sửa");
+    submit(box());
+    await screen.findByText(/vừa có bản mới.*tải lại trang/);
+    expect(screen.queryByText(/thử lại/)).toBeNull();
+    expect(box()).toHaveValue("Bản tôi sửa");
+  });
+
   it("lỗi của chính server vẫn ra biên lỗi, không bị coi là mất kết nối", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     saveDraft.mockRejectedValue(
@@ -424,4 +438,44 @@ it("chỉ cho xác nhận đã gửi khi kết quả chưa rõ", () => {
   expect(
     screen.queryByRole("button", { name: "Tin chưa được gửi" }),
   ).toBeNull();
+});
+
+it.each([
+  [
+    "Nhờ AI gợi ý nháp",
+    proposeDraft,
+    () => <NewReply workspaceId="ws-1" conversationId="cv1" />,
+  ],
+  [
+    "Huỷ gửi",
+    cancelSend,
+    () => (
+      <CancelButton workspaceId="ws-1" conversationId="cv1" actionId="a1" />
+    ),
+  ],
+  [
+    "Tin đã được gửi",
+    resolveSend,
+    () => (
+      <ResolveButtons workspaceId="ws-1" conversationId="cv1" actionId="a1" />
+    ),
+  ],
+  [
+    "Bỏ nháp",
+    discardDraft,
+    () => (
+      <OpenReply
+        workspaceId="ws-1"
+        conversationId="cv1"
+        draft={{ id: "d1", currentVersion: 1, text: "Bản đã lưu" }}
+        locked={null}
+        send={{ contextRevision: "r1", idempotencyKey: "k1" }}
+      />
+    ),
+  ],
+])("mất kết nối lúc bấm %s: báo tại chỗ", async (name, action, page) => {
+  action.mockReset().mockRejectedValue(new TypeError("Failed to fetch"));
+  render(page());
+  fireEvent.click(screen.getByRole("button", { name }));
+  await screen.findByText(/chưa rõ thao tác đã chạy hay chưa/);
 });
