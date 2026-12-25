@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { emitKeypressEvents } from "node:readline";
@@ -51,13 +51,16 @@ async function main() {
   }
   const home = join(homedir(), ".x-workspace", "companion");
   const settingsFile = join(home, "settings.json");
-  const forget = args.includes("--reset");
-  const merged = withSaved(
-    forget ? {} : readSettings(settingsFile),
-    args.filter((a) => a !== "--reset"),
-    process.env,
-  );
-  const config = parseConfig(merged, process.env);
+  const typed = args.filter((a) => a !== "--reset");
+  if (typed.length < args.length) {
+    rmSync(settingsFile, { force: true });
+    if (typed.length === 0) {
+      console.log("Đã quên các tuỳ chọn đã nhớ.");
+      return;
+    }
+  }
+  const saved = readSettings(settingsFile);
+  const merged = withSaved(saved, typed, process.env);
   // Hồ sơ Chrome chứa phiên đăng nhập: chỉ chủ máy đọc được.
   const profileDir = join(home, "profile");
   mkdirSync(profileDir, { recursive: true, mode: 0o700 });
@@ -71,7 +74,9 @@ async function main() {
     );
     return;
   }
-  writeSettings(settingsFile, toRemember(merged));
+  // Kiểm sau khi hỏi bản đang chạy: gọi cửa sổ lên không cần gõ lại những gì không được nhớ.
+  const config = parseConfig(merged, process.env);
+  writeSettings(settingsFile, toRemember(merged, saved));
   if (config.proxy) await routeDownloads(config.proxy);
   const store = chromeStore(join(home, "chrome"));
   const shared = new Shared();

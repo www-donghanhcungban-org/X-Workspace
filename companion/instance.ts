@@ -32,6 +32,9 @@ function listen(address: string, server: Server): Promise<void> {
   });
 }
 
+/** Hệ điều hành cắt cụt đường dẫn socket dài hơn chừng này (Linux 107 byte, macOS 103). */
+const MAX_SOCKET_PATH = 100;
+
 /**
  * Giữ chỗ "đang chạy". Trả null khi đã có Companion khác (nó được nhờ đưa cửa sổ lên); ngược lại trả hàm nhả chỗ. Kênh này
  * chỉ có một việc là gọi cửa sổ lên, không nhận lệnh nào khác.
@@ -40,9 +43,10 @@ export async function claimInstance(
   address: string,
   onShow: () => void,
 ): Promise<(() => void) | null> {
-  if (await ask(address)) return null;
-  // Lần chạy trước bị tắt ngang để lại tệp socket không ai nghe.
-  if (!address.startsWith("\\\\")) rmSync(address, { force: true });
+  const pipe = address.startsWith("\\\\");
+  // Không gọi được cửa sổ thì vẫn chạy; khoá hồ sơ của Chrome còn chặn bản thứ hai.
+  if (!pipe && Buffer.byteLength(address) > MAX_SOCKET_PATH)
+    return () => undefined;
   const server = createServer((socket) => {
     socket.on("error", () => undefined);
     socket.once("data", (data) => {
@@ -50,7 +54,16 @@ export async function claimInstance(
       socket.end();
     });
   });
-  await listen(address, server);
+  // Nghe trước rồi mới hỏi: hỏi trước thì hai bản khởi động cùng lúc đều tưởng mình là bản đầu.
+  try {
+    await listen(address, server);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EADDRINUSE") throw e;
+    if (await ask(address)) return null;
+    // Lần chạy trước bị tắt ngang để lại tệp socket không ai nghe.
+    if (!pipe) rmSync(address, { force: true });
+    await listen(address, server);
+  }
   server.unref();
   return () => void server.close();
 }
