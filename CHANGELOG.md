@@ -2,6 +2,29 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); phiên bản theo [SemVer](https://semver.org/lang/vi/).
 
+## [2.0.0](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.6.1...v2.0.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **conversations:** tính năng bật mặc định. Trước khi nâng cấp phải đặt SOCIAL_PROXY_URL, hoặc SOCIAL_PROXY_ENABLED=false để nối thẳng như cũ; nếu không việc đồng bộ, đăng bài và gửi tin sẽ dừng.
+* **conversations:** tính năng bật mặc định. Trước khi nâng cấp phải đặt SOCIAL_PROXY_URL, hoặc SOCIAL_PROXY_ENABLED=false để nối thẳng như cũ; nếu không việc đồng bộ, đăng bài và gửi tin sẽ dừng.
+* **companion:** tính năng bật mặc định. Trước khi nâng cấp phải đặt SOCIAL_PROXY_URL, hoặc SOCIAL_PROXY_ENABLED=false để nối thẳng như cũ; nếu không việc đồng bộ, đăng bài và gửi tin sẽ dừng.
+
+### Features
+
+* **companion:** Companion 4–8 cửa sổ Chrome; mạng xã hội chỉ đi qua proxy/VPN ([#215](https://github.com/www-donghanhcungban-org/X-Workspace/issues/215)) ([3e25bfd](https://github.com/www-donghanhcungban-org/X-Workspace/commit/3e25bfdd80d2b13c98c0e2a888964523e986fb05))
+* **setup:** tự tạo lối tắt cho file Excel có đường dẫn quá dài trên Windows ([#217](https://github.com/www-donghanhcungban-org/X-Workspace/issues/217)) ([da023f8](https://github.com/www-donghanhcungban-org/X-Workspace/commit/da023f83c018d449650da48aa7645ed7b3976066))
+
+
+### Bug Fixes
+
+* **ci:** lấy main bằng +refspec để cổng không đỏ oan khi main đổi giữa lượt chạy ([#218](https://github.com/www-donghanhcungban-org/X-Workspace/issues/218)) ([dffddcb](https://github.com/www-donghanhcungban-org/X-Workspace/commit/dffddcb3beb7568813566f62be72116e99ab016b))
+* **conversations:** khoá nút gửi khi ô soạn khác bản nháp đã lưu ([#219](https://github.com/www-donghanhcungban-org/X-Workspace/issues/219)) ([738ed4d](https://github.com/www-donghanhcungban-org/X-Workspace/commit/738ed4d252973453d7239077f5d58fe61dbd8cdd))
+* **conversations:** không mất chữ đang soạn khi đứt mạng, bỏ nháp hay bấm sớm ([#220](https://github.com/www-donghanhcungban-org/X-Workspace/issues/220)) ([e4affe3](https://github.com/www-donghanhcungban-org/X-Workspace/commit/e4affe360935b6d993c8c141075f1cefda9d3648))
+* **deps:** vá cảnh báo domutils trong mẫu site-cms-ts ([#216](https://github.com/www-donghanhcungban-org/X-Workspace/issues/216)) ([525a91a](https://github.com/www-donghanhcungban-org/X-Workspace/commit/525a91a2c6e1cbeed4cade669e604917d1a88436))
+* **forms:** khai trường bí mật trong schema, không suy từ type của ô ([#214](https://github.com/www-donghanhcungban-org/X-Workspace/issues/214)) ([abdadd3](https://github.com/www-donghanhcungban-org/X-Workspace/commit/abdadd30b2ce5d588218c30662d80971d4c6ff33))
+
 ## [1.6.1](https://github.com/www-donghanhcungban-org/X-Workspace/compare/v1.6.0...v1.6.1) (2026-12-17)
 
 
