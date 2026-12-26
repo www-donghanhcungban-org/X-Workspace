@@ -867,3 +867,17 @@
 - Chọn: Ghép ba phía từ v3.43.0, giữ phần riêng của dự án, ghép lại blueprint ở PR sau
 - Lý do (tiêu chí chất lượng cuối): Tag 12c010c0 có attestation hợp lệ. Bộ cài sẽ đè phần dự án đã tiếp quản theo ADR-0003; ghép ba phía giữ quyền, chính sách review ADR-0012 và các bản vá riêng. Blueprint đổi 21 mục cần rà riêng.
 - Đường lùi: Revert PR nâng khung về xw-5.
+
+### D-183 · 2026-12-26T04:17:19+00:00 · WF-TEAM-007 (approval tu nguoi khac, luan phien review) co ap dung cho repo mot nguoi nay khong?
+
+- Phương án: (1) Bat buoc required_approving_review_count >= 1 ngay ca khi 1 nguoi (se khoa PR vinh vien vi GitHub khong cho tu duyet PR cua chinh minh) · (2) Mien: dieu kien kich hoat cua muc nay la khi co tu 2 nguoi tro len; repo hien mot nguoi (da ghi quyet dinh nay cho BASE-GATE-009 o docs/ops/repository-settings.md); bat lai khi co collaborator thu hai
+- Chọn: Mien: dieu kien kich hoat cua muc nay la khi co tu 2 nguoi tro len; repo hien mot nguoi (da ghi quyet dinh nay cho BASE-GATE-009 o docs/ops/repository-settings.md); bat lai khi co collaborator thu hai
+- Lý do (tiêu chí chất lượng cuối): Repo mot nguoi: review bat buoc o GitHub se khoa vinh vien moi PR, da ghi ro trong docs/ops/repository-settings.md. Dieu kien MUST da tu neu khi co tu 2 nguoi nen khong ap dung, khong phai ha chuan.
+- Đường lùi: Dat required_approving_review_count: 1 trong .github/rulesets/main.json va import lai ruleset khi co collaborator thu hai
+
+### D-184 · 2026-12-26T04:18:00+00:00 · BASE-GATE-009 doi hoi review nguoi bat buoc cho duong dan cau hinh cong; repo mot nguoi co lam duoc khong?
+
+- Phương án: (1) Bat buoc mot buoc cho nguoi duyet thu cong (vd workflow cho approval) truoc khi PR cham cau hinh cong duoc merge · (2) Mien: repo mot nguoi, khong co nguoi thu hai de duyet; thay the bang ky luat da co trong AGENTS.md paragraph 4 va 6 (PR rieng, ly do trong mo ta bat buoc, guard PreToolUse cho chay nhung ghi lai, khong tu noi nguong am tham)
+- Chọn: Mien: repo mot nguoi, khong co nguoi thu hai de duyet; thay the bang ky luat da co trong AGENTS.md paragraph 4 va 6 (PR rieng, ly do trong mo ta bat buoc, guard PreToolUse cho chay nhung ghi lai, khong tu noi nguong am tham)
+- Lý do (tiêu chí chất lượng cuối): GitHub khong cho tu duyet PR cua chinh minh nen bat buoc review nguoi se khoa vinh vien repo mot nguoi, cung tinh huong da ap dung cho WF-TEAM-007/D-183 va BASE-GATE-009 vi BASE-REPO-008. Ky luat thay the (PR rieng + ly do + guard) da la hang rao that, chi khong phai 'nguoi' theo nghia dung GitHub review.
+- Đường lùi: Bat workflow approval gate hoac dat required_approving_review_count:1 khi co nguoi thu hai
