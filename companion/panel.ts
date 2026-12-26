@@ -10,11 +10,19 @@ export interface PanelState {
   paused: boolean;
   /** Tab do người tự mở: không có agent nên chỉ có nút chung cho tất cả. */
   guest?: boolean;
+  /** Cửa sổ đang được phóng to. */
+  zoomed?: boolean;
 }
 
 /** Tin từ trang gửi về chương trình. */
 export type PanelEvent =
-  "ready" | "takeover" | "pause" | "resume" | "pause-all" | "resume-all";
+  | "ready"
+  | "takeover"
+  | "pause"
+  | "resume"
+  | "pause-all"
+  | "resume-all"
+  | "zoom";
 
 interface PageApi {
   render(state: PanelState): void;
@@ -75,7 +83,13 @@ function install({ binding, zoom }: { binding: string; zoom: number }) {
   };
   const toggle = button("Tạm dừng", "");
   const all = button("Dừng tất cả", "-all");
-  bar.append(text, toggle, all);
+  const enlarge = document.createElement("button");
+  enlarge.type = "button";
+  enlarge.textContent = "Phóng to";
+  enlarge.addEventListener("click", (e) => {
+    if (e.isTrusted && e.detail <= 1) send("zoom");
+  });
+  bar.append(text, enlarge, toggle, all);
   root.append(bar);
 
   const cursor = document.createElement("div");
@@ -107,6 +121,8 @@ function install({ binding, zoom }: { binding: string; zoom: number }) {
     text.textContent = `${state.title} · ${state.status}${left}${state.detail ? ` · ${state.detail}` : ""}`;
     text.title = text.textContent;
     toggle.hidden = state.guest === true;
+    enlarge.hidden = state.guest === true;
+    enlarge.textContent = state.zoomed ? "Về lưới" : "Phóng to";
     toggle.textContent = state.paused ? "Tiếp tục" : "Tạm dừng";
     all.textContent = state.paused ? "Chạy tất cả" : "Dừng tất cả";
   };

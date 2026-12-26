@@ -41,6 +41,7 @@ export interface CompanionConfig {
 export class ConfigError extends Error {}
 
 export const USAGE = `Cách dùng: npm run companion -- --url <địa chỉ workspace> [tuỳ chọn]
+Tuỳ chọn được nhớ cho lần sau, nên các lần sau chỉ cần: npm run companion
 
   --url <url>         Địa chỉ trang Tổng quan của workspace, vd https://may-chu/app/<mã workspace> (bắt buộc)
   --windows <4-8>     Số cửa sổ Chrome (mặc định 4)
@@ -51,9 +52,11 @@ export const USAGE = `Cách dùng: npm run companion -- --url <địa chỉ work
   --max-cycles <n>    Mỗi cửa sổ làm n lượt rồi dừng
   --proxy <url>       Proxy hoặc cổng proxy của VPN: http://, https:// hoặc socks5://máy:cổng. Proxy có mật khẩu thì đặt ở biến
                       môi trường XW_COMPANION_PROXY để không lộ trong danh sách tiến trình
-  --no-proxy          Tắt proxy, nối thẳng. Mặc định bắt buộc có proxy, trừ khi X-Workspace chạy ngay trên máy này`;
+  --no-proxy          Tắt proxy, nối thẳng. Mặc định bắt buộc có proxy, trừ khi X-Workspace chạy ngay trên máy này.
+                      Không được nhớ: phải gõ mỗi lần
+  --reset             Quên tuỳ chọn đã nhớ`;
 
-const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+export const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 const WORKSPACE_PATH =
   /^\/app\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=\/|$)/i;
 

@@ -1,12 +1,19 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { emitKeypressEvents } from "node:readline";
 
 import { chromeStore, ensureLatestChrome, removeOldChrome } from "./chrome.ts";
 import { ConfigError, parseConfig, USAGE, type ProxyConfig } from "./config.ts";
+import { claimInstance, instanceAddress } from "./instance.ts";
 import { ROLE_LABEL, Shared } from "./routines.ts";
 import { startSession, type Session } from "./session.ts";
+import {
+  readSettings,
+  toRemember,
+  withSaved,
+  writeSettings,
+} from "./settings.ts";
 
 const CHROME_CHECK_MS = 6 * 3_600_000;
 /** Cửa sổ sập ngay sau khi mở thì mở lại cũng vô ích. */
@@ -42,16 +49,40 @@ async function main() {
     console.log(USAGE);
     return;
   }
-  const config = parseConfig(args, process.env);
-  if (config.proxy) await routeDownloads(config.proxy);
   const home = join(homedir(), ".x-workspace", "companion");
+  const settingsFile = join(home, "settings.json");
+  const typed = args.filter((a) => a !== "--reset");
+  const forget = typed.length < args.length;
+  if (forget && typed.length === 0) {
+    rmSync(settingsFile, { force: true });
+    console.log("Đã quên các tuỳ chọn đã nhớ.");
+    return;
+  }
+  // Kèm tuỳ chọn khác thì chỉ ghi đè sau khi đã giữ được chỗ: đang có bản chạy thì không mất gì.
+  const saved = forget ? {} : readSettings(settingsFile);
+  const merged = withSaved(saved, typed, process.env);
   // Hồ sơ Chrome chứa phiên đăng nhập: chỉ chủ máy đọc được.
   const profileDir = join(home, "profile");
   mkdirSync(profileDir, { recursive: true, mode: 0o700 });
+  let session: Session | null = null;
+  const release = await claimInstance(instanceAddress(home), () => {
+    void session?.show();
+  });
+  if (!release) {
+    console.log(
+      "Companion đang chạy rồi: đã gọi các cửa sổ lên. Muốn đổi tuỳ chọn thì tắt nó trước.",
+    );
+    return;
+  }
+  // Mọi đường thoát đều đi qua `process.exit`: không nhả thì tệp socket còn lại cho lần sau.
+  process.on("exit", release);
+  // Kiểm sau khi hỏi bản đang chạy: gọi cửa sổ lên không cần gõ lại những gì không được nhớ.
+  const config = parseConfig(merged, process.env);
+  writeSettings(settingsFile, toRemember(merged, saved, process.env));
+  if (config.proxy) await routeDownloads(config.proxy);
   const store = chromeStore(join(home, "chrome"));
   const shared = new Shared();
 
-  let session: Session | null = null;
   let quitting = false;
   const quit = () => {
     if (quitting) process.exit(130);

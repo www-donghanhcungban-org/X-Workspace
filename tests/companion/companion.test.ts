@@ -5,6 +5,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,6 +21,7 @@ import {
 } from "../../companion/chrome";
 import { ConfigError, parseConfig } from "../../companion/config";
 import { Control, Interrupted } from "../../companion/control";
+import { claimInstance, instanceAddress } from "../../companion/instance";
 import { MIN_WINDOW_WIDTH, tile, type Rect } from "../../companion/layout";
 import {
   breakMs,
@@ -31,6 +33,12 @@ import {
   readMs,
   type Rng,
 } from "../../companion/pacing";
+import {
+  readSettings,
+  toRemember,
+  withSaved,
+  writeSettings,
+} from "../../companion/settings";
 import {
   insideWorkspace,
   mayClick,
@@ -703,5 +711,251 @@ describe("F-010/AC-07: các cửa sổ không giẫm chân nhau", () => {
     expect(await s.signedIn(() => Promise.reject(new Error("mạng")))).toBe(
       false,
     );
+  });
+});
+
+describe("F-010/AC-08: nhớ tuỳ chọn và chỉ chạy một Companion", () => {
+  const url = "https://may-chu.vn/app/00000000-0000-4000-8000-000000000001";
+  const proxy = "http://may-proxy:8888";
+  const first = ["--url", url, "--windows", "6", "--proxy", proxy];
+
+  it("lần sau không gõ gì vẫn ra đúng cấu hình; điều gõ lần này thắng", () => {
+    const saved = toRemember(first);
+    expect(parseConfig(withSaved(saved, []))).toEqual(parseConfig(first));
+    const again = parseConfig(withSaved(saved, ["--windows", "8"]));
+    expect(again.roles).toHaveLength(8);
+    expect(again.proxy).toEqual({ server: proxy });
+  });
+
+  it("vai đã nhớ bị bỏ khi đổi số cửa sổ, thay vì báo lỗi lệch số", () => {
+    const saved = toRemember([
+      ...first.slice(0, 2),
+      "--no-proxy",
+      "--roles",
+      "posts,posts,posts,posts",
+    ]);
+    expect(
+      parseConfig(withSaved(saved, ["--no-proxy", "--windows=5"])).roles,
+    ).toHaveLength(5);
+  });
+
+  it("không nhớ mật khẩu proxy, không nhớ việc tắt proxy; chưa nêu lại thì vẫn bắt buộc proxy", () => {
+    const secret = toRemember([
+      "--url",
+      url,
+      "--proxy",
+      "http://an:bi-mat@may-proxy:8888",
+    ]);
+    expect(JSON.stringify(secret)).not.toContain("bi-mat");
+    const off = toRemember(["--url", url, "--no-proxy"]);
+    expect(off.proxy).toBeUndefined();
+    expect(() => parseConfig(withSaved(off, []))).toThrow("Chưa có proxy");
+  });
+
+  it("biến môi trường và --no-proxy thắng proxy đã nhớ", () => {
+    const saved = toRemember(first);
+    const env = { XW_COMPANION_PROXY: "http://khac:1" };
+    expect(parseConfig(withSaved(saved, [], env), env).proxy).toEqual({
+      server: "http://khac:1",
+    });
+    expect(parseConfig(withSaved(saved, ["--no-proxy"])).proxy).toBeNull();
+  });
+
+  it("chuyển sang X-Workspace trên chính máy này thì không kéo theo proxy đã nhớ", () => {
+    const local =
+      "http://localhost:3000/app/00000000-0000-4000-8000-000000000001";
+    const merged = withSaved(toRemember(first), ["--url", local]);
+    expect(parseConfig(merged).proxy).toBeNull();
+  });
+
+  it("tệp thiếu, hỏng hay có khoá lạ thì không làm chết chương trình", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "xw-set-")), "settings.json");
+    expect(readSettings(file)).toEqual({});
+    writeFileSync(file, "{hỏng");
+    expect(readSettings(file)).toEqual({});
+    writeFileSync(file, '{"url":5,"la":"x","zoom":"75"}');
+    expect(readSettings(file)).toEqual({ zoom: "75" });
+    writeSettings(file, { windows: "7" });
+    expect(readSettings(file)).toEqual({ windows: "7" });
+  });
+
+  it("chạy lần hai thì nhờ lần một đưa cửa sổ lên; tắt rồi (kể cả tắt ngang) thì chạy lại được", async () => {
+    const home = mkdtempSync(join(tmpdir(), "xw-one-"));
+    const address = instanceAddress(home);
+    // Tệp socket bỏ lại sau khi bị tắt ngang.
+    writeFileSync(address, "");
+    let shown = 0;
+    const release = await claimInstance(address, () => shown++);
+    expect(release).not.toBeNull();
+    expect(await claimInstance(address, () => {})).toBeNull();
+    await vi.waitFor(() => expect(shown).toBe(1));
+    release!();
+    const next = await claimInstance(address, () => {});
+    expect(next).not.toBeNull();
+    next!();
+  });
+
+  const local =
+    "http://localhost:3000/app/00000000-0000-4000-8000-000000000002";
+
+  it("proxy cục bộ đã nhớ còn nguyên khi gõ lại địa chỉ cục bộ", () => {
+    const own = "http://127.0.0.1:7890";
+    const saved = toRemember(["--url", local, "--proxy", own]);
+    const merged = withSaved(saved, ["--url", local]);
+    expect(parseConfig(merged).proxy).toEqual({ server: own });
+  });
+
+  it("chạy tại máy này hay tắt proxy một lần không xoá proxy đã nhớ", () => {
+    const saved = toRemember(first);
+    const off = toRemember(withSaved(saved, ["--no-proxy"]), saved);
+    expect(off.proxy).toBe(proxy);
+    const here = toRemember(withSaved(saved, ["--url", local]), saved);
+    expect(here.proxy).toBe(proxy);
+    // Lần sau không gõ gì: địa chỉ cục bộ đã nhớ không kéo theo proxy của máy khác.
+    expect(parseConfig(withSaved(here, [])).proxy).toBeNull();
+  });
+
+  it("gõ số cửa sổ mặc định không làm mất vai đã nhớ", () => {
+    const roles = "posts,posts,posts,posts";
+    const saved = toRemember(["--url", local, "--roles", roles]);
+    expect(
+      parseConfig(withSaved(saved, ["--windows", "4"])).roles.join(","),
+    ).toBe(roles);
+  });
+
+  it("không ghi mật khẩu, tham số hay mảnh neo của địa chỉ workspace ra đĩa", () => {
+    const saved = toRemember([
+      "--url",
+      "https://an:bi-mat@may-chu.vn/app/x?token=kin#neo",
+    ]);
+    expect(saved.url).toBe("https://may-chu.vn/app/x");
+  });
+
+  it("proxy rỗng không làm chết chương trình", () => {
+    expect(() => toRemember(["--url", local, "--proxy="])).not.toThrow();
+  });
+
+  it("hai bản khởi động cùng lúc thì đúng một bản giữ chỗ", async () => {
+    const address = instanceAddress(mkdtempSync(join(tmpdir(), "xw-two-")));
+    const claims = await Promise.all([
+      claimInstance(address, () => {}),
+      claimInstance(address, () => {}),
+    ]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    claims.forEach((release) => release?.());
+  });
+
+  it("đường dẫn quá dài cho socket thì bỏ kênh gọi cửa sổ, không chặn khởi động", async () => {
+    const address = instanceAddress(`/home/${"a".repeat(120)}`, "linux");
+    expect(await claimInstance(address, () => {})).not.toBeNull();
+    expect(await claimInstance(address, () => {})).not.toBeNull();
+    expect(existsSync(address)).toBe(false);
+  });
+
+  const remote = "https://may-chu.vn/app/00000000-0000-4000-8000-000000000001";
+  const tunnel = "http://127.0.0.1:7890";
+
+  it("proxy cục bộ đặt cho máy chủ xa không tự đi theo sang X-Workspace trên máy này", () => {
+    const saved = toRemember(["--url", remote, "--proxy", tunnel]);
+    const merged = withSaved(saved, ["--url", local]);
+    expect(parseConfig(merged).proxy).toBeNull();
+    // Gác lại chứ không quên: lần chạy trống ở máy cục bộ vẫn nối thẳng, quay về máy chủ thì có lại.
+    const here = toRemember(merged, saved);
+    expect(parseConfig(withSaved(here, [])).proxy).toBeNull();
+    const back = withSaved(here, ["--url", remote]);
+    expect(parseConfig(back).proxy).toEqual({ server: tunnel });
+  });
+
+  it("tệp cũ không ghi proxy dùng ở đâu thì không kéo proxy sang máy này, và vẫn chạy được", () => {
+    for (const old of [
+      { url: local, proxy },
+      { url: local, proxy: tunnel },
+      // Bản trước ghi ra khi người dùng thêm --no-proxy một lần.
+      { url: local, proxy, proxyFor: "local" },
+    ]) {
+      expect(parseConfig(withSaved(old, [])).proxy).toBeNull();
+      // Gác lại chứ không quên, kể cả sau nhiều lần chạy tại máy này.
+      const here = toRemember(withSaved(old, []), old);
+      expect(parseConfig(withSaved(here, [])).proxy).toBeNull();
+      expect(here.proxy).toBe(old.proxy);
+    }
+  });
+
+  it("đã chuyển sang biến môi trường có mật khẩu thì proxy cũ không quay lại", () => {
+    const saved = toRemember(first);
+    const env = { XW_COMPANION_PROXY: "http://an:bi-mat@khac:1" };
+    const next = toRemember(withSaved(saved, [], env), saved, env);
+    expect(next.proxy).toBeUndefined();
+    expect(JSON.stringify(next)).not.toContain("bi-mat");
+  });
+
+  const run = (home: string, args: string[]) =>
+    new Promise<{ code: number; out: string }>((resolve) => {
+      execFile(
+        process.execPath,
+        ["companion/main.ts", ...args],
+        { env: { ...process.env, HOME: home, XW_COMPANION_PROXY: "" } },
+        (error, stdout, stderr) =>
+          resolve({ code: error ? 1 : 0, out: stdout + stderr }),
+      );
+    });
+  const dataDir = (home: string) => join(home, ".x-workspace", "companion");
+
+  it("--reset gõ một mình vẫn quên hết và báo xong", async () => {
+    const home = mkdtempSync(join(tmpdir(), "xw-rs-"));
+    mkdirSync(dataDir(home), { recursive: true });
+    const file = join(dataDir(home), "settings.json");
+    writeSettings(file, { url });
+    const result = await run(home, ["--reset"]);
+    expect(result).toMatchObject({ code: 0 });
+    expect(result.out).toContain("Đã quên");
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("--reset kèm tuỳ chọn khi đang có bản chạy thì không mất điều đã nhớ", async () => {
+    const home = mkdtempSync(join(tmpdir(), "xw-rk-"));
+    mkdirSync(dataDir(home), { recursive: true });
+    const file = join(dataDir(home), "settings.json");
+    writeSettings(file, { url });
+    const release = await claimInstance(
+      instanceAddress(dataDir(home)),
+      () => {},
+    );
+    const result = await run(home, ["--reset", "--url", local]);
+    release!();
+    expect(result.out).toContain("đang chạy rồi");
+    expect(readSettings(file)).toEqual({ url });
+  });
+
+  it("thoát bình thường thì không để lại socket", async () => {
+    const home = mkdtempSync(join(tmpdir(), "xw-ex-"));
+    // Thiếu proxy: dừng ngay sau khi đã giữ chỗ.
+    const result = await run(home, ["--url", url]);
+    expect(result.code).toBe(1);
+    expect(existsSync(instanceAddress(dataDir(home)))).toBe(false);
+  });
+
+  it("đang chạy thì lần sau gọi cửa sổ lên, kể cả khi thiếu tuỳ chọn không được nhớ", async () => {
+    const home = mkdtempSync(join(tmpdir(), "xw-up-"));
+    mkdirSync(dataDir(home), { recursive: true });
+    // Như sau khi bản đang chạy được mở bằng --no-proxy: proxy không được nhớ.
+    writeSettings(join(dataDir(home), "settings.json"), { url });
+    let shown = 0;
+    const release = await claimInstance(
+      instanceAddress(dataDir(home)),
+      () => shown++,
+    );
+    const result = await run(home, []);
+    release!();
+    expect(result.out).toContain("đang chạy rồi");
+    expect(result.code).toBe(0);
+    expect(shown).toBe(1);
+  });
+
+  it("trên Windows dùng ống đặt tên, không phụ thuộc hoa thường của đường dẫn", () => {
+    expect(instanceAddress("C:\\Users\\A", "win32")).toBe(
+      instanceAddress("c:\\users\\a", "win32"),
+    );
+    expect(instanceAddress("C:\\Users\\A", "win32")).toMatch(/pipe/);
   });
 });

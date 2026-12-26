@@ -787,6 +787,93 @@ test.describe("vòng đời phiên", () => {
     }
   });
 
+  /** Cỡ và trạng thái thật của cửa sổ chứa trang, hỏi thẳng Chrome. */
+  async function windowOf(page: Page) {
+    const cdp = await page.context().newCDPSession(page);
+    const { bounds } = await cdp.send("Browser.getWindowForTarget");
+    await cdp.detach();
+    const { left, top, width, height, windowState } = bounds;
+    return {
+      left: left!,
+      top: top!,
+      width: width!,
+      height: height!,
+      windowState: windowState!,
+    };
+  }
+
+  test("F-010/AC-09: Phóng to một cửa sổ rồi Về lưới; mỗi lúc một cửa sổ, không tính là tiếp quản", async () => {
+    const s = await start();
+    const [one, two] = s.pages as [Page, Page];
+    try {
+      await working(s, 1);
+      const cells = [await windowOf(one), await windowOf(two)];
+      const width = await one.evaluate(() => innerWidth);
+      // Thanh điều khiển nằm trong shadow kín: bấm dò từ phần chữ sang phải, nút gặp đầu tiên là Phóng to.
+      let x = width - 600;
+      await expect(async () => {
+        await one.mouse.click((x += 20), 34);
+        await one.waitForTimeout(200);
+        expect((await windowOf(one)).width).toBeGreaterThan(cells[0]!.width!);
+      }).toPass({ timeout: 20_000, intervals: [50] });
+      await working(s, 1);
+
+      // Phóng to cửa sổ khác thì cửa sổ trước tự về ô của nó.
+      // Không chờ phản hồi: agent chuyển trang giữa chừng thì ngữ cảnh mất dù lệnh đã đi.
+      const zoom = (page: Page) =>
+        page.evaluate(() => {
+          void (
+            window as unknown as {
+              __xwCompanionEvent(kind: string): Promise<void>;
+            }
+          ).__xwCompanionEvent("zoom");
+        });
+      await zoom(two);
+      await expect.poll(() => windowOf(one)).toMatchObject(cells[0]!);
+      await expect
+        .poll(async () => (await windowOf(two)).width)
+        .toBeGreaterThan(cells[1]!.width!);
+      await zoom(two);
+      await expect.poll(() => windowOf(two)).toMatchObject(cells[1]!);
+
+      // Hai lệnh sát nhau (bấm đúp) không được làm hỏng lượt đầu.
+      await Promise.all([zoom(one), zoom(one)]);
+      // Lượt đầu còn đang chờ đặt cửa sổ; lệnh sau đó đến sớm sẽ che mất lỗi.
+      await one.waitForTimeout(500);
+      // Ô cũ khớp ngay cả khi lệnh chưa chạy: chờ một lượt phóng to sau đó rồi mới đọc log.
+      await zoom(two);
+      await expect
+        .poll(async () => (await windowOf(two)).width)
+        .toBeGreaterThan(cells[1]!.width!);
+      await expect.poll(() => windowOf(one)).toMatchObject(cells[0]!);
+      expect(s.lines.join("\n")).not.toMatch(/Cannot read properties/);
+    } finally {
+      s.session.stop();
+      await s.session.done;
+    }
+  });
+
+  test("F-010/AC-08: gọi cửa sổ lên thì cửa sổ thu nhỏ trở lại đúng ô", async () => {
+    const s = await start();
+    const page = s.pages[2]!;
+    try {
+      await working(s, 3);
+      const cell = await windowOf(page);
+      const cdp = await page.context().newCDPSession(page);
+      const { windowId } = await cdp.send("Browser.getWindowForTarget");
+      await cdp.send("Browser.setWindowBounds", {
+        windowId,
+        bounds: { windowState: "minimized" },
+      });
+      await cdp.detach();
+      await s.session.show();
+      await expect.poll(() => windowOf(page)).toMatchObject(cell);
+    } finally {
+      s.session.stop();
+      await s.session.done;
+    }
+  });
+
   test("F-010/AC-05: cửa sổ người đã đóng không quay lại khi Chrome được mở lại", async () => {
     const shared = new Shared();
     const first = await start([], "posts", FAST, shared);
