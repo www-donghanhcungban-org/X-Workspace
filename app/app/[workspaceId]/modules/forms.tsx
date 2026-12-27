@@ -1,10 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useOnlineForm } from "@/app/_components/use-online-form";
 
-import { setModuleAction, type ModuleFormState } from "./actions";
-
-const initial: ModuleFormState = { message: null, error: false, runs: 0 };
+import { setModuleAction } from "./actions";
 
 export function ModuleToggle({
   workspaceId,
@@ -16,15 +14,15 @@ export function ModuleToggle({
   /** Trạng thái hiện tại; nút đổi sang trạng thái ngược lại. */
   enabled: boolean;
 }) {
-  const [state, action, pending] = useActionState(
+  const { state, action, disabled } = useOnlineForm(
     setModuleAction.bind(null, workspaceId, moduleId, !enabled),
-    initial,
+    "Mất kết nối nên chưa rõ trạng thái module. Tải lại trang để kiểm tra.",
   );
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <button
         type="submit"
-        disabled={pending}
+        disabled={disabled}
         className="rounded border border-border px-3 py-1 disabled:opacity-60"
       >
         {enabled ? "Tắt" : "Bật"}
