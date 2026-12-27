@@ -195,6 +195,36 @@ describe("bản nháp", () => {
     });
   });
 
+  it("hai tab lưu cùng chữ: mất phản hồi ở tab thứ hai rồi sửa không tạo thêm nháp", async () => {
+    const first = await create("A", { creationId: randomUUID() });
+    const secondTab = { creationId: randomUUID() };
+    expect((await create("A", secondTab)).id).toBe(first.id);
+    const retry = { ...secondTab, retry: true };
+    expect((await create("A", retry)).id).toBe(first.id);
+    await expect(create("B", retry)).rejects.toMatchObject({
+      reason: "draft_exists",
+    });
+    expect(await t.db.select().from(drafts)).toHaveLength(1);
+    expect(await svc().get({ ...M, draftId: first.id })).toMatchObject({
+      currentVersion: 1,
+      text: "A",
+    });
+  });
+
+  it("hai lần thử lại đến ngược thứ tự khi lần đầu không tới máy chủ", async () => {
+    const retry = { creationId: randomUUID(), retry: true };
+    const latest = await create("C", retry);
+    await expect(create("B", retry)).rejects.toMatchObject({
+      reason: "version_conflict",
+    });
+    expect(await create("C", retry)).toMatchObject({
+      id: latest.id,
+      currentVersion: 1,
+      text: "C",
+    });
+    expect(await t.db.select().from(draftVersions)).toHaveLength(1);
+  });
+
   it("mã tạo nháp: yêu cầu đầu đến muộn hoặc bản đã sửa ở tab khác không ghi đè được", async () => {
     const creationId = randomUUID();
     const d = await create("B", { creationId, retry: true });

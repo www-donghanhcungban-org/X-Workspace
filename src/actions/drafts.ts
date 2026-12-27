@@ -282,7 +282,11 @@ export function createDraftService({
         if (creationId) {
           // Xét mã trước khi so chữ: người dùng có thể đã gõ thêm sau khi mất phản hồi.
           const [prior] = await tx
-            .select({ draft: drafts, text: draftVersions.text })
+            .select({
+              draft: drafts,
+              text: draftVersions.text,
+              versionId: draftVersions.id,
+            })
             .from(drafts)
             .innerJoin(
               draftVersions,
@@ -307,8 +311,9 @@ export function createDraftService({
               const front = await bringToFront(tx, prior.draft, now());
               if (front) return front;
             }
-            // Yêu cầu ban đầu đến muộn không được sửa bản đã lưu bởi lần thử lại.
-            if (!input.retry)
+            // Chỉ sửa khi phiên bản đầu thực sự do lần gửi đầu tạo. Nếu hai lần thử lại
+            // đến đảo thứ tự, không có căn cứ để cho lần đến sau ghi đè bản mới hơn.
+            if (!input.retry || prior.versionId !== prior.draft.id)
               throw new ConflictError(
                 "version_conflict",
                 "Nháp đã được lưu với nội dung khác",
@@ -325,6 +330,10 @@ export function createDraftService({
           });
           const front = same && (await bringToFront(tx, same, now()));
           if (front) return front;
+          // Hai tab lưu cùng chữ có thể cùng nhận nháp của tab đầu. Nếu tab sau mất phản hồi rồi đổi
+          // chữ, mã của nó không trỏ tới nháp nào. Giữ nháp đang mở để người dùng đối chiếu.
+          if (creationId && input.retry)
+            await assertNoOpenDraft(tx, input.workspaceId, conv.id);
         }
         const [row] = await tx
           .insert(drafts)
@@ -344,6 +353,9 @@ export function createDraftService({
             "Mã tạo nháp không còn dùng được",
           );
         await tx.insert(draftVersions).values({
+          // Lần gửi đầu dùng mã tạo nháp làm mã phiên bản đầu. Lần thử lại đến trước
+          // được cấp mã phiên bản riêng, dù vẫn dùng chung mã nháp để chống tạo trùng.
+          id: input.retry ? undefined : creationId,
           workspaceId: input.workspaceId,
           draftId: row.id,
           version: 1,

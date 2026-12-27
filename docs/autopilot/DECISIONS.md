@@ -888,3 +888,10 @@
 - Chọn: Ghép ba phía, giữ cấu hình dự án và chỉ dọn nhánh khi yêu cầu
 - Lý do (tiêu chí chất lượng cuối): Hook SessionStart mới có thể dọn nhánh và worktree ngoài phiên. Giữ quyền chủ động cho người đang làm song song.
 - Đường lùi: Revert PR đồng bộ xw-7.
+
+### D-187 · 2026-12-27T17:17:50+00:00 · PR #233 xử lý thế nào khi hai lần lưu nháp đến đảo thứ tự hoặc hai tab cùng lưu một nội dung?
+
+- Phương án: (1) Thêm bảng liên kết từng yêu cầu với nháp và thứ tự gửi · (2) Nhận diện lần gửi đầu bằng mã phiên bản, giữ khóa phiên bản hiện có và báo xung đột khi không chắc
+- Chọn: Nhận diện lần gửi đầu bằng mã phiên bản, giữ khóa phiên bản hiện có và báo xung đột khi không chắc
+- Lý do (tiêu chí chất lượng cuối): Ở 1d431741, kiểm thử tái hiện yêu cầu cũ làm lùi nội dung và hai tab tạo thêm nháp. Chỉ cho sửa nếu chính lần gửi đầu tạo phiên bản 1. Khi chưa xác định được nháp nhưng có bản đang mở, giữ nội dung cho người dùng đối chiếu. Tránh thêm dữ liệu cần di chuyển và xóa khi hết hạn.
+- Đường lùi: Hoàn tác #233, các phiên bản đã lưu vẫn đọc được.
