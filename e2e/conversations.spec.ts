@@ -246,3 +246,33 @@ test("trang soạn tin: mất mạng lúc lưu không mất chữ; bỏ nháp c�
     page.getByRole("button", { name: "Nhờ AI gợi ý nháp" }),
   ).toBeEnabled();
 });
+
+test("AUD-CODE-036: sửa chữ sau khi mất phản hồi tạo nháp vẫn chỉ còn một nháp", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  const list = page.getByRole("list", { name: "Danh sách hội thoại" });
+  await list.getByRole("link").first().click();
+  const box = page.getByLabel("Soạn trả lời");
+  const save = page.getByRole("button", { name: "Lưu nháp" });
+  await box.fill("Nội dung đầu");
+  await page.route("**/conversations/*", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.abort();
+  });
+  await save.click();
+  await expect(page.getByText(/chưa chắc nháp đã lưu/)).toBeVisible();
+  await page.unroute("**/conversations/*");
+  await box.fill("Đã sửa sau lần mất phản hồi");
+  await save.click();
+  await expect(page.getByLabel("Nháp (phiên bản 2)")).toHaveValue(
+    "Đã sửa sau lần mất phản hồi",
+  );
+  await page.getByRole("button", { name: "Bỏ nháp" }).click();
+  await expect(box).toHaveValue("");
+  await page.reload();
+  await expect(box).toHaveValue("");
+});

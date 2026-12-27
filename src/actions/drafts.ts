@@ -231,18 +231,28 @@ export function createDraftService({
     };
   }
 
-  return {
+  const service = {
     async create(input: {
       actorId: string;
       workspaceId: string;
       conversationId: string;
       text: string;
       source?: DraftSource;
+      /** Mã nháp cấp cho ô soạn mới, giữ nguyên khi phản hồi bị mất. Chỉ dành cho nháp người viết. */
+      creationId?: string;
+      /** Bấm lưu lại từ cùng ô sau một lần báo lỗi. Không thay cho kiểm tra quyền và phiên bản. */
+      retry?: boolean;
       /** Từ chối nếu hội thoại đã có nháp mở: nháp AI không được che bản người vừa lưu. */
       onlyIfNoneOpen?: boolean;
     }): Promise<DraftView> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
       const text = cleanText(input.text);
+      const { creationId } = input;
+      if (
+        creationId !== undefined &&
+        (!UUID.test(creationId) || input.source === "ai")
+      )
+        throw new ValidationError("Mã tạo nháp không hợp lệ");
       if (!UUID.test(input.conversationId)) throw new NotFoundError();
       const [conv] = await db
         .select({ id: conversations.id })
@@ -269,6 +279,48 @@ export function createDraftService({
               "Hội thoại vừa được trả lời",
             );
         }
+        if (creationId) {
+          // Xét mã trước khi so chữ: người dùng có thể đã gõ thêm sau khi mất phản hồi.
+          const [prior] = await tx
+            .select({
+              draft: drafts,
+              text: draftVersions.text,
+              versionId: draftVersions.id,
+            })
+            .from(drafts)
+            .innerJoin(
+              draftVersions,
+              and(
+                eq(draftVersions.draftId, drafts.id),
+                eq(draftVersions.version, 1),
+                eq(draftVersions.source, "human"),
+              ),
+            )
+            .where(
+              and(
+                eq(drafts.id, creationId),
+                eq(drafts.createdBy, input.actorId),
+                eq(drafts.workspaceId, input.workspaceId),
+                eq(drafts.conversationId, conv.id),
+              ),
+            );
+          if (prior) {
+            if (prior.draft.status !== "open")
+              throw new ConflictError("draft_closed", "Bản nháp đã đóng");
+            if (prior.draft.currentVersion === 1 && prior.text === text) {
+              const front = await bringToFront(tx, prior.draft, now());
+              if (front) return front;
+            }
+            // Chỉ sửa khi phiên bản đầu thực sự do lần gửi đầu tạo. Nếu hai lần thử lại
+            // đến đảo thứ tự, không có căn cứ để cho lần đến sau ghi đè bản mới hơn.
+            if (!input.retry || prior.versionId !== prior.draft.id)
+              throw new ConflictError(
+                "version_conflict",
+                "Nháp đã được lưu với nội dung khác",
+              );
+            return { retryId: prior.draft.id };
+          }
+        }
         if (input.source !== "ai") {
           const same = await sameOpenDraft(tx, {
             workspaceId: input.workspaceId,
@@ -278,29 +330,51 @@ export function createDraftService({
           });
           const front = same && (await bringToFront(tx, same, now()));
           if (front) return front;
+          // Hai tab lưu cùng chữ có thể cùng nhận nháp của tab đầu. Nếu tab sau mất phản hồi rồi đổi
+          // chữ, mã của nó không trỏ tới nháp nào. Giữ nháp đang mở để người dùng đối chiếu.
+          if (creationId && input.retry)
+            await assertNoOpenDraft(tx, input.workspaceId, conv.id);
         }
         const [row] = await tx
           .insert(drafts)
           .values({
+            id: creationId,
             workspaceId: input.workspaceId,
             conversationId: conv.id,
             createdBy: input.actorId,
             updatedAt: now(),
           })
+          .onConflictDoNothing({ target: drafts.id })
           .returning();
+        // Mã ngoài phạm vi, kể cả khi hai hội thoại tạo cùng lúc: không đọc hay sửa nháp kia.
+        if (!row)
+          throw new ConflictError(
+            "idempotency_conflict",
+            "Mã tạo nháp không còn dùng được",
+          );
         await tx.insert(draftVersions).values({
+          // Lần gửi đầu dùng mã tạo nháp làm mã phiên bản đầu. Lần thử lại đến trước
+          // được cấp mã phiên bản riêng, dù vẫn dùng chung mã nháp để chống tạo trùng.
+          id: input.retry ? undefined : creationId,
           workspaceId: input.workspaceId,
-          draftId: row!.id,
+          draftId: row.id,
           version: 1,
           text,
           source: input.source ?? "human",
           createdBy: input.actorId,
         });
-        if (input.source !== "ai")
-          await closeUntouchedAiDrafts(tx, row!, now());
-        return row!;
+        if (input.source !== "ai") await closeUntouchedAiDrafts(tx, row, now());
+        return row;
       });
-      return view(d);
+      if (!("retryId" in d)) return view(d);
+      // Chỉ sửa từ phiên bản 1. Dùng lại khoá lạc quan, kiểm tra tin đang gửi và chống lặp của edit.
+      return service.edit({
+        actorId: input.actorId,
+        workspaceId: input.workspaceId,
+        draftId: d.retryId,
+        baseVersion: 1,
+        text,
+      });
     },
 
     /** Sửa nháp: tạo phiên bản `baseVersion + 1`. Xung đột nếu nháp đã sang phiên bản khác hoặc không còn mở. */
@@ -486,6 +560,7 @@ export function createDraftService({
       return Promise.all(rows.map(view));
     },
   };
+  return service;
 }
 
 export type DraftService = ReturnType<typeof createDraftService>;

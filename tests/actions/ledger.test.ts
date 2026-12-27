@@ -434,6 +434,22 @@ describe("kiểm lại trước khi gửi", () => {
     expect(e.send).not.toHaveBeenCalled();
   });
 
+  it("mất phản hồi tạo nháp rồi có yêu cầu gửi: thử lại không được đổi nội dung đã duyệt", async () => {
+    const base = {
+      ...M(),
+      creationId: crypto.randomUUID(),
+      conversationId: e.conv,
+    };
+    const d = await e.drafts.create({ ...base, text: "Đã duyệt" });
+    await request(d.id);
+    await expect(
+      e.drafts.create({ ...base, retry: true, text: "Sửa sau" }),
+    ).rejects.toMatchObject({ reason: "draft_send_pending" });
+    expect(await e.drafts.listForConversation(base)).toMatchObject([
+      { id: d.id, currentVersion: 1, text: "Đã duyệt" },
+    ]);
+  });
+
   it("nháp đang chờ gửi thì không sửa được: khách nhận đúng bản đã duyệt, không có bản sửa nào bị nuốt; huỷ gửi rồi thì sửa được", async () => {
     const d = await e.draft("bản một");
     const a = await request(d);
