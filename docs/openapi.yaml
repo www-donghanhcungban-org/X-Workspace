@@ -1,7 +1,7 @@
 openapi: 3.1.1
 info:
   title: X-Workspace HTTP API
-  version: 1.1.1
+  version: 1.2.0
   summary: Route handler HTTP của X-Workspace (không gồm Server Action).
   description: >-
     Hợp đồng máy đọc cho mọi route handler trong `app/**/route.ts`. Tóm tắt, quy tắc phiên bản, mô hình lỗi,
@@ -332,6 +332,63 @@ paths:
           $ref: "#/components/responses/AuthRateLimited"
         default:
           description: Lỗi theo Better Auth (JSON `{code?, message}`).
+  /app/{workspaceId}/dock:
+    get:
+      operationId: getWorkspaceDock
+      tags: [ops]
+      summary: Số liệu tổng hợp cho Companion
+      description: >-
+        Chỉ đọc trong workspace của phiên hiện tại. Chỉ trả tổng nháp mở chưa có hành động còn hiệu lực,
+        tin mở và bài đăng gặp sự cố. Trường không được phép hoặc chưa cấu hình trả null.
+        Lượt AI là số lượt không bị chặn trong 24 giờ trượt, không phải chi phí.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: workspaceId
+          in: path
+          required: true
+          description: Workspace của người dùng hiện tại.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Tổng đã lọc theo quyền và module.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/PrivateNoStore"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [inbox, drafts, posts, uncertain, hermes, calls, limit]
+                properties:
+                  inbox:
+                    type: integer
+                    minimum: 0
+                  drafts:
+                    type: integer
+                    minimum: 0
+                  posts:
+                    type: integer
+                    minimum: 0
+                  uncertain:
+                    type: [integer, "null"]
+                    minimum: 0
+                  hermes:
+                    type: [integer, "null"]
+                    minimum: 0
+                  calls:
+                    type: [integer, "null"]
+                    minimum: 0
+                  limit:
+                    type: [integer, "null"]
+                    minimum: 0
+        "307":
+          description: Chưa đăng nhập, chuyển tới trang đăng nhập.
+        "404":
+          description: Không tìm thấy workspace, thiếu quyền hoặc module đã tắt.
   /app/account/export:
     post:
       operationId: exportMyData

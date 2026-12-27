@@ -1,4 +1,4 @@
-# API-CONTRACT — X-Workspace HTTP · phiên bản API v1 · hợp đồng phiên bản 1.1.1 · 2026-12-14
+# API-CONTRACT — X-Workspace HTTP · phiên bản API v1 · hợp đồng phiên bản 1.2.0 · 2026-12-27
 
 > File máy đọc (nguồn sự thật): [`docs/openapi.yaml`](openapi.yaml) (OpenAPI 3.1.1). Kiểm: `npx vitest run tests/config/api-contract.test.ts` (so khớp path + method với `app/**/route.ts`, mã trạng thái trong mã, khung YAML, `$ref`, chặn thay đổi phá vỡ trong cùng major, bảng Server Action bên dưới).
 > Base URL: cùng origin với bản tự host, **không** có tiền tố `/v1` trong URL (phiên bản nằm ở `info.version` của OpenAPI và tiêu đề tệp này).
@@ -25,6 +25,7 @@
 | POST   | `/api/webhooks/telegram`                 | Nhận lệnh Telegram cho owner đã ghép                       | `x-telegram-bot-api-secret-token`; binding/quyền kiểm tiếp ở TaskService | JSON UTF-8, ≤ 32 KiB, deadline đọc body 5 s | 200 `TelegramWebhookAck` `ok` hoặc `ignored`; không chứng nhận tạo/chạy task | 400 `invalid`, 401 `unauthorized`, 403 (proxy), 408 `timeout`, 413 `too_large`, 500 `ErrorBody`, 503 `disabled` |
 | GET    | `/api/auth/{all}`                        | Better Auth (app dùng `get-session`)                       | công khai                                                                | theo Better Auth 1.7.27                     | theo Better Auth                                                             | 429, lỗi Better Auth `{code?, message}`                                                                         |
 | POST   | `/api/auth/{all}`                        | Better Auth (`sign-up/email`, `sign-in/email`, `sign-out`) | công khai (đăng nhập tạo phiên)                                          | theo Better Auth 1.7.27                     | theo Better Auth; đăng nhập đặt cookie phiên                                 | 403 (proxy), 429, lỗi Better Auth                                                                               |
+| GET | `/app/{workspaceId}/dock` | Số tổng cho Dock | Thành viên, trường nhạy cảm theo quyền | UUID trên đường dẫn | 200 JSON, private no-store | 307 đăng nhập, 404 không có quyền hoặc module |
 | POST   | `/app/account/export`                    | Tải dữ liệu cá nhân của chính mình (STD-PRIV-004)          | cookie phiên; id lấy từ phiên                                            | — (biểu mẫu `method="post"`)                | 200 tệp `du-lieu-cua-toi.json`, `private, no-store`, `nosniff`               | 401 `{error:"unauthorized"}`, 403 (proxy)                                                                       |
 
 `/api/auth/{all}` là catch-all `[...all]` của Next.js (OpenAPI không biểu diễn được đoạn chứa `/`; đánh dấu `x-catch-all: true`). Hợp đồng chi tiết từng đường dẫn thuộc Better Auth, không chép lại để khỏi lệch khi nâng phiên bản thư viện.
@@ -159,4 +160,5 @@ Bốn task action lấy `actorId` từ phiên, không nhận người thực hi�
 | --------- | ---------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------- | --------- |
 | 1.0.0     | 2026-11-24 | tạo, mô tả hành vi hiện có của 6 route handler                                                                      | —                       |           |
 | 1.1.0     | 2026-12-06 | thêm webhook Telegram, secret/body cap/deadline và ACK; bổ sung bốn task Server Action, idempotency và hạn mức task | có; giữ baseline API v1 |           |
+| 1.2.0 | 2026-12-27 | Thêm GET số tổng cho Dock, không đổi API hiện có. |
 | 1.1.1     | 2026-12-14 | thêm `contact` và mô tả cho hai thao tác (đạt luật Spectral `spectral:oas`); không đổi hành vi                      | có                      |           |

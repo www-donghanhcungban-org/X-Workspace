@@ -5,6 +5,10 @@ import {
   type Request,
 } from "@playwright/test";
 
+import { Dock } from "./dock.ts";
+import { launchDock } from "./dock-process.ts";
+import { monitorDock } from "./dock-monitor.ts";
+import { insideWorkspace } from "./policy.ts";
 import { createAgent } from "./agent.ts";
 import { preparePreferences } from "./chrome.ts";
 import type { CompanionConfig } from "./config.ts";
@@ -16,6 +20,8 @@ import { Shared } from "./routines.ts";
 
 export interface SessionOptions {
   config: CompanionConfig;
+  dock?: boolean;
+  dockFactory?: typeof launchDock;
   executablePath: string;
   profileDir: string;
   shared: Shared;
@@ -121,6 +127,9 @@ export function startSession(o: SessionOptions) {
   const rng = o.rng ?? Math.random;
   const timeScale = o.timeScale ?? 1;
   const controls: Control[] = [];
+  let dock: Dock | undefined;
+  let monitor: ReturnType<typeof monitorDock> | undefined;
+  let channel: ReturnType<typeof launchDock> | undefined;
   let drain = false;
   let stopped = false;
   let crashed = false;
@@ -139,7 +148,8 @@ export function startSession(o: SessionOptions) {
     guests.forEach(drawGuest);
   };
   /** "Chạy tất cả" không động tới cửa sổ người đã dừng riêng hay đang tiếp quản. */
-  const resumable = (c: Control) => c.paused === "all" || c.paused === "error";
+  const resumable = (c: Control) =>
+    c.paused === "all" || c.paused === "dock" || c.paused === "error";
   const resumeAll = () => {
     allPaused = false;
     controls.filter(resumable).forEach((c) => c.resume());
@@ -271,10 +281,53 @@ export function startSession(o: SessionOptions) {
         }
         if (zoomed && !zoomed.isClosed()) await zoomed.bringToFront();
       };
+      const overlap = [...grid.cells.values()].some((a, i, all) =>
+        all.some(
+          (b, j) =>
+            j !== i &&
+            b.top === a.top &&
+            b.left > a.left &&
+            b.left < a.left + a.width,
+        ),
+      );
+      if (o.dock && overlap)
+        log(
+          "Một số ô gối mép. Có thể giảm --windows hoặc dùng màn hình rộng hơn.",
+        );
+      if (o.dock && (process.platform === "win32" || o.dockFactory)) {
+        const ended = () => {
+          monitor?.close();
+          dock?.close();
+          dock = undefined;
+          if (!ending)
+            log(
+              "Dock đã đóng hoặc chưa được dựng. Vẫn điều khiển được trong Chrome.",
+            );
+        };
+        try {
+          dock = new Dock(
+            (s) => channel?.write(s),
+            async () => {
+              if (zoomed) await toggleZoom(zoomed);
+              await show();
+            },
+            overlap,
+          );
+          channel = (o.dockFactory ?? launchDock)((raw) => {
+            void dock?.receive(raw);
+          }, ended);
+          if (dock) monitor = monitorDock(dock, config.workspaceUrl, pages);
+        } catch {
+          ended();
+        }
+      } else if (o.dock) log("Dock cần Windows. Dùng thanh trong Chrome.");
       const runs = pages.map((page, i) => {
         const { role, window } = windows[i]!;
         let broken = false;
-        const control = new Control(() => draw(page), timeScale);
+        const control = new Control(() => {
+          draw(page);
+          dock?.changed(window);
+        }, timeScale);
         controls.push(control);
         if (allPaused) control.pause("all");
         page.on("close", () => {
@@ -300,12 +353,49 @@ export function startSession(o: SessionOptions) {
           rng,
           log,
           timeScale,
+          signal: (phase, attention) => dock?.changed(window, phase, attention),
           render: (state) =>
             void renderPanel(page, { ...state, zoomed: zoomed === page }),
           draining,
           park: () => park(control),
         });
         agents.set(page, { control, agent });
+        if (dock) {
+          const inside = () =>
+            !closing &&
+            !ending &&
+            !stopped &&
+            !page.isClosed() &&
+            insideWorkspace(page.url(), config.workspaceUrl);
+          dock.add({
+            id: window,
+            role,
+            control,
+            inside,
+            focus: async () => {
+              const url = page.url();
+              await place(
+                context,
+                page,
+                zoomed === page ? grid.screen : grid.cells.get(page)!,
+              );
+              if (
+                !inside() ||
+                page.url() !== url ||
+                control.paused !== "takeover"
+              )
+                return false;
+              await page.bringToFront();
+              return page.evaluate(() => document.hasFocus());
+            },
+          });
+          page.on("framenavigated", (frame) => {
+            if (frame === page.mainFrame()) {
+              dock?.changed(window, undefined, null);
+              monitor?.navigated(page);
+            }
+          });
+        }
         return agent;
       });
       if (stopped) controls.forEach((c) => c.stop());
@@ -322,6 +412,9 @@ export function startSession(o: SessionOptions) {
       };
     } finally {
       ending = true;
+      monitor?.close();
+      dock?.close();
+      channel?.close();
       await context.close();
     }
   }

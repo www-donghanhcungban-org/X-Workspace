@@ -11,6 +11,7 @@ import {
   nextStretchMs,
   type Rng,
 } from "./pacing.ts";
+import type { Phase } from "./dock.ts";
 import type { PanelState } from "./panel.ts";
 import { insideWorkspace } from "./policy.ts";
 import { ROLE_LABEL, ROUTINES, type Outcome, type Shared } from "./routines.ts";
@@ -23,6 +24,7 @@ export interface AgentDeps {
   config: CompanionConfig;
   shared: Shared;
   rng: Rng;
+  signal?(phase: Phase, attention?: Outcome["attention"] | null): void;
   render(state: PanelState): void;
   log(line: string): void;
   /** Chương trình muốn mở lại (vd có Chrome mới) và không có người đang dùng cửa sổ nào. */
@@ -41,6 +43,7 @@ const REST_SLICE_MS = 20_000;
 /** Bằng lần giải lao ngắn nhất. */
 const LONG_IDLE_MS = 5 * 60_000;
 const PAUSE_LABEL = {
+  dock: "Dừng từ Dock",
   user: "Tạm dừng",
   all: "Tạm dừng tất cả",
   takeover: "Bạn đang tiếp quản",
@@ -78,6 +81,7 @@ export function createAgent(d: AgentDeps) {
   const rest = async (text: string, ms: number) => {
     // So với đồng hồ chứ không cộng dồn: máy ngủ qua đêm thì thời gian ngủ cũng tính là nghỉ.
     const end = Date.now() + ms / d.timeScale;
+    d.signal?.("rest");
     show(text, end);
     // Chờ từng đoạn để yêu cầu mở lại không phải đợi hết ca nghỉ dài.
     for (;;) {
@@ -132,6 +136,7 @@ export function createAgent(d: AgentDeps) {
   }
 
   async function waitForLogin(): Promise<void> {
+    d.signal?.("login", null);
     show("Chờ bạn đăng nhập ở một cửa sổ bất kỳ");
     if (d.window === 1) d.log("Hãy đăng nhập X-Workspace ở một cửa sổ bất kỳ.");
     while (!(await control.race(d.shared.signedIn(askSignedIn)))) {
@@ -212,7 +217,10 @@ export function createAgent(d: AgentDeps) {
           if (d.draining()) continue;
           // Chỉ nhả hội thoại khi bắt đầu lượt mới: trang còn mở nó suốt lúc nghỉ, và người có thể tiếp quản bất cứ lúc nào.
           d.shared.release(d.window);
+          d.signal?.("working", null);
           const outcome = await cycle();
+          control.check();
+          d.signal?.("rest", outcome.attention ?? null);
           failures = 0;
           cycles++;
           d.shared.countCycle(d.window);
@@ -237,6 +245,7 @@ export function createAgent(d: AgentDeps) {
         pause = humanInterval(rng, config.restMs);
       }
       d.shared.release(d.window);
+      d.signal?.("done", null);
       show("Đã xong");
       return { cycles, needsHuman };
     },

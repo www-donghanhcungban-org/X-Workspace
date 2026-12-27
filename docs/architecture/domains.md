@@ -7,6 +7,7 @@ Mỗi thư mục cấp một của `src/` là một dòng `- \`<tên>\``dưới 
 - `accounts` — tài khoản người dùng và hồ sơ (F-001)
 - `workspaces` — workspace, thành viên, thời hạn lưu tin (F-001)
 - `connections` — kết nối nhà cung cấp, khoá mã hoá (F-002)
+- `dock` — số tổng chỉ đọc theo quyền cho thanh điều khiển Companion (F-012, ADR-0018)
 - `inbox` — hộp thư hợp nhất, nhận webhook (F-003)
 - `conversations` — hội thoại, đồng bộ, độ phủ (F-003)
 - `posts` — bài đăng, hẹn giờ, idempotency (F-004)

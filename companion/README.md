@@ -60,3 +60,7 @@ Mọi thứ nằm ở `~/.x-workspace/companion`: `chrome/` là trình duyệt, 
 - **Linux báo lỗi sandbox** (Ubuntu 23.10 trở lên chặn): cho phép user namespace cho Chrome của Companion. Chỉ đặt `XW_COMPANION_NO_SANDBOX=1` trong container thử nghiệm.
 - **Các cửa sổ chồng lên nhau trên Linux:** phiên Wayland cần có XWayland để Companion chia được màn hình.
 - **Cửa sổ dừng vì lỗi lặp lại:** xem lý do ở terminal, sửa rồi bấm **Tiếp tục**.
+
+## Dock cho Windows 11 x64
+
+Tùy chọn `--dock` mở bảng điều phối bằng Rust cho phiên hiện tại. [Cách dựng, xem thử và sử dụng](../dock/README.md). Có thể đọc số tổng theo quyền từ máy chủ hỗ trợ F-012. Cảnh báo gối mép không làm thay đổi số cửa sổ đã chọn. Nếu Dock đóng, vẫn dùng được thanh ở từng cửa sổ. Khi Linux từ chối tạo socket với EPERM, Companion dùng thẻ giữ chỗ và tệp tín hiệu trong thư mục riêng để gọi cửa sổ. Tín hiệu chỉ có nghĩa là “hiện cửa sổ”.

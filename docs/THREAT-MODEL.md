@@ -1,10 +1,10 @@
 ---
-version: 8
-updated: 2026-12-24
+version: 9
+updated: 2026-12-27
 owner: chủ dự án
 ---
 
-# THREAT-MODEL — X-Workspace · phiên bản 8 · 2026-12-24
+# THREAT-MODEL — X-Workspace · phiên bản 9 · 2026-12-27
 
 > Chủ: chủ dự án · Duyệt: chưa có người duyệt riêng (phiên chính tự soạn theo ADR-0008 của khung; cần người chịu trách nhiệm bảo mật xem lại trước khi chạy thật) · Phạm vi: web app, CSDL, hàng đợi nền, kho bằng chứng, cổng AI, sổ hành động gửi tin, tích hợp nhà cung cấp mạng xã hội và GitHub · Ngoài phạm vi: hạ tầng host/reverse proxy của người triển khai, bảo mật phía nhà cung cấp (SocialAPI, GitHub, nhà cung cấp mô hình).
 
@@ -28,6 +28,11 @@ owner: chủ dự án
 flowchart LR
   subgraph TB1["Ngoài tin cậy: Internet"]
     B["Trình duyệt"]
+    C["Companion cục bộ"]
+    D["Dock Windows"]
+    C -->|trạng thái và số tổng| D
+    D -->|lệnh theo phiên| C
+    C -->|qua phiên Chrome| B
     NCC["SocialAPI (nhà cung cấp kênh)"]
     GH["GitHub"]
     LLM["Mô hình AI (AI_BASE_URL)"]
@@ -87,6 +92,7 @@ Mỗi tích hợp bên ngoài trong cấu hình môi trường nằm trên sơ �
 | 6     | app → GitHub            | issue/PR/review (đọc)                            | TB3           | token người gọi cấp mỗi lần (không lưu), chỉ theo trang cùng origin                   |
 | 7     | app → cổng AI → mô hình | trích đoạn tin/bằng chứng                        | TB4           | tắt mặc định; đám mây chỉ khi owner bật; nhật ký ghi TRƯỚC khi gửi; trần 200.000 byte |
 | 8     | app → volume blob       | bản gốc bằng chứng theo sha256                   | TB2           | khoá là hash đã kiểm định dạng, không đường phục vụ trực tiếp; kiểm hash khi đọc      |
+| 9 | Dock ↔ Companion → Chrome | trạng thái, lệnh điều khiển, tổng theo quyền | TB1 | ống cha/con riêng, mã phiên và số thứ tự. Chrome đọc cùng nguồn, không phát cookie cho Dock |
 
 ## 3. Kẻ tấn công giả định
 
@@ -137,6 +143,7 @@ Mức = khả năng × tác động (Cao/TB/Thấp). Quyết định: mitigate /
 | TM-31 | F-008 | E Elevation of privilege | Hermes tool hoặc memory vượt phạm vi task hay vượt consent gateway | Cao | mitigate | tắt mặc định; một workspace/runtime chuyên dụng; owner consent có giới hạn rõ; chưa có tool broker per task hoặc kiểm toàn bộ model egress | `docs/specs/F-008-hermes-telegram-tasks.md`, `docs/runbooks/hermes-telegram.md`; các mục blueprint agent mở lại | một phần |
 | TM-32 | F-008 | I Information disclosure | prompt/output/token vào log hoặc kết quả gửi sai người | Cao | mitigate | lỗi persistence được thay bằng mã an toàn; output text trong UI owner; notification chỉ ID/status/link; receipt đúng chat; config secret được che | `tests/tasks/service.test.ts`, `tests/tasks/telegram.test.ts`, `tests/tasks/hermes.test.ts`, `tests/config/env.test.ts` | đã giảm |
 | TM-34 | F-010 | T Tampering, I Information disclosure | Companion bấm nhầm nút gửi, bị nội dung khách dẫn ra ngoài workspace, hoặc hồ sơ Chrome trên máy lộ phiên đăng nhập | Cao | mitigate | danh sách nút cho phép và chốt trong trang huỷ cú bấm lệch; khoá địa chỉ; agent không có hàm gõ phím và không theo chỉ dẫn trong nội dung; người chạm là dừng; hồ sơ riêng quyền 0700, không lưu mật khẩu, log không có nội dung khách; tệp tuỳ chọn quyền 0600 bỏ mật khẩu proxy và tham số địa chỉ; kênh cục bộ chỉ nhận lệnh gọi cửa sổ lên; máy chủ vẫn kiểm quyền | `tests/companion/companion.test.ts`, `e2e/companion.spec.ts` | đã giảm |
+| TM-36 | F-012 | T Tampering, I Information disclosure | Lệnh tới muộn chọn sai cửa sổ, tiến trình con nhận bí mật hoặc đếm dữ liệu ngoài workspace | Cao | mitigate | giới hạn 16 KiB, kiểm phiên và phiên bản, chờ dừng an toàn, không cho lệnh gửi. Chỉ truyền biến hệ thống cần thiết, kiểm vai cùng truy vấn tổng, từ chối vai đã đổi | `tests/companion/dock.test.ts`, `e2e/companion.spec.ts`, `src/dock/summary.ts` | một phần |
 | TM-35 | F-011 | I Information disclosure, D Denial of service | Kết nối mạng xã hội lách khỏi proxy/VPN làm lộ địa chỉ mạng thật; hoặc proxy hỏng làm tin bị gửi trùng | Cao | mitigate | một đường ra duy nhất, thiếu hoặc hỏng proxy là chặn; DNS do proxy phân giải; lỗi trước khi mở đường ghi là chưa gửi, lỗi sau đó ghi chưa rõ; mật khẩu proxy bị che | `tests/security/social-fetch.test.ts`, `e2e/companion.spec.ts` | đã giảm |
 
 | TM-33 | Công cụ phát triển | T Tampering, E Elevation of privilege | Lệnh lồng hoặc chính sách merge cũ vượt guard, đưa thay đổi tài khoản hoặc dữ liệu thật qua CI mà thiếu review | Cao | mitigate | Guard kiểm đầu vào lệnh và nhánh đích; đường dẫn và nhãn quan trọng cần review đúng head; CI kiểm hồi quy chính sách và guard. Thay đổi guard/CI phải được review độc lập trước khi merge | `.xtemplates/tests/test_important_review.py`, `.claude/hooks/guard.py`, `docs/adr/0012-xtemplates-review-scope.md` | một phần |
@@ -191,6 +198,8 @@ Kiểm bằng `tests/actions/ledger-stuck.test.ts` và `tests/providers/socialap
 
 ## 6. Hành động còn mở
 
+- **TM-36 / ADR-0018.** Kiểm chứng tiếp quản, mất phiên, crash và thay đổi quyền trên Windows 11 và staging. Ký và xác minh EXE trước phân phối. Người có quyền thay tệp cục bộ có thể thay tiến trình con. Không dùng profile dùng chung hoặc máy không tin cậy.
+
 - **TM-33 / ADR-0012:** hoàn thành cổng đầy đủ, review độc lập và kiểm CI trên head trước khi merge thay đổi guard/chính sách.
 
 - **TM-31 / F-008:** nghiệm thu runtime chuyên dụng, tool broker/grant theo task, model egress/budget, approval và retention bên Hermes trước rollout quyền thực thi rộng. Bản nền chưa giải quyết các mục này; không tick blueprint theo lời runtime.
@@ -219,3 +228,4 @@ Kiểm bằng `tests/actions/ledger-stuck.test.ts` và `tests/providers/socialap
 | 6 | 2026-12-16 | rà tin commit muộn, đổi đích và giới hạn checkpoint | ADR-0013, D-151, D-152 |
 | 7 | 2026-12-17 | rà thử lại HTTP 429, xử lý từ chối muộn và rủi ro còn lại của TM-23 | ADR-0015, D-162, D-165 |
 | 8 | 2026-12-24 | bổ sung TM-34 cho Companion chạy trên máy người dùng, TM-35 cho đường ra mạng xã hội qua proxy | ADR-0016, ADR-0017, D-178, D-180 |
+| 9 | 2026-12-27 | bổ sung luồng 9 và TM-36 cho Dock, quyền đọc số tổng và giới hạn tiến trình con | ADR-0018, D-185 |

@@ -54,6 +54,7 @@ Tuỳ chọn được nhớ cho lần sau, nên các lần sau chỉ cần: npm 
                       môi trường XW_COMPANION_PROXY để không lộ trong danh sách tiến trình
   --no-proxy          Tắt proxy, nối thẳng. Mặc định bắt buộc có proxy, trừ khi X-Workspace chạy ngay trên máy này.
                       Không được nhớ: phải gõ mỗi lần
+  --dock              Bật thanh nổi trên Windows cho lần chạy này
   --reset             Quên tuỳ chọn đã nhớ`;
 
 export const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];

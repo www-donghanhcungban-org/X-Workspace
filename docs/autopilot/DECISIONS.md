@@ -881,3 +881,10 @@
 - Chọn: Mien: repo mot nguoi, khong co nguoi thu hai de duyet; thay the bang ky luat da co trong AGENTS.md paragraph 4 va 6 (PR rieng, ly do trong mo ta bat buoc, guard PreToolUse cho chay nhung ghi lai, khong tu noi nguong am tham)
 - Lý do (tiêu chí chất lượng cuối): GitHub khong cho tu duyet PR cua chinh minh nen bat buoc review nguoi se khoa vinh vien repo mot nguoi, cung tinh huong da ap dung cho WF-TEAM-007/D-183 va BASE-GATE-009 vi BASE-REPO-008. Ky luat thay the (PR rieng + ly do + guard) da la hang rao that, chi khong phai 'nguoi' theo nghia dung GitHub review.
 - Đường lùi: Bat workflow approval gate hoac dat required_approving_review_count:1 khi co nguoi thu hai
+
+### D-185 · 2026-12-27T05:42:14+00:00 · Cách thêm Dock Windows cho Companion F-012?
+
+- Phương án: (1) Rust Win32 riêng và kênh stdio giới hạn với số liệu chỉ đọc · (2) Fork toàn bộ shell Smooth
+- Chọn: Rust Win32 riêng và kênh stdio giới hạn với số liệu chỉ đọc
+- Lý do (tiêu chí chất lượng cuối): Giữ taskbar, không thêm cổng, giữ quyền gửi trong web và giữ MIT. Dựng riêng với windows-sys để tránh kéo mã shell GPL và phụ thuộc compositor phức tạp.
+- Đường lùi: Bỏ --dock, giữ các panel gốc, có thể gỡ route đọc mà không đổi CSDL.

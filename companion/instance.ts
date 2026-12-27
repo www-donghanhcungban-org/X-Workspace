@@ -1,3 +1,4 @@
+import { claimFile } from "./instance-file.ts";
 import { createHash } from "node:crypto";
 import { rmSync } from "node:fs";
 import { connect, createServer, type Server } from "node:net";
@@ -58,6 +59,12 @@ export async function claimInstance(
   try {
     await listen(address, server);
   } catch (e) {
+    if (
+      !pipe &&
+      process.platform === "linux" &&
+      (e as NodeJS.ErrnoException).code === "EPERM"
+    )
+      return claimFile(address, onShow);
     if ((e as NodeJS.ErrnoException).code !== "EADDRINUSE") throw e;
     if (await ask(address)) return null;
     // Lần chạy trước bị tắt ngang để lại tệp socket không ai nghe.

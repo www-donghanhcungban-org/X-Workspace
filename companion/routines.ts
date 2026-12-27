@@ -167,7 +167,9 @@ export class Shared {
 }
 
 /** Kết quả một lượt. `needsHuman`: có việc chờ người quyết. Không chứa tên hay nội dung của khách (được in ra terminal). */
+export type Attention = "draft" | "reply" | "inbox" | "post" | "ai";
 export interface Outcome {
+  attention?: Attention;
   summary: string;
   needsHuman: boolean;
 }
@@ -319,14 +321,22 @@ async function replies(c: RoutineContext): Promise<Outcome> {
   for (let i = Math.max(0, count - MAX_ITEMS); i < count; i++)
     await human.read(messages.nth(i));
 
-  const done = (summary: string, needsHuman = false): Outcome => {
+  const done = (
+    summary: string,
+    needsHuman = false,
+    attention: Attention = "reply",
+  ): Outcome => {
     shared.markSeen(pick.path, pick.text);
-    return { summary, needsHuman };
+    return {
+      summary,
+      needsHuman,
+      attention: needsHuman ? attention : undefined,
+    };
   };
   /** Không đánh dấu đã xem: AI dùng lại được thì thử lại. */
   const later = (summary: string): Outcome => {
     shared.markSeen(waitingKey(pick.path), pick.text);
-    return { summary, needsHuman: true };
+    return { summary, needsHuman: true, attention: "ai" };
   };
   // Chỉ tìm trong khung của ứng dụng: tin của khách có thể chứa đúng câu này.
   const nothingWaiting = page
@@ -336,7 +346,8 @@ async function replies(c: RoutineContext): Promise<Outcome> {
   if (await nothingWaiting.count())
     return done("đã đọc, không có tin nào chờ trả lời");
   const draft = page.getByLabel(/^Nháp \(phiên bản \d+\)$/);
-  if (await draft.count()) return done("đã có nháp chờ người duyệt", true);
+  if (await draft.count())
+    return done("đã có nháp chờ người duyệt", true, "draft");
   const propose = page.getByRole("button", {
     name: PROPOSE_BUTTON,
     exact: true,
@@ -364,7 +375,7 @@ async function replies(c: RoutineContext): Promise<Outcome> {
     shared.aiWorked(pick.path);
     c.status("Đọc lại nháp");
     await human.read(draft, await draft.inputValue());
-    return done("đã soạn nháp, chờ người duyệt", true);
+    return done("đã soạn nháp, chờ người duyệt", true, "draft");
   }
   const answer = (await reply.first().innerText()).trim();
   if (AI_UNAVAILABLE.test(answer)) {
@@ -424,7 +435,11 @@ async function inbox(c: RoutineContext): Promise<Outcome> {
     page.getByRole("list", { name: "Danh sách tin" }).getByRole("listitem"),
   );
   return n > 0
-    ? { summary: `đã đọc ${n} tin chưa xử lý`, needsHuman: true }
+    ? {
+        summary: `đã đọc ${n} tin chưa xử lý`,
+        attention: "inbox",
+        needsHuman: true,
+      }
     : { summary: "không có tin mới", needsHuman: false };
 }
 
@@ -442,7 +457,11 @@ async function posts(c: RoutineContext): Promise<Outcome> {
   const bad = states.filter((s) => BAD_POST.test(s)).length;
   const n = await readNew(c, "posts", items);
   return bad > 0
-    ? { summary: `${bad} bài cần người kiểm`, needsHuman: true }
+    ? {
+        summary: `${bad} bài cần người kiểm`,
+        attention: "post",
+        needsHuman: true,
+      }
     : { summary: `đã xem ${n} bài mới, không có lỗi`, needsHuman: false };
 }
 

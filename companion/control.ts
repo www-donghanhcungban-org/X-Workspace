@@ -7,7 +7,7 @@ export class Interrupted extends Error {
 }
 
 /** `user`: bấm Tạm dừng ở cửa sổ này; `all`: dừng tất cả; `takeover`: người chạm vào trang; `error`: lỗi lặp lại. */
-export type PauseReason = "user" | "all" | "takeover" | "error";
+export type PauseReason = "user" | "all" | "dock" | "takeover" | "error";
 
 /**
  * Công tắc của một cửa sổ. Mọi bước của agent đi qua `check` hoặc `wait`, nên tạm dừng có tác dụng ngay giữa chừng. Lượt đang
@@ -18,6 +18,21 @@ export class Control {
   #stopped = false;
   /** Đã có lần tạm dừng kể từ khi lượt này bắt đầu, dù sau đó đã chạy tiếp: trang có thể đã khác nên lượt phải bỏ. */
   #broken = false;
+  #idle = false;
+  #idleListeners = new Set<() => void>();
+  /** Vòng lặp đã ra khỏi thao tác đang chạy và đứng tại untilActive. */
+  async waitForIdle(ms: number): Promise<boolean> {
+    if (this.#idle) return true;
+    return new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        this.#idleListeners.delete(finish);
+        resolve(this.#idle);
+      };
+      const timer = setTimeout(finish, ms);
+      this.#idleListeners.add(finish);
+    });
+  }
   #waiters = new Set<() => void>();
   readonly #timeScale: number;
   readonly #onChange: () => void;
@@ -55,6 +70,7 @@ export class Control {
 
   resume() {
     if (this.#paused === null) return;
+    this.#idle = false;
     this.#paused = null;
     this.#notify();
   }
@@ -62,6 +78,8 @@ export class Control {
   stop() {
     if (this.#stopped) return;
     this.#stopped = true;
+    this.#idle = false;
+    for (const finish of this.#idleListeners) finish();
     this.#notify();
   }
 
@@ -107,6 +125,8 @@ export class Control {
    */
   async untilActive(giveUp: () => boolean = () => false): Promise<void> {
     while (this.#paused !== null && !this.#stopped) {
+      this.#idle = true;
+      for (const done of this.#idleListeners) done();
       if (giveUp()) return;
       await new Promise<void>((resolve) => {
         const wake = () => {
@@ -118,6 +138,7 @@ export class Control {
         this.#waiters.add(wake);
       });
     }
+    this.#idle = false;
     this.#broken = false;
   }
 }

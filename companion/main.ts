@@ -44,7 +44,8 @@ async function routeDownloads(proxy: ProxyConfig) {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
+  const dock = process.argv.slice(2).includes("--dock");
+  const args = process.argv.slice(2).filter((a) => a !== "--dock");
   if (args.includes("--help")) {
     console.log(USAGE);
     return;
@@ -133,6 +134,7 @@ async function main() {
       config,
       executablePath: chrome.executablePath,
       profileDir,
+      dock,
       shared,
       log,
       noSandbox: process.env.XW_COMPANION_NO_SANDBOX === "1",

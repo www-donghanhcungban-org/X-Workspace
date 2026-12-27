@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- **2026-12-27 · F-012 · Dock cho Companion** trên nền ed2df6cd, nhánh feat/companion-dock. [Kế hoạch và nghiệm thu](docs/work/2026-12-27-companion-dock/working.md), [hướng dẫn Windows](dock/README.md), ADR-0018, D-185. Bật riêng từng lần bằng `--dock`. Không cần migration. Mặc định giữ hành vi cũ. Trước phát hành còn cần kiểm tra thật trên Windows 11, ký số và review độc lập vì thay đổi Companion và route đọc của workspace.
+
 - **2026-12-26, đồng bộ lại sau một thời gian dài không cập nhật:** checkout cục bộ bị kẹt ở detached HEAD rất cũ (trước #50), có thay đổi dở dang (guard.py, AGENTS.md, CLAUDE.md…) — đã `git stash` giữ nguyên (stash "detached HEAD 2fe26279 dở dang…", chưa xử lý, xem Bàn giao phiên), rồi đưa checkout về đúng `origin/main`. PROGRESS.md trước đó lệch xa thực tế (dừng ở #185 dù main đã tới #222/2.0.0) — file này viết lại từ `git log`/blueprint-status thật, không suy từ bản cũ.
 - **#215 (Companion, D-178/179, ADR-0016) và #222 (release 2.0.0)** đã merge từ lâu; tiếp đó #223–#227 sửa Companion (nhớ proxy, `--reset`, gọi cửa sổ, phóng to) đã merge. Xem danh sách đầy đủ bằng `git log --oneline <bản cũ>..main`.
 - **Blueprint:** đã xác nhận lại 7 MUST có bằng chứng cũ ghi "cần kiểm lại" hoặc chưa tick (PR #228, #229): `FE-BUILD-004`, `BASE-GATE-007`, `BASE-GATE-019`, `BASE-REPO-008`, `ARC-ADR-004`, `UX-CONTENT-005`, `FE-TEST-001`. `blueprint-status` hiện: MUST đạt 361 · miễn 74 · **chưa 76** (từ 83).

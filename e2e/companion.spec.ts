@@ -17,7 +17,8 @@ import { Control } from "../companion/control";
 import { ClickRefused, Human } from "../companion/human";
 import { installPanel, type PanelEvent } from "../companion/panel";
 import { NOTHING_WAITING, Shared } from "../companion/routines";
-import { startSession } from "../companion/session";
+import type { Snapshot } from "../companion/dock";
+import { startSession, type SessionOptions } from "../companion/session";
 
 // F-010: Companion chạy thật với trình duyệt của Playwright (CI không có màn hình nên chạy ẩn). Khoảng chờ rút ngắn để
 // test nhanh; thứ tự thao tác giữ nguyên.
@@ -265,6 +266,20 @@ test.describe("vòng đời phiên", () => {
       }
       if (!signedIn && path !== "/login")
         return void res.writeHead(302, { location: "/login" }).end();
+      if (path === "/dock") {
+        res.setHeader("content-type", "application/json");
+        return void res.end(
+          JSON.stringify({
+            inbox: 5,
+            drafts: 2,
+            uncertain: null,
+            posts: 0,
+            hermes: null,
+            calls: null,
+            limit: null,
+          }),
+        );
+      }
       if (path === "/login") {
         res.setHeader("content-type", "text/html; charset=utf-8");
         return void res.end(
@@ -316,11 +331,14 @@ test.describe("vòng đời phiên", () => {
     role = "posts",
     timeScale = FAST,
     shared = new Shared(),
+    dockFactory?: SessionOptions["dockFactory"],
   ) {
     const lines: string[] = [];
     let opened!: (c: BrowserContext) => void;
     const windows = new Promise<BrowserContext>((r) => (opened = r));
     const session = startSession({
+      dock: Boolean(dockFactory),
+      dockFactory,
       config: parseConfig([
         ...["--url", base, "--roles", Array(4).fill(role).join()],
         ...args,
@@ -369,6 +387,59 @@ test.describe("vòng đời phiên", () => {
         timeout: 100,
       });
     }).toPass({ timeout: 15_000 });
+
+  test("F-012/AC-01 F-012/AC-04: tổng theo phiên thật, giữ đúng ô qua dừng và chạy nhóm", async () => {
+    let snap!: Snapshot;
+    let send!: (raw: unknown) => void;
+    const s = await start(
+      ["--rest", "10m-11m"],
+      "posts",
+      FAST,
+      new Shared(),
+      (receive, ended) => {
+        send = receive;
+        return {
+          write: (state) => {
+            snap = state;
+          },
+          close: ended,
+        };
+      },
+    );
+    try {
+      await expect.poll(() => snap.totals?.drafts, { timeout: 12000 }).toBe(2);
+      await expect.poll(() => snap.slots[0]?.state).toBe("rest");
+      expect(snap.slots[0]?.canTake).toBe(true);
+      send({
+        session: snap.session,
+        seq: snap.seq,
+        request: 1,
+        kind: "take",
+        id: 1,
+        rev: snap.slots[0]!.rev,
+      });
+      await expect.poll(() => snap.ack?.request).toBe(1);
+      expect(snap.slots[0]?.state).toBe("takeover");
+      send({ session: snap.session, seq: snap.seq, request: 2, kind: "pause" });
+      expect(snap.slots.slice(1).every((slot) => slot.state === "dock")).toBe(
+        true,
+      );
+      send({
+        session: snap.session,
+        seq: snap.seq,
+        request: 3,
+        kind: "resume",
+      });
+      expect(snap.slots[0]?.state).toBe("takeover");
+      expect(snap.slots.slice(1).every((slot) => slot.state !== "dock")).toBe(
+        true,
+      );
+      expect(JSON.stringify(snap)).not.toContain(base);
+    } finally {
+      s.session.stop();
+      await s.session.done;
+    }
+  });
 
   test("F-010/AC-05: dừng tất cả, người gõ ở một cửa sổ, chạy tất cả: cửa sổ đó vẫn của người", async () => {
     const s = await start();

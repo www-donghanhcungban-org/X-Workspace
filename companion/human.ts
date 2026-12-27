@@ -50,6 +50,7 @@ export class Human {
    * vừa bắt đầu gõ. Trang mới đã hiện thì để tải nốt, vì người đang chạm vào chính trang đó.
    */
   async open(url: string): Promise<Response | null> {
+    this.control.check();
     let replaced = false;
     const onNavigated = (frame: Frame) => {
       if (frame === this.page.mainFrame()) replaced = true;
@@ -108,6 +109,7 @@ export class Human {
         Math.abs(offset),
         height * uniform(this.#rng, { min: 0.18, max: 0.45 }),
       );
+      this.control.check();
       await this.page.mouse.wheel(0, Math.sign(offset) * step);
       await this.control.wait(uniform(this.#rng, { min: 120, max: 420 }));
       // Chờ khung hình kế để vị trí cuộn được cập nhật, kể cả khi nhịp bị rút ngắn lúc kiểm thử.
@@ -122,6 +124,7 @@ export class Human {
 
   async #moveTo(to: Point): Promise<void> {
     for (const p of mousePath(this.#rng, this.#mouse, to)) {
+      this.control.check();
       await this.page.mouse.move(p.x, p.y);
       this.#mouse = p;
       await this.control.wait(uniform(this.#rng, { min: 8, max: 22 }));

@@ -40,7 +40,7 @@ describe("env công khai không chứa bí mật (PRF-WEB-003)", () => {
 });
 
 describe("không dùng GET để đổi trạng thái (SEC-WEB-007)", () => {
-  it("route handler GET chỉ là cổng Better Auth (đọc phiên/callback), không tự ghi", () => {
+  it("route handler GET đúng danh sách, không tự ghi", () => {
     const withGet = sourceFiles().filter((f) =>
       /export\s+(async\s+)?function\s+GET\b|export\s+const\s+GET\b/.test(
         read(f),
@@ -53,7 +53,21 @@ describe("không dùng GET để đổi trạng thái (SEC-WEB-007)", () => {
       "app/api/health/live/route.ts",
       "app/api/health/route.ts",
       "app/api/metrics/route.ts",
+      "app/app/[workspaceId]/dock/route.ts",
     ]);
+  });
+
+  it("F-012/AC-05: GET của Dock bắt buộc phiên, không lưu đệm và giao dịch chỉ đọc", () => {
+    const route = read("app/app/[workspaceId]/dock/route.ts");
+    const summary = read("src/dock/summary.ts");
+    expect(route).toMatch(/await requireWorkspace\(workspaceId\)/);
+    expect(route).toContain('"Cache-Control": "private, no-store"');
+    expect(route).toContain("actorId: user.id");
+    expect(route).toContain("await dockSummary(");
+    expect(summary).toContain('accessMode: "read only"');
+    for (const source of [route, summary]) {
+      expect(source).not.toMatch(/\.(insert|update|delete|execute)\s*\(/);
+    }
   });
 
   it("mọi thao tác ghi trong app/ là Server Action ('use server', chỉ POST)", () => {
