@@ -16,7 +16,7 @@ export default defineConfig({
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: "npx next start -p 3100",
+    command: "npm start -- -p 3100",
     url: "http://localhost:3100",
     reuseExistingServer: false,
     timeout: 60_000,
