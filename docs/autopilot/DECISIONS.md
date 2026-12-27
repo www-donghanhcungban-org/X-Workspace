@@ -881,3 +881,10 @@
 - Chọn: Mien: repo mot nguoi, khong co nguoi thu hai de duyet; thay the bang ky luat da co trong AGENTS.md paragraph 4 va 6 (PR rieng, ly do trong mo ta bat buoc, guard PreToolUse cho chay nhung ghi lai, khong tu noi nguong am tham)
 - Lý do (tiêu chí chất lượng cuối): GitHub khong cho tu duyet PR cua chinh minh nen bat buoc review nguoi se khoa vinh vien repo mot nguoi, cung tinh huong da ap dung cho WF-TEAM-007/D-183 va BASE-GATE-009 vi BASE-REPO-008. Ky luat thay the (PR rieng + ly do + guard) da la hang rao that, chi khong phai 'nguoi' theo nghia dung GitHub review.
 - Đường lùi: Bat workflow approval gate hoac dat required_approving_review_count:1 khi co nguoi thu hai
+
+### D-185 · 2026-12-27T04:39:16+00:00 · Đồng bộ X-Templates v3.52.0 theo ADR-0003 thế nào?
+
+- Phương án: (1) Ghép ba phía, giữ cấu hình dự án và chỉ dọn nhánh khi yêu cầu · (2) Ghép ba phía và bật tự dọn sau merge
+- Chọn: Ghép ba phía, giữ cấu hình dự án và chỉ dọn nhánh khi yêu cầu
+- Lý do (tiêu chí chất lượng cuối): Hook SessionStart mới có thể dọn nhánh và worktree ngoài phiên. Giữ quyền chủ động cho người đang làm song song.
+- Đường lùi: Revert PR đồng bộ xw-7.

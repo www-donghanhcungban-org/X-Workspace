@@ -1,4 +1,6 @@
-# Cặp màu component đang dùng. Kiểm: xt.py contrast src/app/globals.css --pairs src/app/contrast-pairs.txt
+# Cặp màu component đang dùng. Kiểm: xt.py contrast src/app/looks/<bộ>.css --pairs src/app/contrast-pairs.txt
+--on-accent on --accent-hover
+--on-danger on --danger-hover
 --ink on --canvas
 --ink on --surface
 --ink on --accent-soft
@@ -7,5 +9,8 @@
 --muted on --accent-soft
 --accent on --surface
 --danger on --surface
+--success on --success-soft
+--warning on --warning-soft
+--danger on --danger-soft
 --control on --surface min 3
 --accent on --canvas min 3

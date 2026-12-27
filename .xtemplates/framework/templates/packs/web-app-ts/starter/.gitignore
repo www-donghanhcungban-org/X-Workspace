@@ -1,6 +1,9 @@
 node_modules/
 .next/
 .data/
+# Bản sao lưu chứa dữ liệu người dùng và băm mật khẩu.
+*.dump
+*.dump.part
 coverage/
 next-env.d.ts
 *.tsbuildinfo

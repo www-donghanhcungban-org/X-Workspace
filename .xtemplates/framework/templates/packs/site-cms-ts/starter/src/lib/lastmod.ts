@@ -36,6 +36,12 @@ export function newsLastmod(dir: string): Map<string, Date> {
   return out;
 }
 
+// Trang quản trị không vào sitemap. `/admin` hiện là tệp trong public/ (Astro không liệt kê); bộ lọc là lớp giữ khi có
+// trang /admin do Astro dựng.
+export function inSitemap(url: string): boolean {
+  return !new URL(url).pathname.startsWith("/admin/");
+}
+
 export function lastmodFor(url: string, dates: ReadonlyMap<string, Date>): Date | undefined {
   const path = new URL(url).pathname;
   const slug = /^\/news\/([^/]+)\/$/.exec(path)?.[1];

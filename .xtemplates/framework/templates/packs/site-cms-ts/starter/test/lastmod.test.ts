@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { frontmatterDate, isDraft, lastmodFor, newsLastmod } from "../src/lib/lastmod.ts";
+import { frontmatterDate, inSitemap, isDraft, lastmodFor, newsLastmod } from "../src/lib/lastmod.ts";
 
 describe("lastmod sitemap", () => {
   it("đọc `updated` trong frontmatter, có hoặc không nháy", () => {
@@ -24,6 +24,13 @@ describe("lastmod sitemap", () => {
     expect(isDraft("---\ndraft: false\n---\n")).toBe(false);
     expect(isDraft("---\ntitle: a\n---\ndraft: true\n")).toBe(false);
     expect(isDraft("không frontmatter")).toBe(false);
+  });
+
+  it("trang /admin không vào sitemap", () => {
+    expect(inSitemap("https://example.com/admin/")).toBe(false);
+    expect(inSitemap("https://example.com/admin/users/")).toBe(false);
+    expect(inSitemap("https://example.com/")).toBe(true);
+    expect(inSitemap("https://example.com/news/admin/")).toBe(true);
   });
 
   it("map theo tên tệp, bỏ tệp không phải .md, tệp thiếu ngày và bản nháp", () => {

@@ -8,7 +8,7 @@ export interface AuditEvent {
   // `auth.lockout` ghi một lần khi khoá bắt đầu; lần thử bị từ chối vì đang khoá là `auth.login` với reason `locked`.
   event: "auth.login" | "auth.lockout" | "auth.logout";
   outcome: "success" | "denied";
-  reason?: "invalid_credentials" | "locked";
+  reason?: "invalid_credentials" | "locked" | "ip_locked";
   actor?: string; // id nội bộ của người dùng, chỉ có khi đã xác thực
   account_ref?: string; // HMAC của email đã gửi (login-limit.ts)
   known_device?: boolean; // lần thử được đếm riêng theo thiết bị đã từng đăng nhập đúng
@@ -33,9 +33,24 @@ function requestId(req: IncomingMessage): string {
   return id;
 }
 
-export function auditLine(req: IncomingMessage, event: AuditEvent): string {
-  // Địa chỉ của kết nối TCP. Sau proxy thì đây là địa chỉ proxy: X-Forwarded-For do người gửi đặt được nên không dùng.
-  const ip = req.socket.remoteAddress ?? "";
+// Địa chỉ khách: địa chỉ của kết nối TCP. X-Forwarded-For do người gửi đặt được nên chỉ dùng khi `trustProxy`, và chỉ
+// phần tử cuối (do proxy tin cậy ghi); phần tử cuối không phải địa chỉ IP thì dùng địa chỉ kết nối.
+// Một số proxy ghi kèm cổng: "1.2.3.4:5678", "[2001:db8::1]:443". IPv6 không ngoặc thì không tách được cổng.
+const HOST_PORT = /^(?:\[([^\]]*:[^\]]*)\](?::\d{1,5})?|([\d.]+):\d{1,5})$/;
+
+export function clientAddress(req: IncomingMessage, trustProxy: boolean): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  if (trustProxy && typeof forwarded === "string") {
+    const last = forwarded.slice(forwarded.lastIndexOf(",") + 1).trim();
+    const parts = HOST_PORT.exec(last);
+    const host = parts?.[1] ?? parts?.[2] ?? last;
+    if (isIP(host) && !host.includes("%")) return host;
+  }
+  return req.socket.remoteAddress ?? "";
+}
+
+export function auditLine(req: IncomingMessage, event: AuditEvent, trustProxy = false): string {
+  const ip = clientAddress(req, trustProxy);
   return JSON.stringify({
     timestamp: new Date().toISOString(),
     level: "info",

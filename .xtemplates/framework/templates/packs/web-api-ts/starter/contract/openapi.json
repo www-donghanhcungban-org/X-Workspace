@@ -40,7 +40,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },
           "429": {
-            "description": "error: too_many_attempts. Email này đã sai quá số lần cho phép; thử lại sau số giây ở header Retry-After. Email không có tài khoản cũng nhận đúng phản hồi này.",
+            "description": "error: too_many_attempts. Email này đã sai quá số lần cho phép, hoặc địa chỉ mạng của yêu cầu đã gọi đăng nhập quá số lần cho phép; thử lại sau số giây ở header Retry-After. Khi đếm theo email, email không có tài khoản cũng nhận đúng phản hồi này.",
             "headers": { "retry-after": { "schema": { "type": "string" } } },
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           },

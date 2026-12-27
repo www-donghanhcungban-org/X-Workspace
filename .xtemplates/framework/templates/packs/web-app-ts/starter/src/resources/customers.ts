@@ -8,7 +8,11 @@ export const customers = defineResource({
     full_name: text("Họ tên", { max: 120 }),
     phone: text("Điện thoại", { max: 20, format: "tel" }),
     email: text("Email", { format: "email", optional: true }),
-    status: choice("Trạng thái", { active: "Đang mua", paused: "Tạm ngưng" }),
+    status: choice(
+      "Trạng thái",
+      { active: "Đang mua", paused: "Tạm ngưng" },
+      { tones: { active: "success", paused: "warning" } },
+    ),
     debt: money("Công nợ"),
     remark: note("Ghi chú"),
   },

@@ -77,7 +77,7 @@ function FormBody({ resource, record, onDone }: BodyProps) {
     return next;
   }, START);
   return (
-    <form action={submit} className="-mb-6 grid gap-4" noValidate>
+    <form action={submit} className="-mb-panel grid gap-4" noValidate>
       <Alert status={state.status} />
       {Object.entries(resource.fields).map(([key, field]) => (
         <Field
@@ -87,7 +87,7 @@ function FormBody({ resource, record, onDone }: BodyProps) {
         />
       ))}
       {/* Dính đáy hộp thoại: form dài vẫn luôn thấy nút Lưu. */}
-      <div className="sticky -bottom-6 -mx-6 grid border-t border-line bg-surface px-6 py-4">
+      <div className="sticky -bottom-panel -mx-panel grid border-t border-line bg-surface px-panel py-4">
         <Button type="submit" busy={busy}>
           {busy ? "Đang lưu…" : "Lưu"}
         </Button>

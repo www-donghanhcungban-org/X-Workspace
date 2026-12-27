@@ -12,12 +12,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
       <a
         href="#noi-dung"
-        className="sr-only z-10 rounded-lg bg-accent p-3 text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-10 rounded-control bg-accent p-3 text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Tới nội dung chính
       </a>
       <aside className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-surface px-4 py-2 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:border-r lg:border-b-0 lg:p-5">
-        <p className="line-clamp-2 min-w-0 flex-1 font-semibold leading-snug lg:mb-4 lg:flex-none lg:px-3 lg:text-lg">
+        <p className="line-clamp-2 min-w-0 flex-1 font-semibold leading-snug lg:mb-4 lg:flex-none lg:px-3 lg:text-lead">
           {member.orgName}
         </p>
         <nav aria-label="Chính" className="order-last flex w-full gap-1 overflow-x-auto lg:order-none lg:grow lg:flex-col">
@@ -31,7 +31,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </nav>
         <SignOutButton />
       </aside>
-      <main id="noi-dung" className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 lg:py-12">
+      <main id="noi-dung" className="mx-auto w-full max-w-6xl px-4 py-section sm:px-8">
         <ShownOrgProvider id={member.orgId}>{children}</ShownOrgProvider>
       </main>
     </div>

@@ -68,3 +68,15 @@ Ghép ba phía từ v3.43.0 đến [v3.51.0](https://github.com/www-donghanhcung
 - Chưa ghép lại `BLUEPRINT.md`: `doctor` cảnh báo thêm 11 mục, đổi chữ 10 mục. Làm ở PR riêng bằng `xt.py compose --refresh`.
 
 Để quay về xw-5, revert toàn bộ PR này.
+
+## Đồng bộ xw-7 (2026-12-27, D-185)
+
+Ghép ba phía từ v3.51.0 đến [v3.52.0](https://github.com/www-donghanhcungban-org/X-Templates/commit/919b2e9b6e6798d3cf3ad2d2ee8cd89c047d7e13).
+Đã xác minh nguồn bằng `python3 .xtemplates/scripts/xt.py release-verify --tag v3.52.0 --repo www-donghanhcungban-org/X-Templates`.
+
+- Đồng bộ công cụ, thư viện, nghiên cứu, hook, agent và skill đang dùng. SessionStart dùng `session_context.py`.
+  Gate đánh dấu log do test sinh ra. Giữ quyền dự án, chính sách review ADR-0012 và Vite 8.4.4 ở mẫu web-api-ts.
+- Để chạy `autonomy-bench` trong bố cục dự án, dùng guard ở gốc và lấy riêng hàm thuần `merge_permissions` từ nguồn v3.52.0 (FB-011).
+- Đặt `cleanup_after_merge: off` để chỉ dọn nhánh và worktree theo yêu cầu. Giữ phạm vi xw-6, tách việc làm mới blueprint sang PR riêng.
+
+Để quay về xw-6, revert toàn bộ PR này.

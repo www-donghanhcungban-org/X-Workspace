@@ -1,7 +1,7 @@
 import { satteri } from "@astrojs/markdown-satteri";
 import sitemap from "@astrojs/sitemap";
 import { defineConfig } from "astro/config";
-import { lastmodFor, newsLastmod } from "./src/lib/lastmod.ts";
+import { inSitemap, lastmodFor, newsLastmod } from "./src/lib/lastmod.ts";
 import { sanitizeHtml } from "./src/lib/sanitize.ts";
 import { SITE } from "./src/site.ts";
 
@@ -15,7 +15,7 @@ export default defineConfig({
   trailingSlash: "always",
   integrations: [
     sitemap({
-      filter: (page) => !new URL(page).pathname.startsWith("/admin/"),
+      filter: inSitemap,
       // Không priority/changefreq (Google bỏ qua); lastmod chỉ khi biết ngày nội dung đổi thật (FE-RENDER-020).
       serialize: (item) => {
         const lastmod = lastmodFor(item.url, dates);

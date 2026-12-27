@@ -4,6 +4,7 @@
 export const ROLES = ["owner", "staff", "viewer"] as const;
 export type Role = (typeof ROLES)[number];
 export type Action = "read" | "write" | "remove";
+export type Tone = "neutral" | "success" | "warning" | "danger";
 
 interface Common {
   label: string;
@@ -19,7 +20,7 @@ export type Field = Common &
     | { kind: "note"; max: number }
     | { kind: "money" }
     | { kind: "date" }
-    | { kind: "choice"; options: Readonly<Record<string, string>> }
+    | { kind: "choice"; options: Readonly<Record<string, string>>; tones?: Readonly<Record<string, Tone>> }
   );
 
 export interface Resource {
@@ -49,7 +50,12 @@ export const note = (label: string, more: Partial<Omit<Extract<Field, { kind: "n
 /** Số tiền nguyên, đơn vị đồng, không âm. */
 export const money = (label: string, more: Partial<Common> = {}): Field => ({ kind: "money", label, ...more });
 export const date = (label: string, more: Partial<Common> = {}): Field => ({ kind: "date", label, ...more });
-export const choice = (label: string, options: Record<string, string>, more: Partial<Common> = {}): Field => ({
+/** `tones` tô nhãn trạng thái ở bảng; lựa chọn không nêu trong đó là `neutral`. */
+export const choice = (
+  label: string,
+  options: Record<string, string>,
+  more: Partial<Omit<Extract<Field, { kind: "choice" }>, "kind" | "options">> = {},
+): Field => ({
   kind: "choice",
   label,
   options,
@@ -69,6 +75,9 @@ export function defineResource(resource: Resource): Resource {
     if (field.kind === "choice" && !Object.keys(field.options).every((key) => NAME.test(key))) {
       throw new Error(`${resource.name}.${name}: khoá lựa chọn chỉ gồm chữ thường, số, gạch dưới`);
     }
+    const tinted = field.kind === "choice" ? Object.keys(field.tones ?? {}) : [];
+    const unknown = tinted.find((key) => field.kind === "choice" && !Object.hasOwn(field.options, key));
+    if (unknown) throw new Error(`${resource.name}.${name}: sắc thái cho khoá không có trong lựa chọn: ${unknown}`);
   }
   for (const name of resource.search) {
     if (resource.fields[name]?.kind !== "text")

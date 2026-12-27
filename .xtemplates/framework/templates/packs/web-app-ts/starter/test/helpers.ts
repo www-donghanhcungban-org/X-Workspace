@@ -89,6 +89,9 @@ export async function refuseInsert(runner: SqlRunner, table: string, column: str
   return () => runner.exec(`DROP TRIGGER refuse ON "${table}"; DROP FUNCTION refuse()`);
 }
 
+/** Mã trong liên kết của một thư. */
+export const tokenIn = (mail: { text: string } | undefined): string => /token=(\w+)/.exec(mail?.text ?? "")?.[1] ?? "không có";
+
 let counter = 0;
 
 /** Một người dùng làm chủ một tổ chức mới; `role` khác thì hạ vai trò sau khi tạo. */

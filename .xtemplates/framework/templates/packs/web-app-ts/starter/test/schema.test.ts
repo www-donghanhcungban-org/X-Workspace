@@ -152,6 +152,7 @@ describe("tài khoản của ứng dụng", () => {
         try {
           await assertSafeAccount(db);
           await db.selectFrom("user").selectAll().execute();
+          await db.deleteFrom("sign_in_attempts").execute();
           // Đặt sẵn tổ chức vẫn không đủ: thiếu vai trò `app_rw` là không đọc được.
           await sql`SELECT set_config('app.org_id', gen_random_uuid()::text, false)`.execute(db);
           await expect(db.selectFrom("customers").selectAll().execute()).rejects.toThrow(/permission denied/);
@@ -169,7 +170,7 @@ describe("tài khoản của ứng dụng", () => {
     await t.admin.connection().execute(async (db) => {
       await sql`SET ROLE app_rw`.execute(db);
       try {
-        for (const table of ["user", "session", "account", "organizations", "members"]) {
+        for (const table of ["user", "session", "account", "sign_in_attempts", "organizations", "members"]) {
           await expect(db.selectFrom(table).selectAll().execute(), table).rejects.toThrow(/permission denied/);
         }
       } finally {

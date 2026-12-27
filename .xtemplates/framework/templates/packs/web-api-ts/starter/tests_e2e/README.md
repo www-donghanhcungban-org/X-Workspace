@@ -27,6 +27,6 @@ Thêm `--evidence THU_MUC_MOI` để lưu ảnh từng trạng thái và `manife
 
 ## Ma trận giao diện của starter
 
-Repo khung chạy `python3 tests_e2e/pack_ui.py` sau khi cài Playwright theo tệp khoá và khởi chạy Chromium bằng `prepare-chromium.sh`. Runner dựng starter trong thư mục tạm, kiểm [cặp tương phản](../src/notes-ui/contrast-pairs.txt) và mở UI ở 1280, 390, 320 CSS px. Chromium đi hết các bước bằng bàn phím. Bản kiểm lưu ảnh và kết quả axe của trang đăng nhập, đang tải, rỗng, lỗi và lưu thành công. Hai đối chứng cố ý gây tràn ngang ở 320 px và xóa nhãn trường email.
+Repo khung chạy `python3 tests_e2e/pack_ui.py` sau khi cài Playwright theo tệp khoá và khởi chạy Chromium bằng `prepare-chromium.sh`. Runner dựng starter trong thư mục tạm, kiểm [cặp tương phản](../src/notes-ui/contrast-pairs.txt) và mở UI ở 1280, 390, 320 CSS px. Chromium đi hết các bước bằng bàn phím. Bản kiểm lưu ảnh và kết quả axe của trang đăng nhập, đang tải, rỗng, lỗi và lưu thành công. Trang được phục vụ kèm đúng CSP đọc từ `src/notes-ui.ts`; vi phạm CSP hoặc luật axe chưa kết luận được là đỏ. Ba đối chứng cố ý gây tràn ngang ở 320 px, xóa nhãn trường email và viết style thẳng trong thẻ.
 
 Trên starter đã scaffold, `python3 tests_e2e/pack_preview.py --ui-matrix THU_MUC_MOI --axe TEP_AXE_DA_GHIM` chạy ma trận trên HTML/CSS/JS của starter với phản hồi API xác định. Lệnh `--output FILE` ở trên vẫn chạy trên bản dev đã triển khai thật và ghi biên nhận riêng.
