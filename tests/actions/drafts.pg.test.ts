@@ -186,27 +186,76 @@ d("tạo nháp đồng thời trên PostgreSQL", () => {
     const rev = await e.rev();
     let sent = 0;
     let edited = 0;
-    for (let i = 0; i < 60; i++) {
+    // Hai lượt đầu buộc cả hai lệnh chờ cùng một dòng, theo hai thứ tự trái nhau.
+    // 60 lượt sau giữ cuộc đua tự do. Độ trễ vài ms không bảo đảm thứ tự khi CI bận.
+    const waitForLocks = (n: number) =>
+      vi.waitFor(async () => {
+        const { rows } = await pool.query(
+          "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+        );
+        expect(rows).toHaveLength(n);
+      });
+    const race = async (i: number) => {
       const draftId = await e.draft(`bản ${i}`);
-      const [send, edit] = await Promise.allSettled([
-        new Promise((r) => setTimeout(r, i % 3)).then(() =>
-          e.actions.requestSend({
-            ...base,
-            draftId,
-            idempotencyKey: `dua-${i}`,
-            expectedDraftVersion: 1,
-            expectedContextRevision: rev,
-          }),
-        ),
-        new Promise((r) => setTimeout(r, i % 20)).then(() =>
-          e.drafts.edit({ ...base, draftId, baseVersion: 1, text: "sửa" }),
-        ),
-      ]);
+      const request = async () => {
+        if (i === 1) await waitForLocks(1);
+        return e.actions.requestSend({
+          ...base,
+          draftId,
+          idempotencyKey: `dua-${i}`,
+          expectedDraftVersion: 1,
+          expectedContextRevision: rev,
+        });
+      };
+      const change = async () => {
+        if (i === 0) await waitForLocks(1);
+        return e.drafts.edit({
+          ...base,
+          draftId,
+          baseVersion: 1,
+          text: "sửa",
+        });
+      };
+      const run = () => Promise.allSettled([request(), change()]);
+      if (i >= 2) return run();
+
+      const lock = await pool.connect();
+      let results: ReturnType<typeof run>;
+      try {
+        await lock.query("begin");
+        await lock.query("select 1 from drafts where id = $1 for update", [
+          draftId,
+        ]);
+        results = run();
+        await waitForLocks(2);
+      } finally {
+        try {
+          await lock.query("rollback");
+        } finally {
+          lock.release();
+        }
+      }
+      return results;
+    };
+
+    for (let i = 0; i < 62; i++) {
+      const [send, edit] = await race(i);
+      if (i === 0) expect(send.status).toBe("fulfilled");
+      if (i === 1) expect(edit.status).toBe("fulfilled");
       if (send.status === "fulfilled") {
         sent++;
-        expect(edit.status).toBe("rejected");
+        expect(edit).toMatchObject({
+          status: "rejected",
+          reason: { reason: "draft_send_pending" },
+        });
         await e.actions.cancel({ ...base, actionId: send.value.id });
-      } else edited++;
+      } else {
+        edited++;
+        expect(edit.status).toBe("fulfilled");
+        expect(send.reason).toMatchObject({
+          reason: "draft_version_mismatch",
+        });
+      }
     }
     // Cả hai thứ tự đều phải xảy ra, nếu không test chẳng đua gì.
     expect(Math.min(sent, edited)).toBeGreaterThan(0);
