@@ -77,7 +77,8 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
   draft_closed: "Nháp này đã đóng (đã gửi hoặc đã bỏ).",
   already_answered:
     "Hội thoại vừa được trả lời và khách chưa nhắn thêm nên AI không soạn nháp nữa.",
-  draft_exists: "Hội thoại đã có nháp đang mở. Hãy sửa hoặc bỏ nháp đó trước.",
+  draft_exists:
+    "Hội thoại đã có nháp đang mở. Hãy chép lại chữ đang soạn trước khi tải lại trang để đối chiếu.",
   draft_version_mismatch:
     "Nháp đã được sửa sau khi bạn xem. Hãy xem lại bản mới nhất rồi yêu cầu gửi lại.",
   context_changed:

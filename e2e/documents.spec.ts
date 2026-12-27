@@ -144,3 +144,73 @@ test("FE-FORM-001: bí danh ở trang dự án — chặn khoảng trắng theo 
   await expect(alias).toHaveAttribute("aria-invalid", "true");
   await expect(alias).toHaveValue("lan hồ chí minh");
 });
+
+for (const route of ["documents", "modules"]) {
+  test(`AUD-CODE-032: ${route} chặn gửi trước khi mã tải xong, sau đó gửi được`, async ({
+    page,
+  }) => {
+    await setup(page);
+    const scripts = "**/_next/static/**/*.js";
+    const { promise, resolve } = Promise.withResolvers<void>();
+    await page.route(scripts, async (request) => {
+      await promise;
+      await request.continue();
+    });
+    const documents = route === "documents";
+    const button = page.getByRole("button", {
+      name: documents ? "Nhập tài liệu" : "Bật",
+      exact: true,
+    });
+    try {
+      await page.goto(`${page.url()}/${route}`, { waitUntil: "commit" });
+      await expect(button).toBeDisabled();
+      if (documents) {
+        await page.getByLabel("Tiêu đề").fill("Tài liệu nhập sớm");
+        await page.getByLabel("Nội dung").fill("Nội dung gõ khi mạng chậm");
+        await page.getByLabel("Tiêu đề").press("Enter");
+        await expect(
+          page.getByRole("button", { name: "Tạo dự án" }),
+        ).toBeDisabled();
+      }
+    } finally {
+      resolve();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(
+      page.getByRole("status").filter({
+        hasText: documents ? "Đã nhập tài liệu" : "Đã bật module",
+      }),
+    ).toBeVisible();
+  });
+}
+
+test("AUD-CODE-033: mất mạng khi nhập tài liệu vẫn giữ chữ, có thể gửi lại", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Tài liệu", exact: true }).click();
+  const title = page.getByLabel("Tiêu đề");
+  const content = page.getByLabel("Nội dung");
+  const submit = page.getByRole("button", { name: "Nhập tài liệu" });
+
+  await title.fill("Chính sách");
+  await content.fill("Đổi trả\ntrong bảy ngày");
+  await page.route("**/documents", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await submit.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Mất kết nối" }),
+  ).toBeVisible();
+  await expect(title).toHaveValue("Chính sách");
+  await expect(content).toHaveValue("Đổi trả\ntrong bảy ngày");
+
+  await page.unroute("**/documents");
+  await submit.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Đã nhập tài liệu" }),
+  ).toBeVisible();
+  await expect(content).toHaveValue("");
+});
