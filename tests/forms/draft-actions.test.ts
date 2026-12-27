@@ -72,6 +72,26 @@ describe("saveDraftAction", () => {
     expect(edit).not.toHaveBeenCalled();
   });
 
+  it("giữ mã khi lưu lại sau mất phản hồi, không nhận cờ thử lại từ ô ẩn", async () => {
+    const data = fd({ creationId: "new-id", text: "Bản sửa", retry: "true" });
+    await saveDraftAction("ws-1", "cv1", initial, data);
+    await saveDraftAction(
+      "ws-1",
+      "cv1",
+      { error: true, message: "Mất kết nối", runs: 1 },
+      data,
+    );
+    for (const [i, retry] of [false, true].entries())
+      expect(create).toHaveBeenNthCalledWith(i + 1, {
+        actorId: "u1",
+        workspaceId: "ws-1",
+        conversationId: "cv1",
+        text: "Bản sửa",
+        creationId: "new-id",
+        retry,
+      });
+  });
+
   it("nháp nhiều dòng sát trần: CRLF của multipart không làm vượt trần (đếm theo LF như client)", async () => {
     // 1999 dòng "a" + LF + "a" = 3999 ký tự theo LF; theo CRLF là 5998 > 4000.
     const lf = "a\n".repeat(1999) + "a";

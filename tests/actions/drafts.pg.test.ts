@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -36,6 +36,28 @@ d("tạo nháp đồng thời trên PostgreSQL", () => {
   afterAll(async () => {
     await pool.end();
     await dropTestDatabase(url, dbName);
+  });
+
+  it("mất phản hồi tạo nháp: hai lần lưu lại đồng thời không nhân đôi phiên bản", async () => {
+    const e = await setup({}, database);
+    const base = {
+      actorId: "member",
+      workspaceId: e.ws,
+      conversationId: e.conv,
+      creationId: randomUUID(),
+    };
+    const first = await e.drafts.create({ ...base, text: "A" });
+    const retry = { ...base, retry: true, text: "B" };
+    const results = await Promise.all([
+      e.drafts.create(retry),
+      e.drafts.create(retry),
+    ]);
+    for (const d of results)
+      expect(d).toMatchObject({ id: first.id, currentVersion: 2, text: "B" });
+    const rows = await e.drafts.listForConversation(base);
+    expect(rows).toHaveLength(1);
+    const { versions } = await e.drafts.get({ ...base, draftId: first.id });
+    expect(versions.map((v) => v.text)).toEqual(["A", "B"]);
   });
 
   it("nhiều nháp AI cùng lúc: đúng một nháp được tạo", async () => {

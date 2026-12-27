@@ -164,7 +164,9 @@ describe("DraftEditor", () => {
 
 describe("NewReply: nhờ AI và tự soạn không giẫm lên nhau", () => {
   const show = () =>
-    render(<NewReply workspaceId="ws-1" conversationId="cv1" />);
+    render(
+      <NewReply workspaceId="ws-1" conversationId="cv1" creationId="new-1" />,
+    );
 
   it("ô soạn có chữ thì không nhờ AI được; xoá hết thì được lại", () => {
     show();
@@ -177,7 +179,9 @@ describe("NewReply: nhờ AI và tự soạn không giẫm lên nhau", () => {
   });
 
   it("chữ gõ trước khi trang chạy xong mã (không có sự kiện gõ): vẫn không nhờ AI được", async () => {
-    const view = <NewReply workspaceId="ws-1" conversationId="cv1" />;
+    const view = (
+      <NewReply workspaceId="ws-1" conversationId="cv1" creationId="new-1" />
+    );
     const host = document.createElement("div");
     document.body.append(host);
     host.innerHTML = renderToString(view);
@@ -306,6 +310,42 @@ describe("OpenReply: tin đi là bản đã lưu, nên không cho gửi khi ô s
     fireEvent.click(within(dialog).getByRole("button", { name: "Bỏ nháp" }));
     await waitFor(() => expect(discardDraft).toHaveBeenCalledTimes(1));
   });
+
+  it.each([false, true])(
+    "đang bỏ nháp thì không sửa, lưu hay gửi được, lỗi mạng thì giữ chữ (đã sửa: %s)",
+    async (changed) => {
+      let fail!: (e: Error) => void;
+      discardDraft.mockReturnValueOnce(
+        new Promise((_, reject) => (fail = reject)),
+      );
+      render(view());
+      const text = changed ? "Bản đang sửa" : "Bản đã lưu";
+      if (changed) type(box(), text);
+      fireEvent.click(screen.getByRole("button", { name: "Bỏ nháp" }));
+      if (changed)
+        fireEvent.click(
+          within(screen.getByRole("dialog")).getByRole("button", {
+            name: "Bỏ nháp",
+          }),
+        );
+      try {
+        await waitFor(() => expect(discardDraft).toHaveBeenCalledTimes(1));
+        expect(box()).toHaveAttribute("readonly");
+        expect(sendButton()).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Lưu nháp" })).toBeDisabled();
+        expect(
+          screen.getByRole("button", { name: /Đang bỏ nháp/ }),
+        ).toBeDisabled();
+      } finally {
+        await act(async () => fail(new TypeError("Failed to fetch")));
+      }
+      await screen.findByText(/chưa rõ thao tác/);
+      expect(box()).not.toHaveAttribute("readonly");
+      expect(box()).toHaveValue(text);
+      expect(screen.getByRole("button", { name: "Lưu nháp" })).toBeEnabled();
+      expect(sendButton().hasAttribute("disabled")).toBe(changed);
+    },
+  );
 
   it("bỏ nháp khi không có chữ chưa lưu: bỏ ngay", async () => {
     render(view());
@@ -444,7 +484,9 @@ it.each([
   [
     "Nhờ AI gợi ý nháp",
     proposeDraft,
-    () => <NewReply workspaceId="ws-1" conversationId="cv1" />,
+    () => (
+      <NewReply workspaceId="ws-1" conversationId="cv1" creationId="new-1" />
+    ),
   ],
   [
     "Huỷ gửi",
