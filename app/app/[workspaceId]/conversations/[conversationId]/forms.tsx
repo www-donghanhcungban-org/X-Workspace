@@ -44,15 +44,19 @@ export function DraftEditor({
   workspaceId,
   conversationId,
   draft,
+  creationId,
   locked = null,
+  discarding = false,
   onText,
   onSaving,
 }: {
   workspaceId: string;
   conversationId: string;
   draft: { id: string; currentVersion: number; text: string } | null;
+  creationId?: string;
   /** Lý do chưa sửa được lúc này; null là sửa bình thường. */
   locked?: string | null;
+  discarding?: boolean;
   /** Báo chữ đang có trong ô soạn: lúc dựng xong, mỗi lần người gõ và sau mỗi lần lưu. */
   onText?: (text: string) => void;
   onSaving?: (saving: boolean) => void;
@@ -80,7 +84,7 @@ export function DraftEditor({
   // React ghi đè chữ gõ sớm bằng nháp đã lưu khi trang chạy xong mã, và đặt lại ô khi lưu xong: chữ gõ ở hai lúc đó sẽ mất,
   // nên chưa cho gõ.
   const hydrated = useHydrated();
-  const settling = pending || (draft !== null && !hydrated);
+  const settling = pending || discarding || (draft !== null && !hydrated);
   // Tin chờ gửi vừa huỷ xong: lời từ chối lưu trước đó hết đúng, dù chữ người gõ vẫn giữ.
   const [wasLocked, setWasLocked] = useState(locked !== null);
   const [outdated, setOutdated] = useState<FormState | null>(null);
@@ -91,6 +95,9 @@ export function DraftEditor({
   const general = outdated === state ? null : f.general;
   return (
     <form action={action} onSubmit={f.onSubmit} className="flex flex-col gap-2">
+      {draft === null && creationId && (
+        <input type="hidden" name="creationId" value={creationId} />
+      )}
       <input type="hidden" name="draftId" value={draft?.id ?? ""} />
       <input
         type="hidden"
@@ -122,7 +129,11 @@ export function DraftEditor({
       <FieldError id={f.idOf("text")} message={f.fe.text} />
       <div className="flex flex-wrap items-center gap-3">
         {locked === null ? (
-          <button type="submit" disabled={pending || !hydrated} className={btn}>
+          <button
+            type="submit"
+            disabled={pending || discarding || !hydrated}
+            className={btn}
+          >
             {pending ? "Đang lưu…" : "Lưu nháp"}
           </button>
         ) : (
@@ -148,10 +159,14 @@ export function DraftEditor({
 export function NewReply({
   workspaceId,
   conversationId,
+  creationId,
 }: {
   workspaceId: string;
   conversationId: string;
+  creationId: string;
 }) {
+  // Giữ mã của ô hiện tại qua các lần làm mới dữ liệu nền.
+  const [initialId] = useState(creationId);
   const [state, action, pending] = useActionState(
     online(proposeDraftAction.bind(null, workspaceId, conversationId), LOST),
     initial,
@@ -176,6 +191,7 @@ export function NewReply({
         workspaceId={workspaceId}
         conversationId={conversationId}
         draft={null}
+        creationId={initialId}
         locked={pending ? "Chờ gợi ý của AI rồi soạn tiếp." : null}
         onText={setText}
       />
@@ -208,6 +224,14 @@ export function OpenReply({
   // hơn thì trình duyệt tự gửi form và không có gì so chữ.
   const [text, setText] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Cùng một trạng thái cho cả ô soạn và các nút. Khi bỏ nháp thành công, ô hiện tại sẽ bị gỡ khỏi trang.
+  const [discardState, discard, discarding] = useActionState(
+    online(
+      discardDraftAction.bind(null, workspaceId, conversationId, draft.id),
+      LOST,
+    ),
+    initial,
+  );
   const unsaved = text !== null && lf(text) !== lf(draft.text);
   return (
     <>
@@ -218,6 +242,7 @@ export function OpenReply({
         locked={locked}
         onText={setText}
         onSaving={setSaving}
+        discarding={discarding}
       />
       {locked !== null && unsaved && (
         <p role="note" className="rounded border border-border p-3">
@@ -234,9 +259,9 @@ export function OpenReply({
               draftVersion={draft.currentVersion}
               contextRevision={send.contextRevision}
               idempotencyKey={send.idempotencyKey}
-              ready={text !== null && !saving && !unsaved}
+              ready={text !== null && !saving && !discarding && !unsaved}
               hint={
-                saving
+                saving || discarding
                   ? ""
                   : unsaved
                     ? "Bấm Lưu nháp trước, rồi mới gửi được bản vừa sửa."
@@ -244,12 +269,26 @@ export function OpenReply({
               }
             />
           )}
-          <DiscardButton
-            workspaceId={workspaceId}
-            conversationId={conversationId}
-            draftId={draft.id}
-            unsaved={unsaved}
-          />
+          <form action={discard} className="flex flex-wrap items-center gap-3">
+            {unsaved && !discarding && !saving ? (
+              <ConfirmSubmitButton
+                objectLabel="nháp"
+                consequence="Chữ chưa lưu trong ô soạn sẽ mất, không lấy lại được."
+                confirmLabel="Bỏ"
+                pending={discarding}
+                triggerClassName={btn}
+              />
+            ) : (
+              <button
+                type="submit"
+                disabled={discarding || saving}
+                className={btn}
+              >
+                {discarding ? "Đang bỏ nháp…" : "Bỏ nháp"}
+              </button>
+            )}
+            <Status state={discardState} />
+          </form>
         </div>
       )}
     </>
@@ -311,45 +350,6 @@ export function SendButton({
         id="send-status"
         state={hint === null ? state : { message: hint, error: false, runs: 0 }}
       />
-    </form>
-  );
-}
-
-export function DiscardButton({
-  workspaceId,
-  conversationId,
-  draftId,
-  unsaved,
-}: {
-  workspaceId: string;
-  conversationId: string;
-  draftId: string;
-  /** Ô soạn còn chữ chưa lưu: hỏi lại, vì bỏ nháp là mất luôn chữ đó. */
-  unsaved: boolean;
-}) {
-  const [state, action, pending] = useActionState(
-    online(
-      discardDraftAction.bind(null, workspaceId, conversationId, draftId),
-      LOST,
-    ),
-    initial,
-  );
-  return (
-    <form action={action} className="flex flex-wrap items-center gap-3">
-      {unsaved ? (
-        <ConfirmSubmitButton
-          objectLabel="nháp"
-          consequence="Chữ chưa lưu trong ô soạn sẽ mất, không lấy lại được."
-          confirmLabel="Bỏ"
-          pending={pending}
-          triggerClassName={btn}
-        />
-      ) : (
-        <button type="submit" disabled={pending} className={btn}>
-          Bỏ nháp
-        </button>
-      )}
-      <Status state={state} />
     </form>
   );
 }

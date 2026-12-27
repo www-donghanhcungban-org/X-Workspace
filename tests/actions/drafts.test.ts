@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -168,6 +170,101 @@ describe("bản nháp", () => {
     const [x, y] = await Promise.all([create("Giá 90k"), create("Giá 90k")]);
     expect(x.id).toBe(y.id);
     expect(await t.db.select().from(drafts)).toHaveLength(2);
+  });
+
+  it("mã tạo nháp: mất phản hồi rồi đổi chữ chỉ thêm một phiên bản, kể cả bấm lại", async () => {
+    const creationId = randomUUID();
+    const first = await create("bản đầu", { creationId });
+    const retry = { creationId, retry: true };
+    expect((await create("bản đầu", retry)).currentVersion).toBe(1);
+    const next = await create("bản sửa", retry);
+    expect(next).toMatchObject({
+      id: first.id,
+      currentVersion: 2,
+      text: "bản sửa",
+    });
+    expect(await create("bản sửa", retry)).toMatchObject({
+      id: first.id,
+      currentVersion: 2,
+    });
+    expect(await t.db.select().from(drafts)).toHaveLength(1);
+    const full = await svc().get({ ...M, draftId: first.id });
+    expect(full.versions.map((v) => v.text)).toEqual(["bản đầu", "bản sửa"]);
+    await expect(create("bản đầu", retry)).rejects.toMatchObject({
+      reason: "version_conflict",
+    });
+  });
+
+  it("hai tab lưu cùng chữ: mất phản hồi ở tab thứ hai rồi sửa không tạo thêm nháp", async () => {
+    const first = await create("A", { creationId: randomUUID() });
+    const secondTab = { creationId: randomUUID() };
+    expect((await create("A", secondTab)).id).toBe(first.id);
+    const retry = { ...secondTab, retry: true };
+    expect((await create("A", retry)).id).toBe(first.id);
+    await expect(create("B", retry)).rejects.toMatchObject({
+      reason: "draft_exists",
+    });
+    expect(await t.db.select().from(drafts)).toHaveLength(1);
+    expect(await svc().get({ ...M, draftId: first.id })).toMatchObject({
+      currentVersion: 1,
+      text: "A",
+    });
+  });
+
+  it("hai lần thử lại đến ngược thứ tự khi lần đầu không tới máy chủ", async () => {
+    const retry = { creationId: randomUUID(), retry: true };
+    const latest = await create("C", retry);
+    await expect(create("B", retry)).rejects.toMatchObject({
+      reason: "version_conflict",
+    });
+    expect(await create("C", retry)).toMatchObject({
+      id: latest.id,
+      currentVersion: 1,
+      text: "C",
+    });
+    expect(await t.db.select().from(draftVersions)).toHaveLength(1);
+  });
+
+  it("mã tạo nháp: yêu cầu đầu đến muộn hoặc bản đã sửa ở tab khác không ghi đè được", async () => {
+    const creationId = randomUUID();
+    const d = await create("B", { creationId, retry: true });
+    await expect(create("A", { creationId })).rejects.toMatchObject({
+      reason: "version_conflict",
+    });
+    await svc().edit({
+      ...M,
+      draftId: d.id,
+      actorId: "other",
+      baseVersion: 1,
+      text: "C",
+    });
+    await expect(
+      create("D", { creationId, retry: true }),
+    ).rejects.toMatchObject({ reason: "version_conflict" });
+    expect((await svc().get({ ...M, draftId: d.id })).text).toBe("C");
+  });
+
+  it("mã tạo nháp không dùng lại được cho người, hội thoại, workspace khác hay nháp đã đóng", async () => {
+    const creationId = randomUUID();
+    const draft = await create("A", { creationId });
+    const retry = { creationId, retry: true };
+    for (const other of [
+      { actorId: "other" },
+      { conversationId: await conversation(ws, "third") },
+      { workspaceId: wsB, actorId: "outsider", conversationId: convB },
+    ]) {
+      await expect(create("A", { ...retry, ...other })).rejects.toBeInstanceOf(
+        ConflictError,
+      );
+    }
+    await svc().discard({ ...M, draftId: draft.id });
+    await expect(create("B", retry)).rejects.toMatchObject({
+      reason: "draft_closed",
+    });
+    await expect(create("B", { creationId: "sai" })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
+    expect(await t.db.select().from(drafts)).toHaveLength(1);
   });
 
   it("chữ khác, người khác, nháp AI hay nháp đã đóng thì vẫn là nháp riêng", async () => {
