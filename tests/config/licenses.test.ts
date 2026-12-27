@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
@@ -78,6 +78,27 @@ function violations() {
 }
 
 describe("chính sách license (BASE-DEP-005, CMP-LIC-002, CMP-LIC-004)", () => {
+  it("mỗi skill có nguồn và giấy phép riêng, kể cả sau khi tiếp quản khung", () => {
+    const root = ".claude/skills";
+    execFileSync("python3", [
+      ".xtemplates/scripts/xt.py",
+      "vendor-check",
+      "--dirs",
+      root,
+      "--strict",
+    ]);
+    const skills = readdirSync(root, { withFileTypes: true }).filter((entry) =>
+      entry.isDirectory(),
+    );
+    expect(skills.length).toBeGreaterThan(0);
+    for (const { name } of skills) {
+      const source = readFileSync(`${root}/${name}/SOURCE.md`, "utf8");
+      expect(source, name).toMatch(/^License: \S+/m);
+      expect(source, name).not.toMatch(/\b(?:UNKNOWN|NOASSERTION)\b/i);
+      expect(source, name).toContain(`/${name}/SKILL.md`);
+    }
+  });
+
   it("mọi gói trong lockfile (kể cả transitive) có license rõ, nằm trong allow hoặc có ngoại lệ còn hạn", () => {
     expect(entries.length).toBeGreaterThan(100);
     expect(violations()).toEqual([]);
@@ -114,7 +135,7 @@ describe("chính sách license (BASE-DEP-005, CMP-LIC-002, CMP-LIC-004)", () => 
 });
 
 describe("SBOM CycloneDX và THIRD_PARTY_NOTICES (CMP-LIC-001, CMP-LIC-003)", () => {
-  it("npm sbom (từ lockfile) sinh CycloneDX hợp lệ, license không rỗng ≥ 99%", () => {
+  it("npm sbom (từ lockfile) sinh CycloneDX, không có license trống hay chưa xác định", () => {
     const out = execFileSync(
       "npm",
       ["sbom", "--sbom-format", "cyclonedx", "--package-lock-only"],
@@ -122,18 +143,26 @@ describe("SBOM CycloneDX và THIRD_PARTY_NOTICES (CMP-LIC-001, CMP-LIC-003)", ()
     );
     const bom = JSON.parse(out) as {
       bomFormat: string;
-      components: { licenses?: unknown[] }[];
+      components: {
+        name: string;
+        licenses?: {
+          expression?: string;
+          license?: { id?: string; name?: string };
+        }[];
+      }[];
     };
     expect(bom.bomFormat).toBe("CycloneDX");
     // npm 11 gộp các bản sao cùng name@version ở nhiều đường dẫn node_modules; npm 10 thì liệt kê từng đường dẫn.
     const unique = new Set(entries.map((e) => `${e.name}@${e.version}`)).size;
     expect(bom.components.length).toBeGreaterThanOrEqual(unique);
-    const withLicense = bom.components.filter(
-      (c) => (c.licenses ?? []).length > 0,
-    );
-    expect(withLicense.length / bom.components.length).toBeGreaterThanOrEqual(
-      0.99,
-    );
+    for (const { name, licenses } of bom.components) {
+      expect(licenses?.length ?? 0, name).toBeGreaterThan(0);
+      for (const { expression, license } of licenses ?? []) {
+        const label = expression ?? license?.id ?? license?.name ?? "";
+        expect(label.trim(), name).not.toBe("");
+        expect(label, name).not.toMatch(/\b(?:UNKNOWN|NOASSERTION)\b/i);
+      }
+    }
   }, 60_000);
 
   it("CI sinh SBOM và lưu thành artifact `sbom`", () => {
