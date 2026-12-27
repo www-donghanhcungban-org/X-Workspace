@@ -17,14 +17,15 @@ const UNCONFIRMED =
   "Chưa xác nhận được lần lưu. Lưu lại đúng nội dung này trong tab này hoặc tải lại danh sách để kiểm tra.";
 const NOT_REVOKED =
   "Đã đăng xuất trên máy này nhưng chưa huỷ được phiên ở máy chủ. Phiên sẽ tự hết hạn trong vòng 12 giờ.";
-// Mã thiết bị: server đếm lần đăng nhập sai của máy này riêng, nên người lạ thử sai không khoá được người dùng ở đây.
+// Mã thiết bị: server đếm lần đăng nhập sai của máy này riêng, nên người lạ thử sai vào email không khoá được người dùng
+// ở đây. Trần theo địa chỉ mạng thì vẫn chặn cả máy này.
 // Không mở được phiên và không phải dữ liệu của người dùng, nên giữ lại sau khi đăng xuất.
 const DEVICE = "xt.device";
 const REJECTED = {
   401: "Email hoặc mật khẩu chưa đúng.",
   409: "Đang xử lý ghi chú trước. Hãy thử lại sau.",
   422: "Thông tin gửi đi chưa hợp lệ. Hãy sửa rồi thử lại.",
-  429: "Đã thử đăng nhập quá nhiều lần. Hãy đợi ít phút, hoặc dùng máy bạn từng đăng nhập.",
+  429: "Đã thử đăng nhập quá nhiều lần. Hãy đợi ít phút rồi thử lại.",
   503: "Dịch vụ đang bận. Vui lòng thử lại sau.",
 };
 let session = "";

@@ -62,6 +62,7 @@ DOMAIN_RE = re.compile(
     r"|\b[a-z0-9-]+\.(?:com|net|org|io|vn|co|xyz|info|biz|me|app|dev|ru|cn|top|site|link|ly|gg)\b"
 )
 SAFE_RE = re.compile(r"[A-Za-z0-9._/-]{1,200}")
+CHANGELOG, CHANGELOG_OLD = "CHANGELOG.md", "CHANGELOG-ARCHIVE.md"  # bản cũ dời sang tệp thứ hai (T-3651)
 CHANGELOG_MISSING = "không đọc được bản đã phát hành (CHANGELOG.md) — không xác minh được upstream.version"
 
 
@@ -292,9 +293,15 @@ def check_pr_files(files: list[Any], head_repo: str) -> list[str]:
 
 
 def released_versions(core: Any, ref: str) -> Optional[frozenset[str]]:
-    """Bản khung đã phát hành = mục `## [X.Y.Z]` của CHANGELOG.md đã commit ở `ref` (nhánh đích — không lấy của PR)."""
-    r = core._git(core.project_dir(), "show", f"{ref}:./CHANGELOG.md", env=core._go_git_env())
-    found = frozenset(RELEASE_RE.findall(r.stdout)) if r.returncode == 0 else frozenset()
+    """Bản khung đã phát hành = mục `## [X.Y.Z]` của CHANGELOG.md và tệp lưu trữ (nếu có) đã commit ở `ref` (nhánh đích —
+    không lấy của PR). Không đọc được CHANGELOG.md → None, dù tệp lưu trữ còn."""
+    found: frozenset[str] = frozenset()
+    for name in (CHANGELOG, CHANGELOG_OLD):
+        r = core._git(core.project_dir(), "show", f"{ref}:./{name}", env=core._go_git_env())
+        if r.returncode == 0:
+            found |= frozenset(RELEASE_RE.findall(r.stdout))
+        elif name == CHANGELOG:
+            return None
     return found or None
 
 
@@ -458,8 +465,10 @@ def register(sub: Any, core: Any) -> None:
 
 
 def _local_versions(core: Any) -> Optional[frozenset[str]]:
+    old = core.project_dir() / CHANGELOG_OLD
     try:
-        text = (core.project_dir() / "CHANGELOG.md").read_text(encoding="utf-8")
+        text = (core.project_dir() / CHANGELOG).read_text(encoding="utf-8")
+        text += "\n" + old.read_text(encoding="utf-8") if old.is_file() else ""
     except (OSError, UnicodeDecodeError):
         return None
     return frozenset(RELEASE_RE.findall(text)) or None

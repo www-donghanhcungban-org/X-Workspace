@@ -1,0 +1,65 @@
+/* Biên tập thoáng: nền trắng, tiêu đề lớn có chân, góc vuông, nhiều khoảng trống. Cho danh sách ít mà cần đọc kỹ.
+   Điểm xuất phát, sửa giá trị cho hợp thương hiệu. Các bộ khai cùng một tập token. */
+:root {
+  color-scheme: light dark;
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --ink: #141414;
+  --muted: #595959;
+  --line: #e2e2e2;
+  --control: #808080;
+  --accent: #6b2148;
+  --accent-hover: #541a37;
+  --on-accent: #ffffff;
+  --accent-soft: #f4ecf0;
+  --danger: #a5261a;
+  --danger-hover: #861e15;
+  --on-danger: #ffffff;
+  --danger-soft: #fbebe9;
+  --success: #1e6434;
+  --success-soft: #e9f3ec;
+  --warning: #755000;
+  --warning-soft: #f9f0da;
+  --round-control: 0;
+  --round-panel: 0;
+  --round-badge: 0;
+  --control-height: 2.75rem;
+  /* Hàng bảng cao theo --row-pad, nhưng hàng có nút không thấp hơn --control-height. */
+  --row-pad: 1.125rem;
+  --section-gap: 2.5rem;
+  --panel-pad: clamp(1.25rem, 6vw, 2.5rem);
+  --body-font: "Be Vietnam Pro", system-ui, sans-serif;
+  --title-font: ui-serif, "Noto Serif", "Times New Roman", serif;
+  --title-size: clamp(2rem, 9vw, 2.5rem);
+  --title-leading: 1.15;
+  --heading-size: clamp(1.375rem, 6vw, 1.75rem);
+  --lead-size: 1rem;
+  --small-size: 0.875rem;
+  --body-size: 1rem;
+  --body-leading: 1.7;
+  --lift-panel: 0 0 #0000;
+  --lift-overlay: 0 8px 40px rgb(0 0 0 / 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0f0f0f;
+    --surface: #161616;
+    --ink: #ededed;
+    --muted: #a8a8a8;
+    --line: #2e2e2e;
+    --control: #777777;
+    --accent: #e3a3c2;
+    --accent-hover: #eebfd6;
+    --on-accent: #2a0716;
+    --accent-soft: #2f2229;
+    --danger: #ff9d91;
+    --danger-hover: #ffb8b0;
+    --on-danger: #2a0602;
+    --danger-soft: #38201d;
+    --success: #8fd0a2;
+    --success-soft: #18291d;
+    --warning: #e5bd6e;
+    --warning-soft: #31270f;
+  }
+}

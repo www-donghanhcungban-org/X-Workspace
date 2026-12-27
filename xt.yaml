@@ -40,6 +40,7 @@ merge_risk_paths: "src/accounts/*,src/actions/*,src/ai/*,src/audit/*,src/auth/*,
 # của dự án chấp nhận rủi ro khi giữ auto (LOOP-STOP-005). Thiếu khoá = human; PR đổi khoá luôn người merge
 merge_hard_exceptions: auto
 merge_queue: fifo
+cleanup_after_merge: off # D-185 — chỉ dọn nhánh và worktree khi có yêu cầu.
 merge_queue_stall_minutes: 120
 # delivery_phase xác định pha build hoặc harden. Review merge được cấu hình ở merge_review (ADR-0079).
 # Dù merge_review: optional, PR chạm hook, settings.json, workflow, ruleset hay xt.yaml vẫn cần một lượt review ở head

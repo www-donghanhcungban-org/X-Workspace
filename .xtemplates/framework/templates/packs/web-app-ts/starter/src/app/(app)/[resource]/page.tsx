@@ -3,12 +3,13 @@ import Form from "next/form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RecordForm, RemoveButton } from "../../../components/record-form.tsx";
+import { Badge } from "../../../components/ui/badge.tsx";
 import { Button, buttonClass } from "../../../components/ui/button.tsx";
 import { Field } from "../../../components/ui/field.tsx";
 import { DataTable } from "../../../components/ui/table.tsx";
 import { allows } from "../../../resources/define.ts";
 import { findResource } from "../../../resources/index.ts";
-import { show } from "../../../resources/values.ts";
+import { show, toneOf } from "../../../resources/values.ts";
 import { getDb } from "../../../server/db.ts";
 import { listRecords } from "../../../server/records.ts";
 import { requireMember } from "../../../server/session.ts";
@@ -39,10 +40,10 @@ export default async function ResourcePage({ params, searchParams }: Props) {
     `/${name}?${new URLSearchParams({ ...(search ? { q: search } : {}), page: String(page) })}`;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-section">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{resource.label}</h1>
+          <h1 className="font-title text-title font-semibold tracking-tight">{resource.label}</h1>
           {untouched ? null : (
             <p className="mt-1 text-muted">
               {list.total} {resource.singular}
@@ -71,7 +72,10 @@ export default async function ResourcePage({ params, searchParams }: Props) {
           </Form>
         </search>
       ) : null}
-      <section aria-label={`Danh sách ${resource.singular}`} className="overflow-hidden rounded-xl border border-line bg-surface">
+      <section
+        aria-label={`Danh sách ${resource.singular}`}
+        className="overflow-hidden rounded-panel border border-line bg-surface shadow-panel"
+      >
         {list.records.length > 0 ? (
           <DataTable
             caption={resource.label}
@@ -83,7 +87,22 @@ export default async function ResourcePage({ params, searchParams }: Props) {
             }))}
             rows={list.records.map((record) => ({
               id: record.id,
-              cells: Object.fromEntries(shown.map(([key, field]) => [key, show(field, record.values[key])])),
+              cells: Object.fromEntries(
+                shown.map(([key, field]) => {
+                  const tone = toneOf(field, record.values[key]);
+                  const text = show(field, record.values[key]);
+                  return [
+                    key,
+                    tone ? (
+                      <Badge key={key} tone={tone}>
+                        {text}
+                      </Badge>
+                    ) : (
+                      text
+                    ),
+                  ];
+                }),
+              ),
               actions:
                 canWrite || canRemove ? (
                   <span className="inline-flex">
@@ -95,7 +114,7 @@ export default async function ResourcePage({ params, searchParams }: Props) {
           />
         ) : (
           <div className="px-6 py-16 text-center">
-            <p className="text-lg font-medium">{search ? "Không có kết quả" : `Chưa có ${resource.singular} nào`}</p>
+            <p className="text-lead font-medium">{search ? "Không có kết quả" : `Chưa có ${resource.singular} nào`}</p>
             <p className="mt-1 text-muted">
               {search
                 ? "Thử từ ngắn hơn hoặc xoá ô tìm."

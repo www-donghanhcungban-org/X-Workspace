@@ -1,6 +1,6 @@
 // Đổi giữa chữ người dùng nhập, giá trị lưu ở cơ sở dữ liệu và chữ hiển thị. Lược đồ kiểm suy ra từ khai báo.
 import { z } from "zod";
-import type { Field, Resource } from "./define.ts";
+import type { Field, Resource, Tone } from "./define.ts";
 
 export type Value = string | number | null;
 export type Values = Record<string, Value>;
@@ -78,6 +78,13 @@ export function show(field: Field, value: Value | undefined): string {
   if (field.kind === "date") return String(value).split("-").reverse().join("/");
   if (field.kind === "choice") return field.options[String(value)] ?? String(value);
   return String(value);
+}
+
+/** Sắc thái của nhãn trạng thái; `null` thì ô hiện chữ thường. */
+export function toneOf(field: Field, value: Value | undefined): Tone | null {
+  if (field.kind !== "choice" || !field.tones || value === null || value === undefined) return null;
+  const key = String(value);
+  return (Object.hasOwn(field.tones, key) ? field.tones[key] : undefined) ?? "neutral";
 }
 
 /** Chữ điền sẵn trong ô nhập khi sửa. */

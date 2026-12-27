@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { choice, date, defineResource, money, note, text } from "../src/resources/define.ts";
-import { fromRow, parseValues, show, toInput } from "../src/resources/values.ts";
+import { fromRow, parseValues, show, toInput, toneOf } from "../src/resources/values.ts";
 
 const sample = defineResource({
   name: "sample",
@@ -64,5 +64,35 @@ describe("hiển thị", () => {
     ]);
     const again = parse({ price: toInput(price, values.price), day: toInput(day, values.day) });
     expect(again.ok && [again.values.price, again.values.day]).toEqual([1_250_000, "2027-01-31"]);
+  });
+});
+
+describe("nhãn trạng thái", () => {
+  const tinted = choice("Trạng thái", { open: "Mở", done: "Xong", constructor: "Khác" }, { tones: { done: "success" } });
+
+  it("chỉ lựa chọn có khai sắc thái mới thành nhãn; khai báo cũ giữ chữ thường", () => {
+    const { kind, title } = sample.fields;
+    if (!kind || !title) throw new Error("thiếu trường");
+    expect([toneOf(kind, "a"), toneOf(title, "abc")]).toEqual([null, null]);
+    expect([toneOf(tinted, "done"), toneOf(tinted, "open"), toneOf(tinted, "constructor")]).toEqual([
+      "success",
+      "neutral",
+      "neutral",
+    ]);
+    expect([toneOf(tinted, null), toneOf(tinted, undefined)]).toEqual([null, null]);
+    expect(show(tinted, "done")).toBe("Xong");
+  });
+
+  it("từ chối sắc thái cho khoá không có trong lựa chọn", () => {
+    const declare = () =>
+      defineResource({
+        name: "sample",
+        label: "Mẫu",
+        singular: "mẫu",
+        fields: { state: choice("Trạng thái", { open: "Mở" }, { tones: { opne: "danger" } }) },
+        search: [],
+        access: { read: [], write: [], remove: [] },
+      });
+    expect(declare).toThrow(/opne/);
   });
 });

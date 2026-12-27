@@ -25,14 +25,18 @@ export function DataTable({ caption, columns, rows }: { caption: string; columns
       <table className="block w-full @4xl:table">
         <caption className="sr-only">{caption}</caption>
         <thead className="sr-only @4xl:not-sr-only @4xl:table-header-group">
-          <tr className="border-b border-line text-sm text-muted">
+          <tr className="border-b border-line text-small text-muted">
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={`px-4 py-3 font-medium ${column.numeric ? "text-right" : "text-left"}`}>
+              <th
+                key={column.key}
+                scope="col"
+                className={`px-4 py-row font-medium ${column.numeric ? "text-right" : "text-left"}`}
+              >
                 {column.label}
               </th>
             ))}
             {hasActions ? (
-              <th scope="col" className="px-4 py-3">
+              <th scope="col" className="px-4 py-row">
                 <span className="sr-only">Thao tác</span>
               </th>
             ) : null}
@@ -40,11 +44,11 @@ export function DataTable({ caption, columns, rows }: { caption: string; columns
         </thead>
         <tbody className="block divide-y divide-line @4xl:table-row-group">
           {rows.map((row) => (
-            <tr key={row.id} className="block px-4 py-3 @4xl:table-row @4xl:p-0">
+            <tr key={row.id} className="block px-4 py-row @4xl:table-row @4xl:p-0">
               {columns.map((column, index) => (
                 <td
                   key={column.key}
-                  className={`flex justify-between gap-6 py-1 @4xl:table-cell @4xl:px-4 @4xl:py-3 ${column.numeric ? "@4xl:text-right whitespace-nowrap tabular-nums" : ""} ${index === 0 ? "text-base font-semibold @4xl:text-[length:inherit] @4xl:font-medium" : ""}`}
+                  className={`flex justify-between gap-6 py-1 @4xl:table-cell @4xl:px-4 @4xl:py-row ${column.numeric ? "@4xl:text-right whitespace-nowrap tabular-nums" : ""} ${index === 0 ? "font-semibold @max-4xl:text-lead @4xl:font-medium" : ""}`}
                 >
                   {index > 0 ? (
                     <span className="text-muted @4xl:hidden" aria-hidden>
@@ -59,7 +63,7 @@ export function DataTable({ caption, columns, rows }: { caption: string; columns
                 </td>
               ))}
               {hasActions ? (
-                <td className="flex justify-end pt-1 @max-4xl:-mr-4 @4xl:table-cell @4xl:py-1.5 @4xl:pr-2 @4xl:pl-4 @4xl:text-right">
+                <td className="flex justify-end pt-1 @max-4xl:-mr-4 @4xl:table-cell @4xl:py-0 @4xl:pr-2 @4xl:pl-4 @4xl:text-right">
                   {row.actions}
                 </td>
               ) : null}

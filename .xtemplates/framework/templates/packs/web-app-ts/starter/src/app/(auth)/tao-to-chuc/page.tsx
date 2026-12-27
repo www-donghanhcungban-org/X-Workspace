@@ -24,7 +24,7 @@ export default async function CreateOrganizationPage() {
   if (await currentMember()) redirect("/");
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Đặt tên tổ chức</h1>
+      <h1 className="font-title text-heading font-semibold tracking-tight">Đặt tên tổ chức</h1>
       <p className="mt-2 text-muted">Dữ liệu của mỗi tổ chức tách riêng. Bạn sẽ là chủ của tổ chức này.</p>
       <form action={create} className="mt-6 grid gap-4">
         <Field label="Tên tổ chức" name="name" maxLength={120} pattern=".*\S.*" autoComplete="organization" />

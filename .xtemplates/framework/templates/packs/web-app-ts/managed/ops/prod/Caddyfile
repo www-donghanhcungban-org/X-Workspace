@@ -1,0 +1,28 @@
+# Reverse proxy HTTPS đứng trước ứng dụng. Chạy trên cùng máy, ứng dụng chạy với HOSTNAME=127.0.0.1:
+#
+#   APP_DOMAIN=quanly.congty.vn caddy run --config ops/prod/Caddyfile
+#
+# Người dùng thường trên Linux không được nghe cổng 80, 443: cấp một lần bằng
+# `sudo setcap cap_net_bind_service=+ep "$(command -v caddy)"`. `caddy run` dừng khi đóng terminal; chạy lâu dài dùng dịch vụ
+# systemd của Caddy (https://caddyserver.com/docs/running), khai APP_DOMAIN bằng `sudo systemctl edit caddy`; thiếu biến này
+# thì Caddy không khởi động.
+#
+# Caddy tự xin và gia hạn chứng chỉ, chuyển HTTP sang HTTPS, giữ tên miền khách gọi và tự đặt X-Forwarded-For bằng địa chỉ
+# thật, bỏ giá trị khách gửi.
+#
+# Có CDN hay proxy khác đứng trước Caddy thì thêm khối này lên ĐẦU tệp, thay dải địa chỉ bằng dải của CDN. Thiếu nó thì mọi
+# khách dùng chung một bộ đếm đăng nhập; thiếu dòng `strict` thì khách tự khai được địa chỉ. Không có CDN thì đừng thêm.
+#
+#   {
+#   	servers {
+#   		trusted_proxies static 192.0.2.0/24
+#   		trusted_proxies_strict
+#   	}
+#   }
+#
+# Bản đã kiểm: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+{$APP_DOMAIN} {
+	reverse_proxy {$APP_UPSTREAM:127.0.0.1:3000} {
+		header_up X-Forwarded-For {client_ip}
+	}
+}

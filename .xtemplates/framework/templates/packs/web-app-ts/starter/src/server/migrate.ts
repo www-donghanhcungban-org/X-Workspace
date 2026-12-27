@@ -2,12 +2,19 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import type { Client } from "pg";
 
 /** Phần nhỏ nhất mà cả `pg` lẫn PGlite đều có: chạy một đoạn nhiều câu và đọc hàng. */
 export interface SqlRunner {
   exec(sql: string): Promise<void>;
   rows(sql: string): Promise<Record<string, unknown>[]>;
 }
+
+/** `SqlRunner` trên một kết nối `pg`. */
+export const pgRunner = (client: Client): SqlRunner => ({
+  exec: async (text) => void (await client.query(text)),
+  rows: async (text) => (await client.query<Record<string, unknown>>(text)).rows,
+});
 
 export const MIGRATIONS = path.join(process.cwd(), "migrations");
 

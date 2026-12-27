@@ -1,38 +1,9 @@
 /* Chỉ quét `src/`: quét cả dự án sẽ dính `.data/` đang được ghi liên tục và bản dev treo ở bước biên dịch. */
 @import "tailwindcss" source("..");
+/* Diện mạo: đổi đúng dòng dưới để đổi bộ (van-hanh, am, thoang trong `looks/`). */
+@import "./looks/van-hanh.css";
 
-/* Màu chỉ khai ở đây. Component dùng tên theo vai trò (bg-surface, text-muted), nên đổi thương hiệu là đổi một chỗ. */
-:root {
-  color-scheme: light dark;
-  --canvas: #f6f5f1;
-  --surface: #ffffff;
-  --ink: #1c211e;
-  --muted: #5a635d;
-  --line: #dcdcd3;
-  --control: #7d867f;
-  --accent: #1f5c45;
-  --on-accent: #ffffff;
-  --accent-soft: #e2ede6;
-  --danger: #a5301f;
-  --on-danger: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #121614;
-    --surface: #1a1f1c;
-    --ink: #e9ece8;
-    --muted: #a3ada6;
-    --line: #2e3631;
-    --control: #78837c;
-    --accent: #86cfab;
-    --on-accent: #0e1a14;
-    --accent-soft: #22352b;
-    --danger: #f0998a;
-    --on-danger: #230a05;
-  }
-}
-
+/* Giá trị chỉ khai ở tệp diện mạo. Component gọi tên theo vai trò (bg-surface, rounded-control, text-title). */
 @theme inline {
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -41,16 +12,48 @@
   --color-line: var(--line);
   --color-control: var(--control);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
   --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
   --color-on-danger: var(--on-danger);
-  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: var(--body-font);
+  --font-title: var(--title-font);
+  --text-title: var(--title-size);
+  --text-title--line-height: var(--title-leading);
+  --text-heading: var(--heading-size);
+  --text-heading--line-height: 1.3;
+  --text-lead: var(--lead-size);
+  --text-small: var(--small-size);
+  --text-body: max(var(--body-size), var(--body-floor, 0rem));
+  --text-body--line-height: var(--body-leading);
+  --radius-control: var(--round-control);
+  --radius-panel: var(--round-panel);
+  --radius-badge: var(--round-badge);
+  --spacing-control: max(var(--control-height), var(--control-floor, 0rem));
+  --spacing-row: var(--row-pad);
+  --spacing-section: var(--section-gap);
+  --spacing-panel: var(--panel-pad);
+  --shadow-panel: var(--lift-panel);
+  --shadow-overlay: var(--lift-overlay);
 }
 
 @layer base {
+  /* Màn cảm ứng: nút đủ to để bấm và chữ ô nhập đủ 16px để điện thoại không tự phóng to, dù bộ nào dày tới đâu. */
+  @media (pointer: coarse) {
+    :root {
+      --control-floor: 2.75rem;
+      --body-floor: 1rem;
+    }
+  }
   body {
-    @apply bg-canvas text-ink font-sans text-[0.9375rem] leading-relaxed antialiased;
+    @apply bg-canvas text-ink font-sans text-body antialiased;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;

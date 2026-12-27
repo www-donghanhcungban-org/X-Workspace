@@ -1,0 +1,65 @@
+/* Dịch vụ ấm: nền kem, góc tròn, nút cao. Cho nơi nhân viên vừa làm vừa tiếp khách.
+   Điểm xuất phát, sửa giá trị cho hợp thương hiệu. Các bộ khai cùng một tập token. */
+:root {
+  color-scheme: light dark;
+  --canvas: #faf5ee;
+  --surface: #fffdf9;
+  --ink: #2a201a;
+  --muted: #6b5a4e;
+  --line: #e8dbcc;
+  --control: #948070;
+  --accent: #9c4221;
+  --accent-hover: #83371a;
+  --on-accent: #ffffff;
+  --accent-soft: #f6e6da;
+  --danger: #a81d3a;
+  --danger-hover: #8a1531;
+  --on-danger: #ffffff;
+  --danger-soft: #fae4e8;
+  --success: #2f6b3a;
+  --success-soft: #e6f0e0;
+  --warning: #7c4f00;
+  --warning-soft: #faedd0;
+  --round-control: 0.875rem;
+  --round-panel: 1.25rem;
+  --round-badge: 999px;
+  --control-height: 3rem;
+  /* Hàng bảng cao theo --row-pad, nhưng hàng có nút không thấp hơn --control-height. */
+  --row-pad: 0.875rem;
+  --section-gap: 2rem;
+  --panel-pad: clamp(1.25rem, 6vw, 2rem);
+  --body-font: "Be Vietnam Pro", system-ui, sans-serif;
+  --title-font: var(--body-font);
+  --title-size: 1.875rem;
+  --title-leading: 1.25;
+  --heading-size: 1.5rem;
+  --lead-size: 1rem;
+  --small-size: 0.875rem;
+  --body-size: 1rem;
+  --body-leading: 1.65;
+  --lift-panel: 0 2px 10px rgb(90 50 20 / 0.08);
+  --lift-overlay: 0 18px 44px rgb(60 30 10 / 0.24);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #181310;
+    --surface: #221b16;
+    --ink: #f1e9e1;
+    --muted: #bcab9d;
+    --line: #3a2f27;
+    --control: #8a7768;
+    --accent: #f0a27c;
+    --accent-hover: #f5b99c;
+    --on-accent: #2b1005;
+    --accent-soft: #3b281d;
+    --danger: #ff9aa8;
+    --danger-hover: #ffb8c1;
+    --on-danger: #2e040c;
+    --danger-soft: #3d1d23;
+    --success: #9bd09a;
+    --success-soft: #21301d;
+    --warning: #e9bd6c;
+    --warning-soft: #372913;
+  }
+}

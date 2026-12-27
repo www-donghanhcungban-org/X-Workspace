@@ -1,6 +1,6 @@
 import { type ComponentProps, useId } from "react";
 
-const BOX = "w-full min-h-11 rounded-lg border border-control bg-surface px-3 py-2 aria-invalid:border-danger";
+const BOX = "w-full min-h-control rounded-control border border-control bg-surface px-3 py-1 aria-invalid:border-danger";
 
 type Shared = {
   optionalMark?: boolean;
@@ -35,12 +35,12 @@ export function Field({ label, hint, error, optional, optionalMark = true, ...co
       </label>
       <Control control={control} shared={shared} />
       {hint ? (
-        <p id={`${id}-hint`} className="text-sm text-muted">
+        <p id={`${id}-hint`} className="text-small text-muted">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-danger">
+        <p id={`${id}-error`} className="text-small text-danger">
           {error}
         </p>
       ) : null}

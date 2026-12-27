@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from playwright.sync_api import Browser, Locator, Page, Route, expect
+from playwright.sync_api import Browser, ConsoleMessage, Locator, Page, Route, expect
 
 WIDTHS = (1280, 390, 320)
 HEIGHT = 900
@@ -14,6 +14,10 @@ HEIGHT = 900
 SMALL = {"width": 320, "height": 568}
 PLAIN_ORIGIN = "http://notes.example.test"
 ASSETS = Path("src/notes-ui")
+# Nơi server thật khai header của ba tài sản: fixture đọc lại từ đây nên trang được kiểm dưới đúng CSP đang chạy.
+# Dấu phẩy sau nháy đóng là bắt buộc: giá trị ghép từ nhiều chuỗi thì đỏ, không đọc thiếu nửa sau.
+SERVER_SOURCE = Path("src/notes-ui.ts")
+SAFE_HEADER = re.compile(r'"(content-security-policy|x-content-type-options|referrer-policy)":\s*"([^"]+)",')
 AXE_PATH = "/__e2e__/axe.min.js"
 AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
 EMAIL = "keyboard@example.invalid"
@@ -37,6 +41,13 @@ class MatrixFailure(ValueError):
     """Cổng trình duyệt đã chạy và tìm thấy lỗi."""
 
 
+def safe_headers() -> dict[str, str]:
+    headers = dict(SAFE_HEADER.findall(SERVER_SOURCE.read_text(encoding="utf-8")))
+    if len(headers) != 3:
+        raise MatrixFailure(f"{SERVER_SOURCE} thiếu header an toàn, chỉ thấy: {sorted(headers)}")
+    return headers
+
+
 class NotesFixture:
     """Chặn mọi request ngoài origin. HTML, CSS và JS lấy từ starter đã scaffold.
 
@@ -46,6 +57,7 @@ class NotesFixture:
 
     def __init__(self, origin: str, axe: Path):
         self.origin = origin
+        self.headers = safe_headers()
         self.assets = {
             "/": (ASSETS / "index.html", "text/html"),
             "/notes.css": (ASSETS / "app.css", "text/css"),
@@ -74,7 +86,8 @@ class NotesFixture:
         path = url.removeprefix(self.origin)
         if method == "GET" and path in self.assets:
             file, content_type = self.assets[path]
-            route.fulfill(path=str(file), content_type=f"{content_type}; charset=utf-8")
+            headers = self.headers | {"content-type": f"{content_type}; charset=utf-8"}
+            route.fulfill(path=str(file), headers=headers)
         elif method == "GET" and path == "/favicon.ico":
             route.fulfill(status=204)
         elif method == "POST" and path == "/v1/login":
@@ -209,7 +222,8 @@ def inspect_state(page: Page, width: int, state: str, output: Path) -> dict[str,
     results = page.evaluate(
         """async tags => {
             const result = await axe.run(document, {runOnly: {type: 'tag', values: tags}});
-            return {passes: result.passes.length, violations: result.violations.map(v => v.id)};
+            const ids = rows => rows.map(row => row.id);
+            return {passes: result.passes.length, violations: ids(result.violations), incomplete: ids(result.incomplete)};
         }""",
         AXE_TAGS,
     )
@@ -217,9 +231,32 @@ def inspect_state(page: Page, width: int, state: str, output: Path) -> dict[str,
         raise MatrixFailure(f"{width}px/{state}/axe-unmeasured: axe không báo luật nào đạt")
     if results["violations"]:
         raise MatrixFailure(f"{width}px/{state}/axe: {', '.join(sorted(results['violations']))}")
+    # Luật axe không tự kết luận được (vd tương phản trên nền gradient) là chưa đo, không phải đạt.
+    if results["incomplete"]:
+        raise MatrixFailure(f"{width}px/{state}/axe-incomplete: {', '.join(sorted(results['incomplete']))}")
     target = output / f"{width}-{state}.png"
     page.screenshot(path=target, full_page=True)
     return {"width": width, "height": HEIGHT, "state": state, "axe_passes": results["passes"], "image": target.name}
+
+
+class Watch:
+    """Lỗi trang và vi phạm CSP. Trình duyệt chỉ báo vi phạm CSP qua console, không ném lỗi trang."""
+
+    def __init__(self, page: Page):
+        self.errors: list[str] = []
+        self.blocked: list[str] = []
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        page.on("console", self.console)
+
+    def console(self, message: ConsoleMessage) -> None:
+        if message.type == "error" and "Content Security Policy" in message.text:
+            self.blocked.append(message.text)
+
+    def require_clean(self, where: str, unexpected: list[str]) -> None:
+        if self.blocked:
+            raise MatrixFailure(f"{where}/csp: {self.blocked}")
+        if self.errors or unexpected:
+            raise MatrixFailure(f"{where}: lỗi trang hoặc request ngoài fixture: {self.errors + unexpected}")
 
 
 class Screen:
@@ -485,8 +522,7 @@ def plain_origin(browser: Browser, axe: Path) -> None:
         context.route("**/*", fixture.route)
         context.route_web_socket("**/*", lambda socket: socket.close())
         page = context.new_page()
-        page_errors: list[str] = []
-        page.on("pageerror", lambda error: page_errors.append(str(error)))
+        watch = Watch(page)
         page.goto(PLAIN_ORIGIN + "/", wait_until="load")
         if page.evaluate("isSecureContext || typeof crypto.randomUUID === 'function'"):
             raise MatrixFailure("plain-origin: không dựng được ngữ cảnh không an toàn để thử khoá dự phòng")
@@ -502,10 +538,7 @@ def plain_origin(browser: Browser, axe: Path) -> None:
         fixture.next_save = "expire"
         ui.write(DRAFT)
         ui.told(EXPIRED)
-        if page_errors or fixture.unexpected:
-            raise MatrixFailure(
-                f"plain-origin: lỗi trang hoặc request ngoài fixture: {page_errors + fixture.unexpected}"
-            )
+        watch.require_clean("plain-origin", fixture.unexpected)
 
 
 def matrix(browser: Browser, origin: str, axe: Path, output: Path) -> None:
@@ -517,13 +550,9 @@ def matrix(browser: Browser, origin: str, axe: Path, output: Path) -> None:
             context.route("**/*", fixture.route)
             context.route_web_socket("**/*", lambda socket: socket.close())
             page = context.new_page()
-            page_errors: list[str] = []
-            page.on("pageerror", lambda error: page_errors.append(str(error)))
+            watch = Watch(page)
             all_states.extend(journey(page, fixture, width, output))
-            if page_errors or fixture.unexpected:
-                raise MatrixFailure(
-                    f"{width}px: lỗi trang hoặc request ngoài fixture: {page_errors + fixture.unexpected}"
-                )
+            watch.require_clean(f"{width}px", fixture.unexpected)
     plain_origin(browser, axe)
     (output / "matrix.json").write_text(
         json.dumps({"schema": 1, "result": "passed", "states": all_states}, ensure_ascii=False, indent=2) + "\n",
