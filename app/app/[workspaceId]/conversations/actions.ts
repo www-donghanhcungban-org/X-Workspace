@@ -94,7 +94,9 @@ export async function saveDraftAction(
       const { text } = parsed.data;
       const draftId = field(formData, "draftId");
       if (draftId === "") {
+        const creationId = field(formData, "creationId");
         await services.drafts.create({
+          ...(creationId && { creationId, retry: prev.error && prev.runs > 0 }),
           actorId,
           workspaceId,
           conversationId,

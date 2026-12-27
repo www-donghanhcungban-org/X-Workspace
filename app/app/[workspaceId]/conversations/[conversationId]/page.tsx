@@ -175,6 +175,8 @@ export default async function ConversationPage({
           )}
           {open === null && (
             <NewReply
+              key={conversationId}
+              creationId={randomUUID()}
               workspaceId={workspaceId}
               conversationId={conversationId}
             />
