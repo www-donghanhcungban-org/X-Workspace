@@ -203,10 +203,16 @@ d("tạo nháp đồng thời trên PostgreSQL", () => {
       const edit = e.drafts.edit({ ...input, baseVersion: 1, text: "B" });
       // Cả hai đã qua load() ở READ COMMITTED, bị chặn ở UPDATE. Cho sửa xếp hàng trước.
       await waitForLocks(1);
-      const discard = e.drafts.discard({ ...input, expectedVersion: 1 }).then(
-        (value) => ({ value }),
-        (error: unknown) => ({ error }),
-      );
+      const discard = e.drafts
+        .discard({
+          expectedConversationId: e.conv,
+          ...input,
+          expectedVersion: 1,
+        })
+        .then(
+          (value) => ({ value }),
+          (error: unknown) => ({ error }),
+        );
       await waitForLocks(2);
       await blocker.query("commit");
       await expect(edit).resolves.toMatchObject({
