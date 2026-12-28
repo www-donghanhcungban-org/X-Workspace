@@ -8,6 +8,7 @@ import {
   messages,
   providerConnections,
   socialAccounts,
+  workspaces,
 } from "../db/schema";
 import {
   listConversations,
@@ -20,6 +21,7 @@ import type {
   ProviderMessage,
   SocialProvider,
 } from "../providers/types";
+import { DEFAULT_INBOX_DAYS } from "../retention/service";
 import { normalizeAttachmentType } from "../providers/types";
 
 /** Trần mỗi lượt để một tài khoản/hội thoại quá nhiều tin không giữ job quá lâu; phần còn lại lượt sau làm tiếp. */
@@ -52,6 +54,8 @@ export interface ConversationSyncResult {
   /** Còn lịch sử chưa lấy hết (đã chạm trần trang); lượt sau đọc tiếp. */
   more: boolean;
 }
+
+type SyncTarget = ConversationSyncAccount & { keepFrom: number };
 
 type ConvRow = typeof conversations.$inferSelect;
 
@@ -151,7 +155,9 @@ export function createConversationSync({
   db,
   errorCode,
   evidence,
+  now = () => new Date(),
 }: {
+  now?: () => Date;
   db: Db;
   errorCode: (e: unknown) => string;
   /** Có thì sau mỗi lượt đồng bộ, tin mới (và tin còn thiếu từ lượt lỗi trước) được nhập vào kho bằng chứng. */
@@ -213,7 +219,7 @@ export function createConversationSync({
    */
   async function pullMessages(
     provider: SocialProvider,
-    account: ConversationSyncAccount,
+    account: SyncTarget,
     conv: ConvRow,
     from: string | undefined,
     stopBefore: number | null,
@@ -244,7 +250,7 @@ export function createConversationSync({
         }
         // Bằng mốc vẫn lấy (có thể cùng mili giây với tin đã có); khoá duy nhất loại bản trùng.
         const ms = row.sentAt.getTime();
-        if (stopBefore !== null && ms < stopBefore) {
+        if (ms < account.keepFrom || (stopBefore !== null && ms < stopBefore)) {
           reachedKnown = true;
           continue;
         }
@@ -283,7 +289,7 @@ export function createConversationSync({
 
   async function syncOne(
     provider: SocialProvider,
-    account: ConversationSyncAccount,
+    account: SyncTarget,
     conv: ConvRow,
     lastMs: number | undefined,
     out: ConversationSyncResult,
@@ -332,13 +338,12 @@ export function createConversationSync({
   }
 
   /**
-   * AC-RM-17: vòng danh sách dừng ở hội thoại đầu tiên "không có gì mới" (danh sách theo tin gần nhất trước), nên hội
-   * thoại CŨ HƠN từng lỗi ở lượt trước sẽ không bao giờ được chạm lại. Ở đây thử lại các hội thoại còn nợ — đã biết tin
+   * AC-RM-17: mỗi lượt chỉ đọc được một phần danh sách khi có nhiều trang. Ở đây thử lại các hội thoại còn nợ — đã biết tin
    * mới nhất (`last_message_at`) mà chưa đồng bộ tới đó — chưa được lượt này thử, có trần như `backfill`; còn nữa thì `more`.
    */
   async function retryOwed(
     provider: SocialProvider,
-    account: ConversationSyncAccount,
+    account: SyncTarget,
     attempted: ReadonlySet<string>,
     out: ConversationSyncResult,
   ) {
@@ -380,7 +385,7 @@ export function createConversationSync({
   /** Đọc tiếp các khoảng lịch sử còn dở từ lượt trước. */
   async function backfill(
     provider: SocialProvider,
-    account: ConversationSyncAccount,
+    account: SyncTarget,
     out: ConversationSyncResult,
   ) {
     const pending = await db
@@ -445,11 +450,19 @@ export function createConversationSync({
       };
       const attempted = new Set<string>();
       const [state] = await db
-        .select({ cursor: socialAccounts.conversationCursor })
+        .select({
+          cursor: socialAccounts.conversationCursor,
+          days: workspaces.inboxRetentionDays,
+          forever: workspaces.retainInboxForever,
+        })
         .from(socialAccounts)
         .innerJoin(
           providerConnections,
           eq(providerConnections.id, socialAccounts.connectionId),
+        )
+        .innerJoin(
+          workspaces,
+          eq(workspaces.id, providerConnections.workspaceId),
         )
         .where(
           and(
@@ -460,6 +473,12 @@ export function createConversationSync({
           ),
         );
       if (!state) throw new Error("Không tìm thấy tài khoản đồng bộ");
+      const target: SyncTarget = {
+        ...account,
+        keepFrom: state.forever
+          ? -Infinity
+          : now().getTime() - (state.days ?? DEFAULT_INBOX_DAYS) * 86_400_000,
+      };
       // Không ghi đè tiến độ nếu worker khác vừa đi tiếp.
       const checkpoint = async (next: string | null) => {
         if (next === state.cursor) return;
@@ -482,14 +501,21 @@ export function createConversationSync({
           accountId: account.externalId,
           cursor,
         }).catch(async (e: unknown) => {
+          // Mã trong body có thể khác mã HTTP, kể cả khi cùng một cursor hết hạn.
+          const status =
+            e instanceof Error && "status" in e ? e.status : undefined;
           if (
             cursor &&
-            [
-              "invalid_cursor",
-              "cursor_expired",
-              "http.400",
-              "http.410",
-            ].includes(errorCode(e))
+            (status === 410 ||
+              status === 400 ||
+              [
+                "invalid_cursor",
+                "cursor_expired",
+                "pagination.invalid_cursor",
+                "pagination.cursor_expired",
+                "http.400",
+                "http.410",
+              ].includes(errorCode(e)))
           )
             await checkpoint(null);
           throw e;
@@ -507,6 +533,8 @@ export function createConversationSync({
             out.rejected++;
             continue;
           }
+          // Cùng biên với purgeExpired: giữ tin đúng mốc, không khôi phục hội thoại đã quá hạn.
+          if (lastMs !== undefined && lastMs < target.keepFrom) continue;
           const conv = await upsertConversation(
             workspaceId,
             account,
@@ -523,7 +551,7 @@ export function createConversationSync({
             continue;
           attempted.add(c.id);
           try {
-            await syncOne(provider, account, conv, lastMs, out);
+            await syncOne(provider, target, conv, lastMs, out);
           } catch (e) {
             out.failed.push({ conversationId: c.id, code: errorCode(e) });
           }
@@ -539,8 +567,8 @@ export function createConversationSync({
           out.more = true;
         }
       }
-      await retryOwed(provider, account, attempted, out);
-      await backfill(provider, account, out);
+      await retryOwed(provider, target, attempted, out);
+      await backfill(provider, target, out);
       if (evidence) {
         try {
           const r = await evidence.backfillMessages({

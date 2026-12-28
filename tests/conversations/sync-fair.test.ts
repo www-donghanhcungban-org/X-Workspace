@@ -1,8 +1,10 @@
+import { createRetentionService } from "@/src/retention/service";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createConversationSync } from "@/src/conversations/sync";
 import {
   conversations,
+  inboxItems,
   messages,
   providerConnections,
   socialAccounts,
@@ -168,7 +170,7 @@ describe("AC-RM-17 — hội thoại cũ hơn từng lỗi vẫn được thử 
 });
 
 describe("AUD-CODE-074 phân trang danh sách", () => {
-  function sixPages() {
+  function sixPages(status = 400, code = "invalid_cursor") {
     const { provider } = fakeProvider(
       Array.from({ length: 6 }, (_, i) => ({
         id: String(i),
@@ -181,13 +183,13 @@ describe("AUD-CODE-074 phân trang danh sách", () => {
     provider.listConversations = async (q) => {
       cursors.push(q.cursor);
       if (expired && q.cursor === "5") {
-        expired = false;
-        throw new SocialApiError("hết hạn", 400, "invalid_cursor");
+        throw new SocialApiError("hết hạn", status, code);
       }
-      const i = Number(q.cursor ?? 0);
+      const i = q.cursor === "fresh" ? 5 : Number(q.cursor ?? 0);
       return {
         items: [(await all(q)).items[i]!],
-        nextCursor: i === 5 ? null : String(i + 1),
+        nextCursor:
+          i === 5 ? null : expired && i === 4 ? "fresh" : String(i + 1),
       };
     };
     return {
@@ -230,13 +232,67 @@ describe("AUD-CODE-074 phân trang danh sách", () => {
     expect(await msgIds()).toHaveLength(11);
   });
 
-  it("bỏ cursor hết hạn để quét lại kể cả khi đầu danh sách không có tin mới", async () => {
-    const { provider, expire } = sixPages();
+  it.each([
+    [400, "invalid_cursor"],
+    [410, "pagination.cursor_expired"],
+    [410, "unknown"],
+    [400, "pagination.invalid_cursor"],
+  ] as const)(
+    "AUD-CODE-081 quét lại khi cursor cũ luôn trả %i %s",
+    async (status, code) => {
+      const { provider, expire, cursors } = sixPages(status, code);
+      await sync(provider);
+      expire();
+      await expect(sync(provider)).rejects.toThrow("hết hạn");
+      await sync(provider);
+      await sync(provider);
+      expect(cursors.slice(-2)).toEqual([undefined, "fresh"]);
+      expect(await msgIds()).toEqual(["m0", "m1", "m2", "m3", "m4", "m5"]);
+    },
+  );
+
+  it("AUD-CODE-081 lỗi tạm thời giữ nguyên mốc", async () => {
+    const { provider, expire } = sixPages(503, "http.503");
     await sync(provider);
     expire();
     await expect(sync(provider)).rejects.toThrow("hết hạn");
-    await sync(provider);
-    await sync(provider);
-    expect(await msgIds()).toEqual(["m0", "m1", "m2", "m3", "m4", "m5"]);
+    const [row] = await t.db.select().from(socialAccounts);
+    expect(row!.conversationCursor).toBe("5");
+  });
+});
+
+describe("AUD-CODE-082 hạn lưu khi quét tiếp", () => {
+  it("không nhập lại hội thoại đã dọn và tin quá hạn trong hội thoại còn mới", async () => {
+    const now = new Date(T0 + 86_400_000);
+    await t.db.update(workspaces).set({ inboxRetentionDays: 1 });
+    const older = { id: "B", msgs: [m("old", -1)] };
+    const recent = { id: "A", msgs: [m("new", 1), m("boundary", 0)] };
+    const { provider } = fakeProvider([recent, older]);
+    const run = () =>
+      createConversationSync({
+        db: t.db,
+        errorCode: () => "error",
+        now: () => now,
+      }).syncAccount(ws, account, provider);
+    await t.db.update(workspaces).set({ retainInboxForever: true });
+    await run();
+    expect(await msgIds()).toEqual(["boundary", "new", "old"]);
+    await t.db.update(workspaces).set({ retainInboxForever: false });
+    const purged = await createRetentionService({ db: t.db }).purgeExpired({
+      now,
+    });
+    expect(purged).toMatchObject({
+      messages: 1,
+      conversations: 1,
+      inboxItems: 1,
+    });
+    await run();
+    expect(await msgIds()).toEqual(["boundary", "new"]);
+    expect(await t.db.select().from(conversations)).toHaveLength(1);
+    recent.msgs.push(m("newer", 2), m("stale", -5));
+    await t.db.update(conversations).set({ backfillCursor: "history" });
+    await run();
+    expect(await msgIds()).toEqual(["boundary", "new", "newer"]);
+    expect(await t.db.select().from(inboxItems)).toHaveLength(1);
   });
 });
