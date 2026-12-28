@@ -2,22 +2,21 @@
 
 import { useActionState } from "react";
 
-import { setAiCloudAction, type AiConsentFormState } from "./actions";
+import type { BoundFormAction } from "@/app/_components/action-state";
+
+import type { AiConsentFormState } from "./actions";
 
 const initial: AiConsentFormState = { error: null, saved: false };
 
 /** Một nút cho cả hai chiều: cấp và rút đồng ý cùng chỗ, cùng số bước (CMP-RIGHTS-004). */
 export function AiConsentForm({
-  workspaceId,
+  saveAction,
   enabled,
 }: {
-  workspaceId: string;
+  saveAction: BoundFormAction<AiConsentFormState>;
   enabled: boolean;
 }) {
-  const [state, action, pending] = useActionState(
-    setAiCloudAction.bind(null, workspaceId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(saveAction, initial);
   return (
     <form action={action} className="flex max-w-xl flex-col gap-3">
       <input type="hidden" name="enabled" value={enabled ? "false" : "true"} />

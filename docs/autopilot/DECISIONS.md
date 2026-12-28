@@ -944,3 +944,10 @@
 - Chọn: Đồng bộ F-008, hướng dẫn vận hành và ghi chú blueprint, kiểm cùng dữ liệu mẫu của tài khoản.
 - Lý do (tiêu chí chất lượng cuối): Hai kiểm thử tài liệu đều thất bại trước sửa. Người vận hành cần biết phạm vi của chủ hiện tại, giới hạn từng danh sách và phần HT-06 chưa nghiệm thu.
 - Đường lùi: Hoàn tác thay đổi tài liệu và kiểm thử nếu hợp đồng xuất thay đổi, mở lại AUD-DOC-014.
+
+### D-194 · 2026-12-28T03:21:55+00:00 · Duyệt T-672 và T-673 để xử lý POST bị treo khi mã trang chưa tải bằng cách nào?
+
+- Phương án: (1) Gắn mã đối tượng cho Server Action tại Server Component rồi truyền tham chiếu cho biểu mẫu. · (2) Khoá mọi nút gửi đến khi trình duyệt tải mã cho từng biểu mẫu.
+- Chọn: Gắn mã đối tượng cho Server Action tại Server Component rồi truyền tham chiếu cho biểu mẫu.
+- Lý do (tiêu chí chất lượng cuối): Lưu thời hạn trả HTTP 200 nhưng thiếu thẻ đóng HTML sau 8 giây, dù tải lại thấy giá trị mới. Gắn lại tham số khi dựng useActionState tạo Promise mới mỗi lần React khôi phục kết quả. Gắn ở máy chủ giữ được POST trực tiếp, cả nhánh báo lỗi, và không đổi kiểm quyền. Tách Tổng quan để kiểm trước khi áp dụng cho các biểu mẫu cùng lỗi.
+- Đường lùi: Hoàn tác theo nhóm biểu mẫu, mở lại AUD-CODE-032 và kiểm bằng ca trình duyệt chặn tải các gói JS.

@@ -7,6 +7,12 @@ import {
   type InvalidForm,
 } from "./form-schema";
 
+/** Server Component đã gắn các mã đối tượng trước khi truyền action cho biểu mẫu. */
+export type BoundFormAction<State> = (
+  previous: State,
+  data: FormData,
+) => Promise<State>;
+
 /**
  * Trạng thái trả về của server action cho họ form có `runs` (Tài liệu, Dự án): lời nhắn + cờ lỗi + số lần chạy, và
  * lỗi theo từng ô khi có (FE-FORM-001). Module phía server, không React — import từ tệp `"use server"` (tệp đó chỉ được

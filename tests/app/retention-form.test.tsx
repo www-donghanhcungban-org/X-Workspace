@@ -2,14 +2,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// FE-FORM-001 + FE-FORM-002 cho form thời hạn lưu tin: schema dùng chung chặn ở client, lỗi theo từng ô.
-const action = vi.hoisted(() => vi.fn());
-vi.mock("@/app/app/[workspaceId]/actions", () => ({
-  setRetentionAction: action,
-}));
+import { RetentionForm } from "@/app/app/[workspaceId]/retention-form";
 
-const { RetentionForm } =
-  await import("@/app/app/[workspaceId]/retention-form");
+// FE-FORM-001 + FE-FORM-002 cho form thời hạn lưu tin: schema dùng chung chặn ở client, lỗi theo từng ô.
+const action = vi.fn();
 
 const submit = (el: HTMLElement) => {
   const form = (el as HTMLInputElement).form;
@@ -17,7 +13,7 @@ const submit = (el: HTMLElement) => {
   fireEvent.submit(form!);
 };
 const renderForm = () =>
-  render(<RetentionForm workspaceId="ws-1" days={null} forever={false} />);
+  render(<RetentionForm saveAction={action} days={null} forever={false} />);
 
 beforeEach(() => {
   action.mockReset();
@@ -123,7 +119,7 @@ describe("RetentionForm", () => {
       error: "Chỉ chủ workspace đổi được thời hạn lưu.",
       saved: false,
     });
-    render(<RetentionForm workspaceId="ws-1" days={365} forever={false} />);
+    render(<RetentionForm saveAction={action} days={365} forever={false} />);
     const days = screen.getByLabelText(/Số ngày lưu tin/) as HTMLInputElement;
     const forever = screen.getByLabelText(
       /Giữ vô thời hạn/,
