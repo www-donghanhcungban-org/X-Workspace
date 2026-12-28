@@ -255,6 +255,7 @@ describe("runDue", () => {
     expect(await make(later).runDue({ limit: 1 })).toEqual({
       published: 1,
       failed: 0,
+      send_unknown: 0,
       skipped: 0,
     });
     expect(publish).toHaveBeenCalledOnce();
@@ -299,6 +300,7 @@ describe("runDue", () => {
     expect(await make().runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 0,
+      send_unknown: 0,
       skipped: 0,
     });
     expect(publish).not.toHaveBeenCalled();
@@ -322,6 +324,7 @@ describe("runDue", () => {
     expect(await svc.runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 0,
+      send_unknown: 0,
       skipped: 1,
     });
     expect(publish).not.toHaveBeenCalled();
@@ -331,10 +334,80 @@ describe("runDue", () => {
     });
   });
 
+  it.each(["published", "submitted"])(
+    "AUD-CODE-076 giữ mã khi không lưu được %s",
+    async (status) => {
+      publish.mockResolvedValueOnce({ id: "external-1", status });
+      await make().schedule(input());
+      await t.client.exec(`
+      CREATE FUNCTION reject_receipt() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.status IN ('published', 'submitted') THEN RAISE EXCEPTION 'write failed'; END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER reject_receipt BEFORE UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION reject_receipt();
+    `);
+      expect(await make().runDue({ limit: 10 })).toMatchObject({
+        failed: 0,
+        published: 0,
+        send_unknown: 1,
+      });
+      await make().runDue({ limit: 10 });
+      expect(publish).toHaveBeenCalledTimes(1);
+      expect((await t.db.select().from(posts))[0]).toMatchObject({
+        status: "send_unknown",
+        externalId: "external-1",
+        errorCode: "receipt_write_failed",
+      });
+    },
+  );
+
+  it("AUD-CODE-076 mất phản hồi sau commit không ghi đè trạng thái published", async () => {
+    await make().schedule(input());
+    publish.mockImplementationOnce(async () => {
+      const query = t.client.query.bind(t.client);
+      vi.spyOn(t.client, "query").mockImplementationOnce(async (...args) => {
+        await query(...args);
+        throw new Error("lost acknowledgement");
+      });
+      return { id: "external-2", status: "published" };
+    });
+    expect(await make().runDue({ limit: 10 })).toMatchObject({
+      published: 1,
+      failed: 0,
+      send_unknown: 0,
+    });
+    expect((await t.db.select().from(posts))[0]).toMatchObject({
+      status: "published",
+      externalId: "external-2",
+      errorCode: null,
+    });
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it("AUD-CODE-076 mất cả đường ghi dự phòng, khởi động lại không đăng lặp", async () => {
+    await make().schedule(input());
+    await t.client.exec(`
+      CREATE FUNCTION reject_result() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF OLD.status = 'publishing' THEN RAISE EXCEPTION 'offline'; END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER reject_result BEFORE UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION reject_result();
+    `);
+    await expect(make().runDue({ limit: 10 })).rejects.toThrow();
+    await t.client.exec("DROP TRIGGER reject_result ON posts");
+    const restarted = make(new Date(NOW.getTime() + 20 * 60_000));
+    expect(await restarted.recoverStuck({ olderThanMs: 600_000 })).toBe(1);
+    await restarted.runDue({ limit: 10 });
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect((await t.db.select().from(posts))[0]?.status).toBe("send_unknown");
+  });
+
   it("đăng bài đến hạn bằng đúng khoá đã giải mã, ghi published + external id [F-004/AC-05]", async () => {
     await make().schedule(input());
     const r = await make().runDue({ limit: 10 });
-    expect(r).toEqual({ published: 1, failed: 0, skipped: 0 });
+    expect(r).toEqual({ published: 1, failed: 0, send_unknown: 0, skipped: 0 });
     expect(credsSeen).toEqual(["KEY-page1"]);
     const [row] = await t.db.select().from(posts);
     expect(row).toMatchObject({
@@ -358,6 +431,7 @@ describe("runDue", () => {
     expect(await make().runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 0,
+      send_unknown: 0,
       skipped: 0,
     });
     expect(publish).not.toHaveBeenCalled();
@@ -365,6 +439,7 @@ describe("runDue", () => {
     expect(await make(later).runDue({ limit: 10 })).toEqual({
       published: 1,
       failed: 0,
+      send_unknown: 0,
       skipped: 0,
     });
   });
@@ -404,6 +479,7 @@ describe("runDue", () => {
     expect(await make(later).runDue({ limit: 1 })).toEqual({
       published: 1,
       failed: 0,
+      send_unknown: 0,
       skipped: 0,
     });
     expect(publish.mock.calls[0]![0].text).toBe("B");
@@ -417,6 +493,7 @@ describe("runDue", () => {
     expect(await make().runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 1,
+      send_unknown: 0,
       skipped: 0,
     });
     const [row] = await t.db.select().from(posts);
@@ -435,6 +512,7 @@ describe("runDue", () => {
     expect(await make().runDue({ limit: 10 })).toEqual({
       published: 1,
       failed: 1,
+      send_unknown: 0,
       skipped: 0,
     });
     const rows = await t.db.select().from(posts);
@@ -494,6 +572,7 @@ describe("runDue", () => {
     expect(await svc.runDue({ limit: 10 })).toEqual({
       published: 0,
       failed: 1,
+      send_unknown: 0,
       skipped: 0,
     });
     const [row] = await t.db.select().from(posts);
