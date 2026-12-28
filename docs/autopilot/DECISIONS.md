@@ -979,3 +979,10 @@
 - Chọn: Ràng buộc ID, workspace, hội thoại và phiên bản người dùng đã thấy trong UPDATE nguyên tử
 - Lý do (tiêu chí chất lượng cuối): AUD-CODE-068: hai tab lưu v2/v3, tab giữ biên nhận cũ đóng v3 mà chưa nhìn thấy. So phiên bản tại UPDATE trong giao dịch, không chỉ đọc trước; sai phiên bản không thay draft hay action ledger, báo xung đột. Cổng PostgreSQL ép cả hai thao tác chờ cùng khóa và kiểm đột biến.
 - Đường lùi: Hoàn nguyên riêng lát ràng buộc phiên bản; giữ nợ AUD-CODE-068 mở và không tự bỏ lại nháp.
+
+### D-202 · 2026-12-28T12:05:27+00:00 · Duyệt kế hoạch sau quét toàn kho ngày 28/12/2026 theo thứ tự nào?
+
+- Phương án: (1) Mở rộng kênh khi PR bỏ nháp đã nhập · (2) Giữ phạm vi MVP, chặn mất dữ liệu trước, sau đó xử lý sai lệch đồng bộ, biên nhận và trợ lý
+- Chọn: Giữ phạm vi MVP, chặn mất dữ liệu trước, sau đó xử lý sai lệch đồng bộ, biên nhận và trợ lý
+- Lý do (tiêu chí chất lượng cuối): Hai lượt kiểm trên dữ liệu giả đã làm mất tin vừa nhập, mất bộ sao lưu hoặc thiếu blob. Cần thử tranh chấp PostgreSQL và lỗi vận hành trước khi dựa vào biên nhận hay mở kênh. Xem AUDIT-REPORT-2026-12-28 và PLAN-harden-2026-12-28-audit.
+- Đường lùi: Tách từng bản sửa, dừng tác vụ bị ảnh hưởng trước khi hoàn nguyên. Giữ các bản sao đã xác thực và không phát lại bài hay tin.
