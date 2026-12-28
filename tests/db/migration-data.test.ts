@@ -37,10 +37,22 @@ const upSql = (tag: string) => readFileSync(`${MIGRATIONS}/${tag}.sql`, "utf8");
 const createdTables = (tag: string) =>
   [...upSql(tag).matchAll(/CREATE TABLE "(\w+)"/g)].map((m) => m[1]!);
 /** Cột mà migration thêm vào bảng có sẵn: `bảng.cột`. */
-const addedColumns = (tag: string) =>
-  [...upSql(tag).matchAll(/ALTER TABLE "(\w+)" ADD COLUMN "(\w+)"/g)].map(
-    (m) => `${m[1]}.${m[2]}`,
-  );
+const columnsIn = (sql: string) =>
+  [
+    ...sql.matchAll(
+      /ALTER TABLE "(\w+)" ADD COLUMN (?:IF NOT EXISTS )?"(\w+)"/g,
+    ),
+  ].map((m) => `${m[1]}.${m[2]}`);
+const addedColumns = (tag: string) => columnsIn(upSql(tag));
+
+it("nhận đúng cột thêm mới ở cả hai dạng ADD COLUMN", () => {
+  for (const guard of ["", "IF NOT EXISTS "]) {
+    const sql = `ALTER TABLE "a" ADD COLUMN ${guard}"x" text;
+ALTER TABLE "b" ADD COLUMN ${guard}"y" text;
+ALTER TABLE "a" DROP COLUMN "old";`;
+    expect(columnsIn(sql)).toEqual(["a.x", "b.y"]);
+  }
+});
 
 describe("dữ liệu tổng hợp ở HEAD", () => {
   it("mọi bảng có ít nhất một dòng (bảng mới phải được thêm vào seedAllTables)", async () => {

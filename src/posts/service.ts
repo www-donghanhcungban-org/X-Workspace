@@ -124,6 +124,7 @@ export function createPostService({
   }
 
   async function publishOne(post: typeof posts.$inferSelect) {
+    let result: Awaited<ReturnType<typeof publishViaProvider>>;
     try {
       const [target] = await db
         .select({
@@ -147,7 +148,7 @@ export function createPostService({
       }
       const provider = resolveProvider(target.provider, credentials);
       if (!provider) return fail(post.id, "provider_unavailable");
-      const result = await publishViaProvider(
+      result = await publishViaProvider(
         provider,
         {
           platform: target.platform as Platform,
@@ -156,8 +157,19 @@ export function createPostService({
         },
         { now },
       );
-      // Chỉ `published` mới là đã lên mạng; còn lại (submitted, hoặc nhà cung cấp tự giữ lịch) chờ xác nhận.
-      const confirmed = result.status === "published";
+    } catch (e) {
+      const code = errorCodeOf(e);
+      return outcomeUnknown(e)
+        ? mark(post.id, "send_unknown", code)
+        : mark(post.id, "failed", code);
+    }
+
+    // Nhà cung cấp đã trả mã. Lỗi từ đây chỉ liên quan tới việc lưu biên nhận.
+    // PostgreSQL text không lưu được NUL. Không cắt mã để tránh đối soát nhầm bài.
+    if (!result.id || result.id.includes("\0") || !result.id.isWellFormed())
+      return mark(post.id, "send_unknown", "invalid_receipt");
+    const confirmed = result.status === "published";
+    try {
       await db
         .update(posts)
         .set({
@@ -167,12 +179,27 @@ export function createPostService({
           errorCode: null,
         })
         .where(eq(posts.id, post.id));
-      return true;
-    } catch (e) {
-      const code = errorCodeOf(e);
-      return outcomeUnknown(e)
-        ? mark(post.id, "send_unknown", code)
-        : mark(post.id, "failed", code);
+      return "published" as const;
+    } catch {
+      // Có thể giao dịch trước đã commit nhưng mất phản hồi. Giữ nguyên kết quả đã lưu.
+      const saved = await db
+        .update(posts)
+        .set({
+          status: "send_unknown",
+          externalId: result.id,
+          errorCode: "receipt_write_failed",
+        })
+        .where(and(eq(posts.id, post.id), eq(posts.status, "publishing")))
+        .returning({ id: posts.id });
+      if (!saved.length) {
+        const [current] = await db
+          .select({ status: posts.status })
+          .from(posts)
+          .where(eq(posts.id, post.id));
+        if (current?.status === "published" || current?.status === "submitted")
+          return "published" as const;
+      }
+      return "send_unknown" as const;
     }
   }
 
@@ -187,7 +214,7 @@ export function createPostService({
       .update(posts)
       .set({ status, errorCode: code })
       .where(eq(posts.id, id));
-    return false;
+    return status;
   }
 
   /** Thông tin để gọi lại nhà cung cấp cho một bài; null nếu không dựng được provider. */
@@ -386,8 +413,7 @@ export function createPostService({
           a.scheduledAt.getTime() - b.scheduledAt.getTime() ||
           a.createdAt.getTime() - b.createdAt.getTime(),
       );
-      let published = 0;
-      let failed = 0;
+      const counts = { published: 0, failed: 0, send_unknown: 0 };
       let skipped = 0;
       // Chỉ trả lại bài chưa gửi; đối soát có thể đã đổi trạng thái khi lease quá hạn.
       async function release(post: typeof posts.$inferSelect) {
@@ -424,10 +450,23 @@ export function createPostService({
           for (const pending of claimed.slice(index)) await release(pending);
           throw error;
         }
-        if (await publishOne(post)) published++;
-        else failed++;
+        try {
+          counts[await publishOne(post)]++;
+        } catch {
+          // Bài hiện tại có thể đã gửi. Chỉ trả lại các bài chưa gọi nhà cung cấp.
+          // Không truyền lỗi truy vấn chứa mã biên nhận vào nhật ký của worker.
+          for (const pending of claimed.slice(index + 1)) {
+            try {
+              await release(pending);
+            } catch {
+              // Bài không trả được cần đối soát theo AC-07. Tiếp tục trả những bài còn lại.
+              continue;
+            }
+          }
+          throw new Error("post_processing_failed");
+        }
       }
-      return { published, failed, skipped };
+      return { ...counts, skipped };
     },
 
     /**
