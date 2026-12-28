@@ -7,6 +7,7 @@ import { verifyPassword } from "../auth/password";
 import type { LoginThrottle } from "../auth/throttle";
 import {
   account,
+  agentBindings,
   agentTasks,
   auditEvents,
   consents,
@@ -30,6 +31,23 @@ export interface AccountExport {
     grantedAt: string;
     withdrawnAt: string | null;
   }[];
+  agentBindings: {
+    workspaceId: string;
+    id: string;
+    state: string;
+    createdAt: string;
+    confirmedAt: string | null;
+    revokedAt: string | null;
+  }[];
+  agentTasks: {
+    workspaceId: string;
+    id: string;
+    bindingId: string;
+    state: string;
+    createdAt: string;
+    finishedAt: string | null;
+  }[];
+  agentHistoryTruncated: boolean;
   /** Phiên đăng nhập đang lưu: thời điểm và địa chỉ/thiết bị (không kèm mã phiên). */
   sessions: {
     createdAt: string;
@@ -60,6 +78,7 @@ export interface AccountErasure {
 
 /** Trần số dòng audit trong một lần xuất (đủ cho hàng chục nghìn hành động; vượt thì cắt và báo). */
 const AUDIT_EXPORT_MAX = 10_000;
+const AGENT_EXPORT_MAX = 10_000;
 
 /**
  * Quyền của chủ tài khoản (STD-PRIV-004, CMP-RIGHTS-007): xem/xuất dữ liệu của chính mình và xoá tài khoản tự phục vụ.
@@ -100,6 +119,48 @@ export function createAccountRightsService({
         .innerJoin(workspaces, eq(workspaces.id, members.workspaceId))
         .where(eq(members.userId, u.id))
         .orderBy(workspaces.name, members.workspaceId);
+      // Chỉ chủ hiện tại, kể cả khi người giao việc trước đây đã rời workspace.
+      // Kiểm quyền ngay trong mỗi truy vấn. Không tải nội dung, mã Telegram hay khóa runtime.
+      const ownBinding = and(
+        eq(agentBindings.actorId, u.id),
+        eq(members.userId, u.id),
+        eq(members.role, "owner"),
+      );
+      const bindings = await db
+        .select({
+          workspaceId: agentBindings.workspaceId,
+          id: agentBindings.id,
+          state: agentBindings.state,
+          createdAt: agentBindings.createdAt,
+          confirmedAt: agentBindings.confirmedAt,
+          revokedAt: agentBindings.revokedAt,
+        })
+        .from(agentBindings)
+        .innerJoin(members, eq(members.workspaceId, agentBindings.workspaceId))
+        .where(ownBinding)
+        .orderBy(desc(agentBindings.createdAt), desc(agentBindings.id))
+        .limit(AGENT_EXPORT_MAX + 1);
+      const tasks = await db
+        .select({
+          workspaceId: agentTasks.workspaceId,
+          id: agentTasks.id,
+          bindingId: agentTasks.bindingId,
+          state: agentTasks.state,
+          createdAt: agentTasks.createdAt,
+          finishedAt: agentTasks.finishedAt,
+        })
+        .from(agentTasks)
+        .innerJoin(
+          agentBindings,
+          and(
+            eq(agentBindings.workspaceId, agentTasks.workspaceId),
+            eq(agentBindings.id, agentTasks.bindingId),
+          ),
+        )
+        .innerJoin(members, eq(members.workspaceId, agentTasks.workspaceId))
+        .where(and(ownBinding, eq(agentTasks.actorId, u.id)))
+        .orderBy(desc(agentTasks.createdAt), desc(agentTasks.id))
+        .limit(AGENT_EXPORT_MAX + 1);
       const cons = await db
         .select()
         .from(consents)
@@ -132,6 +193,19 @@ export function createAccountRightsService({
           email: u.email,
           createdAt: u.createdAt.toISOString(),
         },
+        agentHistoryTruncated:
+          bindings.length > AGENT_EXPORT_MAX || tasks.length > AGENT_EXPORT_MAX,
+        agentBindings: bindings.slice(0, AGENT_EXPORT_MAX).map((b) => ({
+          ...b,
+          createdAt: b.createdAt.toISOString(),
+          confirmedAt: b.confirmedAt?.toISOString() ?? null,
+          revokedAt: b.revokedAt?.toISOString() ?? null,
+        })),
+        agentTasks: tasks.slice(0, AGENT_EXPORT_MAX).map((t) => ({
+          ...t,
+          createdAt: t.createdAt.toISOString(),
+          finishedAt: t.finishedAt?.toISOString() ?? null,
+        })),
         memberships: mem,
         consents: cons.map((c) => ({
           workspaceId: c.workspaceId,

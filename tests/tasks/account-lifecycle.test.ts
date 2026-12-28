@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   afterEach,
   beforeAll,
@@ -307,5 +307,68 @@ describe("xoá tài khoản phải giữ dấu vết task chưa kết thúc", ()
       .where(eq(agentTasks.id, pending.id));
     expect(await remove()).toMatchObject({ workspacesDeleted: 1, sessions: 1 });
     expect(await t.db.select().from(agentTasks)).toHaveLength(0);
+  });
+});
+
+describe("rights-access: lịch sử giao việc của chính chủ hiện tại", () => {
+  it("ẩn công việc của chủ khác và chỉ xuất trường an toàn", async () => {
+    const ws = await workspace("Chung", true);
+    const mine = await task(ws, "completed");
+    const other = await task(ws, "running", "other");
+    await t.db
+      .update(agentTasks)
+      .set({ output: "Nội dung đầu ra riêng tư" })
+      .where(eq(agentTasks.id, mine.id));
+    const out = await rights().exportMyData({ userId: "owner" });
+    expect(out.agentTasks).toEqual([
+      {
+        workspaceId: ws,
+        id: mine.id,
+        bindingId: mine.bindingId,
+        state: "completed",
+        createdAt: mine.createdAt.toISOString(),
+        finishedAt: NOW.toISOString(),
+      },
+    ]);
+    expect(out.agentBindings).toEqual([
+      {
+        workspaceId: ws,
+        id: mine.bindingId,
+        state: "active",
+        createdAt: expect.any(String),
+        confirmedAt: null,
+        revokedAt: null,
+      },
+    ]);
+    expect(JSON.stringify(out)).not.toContain(other.id);
+    expect(JSON.stringify(out)).not.toContain(other.bindingId);
+  });
+  it("chỉ giữ 10.000 dòng mới nhất và báo phần lịch sử bị cắt", async () => {
+    const ws = await workspace("Nhiều việc");
+    const last = await task(ws, "queued");
+    await t.db.execute(sql`
+      insert into agent_tasks (workspace_id, actor_id, binding_id, source_message_id,
+        source_update_id, prompt_hash, state, created_at, content_expires_at)
+      select ${ws}, 'owner', ${last.bindingId}, n::text, n::text, repeat('a',64),
+        'queued', now() - interval '1 year', now()
+      from generate_series(1,10000) as n
+    `);
+    const out = await rights().exportMyData({ userId: "owner" });
+    expect(out.agentHistoryTruncated).toBe(true);
+    expect(out.agentTasks).toHaveLength(10000);
+    expect(out.agentTasks[0]).toMatchObject({ id: last.id, finishedAt: null });
+  });
+
+  it("không trả dữ liệu sau hạ quyền hoặc rời workspace", async () => {
+    const ws = await workspace("Đã rời", true);
+    await task(ws, "running");
+    await t.db
+      .update(members)
+      .set({ role: "admin" })
+      .where(eq(members.userId, "owner"));
+    const after = () => rights().exportMyData({ userId: "owner" });
+    expect(await after()).toMatchObject({ agentTasks: [], agentBindings: [] });
+    await t.db.delete(members).where(eq(members.userId, "owner"));
+    expect(await after()).toMatchObject({ agentTasks: [], agentBindings: [] });
   });
 });

@@ -19,8 +19,11 @@ export default async function AccountPage() {
         </h2>
         <p>
           Tải về hồ sơ, danh sách workspace bạn tham gia, lịch sử đồng ý, phiên
-          đăng nhập và hành động của bạn trong sổ audit (JSON). Dữ liệu trong
-          workspace (tin nhắn, tài liệu) xuất theo từng dự án ở trang dự án.
+          đăng nhập và hành động của bạn trong sổ audit (JSON). Ở workspace bạn
+          đang làm chủ, tệp còn có trạng thái và thời gian của tối đa 10.000 lần
+          ghép nối và 10.000 công việc gần nhất của bạn, không kèm nội dung công
+          việc hay mã Telegram. Dữ liệu trong workspace (tin nhắn, tài liệu)
+          xuất theo từng dự án ở trang dự án.
         </p>
         {/* Tải tệp: biểu mẫu POST thường tới route handler (có ghi kiểm toán), không qua router phía client. */}
         <form method="post" action="/app/account/export" className="self-start">

@@ -340,6 +340,9 @@ paths:
       description: >-
         Id người dùng lấy từ phiên, không từ request. POST vì ghi một dòng kiểm toán. Chưa đăng nhập → 401 JSON, không
         chuyển hướng. Không thân request. Không giới hạn tần suất trong mã.
+        agentBindings và agentTasks chỉ có mã nội bộ, trạng thái và mốc thời gian của chính người đăng nhập
+        tại workspace họ đang làm chủ. Mỗi danh sách giữ tối đa 10.000 dòng mới nhất. agentHistoryTruncated
+        bằng true nếu có dòng bị cắt. Không xuất nội dung công việc, mã Telegram hay khóa runtime.
       security:
         - sessionCookie: []
       responses:

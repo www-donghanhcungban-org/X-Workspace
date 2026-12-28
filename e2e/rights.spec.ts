@@ -44,6 +44,11 @@ test("rights-access: tải dữ liệu của chính mình, không lộ mật kh�
     memberships: { workspaceName: string; role: string }[];
   };
   expect(data.profile.email).toBe(email);
+  expect(data).toMatchObject({
+    agentBindings: [],
+    agentTasks: [],
+    agentHistoryTruncated: false,
+  });
   expect(data.memberships).toEqual([
     expect.objectContaining({ workspaceName: "Quyền dữ liệu", role: "owner" }),
   ]);

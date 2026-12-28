@@ -930,3 +930,10 @@
 - Chọn: Giữ nguyên nội dung, đích, thời điểm UTC và khóa đến khi đối chiếu xong
 - Lý do (tiêu chí chất lượng cuối): Dịch vụ chống trùng theo khóa và đối chiếu nội dung cùng tài khoản nhưng không phân biệt giờ hẹn. Cho sửa giờ sau mất phản hồi có thể khiến người dùng tưởng đã dời lịch. Nếu lần thử lại bị từ chối thì cần kiểm tra danh sách trước khi tạo mới.
 - Đường lùi: Hoàn tác T-667, không đổi schema hay dữ liệu bài đã xếp lịch.
+
+### D-192 · 2026-12-28T02:13:16+00:00 · Phạm vi lịch sử giao việc trong tệp xuất tài khoản là gì?
+
+- Phương án: (1) Xuất nguyên bản ghi của từng công việc và ghép nối · (2) Chỉ xuất mã nội bộ, trạng thái và thời gian của người giao việc còn là chủ workspace
+- Chọn: Chỉ xuất mã nội bộ, trạng thái và thời gian của người giao việc còn là chủ workspace
+- Lý do (tiêu chí chất lượng cuối): F-008 yêu cầu kiểm tra quyền chủ hiện hành và chủ thể của cả ghép nối lẫn công việc. Nội dung có thể chứa dữ liệu của người khác. Giới hạn từng danh sách ở 10.000 dòng gần nhất như mức sổ audit, báo rõ khi bị cắt. Nghiệm thu Hermes còn mở.
+- Đường lùi: Hoàn tác T-668, không có thay đổi dữ liệu hay schema.
