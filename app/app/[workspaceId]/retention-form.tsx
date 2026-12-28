@@ -2,30 +2,28 @@
 
 import { useActionState } from "react";
 
+import type { BoundFormAction } from "@/app/_components/action-state";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import { shownFormErrors } from "@/app/_components/form-schema";
 import { useValidatedForm } from "@/app/_components/use-validated-form";
 import { MAX_RETENTION_DAYS } from "@/src/db/limits";
 
-import { setRetentionAction, type RetentionFormState } from "./actions";
+import type { RetentionFormState } from "./actions";
 import { RETENTION_FORM_KEYS, retentionFormSchema } from "./retention-schema";
 
 const initial: RetentionFormState = { error: null, saved: false };
 const field = "mt-1 w-40 rounded border border-border bg-background px-3 py-2";
 
 export function RetentionForm({
-  workspaceId,
+  saveAction,
   days,
   forever,
 }: {
-  workspaceId: string;
+  saveAction: BoundFormAction<RetentionFormState>;
   days: number | null;
   forever: boolean;
 }) {
-  const [state, action, pending] = useActionState(
-    setRetentionAction.bind(null, workspaceId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(saveAction, initial);
   // Cùng schema với server action: sai thì báo ngay theo từng ô, không gọi action và không đặt lại form.
   const { onSubmit, clientErrors, values } = useValidatedForm(
     retentionFormSchema,

@@ -130,3 +130,43 @@ test("rights-delete: sai mật khẩu bị từ chối; đúng thì xoá tài kh
     "Email hoặc mật khẩu không đúng",
   );
 });
+
+test("AUD-CODE-032: POST trực tiếp ở Tổng quan trả hết HTML ngay cả khi dữ liệu sai", async ({
+  page,
+}) => {
+  await signUp(page, `rights-${randomUUID()}@example.com`);
+  // Chỉ chặn các gói JS. Mã nội tuyến của React vẫn hiển thị HTML được truyền dần.
+  await page.route("**/_next/static/**/*.js", (route) => route.abort());
+  await page.reload();
+
+  async function submit(name: string) {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === "POST"),
+      page.getByRole("button", { name, exact: true }).click(),
+    ]);
+    expect(response.status()).toBe(200);
+    await page.waitForLoadState("load", { timeout: 8000 });
+    expect(await response.text()).toContain("</html>");
+  }
+
+  const days = page.getByLabel(/Số ngày lưu tin/);
+  await days.fill("71");
+  await submit("Lưu thời hạn");
+  await expect(page.locator("#retention-status")).toHaveText("Đã lưu.");
+  await expect(days).toHaveValue("71");
+
+  // Đưa giá trị sai tới bước kiểm tra của máy chủ.
+  await days.evaluate((input) => input.removeAttribute("min"));
+  await days.fill("0");
+  await submit("Lưu thời hạn");
+  await expect(days).toHaveAccessibleDescription(/số nguyên 1-36500/);
+
+  await submit("Đồng ý và bật AI đám mây");
+  await expect(page.locator("[data-consent-state]")).toContainText("đã đồng ý");
+  await submit("Rút đồng ý");
+  await expect(page.locator("[data-consent-state]")).toContainText(
+    "chưa đồng ý",
+  );
+  await page.reload();
+  await expect(days).toHaveValue("71");
+});
