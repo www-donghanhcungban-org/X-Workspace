@@ -61,6 +61,7 @@ Là thành viên workspace, tôi muốn đăng bài lên một trang đã kết 
 - Then chỉ `published` của nhà cung cấp mới thành `published` (kèm `published_at`); `submitted`/`scheduled` thành `submitted` chờ xác nhận; lỗi chắc chắn (4xx, provider không còn đăng ký, khoá hỏng) thành `failed` với mã ngắn không chứa nội dung lỗi; hết giờ, đứt mạng, 5xx, phản hồi 2xx đọc không được thành `send_unknown`; không bài nào tự đăng lại; một bài hỏng không chặn bài khác
 
 - Khi đã nhận mã bài nhưng ghi kết quả lỗi, giữ kết quả đã ghi nếu chỉ mất phản hồi. Nếu bài vẫn đang đăng, lưu mã cùng trạng thái `send_unknown` và lỗi `receipt_write_failed`. Nếu không ghi được cả lần này, xử lý theo AC-07. Không tính kết quả chưa rõ vào số bài thất bại.
+- Mã biên nhận không lưu được dưới dạng văn bản (rỗng, có NUL hoặc Unicode lỗi) đưa bài về `send_unknown` với mã lỗi `invalid_receipt`. Không sửa mã để đối soát. Nếu ghi dự phòng cũng lỗi, trả các bài chưa gọi nhà cung cấp về lịch khi CSDL còn cho phép và chỉ báo lỗi chung cho worker.
 
 ### AC-07 — Tiến trình chết giữa chừng thì bài thành chưa rõ
 

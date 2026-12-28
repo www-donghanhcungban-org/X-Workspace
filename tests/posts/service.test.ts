@@ -385,6 +385,79 @@ describe("runDue", () => {
     expect(publish).toHaveBeenCalledTimes(1);
   });
 
+  it("AUD-CODE-079 mã có NUL không làm mất các bài khác trong lô", async () => {
+    await make().schedule(input());
+    await make().schedule(input({ idempotencyKey: "k2", text: "B" }));
+    publish.mockResolvedValueOnce({
+      id: "private\u0000id",
+      status: "submitted",
+    });
+    expect(await make().runDue({ limit: 10 })).toMatchObject({
+      published: 1,
+      send_unknown: 1,
+      failed: 0,
+    });
+    const rows = await t.db.select().from(posts);
+    expect(rows.find((r) => r.status === "send_unknown")).toMatchObject({
+      externalId: null,
+      errorCode: "invalid_receipt",
+    });
+    await make().runDue({ limit: 10 });
+    expect(publish).toHaveBeenCalledTimes(2);
+  });
+
+  it("AUD-CODE-079 lỗi ghi kép không lộ mã và trả bài chưa gửi về hàng đợi", async () => {
+    await make().schedule(input());
+    await make().schedule(input({ idempotencyKey: "k2", text: "B" }));
+    publish.mockResolvedValueOnce({ id: "private-id", status: "published" });
+    await t.client.exec(`
+      CREATE FUNCTION reject_id() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.external_id = 'private-id' THEN RAISE EXCEPTION 'write failed'; END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER reject_id BEFORE UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION reject_id();
+    `);
+    await expect(make().runDue({ limit: 10 })).rejects.toThrow(
+      /^post_processing_failed$/,
+    );
+    const rows = await t.db.select().from(posts);
+    expect(rows.find((r) => r.status === "scheduled")).toMatchObject({
+      attempts: 0,
+      claimedAt: null,
+    });
+    expect(rows.filter((r) => r.status === "publishing")).toHaveLength(1);
+    await make().runDue({ limit: 10 });
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(publish.mock.calls[0]![0].text).not.toBe(
+      publish.mock.calls[1]![0].text,
+    );
+  });
+
+  it("AUD-CODE-079 vẫn trả các bài sau khi một lần trả lịch bị lỗi", async () => {
+    await make().schedule(input());
+    await make().schedule(input({ idempotencyKey: "k2", text: "B" }));
+    await make().schedule(input({ idempotencyKey: "k3", text: "C" }));
+    publish.mockResolvedValueOnce({ id: "private-id", status: "published" });
+    await t.client.exec(`
+      CREATE SEQUENCE release_counter;
+      CREATE FUNCTION reject_first_release() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.external_id = 'private-id' OR
+          (NEW.status = 'scheduled' AND nextval('release_counter') = 1)
+        THEN RAISE EXCEPTION 'write failed'; END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER reject_first_release BEFORE UPDATE ON posts FOR EACH ROW EXECUTE FUNCTION reject_first_release();
+    `);
+    await expect(make().runDue({ limit: 10 })).rejects.toThrow(
+      /^post_processing_failed$/,
+    );
+    const rows = await t.db.select().from(posts);
+    expect(rows.filter((r) => r.status === "scheduled")).toHaveLength(1);
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
   it("AUD-CODE-076 mất cả đường ghi dự phòng, khởi động lại không đăng lặp", async () => {
     await make().schedule(input());
     await t.client.exec(`

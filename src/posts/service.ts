@@ -165,6 +165,9 @@ export function createPostService({
     }
 
     // Nhà cung cấp đã trả mã. Lỗi từ đây chỉ liên quan tới việc lưu biên nhận.
+    // PostgreSQL text không lưu được NUL. Không cắt mã để tránh đối soát nhầm bài.
+    if (!result.id || result.id.includes("\0") || !result.id.isWellFormed())
+      return mark(post.id, "send_unknown", "invalid_receipt");
     const confirmed = result.status === "published";
     try {
       await db
@@ -447,7 +450,21 @@ export function createPostService({
           for (const pending of claimed.slice(index)) await release(pending);
           throw error;
         }
-        counts[await publishOne(post)]++;
+        try {
+          counts[await publishOne(post)]++;
+        } catch {
+          // Bài hiện tại có thể đã gửi. Chỉ trả lại các bài chưa gọi nhà cung cấp.
+          // Không truyền lỗi truy vấn chứa mã biên nhận vào nhật ký của worker.
+          for (const pending of claimed.slice(index + 1)) {
+            try {
+              await release(pending);
+            } catch {
+              // Bài không trả được cần đối soát theo AC-07. Tiếp tục trả những bài còn lại.
+              continue;
+            }
+          }
+          throw new Error("post_processing_failed");
+        }
       }
       return { ...counts, skipped };
     },
