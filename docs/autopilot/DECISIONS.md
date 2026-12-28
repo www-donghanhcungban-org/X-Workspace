@@ -902,3 +902,17 @@
 - Chọn: Nhận diện lần gửi đầu bằng mã phiên bản, giữ khóa phiên bản hiện có và báo xung đột khi không chắc
 - Lý do (tiêu chí chất lượng cuối): Ở 1d431741, kiểm thử tái hiện yêu cầu cũ làm lùi nội dung và hai tab tạo thêm nháp. Chỉ cho sửa nếu chính lần gửi đầu tạo phiên bản 1. Khi chưa xác định được nháp nhưng có bản đang mở, giữ nội dung cho người dùng đối chiếu. Tránh thêm dữ liệu cần di chuyển và xóa khi hết hạn.
 - Đường lùi: Hoàn tác #233, các phiên bản đã lưu vẫn đọc được.
+
+### D-188 · 2026-12-27T18:06:40+00:00 · Làm sao để chạy EXPLAIN trong cổng mà vẫn giữ báo cáo có thể kiểm lại?
+
+- Phương án: (1) Ghi đè hai báo cáo theo dõi trong Git sau mỗi lần chạy · (2) Kiểm tra trực tiếp mỗi lần, chỉ cập nhật báo cáo khi đặt UPDATE_EXPLAIN=1
+- Chọn: Kiểm tra trực tiếp mỗi lần, chỉ cập nhật báo cáo khi đặt UPDATE_EXPLAIN=1
+- Lý do (tiêu chí chất lượng cuối): Các lần chạy đều đổi UUID và thời gian, khiến loop verify báo cây không ổn định. Cách thứ hai giữ phép kiểm kế hoạch truy vấn, kiểm được báo cáo đã lưu và khớp quy ước UPDATE_NOTICES.
+- Đường lùi: Hoàn tác thay đổi trong bài kiểm thử và ghi chú DB-PERF-001, không cần migration.
+
+### D-189 · 2026-12-27T18:26:51+00:00 · Kiểm tra cả hai thứ tự tranh chấp gửi và sửa nháp trong kiểm thử PostgreSQL như thế nào?
+
+- Phương án: (1) Tăng độ trễ giữa hai lệnh và chờ bộ lập lịch · (2) Dùng khóa dòng cho hai lượt xác định và giữ 60 lượt đua tự do
+- Chọn: Dùng khóa dòng cho hai lượt xác định và giữ 60 lượt đua tự do
+- Lý do (tiêu chí chất lượng cuối): Trong một lần đo coverage, 60 lượt chỉ thấy một bên thắng. Đợi cả hai yêu cầu chờ khóa trên cùng nháp giúp kiểm hai thứ tự thật. Kiểm cả mã xung đột để không tính lỗi của cả hai bên là một lần sửa thành công.
+- Đường lùi: Hoàn tác thay đổi bài kiểm tra, không đổi dịch vụ hay dữ liệu.

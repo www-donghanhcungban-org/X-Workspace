@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import { desc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -37,9 +37,27 @@ async function explain(query: {
   return res.rows.map((r) => r["QUERY PLAN"]).join("\n");
 }
 
+// UUID và số đo đổi sau mỗi lượt. Chỉ tạo lại báo cáo khi truy vấn hoặc chỉ mục đổi:
+// UPDATE_EXPLAIN=1 npx vitest run tests/db/perf
+function checkReport(
+  file: string,
+  table: "conversations" | "messages",
+  plan: string,
+) {
+  const path = `${EXPLAIN_DIR}/${file}.txt`;
+  if (process.env.UPDATE_EXPLAIN === "1") {
+    mkdirSync(EXPLAIN_DIR, { recursive: true });
+    writeFileSync(path, plan);
+  }
+  const saved = readFileSync(path, "utf8");
+  expect(saved).toContain(` on ${table} `);
+  expect(saved).toContain("Buffers:");
+  expect(saved).toContain("Execution Time:");
+  expect(saved).not.toMatch(new RegExp(`Seq Scan on ${table}\\b`));
+}
+
 beforeAll(async () => {
   ctx = await createTestDb();
-  mkdirSync(EXPLAIN_DIR, { recursive: true });
 
   const [ws] = await ctx.db
     .insert(workspaces)
@@ -113,11 +131,12 @@ describe("EXPLAIN truy vấn lõi (DB-PERF-001)", () => {
       .orderBy(desc(lastAt), desc(conversations.id))
       .limit(31);
     const plan = await explain(q);
-    writeFileSync(`${EXPLAIN_DIR}/conversations-list.txt`, plan);
+    expect(plan).toContain(" on conversations ");
     expect(plan).not.toMatch(/Seq Scan on conversations/);
+    checkReport("conversations-list", "conversations", plan);
   });
 
-  it("threads.get(): tin của một hội thoại dùng Index Scan trên messages_conversation_sent_idx", async () => {
+  it("threads.get(): tin của một hội thoại không quét tuần tự bảng messages", async () => {
     const q = ctx.db
       .select({ id: messages.id })
       .from(messages)
@@ -125,7 +144,8 @@ describe("EXPLAIN truy vấn lõi (DB-PERF-001)", () => {
       .orderBy(desc(messages.sentAt), desc(messages.id))
       .limit(101);
     const plan = await explain(q);
-    writeFileSync(`${EXPLAIN_DIR}/messages-thread.txt`, plan);
+    expect(plan).toContain(" on messages ");
     expect(plan).not.toMatch(/Seq Scan on messages/);
+    checkReport("messages-thread", "messages", plan);
   });
 });
