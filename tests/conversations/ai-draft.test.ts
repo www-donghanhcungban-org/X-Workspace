@@ -200,7 +200,12 @@ describe("proposeDraft", () => {
       reason: "draft_exists",
     });
     expect(generate).not.toHaveBeenCalled();
-    await e.drafts.discard({ ...M(), draftId: mine.id, expectedVersion: 1 });
+    await e.drafts.discard({
+      expectedConversationId: e.conv,
+      ...M(),
+      draftId: mine.id,
+      expectedVersion: 1,
+    });
     expect((await svc.proposeDraft(M())).proposed).toBe(true);
   });
 
