@@ -14,7 +14,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint --max-warnings 0",
-    "type-check": "next typegen && tsc --noEmit",
+    "type-check": "next typegen && node node_modules/@typescript/native/bin/tsc --noEmit",
     "db:migrate": "drizzle-kit migrate",
     "audit:deps": "npm audit --audit-level=high",
     "test": "bash scripts/vitest-ci.sh",
@@ -53,6 +53,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "@vitest/coverage-v8": "5.1.2",
     "drizzle-kit": "0.31.11",
     "eslint": "^10",
@@ -62,7 +63,7 @@
     "prettier": "3.10.3",
     "proxy-agent": "8.0.3",
     "tailwindcss": "^4",
-    "typescript": "^7",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "5.1.2"
   },
   "overrides": {
