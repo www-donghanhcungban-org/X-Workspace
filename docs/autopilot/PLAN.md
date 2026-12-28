@@ -36,9 +36,19 @@ kho khoá mã hoá, schema Postgres có migration, đăng nhập + vai trò theo
 
 ## Điểm dừng bắt buộc về hành động
 
-- Khoá SocialAPI/AI thật, dịch vụ trả phí, gửi tin thật tới người dùng thật: `loop defer`
-- Xoá/đổi dữ liệu thật, migration phá vỡ trên production
-- Merge PR chạm auth/mật mã khi `merge_hard_exceptions: human` (người merge)
+Đối chiếu ngày 28/12/2026 với [runbook](../RUNBOOK.md). Phiên chính giải quyết mâu thuẫn SPEC theo ADR-0008 và ghi quyết định. Thiếu quyền hoặc bằng chứng thì ghi `loop defer` cho phần liên quan.
+
+| Hành động | Chịu trách nhiệm | Việc cần xác nhận trước khi làm |
+| --- | --- | --- |
+| Xoá dữ liệu thật | Chủ dự án | Xác nhận người yêu cầu, phạm vi, số dòng và khả năng phục hồi. |
+| Migration phá vỡ trên production | Chủ dự án | Kiểm tra bản sao lưu, diễn tập khôi phục và mốc dừng trước bước không thể đảo ngược. |
+| Tiền thật hoặc dịch vụ trả phí | Chủ dự án | Xác nhận tài khoản, ngân sách và hạn mức. Sandbox có hạn mức bằng 0. |
+| Bí mật và khóa thật | Chủ dự án | Cấp qua kho bí mật, không ghi giá trị vào log, PR hay bằng chứng. |
+| Dữ liệu người dùng thật | Chủ dự án | Kiểm tra phạm vi truy cập, nơi nhận bản xuất và sự đồng ý trước khi gửi tin thật. |
+| Phát hành | Chủ dự án | Kiểm tra ứng viên đã ký và đúng kênh phân phối. |
+| Triển khai | Chủ dự án | Kiểm tra môi trường, đích, digest của bản đã ký và đường lùi. |
+
+Giữ yêu cầu người merge khi `merge_hard_exceptions: human` áp dụng cho PR chạm auth hoặc mật mã.
 
 ## Thứ tự & lý do
 

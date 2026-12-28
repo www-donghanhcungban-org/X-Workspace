@@ -13,6 +13,14 @@
 | Kho bí mật              | biến môi trường của shell/CI chạy `docker compose` (`POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `APP_SECRET_KEY`, `BETTER_AUTH_URL`); khoá nhà cung cấp nằm mã hoá trong bảng `provider_connections` |
 | Liên hệ trực            | chủ dự án (điền kênh liên lạc khi chạy thật); báo lỗ hổng theo `SECURITY.md`                                                                                                                        |
 
+## Trước khi phát hành hoặc triển khai (PM-PLAN-005)
+
+Chưa có đích phát hành hoặc triển khai được ủy quyền trong [PLAN](autopilot/PLAN.md). Chủ dự án thực hiện các bước này. Các lệnh bên dưới dùng để vận hành sau khi đủ điều kiện.
+
+1. Đọc mục Ủy quyền production trên nhánh mặc định. Nếu giao cho tự động hóa, phải có ủy quyền do người merge, đúng hành động và đích. Quyền publish chỉ áp dụng cho kênh đã nêu. Production cần `grant: deploy` đúng môi trường.
+2. Đối chiếu kết quả `release-check`, chữ ký của chủ dự án trong `GO-NO-GO.md` và digest của ứng viên với ảnh sắp triển khai. Dừng khi còn BLOCKER, thiếu chữ ký hoặc sai digest.
+3. Xác nhận bản sao lưu và phiên bản có thể quay lại. Sau triển khai, lưu môi trường, digest, người thực hiện, giờ UTC và kết quả smoke test. Áp dụng ngưỡng lùi ở mục Smoke test sau deploy.
+
 ## 1. Lệnh vận hành (chép-chạy)
 
 ### Kiểm tra sức khoẻ

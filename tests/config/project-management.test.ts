@@ -225,3 +225,37 @@ describe("sức khoẻ cộng đồng (XC-OSS-001)", () => {
       expect(existsSync(f), f).toBe(true);
   });
 });
+
+it("PM-PLAN-005: chỉ rõ người xử lý và đối chiếu quyền phát hành với runbook", () => {
+  const plan = read("docs/autopilot/PLAN.md");
+  const stops =
+    plan.split("## Điểm dừng bắt buộc về hành động")[1]?.split("\n## ")[0] ??
+    "";
+  for (const topic of [
+    "Xoá dữ liệu",
+    "Migration phá vỡ",
+    "Tiền thật",
+    "Bí mật",
+    "Dữ liệu người dùng thật",
+    "Phát hành",
+    "Triển khai",
+  ]) {
+    const row = stops
+      .split("\n")
+      .find((line) => line.startsWith("| " + topic + " "));
+    expect(row, topic).toMatch(/\|\s*Chủ dự án\s*\|/);
+  }
+  expect(stops).toContain("../RUNBOOK.md");
+  expect(stops).toContain("ADR-0008");
+  const runbook = read("docs/RUNBOOK.md");
+  expect(runbook).toContain("PM-PLAN-005");
+  expect(runbook).toContain("digest");
+  // Nếu sau này có ủy quyền, phải cập nhật chỉ dẫn vận hành cùng phạm vi thực tế.
+  const grants = plan
+    .split("\n")
+    .filter((line) => /^\s*-\s*grant:\s*(deploy|publish)\b/.test(line));
+  expect(runbook).toContain(
+    "Chưa có đích phát hành hoặc triển khai được ủy quyền",
+  );
+  expect(grants).toEqual([]);
+});
