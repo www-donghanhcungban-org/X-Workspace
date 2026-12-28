@@ -26,28 +26,61 @@ alert() {
 }
 trap 'alert "lệnh lỗi ở dòng $LINENO"' ERR
 
-dump="$BACKUP_DIR/db-$stamp.dump"
-pg_dump --format=custom --file="$dump" "$DATABASE_URL"
-# Dump rỗng hoặc hỏng thì đỏ ngay, không đợi tới lúc cần khôi phục.
-pg_restore --list "$dump" >/dev/null
-
-files=("$dump")
-if [ -n "${BLOB_DIR:-}" ] && [ -d "$BLOB_DIR" ]; then
-  blobs="$BACKUP_DIR/blobs-$stamp.tgz"
-  tar czf "$blobs" -C "$(dirname "$BLOB_DIR")" "$(basename "$BLOB_DIR")"
-  files+=("$blobs")
+fail() { alert "$1"; exit 1; }
+# Khóa chính thư mục, không để hai lượt cùng công bố hoặc xoay một bộ.
+exec 9< "$BACKUP_DIR"
+flock -n 9 || fail "không khóa được thư mục sao lưu"
+[[ "$BACKUP_KEEP" =~ ^[1-9][0-9]{0,8}$ ]] || fail "BACKUP_KEEP phải là số nguyên dương tối đa 9 chữ số"
+if [[ -n "${BLOB_DIR:-}" ]]; then
+  [[ -d "$BLOB_DIR" && -r "$BLOB_DIR" && -x "$BLOB_DIR" ]] || fail "không đọc được BLOB_DIR"
+  BLOB_DIR="$(cd -- "$BLOB_DIR" && pwd -P)"
+  dest="$(cd -- "$BACKUP_DIR" && pwd -P)"
+  [[ "$BLOB_DIR" != / && "$dest/" != "$BLOB_DIR/"* ]] || fail "thư mục sao lưu nằm trong kho tệp"
 fi
 
-(cd "$BACKUP_DIR" && sha256sum "${files[@]##*/}" > "SHA256SUMS-$stamp")
-rm -f "$BACKUP_DIR/FAILED"
-echo "sao lưu xong: $stamp (${#files[@]} tệp)"
-
-# Xoay vòng: giữ BACKUP_KEEP bản mới nhất theo từng loại.
-shopt -s nullglob
-for pattern in 'db-*.dump' 'blobs-*.tgz' 'SHA256SUMS-*'; do
-  # Tên có dấu thời gian UTC nên sắp theo tên = sắp theo thời gian; bỏ BACKUP_KEEP bản mới nhất, xoá phần còn lại.
-  all=("$BACKUP_DIR"/$pattern)
-  if [ "${#all[@]}" -gt "$BACKUP_KEEP" ]; then
-    for old in "${all[@]:0:${#all[@]}-BACKUP_KEEP}"; do rm -f -- "$old"; done
-  fi
+dump="db-$stamp.dump"
+blobs="blobs-$stamp.tgz"
+manifest="SHA256SUMS-$stamp"
+for file in "$dump" "$blobs" "$manifest"; do
+  [[ ! -e "$BACKUP_DIR/$file" && ! -L "$BACKUP_DIR/$file" ]] || fail "trùng mốc sao lưu"
 done
+
+umask 077
+stage="$(mktemp -d -- "$BACKUP_DIR/.backup.XXXXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+pg_dump --format=custom --file="$stage/$dump" "$DATABASE_URL"
+pg_restore --list "$stage/$dump" >/dev/null
+files=("$dump")
+if [[ -n "${BLOB_DIR:-}" ]]; then
+  tar czf "$stage/$blobs" -C "$(dirname -- "$BLOB_DIR")" -- "$(basename -- "$BLOB_DIR")"
+  tar tzf "$stage/$blobs" >/dev/null
+  files+=("$blobs")
+fi
+(cd "$stage" && sha256sum -- "${files[@]}" > "$manifest" && sha256sum -c "$manifest" >/dev/null)
+
+# Chỉ bộ có bảng băm mới được công bố. Đưa bảng băm ra cuối cùng.
+for file in "${files[@]}" "$manifest"; do
+  mv -- "$stage/$file" "$BACKUP_DIR/$file"
+done
+
+# Tách bộ chỉ có DB khỏi bộ có cả kho tệp. Không xóa tệp lẻ hay tên lạ.
+export LC_ALL=C
+shopt -s nullglob
+sets=()
+for path in "$BACKUP_DIR"/SHA256SUMS-*; do
+  key="${path##*/SHA256SUMS-}"
+  [[ "$key" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$key" < "$stamp" ]] || continue
+  [[ -f "$path" && -f "$BACKUP_DIR/db-$key.dump" ]] || continue
+  if [[ -n "${BLOB_DIR:-}" ]]; then
+    [[ -f "$BACKUP_DIR/blobs-$key.tgz" ]] || continue
+  else
+    [[ ! -e "$BACKUP_DIR/blobs-$key.tgz" ]] || continue
+  fi
+  sets+=("$key")
+done
+for ((i=0; i <= ${#sets[@]} - BACKUP_KEEP; i++)); do
+  key="${sets[i]}"
+  rm -f -- "$BACKUP_DIR/SHA256SUMS-$key" "$BACKUP_DIR/db-$key.dump" "$BACKUP_DIR/blobs-$key.tgz"
+done
+rm -f -- "$BACKUP_DIR/FAILED"
+echo "sao lưu xong: $stamp (${#files[@]} tệp)"
