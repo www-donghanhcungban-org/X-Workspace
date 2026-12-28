@@ -80,6 +80,30 @@ async function openWindows(
   return pages;
 }
 
+/** Playwright có thể báo mọi tab đều visible. Không chọn thay người dùng trong cửa sổ nhiều tab. */
+export async function showSingleTabs(
+  context: BrowserContext,
+  zoomed: Page | null,
+) {
+  const windows = new Map<number, Page | null>();
+  for (const page of context.pages()) {
+    if (page.isClosed()) continue;
+    const cdp = await context.newCDPSession(page);
+    try {
+      const { windowId } = await cdp.send("Browser.getWindowForTarget");
+      windows.set(windowId, windows.has(windowId) ? null : page);
+    } finally {
+      await cdp.detach();
+    }
+  }
+  const single = [...windows.values()];
+  for (const page of single) {
+    if (page && page !== zoomed && !page.isClosed()) await page.bringToFront();
+  }
+  if (zoomed && single.includes(zoomed) && !zoomed.isClosed())
+    await zoomed.bringToFront();
+}
+
 async function place(
   context: BrowserContext,
   page: Page,
@@ -267,9 +291,8 @@ export function startSession(o: SessionOptions) {
           // Cửa sổ thu nhỏ thì trở lại đúng chỗ của nó.
           if (cell)
             await place(context, page, zoomed === page ? grid.screen : cell);
-          await page.bringToFront();
         }
-        if (zoomed && !zoomed.isClosed()) await zoomed.bringToFront();
+        await showSingleTabs(context, zoomed);
       };
       const runs = pages.map((page, i) => {
         const { role, window } = windows[i]!;
