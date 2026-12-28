@@ -483,18 +483,16 @@ export function createDraftService({
       workspaceId: string;
       draftId: string;
       expectedVersion: number;
-      expectedConversationId?: string;
+      expectedConversationId: string;
     }): Promise<DraftView> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
       const current = await load(input.workspaceId, input.draftId);
-      if (
-        input.expectedConversationId !== undefined &&
-        current.conversationId !== input.expectedConversationId
-      )
+      if (current.conversationId !== input.expectedConversationId)
         throw new NotFoundError();
       if (
         !Number.isSafeInteger(input.expectedVersion) ||
-        input.expectedVersion < 1
+        input.expectedVersion < 1 ||
+        input.expectedVersion > 2_147_483_647
       )
         throw new ValidationError("Phiên bản nháp không hợp lệ");
       const row = await db.transaction(async (tx) => {
