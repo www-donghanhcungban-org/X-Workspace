@@ -5,6 +5,11 @@ import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
 import { loadEnv, processEnv } from "@/src/config/env";
 
+import {
+  addAccountAction,
+  addConnectionAction,
+  setWebhookSecretAction,
+} from "./actions";
 import { ClearWebhookSecretButton } from "./clear-webhook-secret-button";
 import { AddAccountForm, AddConnectionForm, WebhookSecretForm } from "./forms";
 import { RemoveAccountButton } from "./remove-account-button";
@@ -136,8 +141,11 @@ export default async function ConnectionsPage({
                           {`${publicUrl}/api/webhooks/socialapi/${c.id}`}
                         </code>
                         <WebhookSecretForm
-                          workspaceId={workspaceId}
-                          connectionId={c.id}
+                          submitAction={setWebhookSecretAction.bind(
+                            null,
+                            workspaceId,
+                            c.id,
+                          )}
                         />
                         {c.webhookEnabled && (
                           <ClearWebhookSecretButton
@@ -156,8 +164,11 @@ export default async function ConnectionsPage({
                       </summary>
                       <div className="mt-3">
                         <AddAccountForm
-                          workspaceId={workspaceId}
-                          connectionId={c.id}
+                          submitAction={addAccountAction.bind(
+                            null,
+                            workspaceId,
+                            c.id,
+                          )}
                           platforms={platforms}
                         />
                       </div>
@@ -177,7 +188,7 @@ export default async function ConnectionsPage({
           </h2>
           <div className="mt-3">
             <AddConnectionForm
-              workspaceId={workspaceId}
+              submitAction={addConnectionAction.bind(null, workspaceId)}
               providers={providers}
             />
           </div>

@@ -6,7 +6,7 @@ import { formatDateTime } from "@/src/format/intl";
 import { ValidationError, type InboxKind } from "@/src/providers/types";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
-import { setStatusAction } from "./actions";
+import { setStatusAction, syncAccountAction } from "./actions";
 import { SyncButton } from "./sync-button";
 
 export const metadata = { title: "Hộp thư — X-Workspace" };
@@ -118,8 +118,7 @@ export default async function InboxPage({
                   </span>
                 </span>
                 <SyncButton
-                  workspaceId={workspaceId}
-                  accountId={a.id}
+                  submitAction={syncAccountAction.bind(null, workspaceId, a.id)}
                   name={a.displayName}
                 />
               </li>

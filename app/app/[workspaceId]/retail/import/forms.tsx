@@ -9,7 +9,8 @@ import {
 } from "@/app/_components/use-action-form";
 import { checkCsvFile } from "@/src/retail/limits";
 
-import { importRetailCsvAction, type ImportFormState } from "./actions";
+import type { BoundFormAction } from "@/app/_components/action-state";
+import type { ImportFormState } from "./actions";
 import { IMPORT_FORM_KEYS, importFormSchema } from "./import-schema";
 
 const initial: ImportFormState = {
@@ -29,11 +30,12 @@ const outcomeOf = (s: ImportFormState): ActionOutcome => {
   };
 };
 
-export function ImportForm({ workspaceId }: { workspaceId: string }) {
-  const [state, action, pending] = useActionState(
-    importRetailCsvAction.bind(null, workspaceId),
-    initial,
-  );
+export function ImportForm({
+  submitAction,
+}: {
+  submitAction: BoundFormAction<ImportFormState>;
+}) {
+  const [state, action, pending] = useActionState(submitAction, initial);
   const f = useActionForm(
     importFormSchema,
     IMPORT_FORM_KEYS,

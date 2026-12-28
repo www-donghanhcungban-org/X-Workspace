@@ -2,19 +2,17 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  AddConnectionForm,
+  AddAccountForm,
+  WebhookSecretForm,
+} from "@/app/app/[workspaceId]/connections/forms";
+
 // FE-FORM-001 + FE-FORM-002 cho ba form ở trang Kết nối: schema dùng chung chặn ở client, lỗi theo từng ô,
 // id lỗi duy nhất theo từng form.
-const addConnection = vi.hoisted(() => vi.fn());
-const addAccount = vi.hoisted(() => vi.fn());
-const setSecret = vi.hoisted(() => vi.fn());
-vi.mock("@/app/app/[workspaceId]/connections/actions", () => ({
-  addConnectionAction: addConnection,
-  addAccountAction: addAccount,
-  setWebhookSecretAction: setSecret,
-}));
-
-const { AddConnectionForm, AddAccountForm, WebhookSecretForm } =
-  await import("@/app/app/[workspaceId]/connections/forms");
+const addConnection = vi.fn();
+const addAccount = vi.fn();
+const setSecret = vi.fn();
 
 const submit = (el: HTMLElement) => {
   const form = (el as HTMLInputElement).form;
@@ -36,7 +34,7 @@ describe("AddConnectionForm", () => {
   const renderForm = () =>
     render(
       <AddConnectionForm
-        workspaceId="ws-1"
+        submitAction={addConnection.bind(null, "ws-1")}
         providers={[{ id: "demo", label: "Demo" }]}
       />,
     );
@@ -128,7 +126,7 @@ describe("lỗi chung từ server mô tả MỌI ô của cả ba form, không �
       () =>
         render(
           <AddConnectionForm
-            workspaceId="ws-1"
+            submitAction={addConnection.bind(null, "ws-1")}
             providers={[{ id: "demo", label: "Demo" }]}
           />,
         ),
@@ -137,7 +135,12 @@ describe("lỗi chung từ server mô tả MỌI ô của cả ba form, không �
     ],
     [
       "WebhookSecretForm",
-      () => render(<WebhookSecretForm workspaceId="ws-1" connectionId="c1" />),
+      () =>
+        render(
+          <WebhookSecretForm
+            submitAction={setSecret.bind(null, "ws-1", "c1")}
+          />,
+        ),
       setSecret,
       1,
     ],
@@ -146,8 +149,7 @@ describe("lỗi chung từ server mô tả MỌI ô của cả ba form, không �
       () =>
         render(
           <AddAccountForm
-            workspaceId="ws-1"
-            connectionId="c1"
+            submitAction={addAccount.bind(null, "ws-1", "c1")}
             platforms={["facebook"]}
           />,
         ),
@@ -188,7 +190,7 @@ describe("giữ giá trị đã gõ khi server từ chối (React đặt lại f
     addConnection.mockResolvedValue({ error: GENERAL });
     render(
       <AddConnectionForm
-        workspaceId="ws-1"
+        submitAction={addConnection.bind(null, "ws-1")}
         providers={[{ id: "demo", label: "Demo" }]}
       />,
     );
@@ -216,8 +218,7 @@ describe("giữ giá trị đã gõ khi server từ chối (React đặt lại f
     addAccount.mockResolvedValue({ error: GENERAL });
     render(
       <AddAccountForm
-        workspaceId="ws-1"
-        connectionId="c1"
+        submitAction={addAccount.bind(null, "ws-1", "c1")}
         platforms={["facebook", "instagram", "threads"]}
       />,
     );
@@ -241,7 +242,7 @@ describe("giữ giá trị đã gõ khi server từ chối (React đặt lại f
     addConnection.mockResolvedValue({ error: GENERAL });
     render(
       <AddConnectionForm
-        workspaceId="ws-1"
+        submitAction={addConnection.bind(null, "ws-1")}
         providers={[
           { id: "demo", label: "Demo" },
           { id: "socialapi", label: "SocialAPI" },
@@ -264,7 +265,7 @@ describe("giữ giá trị đã gõ khi server từ chối (React đặt lại f
     addConnection.mockResolvedValue({ error: GENERAL });
     render(
       <AddConnectionForm
-        workspaceId="ws-1"
+        submitAction={addConnection.bind(null, "ws-1")}
         providers={[
           { id: "demo", label: "Demo" },
           { id: "socialapi", label: "SocialAPI" },
@@ -294,8 +295,7 @@ describe("giữ giá trị đã gõ khi server từ chối (React đặt lại f
     addAccount.mockResolvedValue({ error: GENERAL });
     render(
       <AddAccountForm
-        workspaceId="ws-1"
-        connectionId="c1"
+        submitAction={addAccount.bind(null, "ws-1", "c1")}
         platforms={["facebook"]}
       />,
     );
@@ -314,7 +314,7 @@ describe("'Đã lưu.' chỉ hiện khi không còn lỗi client", () => {
   it("lưu thành công rồi gửi nhãn sai: 'Đã lưu.' biến mất, chỉ còn lỗi ô", async () => {
     render(
       <AddConnectionForm
-        workspaceId="ws-1"
+        submitAction={addConnection.bind(null, "ws-1")}
         providers={[{ id: "demo", label: "Demo" }]}
       />,
     );
@@ -335,7 +335,9 @@ describe("'Đã lưu.' chỉ hiện khi không còn lỗi client", () => {
 
 describe("WebhookSecretForm", () => {
   it("secret có khoảng trắng: báo ngay ở ô, KHÔNG gọi action", async () => {
-    render(<WebhookSecretForm workspaceId="ws-1" connectionId="c1" />);
+    render(
+      <WebhookSecretForm submitAction={setSecret.bind(null, "ws-1", "c1")} />,
+    );
     const secret = screen.getByLabelText(/Secret webhook/);
     type(secret, `${"s".repeat(20)} x`);
     submit(secret);
@@ -349,7 +351,9 @@ describe("WebhookSecretForm", () => {
   });
 
   it("hợp lệ: action nhận secret nguyên văn", async () => {
-    render(<WebhookSecretForm workspaceId="ws-1" connectionId="c1" />);
+    render(
+      <WebhookSecretForm submitAction={setSecret.bind(null, "ws-1", "c1")} />,
+    );
     const secret = screen.getByLabelText(/Secret webhook/);
     type(secret, "s".repeat(20));
     submit(secret);
@@ -359,7 +363,9 @@ describe("WebhookSecretForm", () => {
   });
 
   it("lưu thành công hiện 'Đã lưu.'; lưu lần nữa vẫn hiện lại (ok → ok)", async () => {
-    render(<WebhookSecretForm workspaceId="ws-1" connectionId="c1" />);
+    render(
+      <WebhookSecretForm submitAction={setSecret.bind(null, "ws-1", "c1")} />,
+    );
     const secret = screen.getByLabelText(/Secret webhook/);
     type(secret, "s".repeat(20));
     submit(secret);
@@ -380,13 +386,11 @@ describe("AddAccountForm", () => {
     render(
       <>
         <AddAccountForm
-          workspaceId="ws-1"
-          connectionId="c1"
+          submitAction={addAccount.bind(null, "ws-1", "c1")}
           platforms={["facebook"]}
         />
         <AddAccountForm
-          workspaceId="ws-1"
-          connectionId="c2"
+          submitAction={addAccount.bind(null, "ws-1", "c2")}
           platforms={["facebook"]}
         />
       </>,
@@ -427,8 +431,7 @@ describe("AddAccountForm", () => {
   it("lưu thành công hiện 'Đã lưu.' và để form trống", async () => {
     render(
       <AddAccountForm
-        workspaceId="ws-1"
-        connectionId="c1"
+        submitAction={addAccount.bind(null, "ws-1", "c1")}
         platforms={["facebook"]}
       />,
     );

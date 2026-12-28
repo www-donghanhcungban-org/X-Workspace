@@ -9,12 +9,8 @@ import {
   type ActionOutcome,
 } from "@/app/_components/use-action-form";
 
-import {
-  addAccountAction,
-  addConnectionAction,
-  setWebhookSecretAction,
-  type ActionState,
-} from "./actions";
+import type { BoundFormAction } from "@/app/_components/action-state";
+import type { ActionState } from "./actions";
 import {
   ADD_ACCOUNT_FORM_KEYS,
   ADD_CONNECTION_FORM_KEYS,
@@ -75,16 +71,15 @@ function Status({
 }
 
 export function AddConnectionForm({
-  workspaceId,
+  submitAction,
+
   providers,
 }: {
-  workspaceId: string;
+  submitAction: BoundFormAction<ActionState>;
+
   providers: { id: string; label: string }[];
 }) {
-  const [state, action, pending] = useActionState(
-    addConnectionAction.bind(null, workspaceId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   const f = useConnectionForm(
     addConnectionFormSchema,
     ADD_CONNECTION_FORM_KEYS,
@@ -159,16 +154,11 @@ export function AddConnectionForm({
 }
 
 export function WebhookSecretForm({
-  workspaceId,
-  connectionId,
+  submitAction,
 }: {
-  workspaceId: string;
-  connectionId: string;
+  submitAction: BoundFormAction<ActionState>;
 }) {
-  const [state, action, pending] = useActionState(
-    setWebhookSecretAction.bind(null, workspaceId, connectionId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   const f = useConnectionForm(
     webhookSecretFormSchema,
     WEBHOOK_SECRET_FORM_KEYS,
@@ -212,18 +202,15 @@ export function WebhookSecretForm({
 }
 
 export function AddAccountForm({
-  workspaceId,
-  connectionId,
+  submitAction,
+
   platforms,
 }: {
-  workspaceId: string;
-  connectionId: string;
+  submitAction: BoundFormAction<ActionState>;
+
   platforms: string[];
 }) {
-  const [state, action, pending] = useActionState(
-    addAccountAction.bind(null, workspaceId, connectionId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   const f = useConnectionForm(
     addAccountFormSchema,
     ADD_ACCOUNT_FORM_KEYS,

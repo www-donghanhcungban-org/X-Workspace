@@ -2,12 +2,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AskForm } from "@/app/app/[workspaceId]/search/ask-form";
+
 // FE-FORM-001 + FE-FORM-002 cho form hỏi đáp: schema dùng chung chặn ở client, lỗi theo ô, GIỮ câu hỏi đã gõ khi server
 // từ chối (D-149), và kết quả cũ của câu hỏi trước không đứng cạnh câu hỏi mới.
-const askAction = vi.hoisted(() => vi.fn());
-vi.mock("@/app/app/[workspaceId]/search/actions", () => ({ askAction }));
-
-const { AskForm } = await import("@/app/app/[workspaceId]/search/ask-form");
+const askAction = vi.fn();
 
 const submit = (el: HTMLElement) => {
   const form = (el as HTMLTextAreaElement).form;
@@ -32,7 +31,7 @@ beforeEach(() => {
 
 describe("AskForm", () => {
   it("chưa có lỗi: ô không có aria-invalid / aria-describedby; có giới hạn độ dài", () => {
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     expect(box()).not.toHaveAttribute("aria-invalid");
     expect(box()).not.toHaveAttribute("aria-describedby");
     expect(box()).toHaveAttribute("maxlength", "1000");
@@ -40,7 +39,7 @@ describe("AskForm", () => {
   });
 
   it("câu hỏi chỉ có khoảng trắng: báo ngay ở ô, KHÔNG gọi action", async () => {
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     type(box(), "   ");
     submit(box());
     await waitFor(() =>
@@ -51,7 +50,7 @@ describe("AskForm", () => {
   });
 
   it("hợp lệ: action nhận câu hỏi, câu trả lời hiện trong vùng trạng thái", async () => {
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     type(box(), "Mấy giờ mở cửa?");
     submit(box());
     await waitFor(() => expect(askAction).toHaveBeenCalledTimes(1));
@@ -74,7 +73,7 @@ describe("AskForm", () => {
       citations: [],
       runs: 1,
     });
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     type(box(), "Câu hỏi dài\nhai dòng");
     submit(box());
     await waitFor(() => expect(box()).toHaveAccessibleDescription(GENERAL));
@@ -92,7 +91,7 @@ describe("AskForm", () => {
       runs: 1,
       fieldErrors: { question: QUESTION_MESSAGE },
     });
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     type(box(), "Hỏi gì đó");
     submit(box());
     await waitFor(() =>
@@ -110,7 +109,7 @@ describe("AskForm", () => {
       citations: [],
       runs: 1,
     });
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     type(box(), "Hỏi gì đó");
     submit(box());
     await waitFor(() =>
@@ -136,7 +135,7 @@ describe("AskForm", () => {
       citations: [],
       runs: 1,
     });
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     type(box(), "Hỏi gì đó");
     submit(box());
     await waitFor(() =>
@@ -158,7 +157,7 @@ describe("AskForm", () => {
   });
 
   it("có câu trả lời: ô câu hỏi được làm mới cho câu kế (hành vi giữ nguyên)", async () => {
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     type(box(), "Mấy giờ mở cửa?");
     submit(box());
     await waitFor(() =>
@@ -170,7 +169,7 @@ describe("AskForm", () => {
   });
 
   it("đã có câu trả lời rồi gửi sai ở client: câu trả lời cũ biến mất, action không bị gọi thêm", async () => {
-    render(<AskForm workspaceId="ws-1" />);
+    render(<AskForm submitAction={askAction.bind(null, "ws-1")} />);
     type(box(), "Mấy giờ mở cửa?");
     submit(box());
     await waitFor(() =>

@@ -161,7 +161,7 @@ describe("Giao việc UI: kết quả, trạng thái và liên kết [F-008/AC-1
       token,
       expiresAt: "2026-12-06T00:10:00Z",
     });
-    render(<PairingForm workspaceId={WS} />);
+    render(<PairingForm submitAction={mock.startPairing.bind(null, WS)} />);
     expect(screen.queryByText(/\/start /)).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Tạo mã liên kết Telegram" }),
@@ -180,8 +180,7 @@ describe("Giao việc UI: kết quả, trạng thái và liên kết [F-008/AC-1
       "Tôi xác nhận đúng tài khoản Telegram và phạm vi giao việc.";
     render(
       <ConfirmBindingForm
-        workspaceId={WS}
-        bindingId={BINDING}
+        submitAction={mock.confirmBinding.bind(null, WS, BINDING)}
         consentText={consentText}
       />,
     );
@@ -214,8 +213,7 @@ describe("Giao việc UI: kết quả, trạng thái và liên kết [F-008/AC-1
     const renderForm = () =>
       render(
         <ConfirmBindingForm
-          workspaceId={WS}
-          bindingId={BINDING}
+          submitAction={mock.confirmBinding.bind(null, WS, BINDING)}
           consentText={consentText}
         />,
       );

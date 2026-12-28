@@ -8,6 +8,11 @@ import { TASK_LABELS } from "@/src/tasks/labels";
 import { CONSENT_TEXT } from "@/src/workspaces/consent";
 
 import {
+  confirmBindingAction,
+  revokeBindingAction,
+  startPairingAction,
+} from "./actions";
+import {
   ConfirmBindingForm,
   PairingForm,
   RefreshTasksButton,
@@ -86,7 +91,9 @@ export default async function TasksPage({
             <h2 id="task-pair" className="mb-3 text-lg font-semibold">
               Liên kết tài khoản Telegram
             </h2>
-            <PairingForm workspaceId={workspaceId} />
+            <PairingForm
+              submitAction={startPairingAction.bind(null, workspaceId)}
+            />
             <ul className="mt-4 flex flex-col gap-4">
               {bindings.map((b) => (
                 <li key={b.id} className="rounded border border-border p-4">
@@ -109,8 +116,11 @@ export default async function TasksPage({
                   )}
                   {b.state === "observed" && (
                     <ConfirmBindingForm
-                      workspaceId={workspaceId}
-                      bindingId={b.id}
+                      submitAction={confirmBindingAction.bind(
+                        null,
+                        workspaceId,
+                        b.id,
+                      )}
                       consentText={CONSENT_TEXT.agent_tasks}
                     />
                   )}
@@ -118,8 +128,11 @@ export default async function TasksPage({
                     b.state === "observed" ||
                     b.state === "pending") && (
                     <RevokeBindingForm
-                      workspaceId={workspaceId}
-                      bindingId={b.id}
+                      submitAction={revokeBindingAction.bind(
+                        null,
+                        workspaceId,
+                        b.id,
+                      )}
                     />
                   )}
                 </li>

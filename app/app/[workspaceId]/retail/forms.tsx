@@ -4,18 +4,18 @@ import { useActionState } from "react";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import { useActionForm } from "@/app/_components/use-action-form";
 import { STORE_FIELDS, storeSchema } from "@/src/retail/store-schema";
-import {
-  createStoreAction,
-  setStoreGrantAction,
-  type StoreResult,
-} from "./actions";
+import type { BoundFormAction } from "@/app/_components/action-state";
+import type { StoreResult } from "./actions";
 
 const initial: StoreResult = { status: "idle", error: null };
-export function CreateStoreForm({ workspaceId }: { workspaceId: string }) {
-  const [state, action, pending] = useActionState(
-    createStoreAction.bind(null, workspaceId),
-    initial,
-  );
+export function CreateStoreForm({
+  submitAction,
+  workspaceId,
+}: {
+  submitAction: BoundFormAction<StoreResult>;
+  workspaceId: string;
+}) {
+  const [state, action, pending] = useActionState(submitAction, initial);
   const f = useActionForm(storeSchema, STORE_FIELDS, state, pending);
   return (
     <form
@@ -85,22 +85,17 @@ export function CreateStoreForm({ workspaceId }: { workspaceId: string }) {
   );
 }
 export function GrantButton({
-  workspaceId,
-  storeId,
-  userId,
+  submitAction,
+
   granted,
   name,
 }: {
-  workspaceId: string;
-  storeId: string;
-  userId: string;
+  submitAction: BoundFormAction<StoreResult>;
+
   granted: boolean;
   name: string;
 }) {
-  const [result, action, pending] = useActionState(
-    setStoreGrantAction.bind(null, workspaceId, storeId, userId, !granted),
-    initial,
-  );
+  const [result, action, pending] = useActionState(submitAction, initial);
   const label = granted ? "Thu hồi quyền trực tiếp" : "Cấp quyền trực tiếp";
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
