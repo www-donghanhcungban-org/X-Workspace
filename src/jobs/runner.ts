@@ -137,15 +137,19 @@ export function createJobRunner({
       try {
         log.info(`job ${name} xong`, { job: name, ...(await fn(data)) });
       } catch (error) {
-        log.error(`job ${name} lỗi`, { job: name, error });
+        // Lỗi truy vấn có thể chứa tham số trong cả message và cause.
+        const reported = name.startsWith("posts.")
+          ? new Error("post_worker_failed")
+          : error;
+        log.error(`job ${name} lỗi`, { job: name, error: reported });
         if (isPermanentJobError(error)) {
           await queue.send(
             dlqName(name),
-            deadLetterRecord({ queue: name, payload: data, error }),
+            deadLetterRecord({ queue: name, payload: data, error: reported }),
           );
           return;
         }
-        throw error;
+        throw reported;
       }
     };
 

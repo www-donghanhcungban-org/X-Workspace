@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { dlqName, JOB_RETRY } from "@/src/jobs/policy";
+import { dlqName, JOB_RETRY, PermanentJobError } from "@/src/jobs/policy";
 import {
   createJobRunner,
   QUEUES,
@@ -397,4 +397,44 @@ describe("createJobRunner", () => {
     await runner.start();
     expect(q.created).toHaveLength(Object.keys(QUEUES).length * 2);
   });
+});
+
+it.each([
+  [QUEUES.runDue, "runDue"],
+  [QUEUES.confirmSubmitted, "confirmSubmitted"],
+  [QUEUES.recoverStuck, "recoverStuck"],
+] as const)(
+  "AUD-CODE-080 %s không đưa tham số SQL vào log hay lỗi thử lại",
+  async (name, method) => {
+    const { q, runner, posts, lines } = setup();
+    posts[method].mockRejectedValueOnce(
+      new Error("Failed query: params: remote-id-test", {
+        cause: new Error("body-test"),
+      }),
+    );
+    await runner.start();
+    await expect(q.run(name)).rejects.toThrow(/^post_worker_failed$/);
+    expect(JSON.parse(lines.at(-1)!)).toMatchObject({
+      level: "error",
+      job: name,
+    });
+    expect(lines.join("")).not.toMatch(/remote-id-test|body-test/);
+    expect(q.sent).toHaveLength(0);
+  },
+);
+
+it("AUD-CODE-080 giữ phân loại vĩnh viễn và che lỗi trong hàng chết", async () => {
+  const { q, runner, posts, lines } = setup();
+  posts.runDue.mockRejectedValueOnce(
+    new PermanentJobError("params: remote-id-test"),
+  );
+  await runner.start();
+  await q.run(QUEUES.runDue);
+  expect(q.sent).toMatchObject([
+    {
+      name: dlqName(QUEUES.runDue),
+      data: { permanent: true, error: "post_worker_failed" },
+    },
+  ]);
+  expect(JSON.stringify([lines, q.sent])).not.toContain("remote-id-test");
 });
