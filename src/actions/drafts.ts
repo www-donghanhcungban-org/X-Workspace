@@ -385,12 +385,19 @@ export function createDraftService({
       baseVersion: number;
       text: string;
       source?: DraftSource;
+      /** Khi sửa từ trang hội thoại, ID nháp phải thuộc đúng hội thoại đó. */
+      expectedConversationId?: string;
     }): Promise<DraftView> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
       const text = cleanText(input.text);
       if (!Number.isInteger(input.baseVersion) || input.baseVersion < 1)
         throw new ValidationError("Phiên bản nền không hợp lệ");
       const current = await load(input.workspaceId, input.draftId);
+      if (
+        input.expectedConversationId !== undefined &&
+        current.conversationId !== input.expectedConversationId
+      )
+        throw new NotFoundError();
       const d = await db.transaction(async (tx) => {
         // Cập nhật có điều kiện là khoá: chỉ một người thắng khi hai người sửa cùng phiên bản nền.
         const [row] = await tx

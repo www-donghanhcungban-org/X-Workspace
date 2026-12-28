@@ -283,6 +283,60 @@ test("AUD-CODE-034: phản hồi lưu nháp bị cắt không thay trang hội t
   expect(writes).toBe(1);
 });
 
+test("AUD-CODE-067: sau phản hồi lưu đầy đủ, mất đường đọc không làm mất trạng thái", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Danh sách hội thoại" })
+    .getByRole("link")
+    .first()
+    .click();
+  const box = page.getByLabel("Soạn trả lời");
+  await waitHydrated(box);
+  const current = new URL(page.url()).pathname;
+  let writes = 0;
+  let reads = 0;
+  await page.route("**/app/**", async (route) => {
+    if (new URL(route.request().url()).pathname !== current)
+      return route.fallback();
+    if (route.request().method() === "POST") {
+      writes++;
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      return route.fulfill({ response });
+    }
+    if (writes > 0 && route.request().method() === "GET") {
+      reads++;
+      return route.abort();
+    }
+    return route.fallback();
+  });
+  await box.fill("Bản A");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  const v1 = page.getByLabel("Nháp (phiên bản 1)");
+  await expect(v1).toHaveValue("Bản A");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Đã lưu nháp phiên bản 1" }),
+  ).toBeVisible();
+  expect(writes).toBe(1);
+  const draftId = await page.locator('input[name="draftId"]').inputValue();
+  expect(draftId).toMatch(/^[a-f0-9-]{36}$/);
+  await v1.fill("Bản B");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 2)")).toHaveValue("Bản B");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Đã lưu nháp phiên bản 2" }),
+  ).toBeVisible();
+  expect(writes).toBe(2);
+  await expect(page.locator('input[name="draftId"]')).toHaveValue(draftId);
+  expect(reads).toBe(0);
+  await page.unroute("**/app/**");
+  await page.reload();
+  await expect(page.getByLabel("Nháp (phiên bản 2)")).toHaveValue("Bản B");
+});
+
 test("AUD-CODE-036: sửa chữ sau khi mất phản hồi tạo nháp vẫn chỉ còn một nháp", async ({
   page,
 }) => {

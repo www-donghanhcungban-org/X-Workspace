@@ -19,7 +19,7 @@ import { createWorld, type World } from "./world";
  * XSS lưu trữ: nội dung độc do BÊN NGOÀI gửi (tin nhắn qua webhook thật) hoặc do người trong workspace nhập (tên dự án, bí
  * danh, quyết định, id tài liệu) đi qua dịch vụ thật vào Postgres, rồi được TRANG THẬT (server component) đọc lại và render
  * ra HTML. Đầu ra không được chứa thẻ/thuộc tính chạy được; nội dung phải hiện nguyên văn ở dạng đã escape. Chỉ thay
- * `headers()`, `revalidatePath`, ngữ cảnh router của Next và gốc ghép nối đọc env (xem `world.ts`).
+ * `headers()`/`revalidatePath` của Next và gốc ghép nối đọc env (xem `world.ts`).
  */
 const live = vi.hoisted(() => ({
   world: undefined as unknown as World,
@@ -27,11 +27,6 @@ const live = vi.hoisted(() => ({
 }));
 vi.mock("next/headers", () => ({ headers: async () => live.headers }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-// Render tĩnh bên ngoài App Router: chỉ cấp context refresh cho ô soạn.
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh: vi.fn() }),
-}));
 vi.mock("@/src/server/container", () => ({
   createContainer: () => live.world.container,
 }));

@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
 
 import {
@@ -11,6 +13,7 @@ import {
   parseForm,
   type InvalidForm,
 } from "@/app/_components/form-schema";
+import type { DraftView } from "@/src/actions/drafts";
 import { blockLabel, describeActionError } from "@/src/actions/labels";
 import {
   AI_ANSWER_LABEL,
@@ -28,6 +31,19 @@ import {
 
 /** `runs` đổi sau mỗi lần gửi form để thông báo được đọc lại dù nội dung giống lần trước; có thể kèm lỗi theo ô. */
 export type FormState = FormActionState;
+/** Chỉ trả bản nháp vừa được lưu, không dựng cả trang trong phản hồi ghi. */
+export type SavedDraftReceipt = Pick<
+  DraftView,
+  "id" | "currentVersion" | "text" | "source"
+> & { idempotencyKey: string };
+export type SaveDraftState = FormState & { saved?: SavedDraftReceipt };
+const receiptOf = (draft: DraftView): SavedDraftReceipt => ({
+  id: draft.id,
+  currentVersion: draft.currentVersion,
+  text: draft.text,
+  source: draft.source,
+  idempotencyKey: randomUUID(),
+});
 
 // Không export: tệp "use server" chỉ được export hàm bất đồng bộ.
 const INBOX_DISABLED = "Hộp thư chưa được bật cho workspace này.";
@@ -51,9 +67,13 @@ async function run(
   fn: (ctx: {
     actorId: string;
     services: ReturnType<typeof getContainer>["services"];
-  }) => Promise<string | { error: string } | { invalid: InvalidForm }>,
-  refresh: "with-action" | "after-receipt" = "with-action",
-): Promise<FormState> {
+  }) => Promise<
+    | string
+    | { error: string }
+    | { invalid: InvalidForm }
+    | { message: string; saved: SavedDraftReceipt }
+  >,
+): Promise<SaveDraftState> {
   const { user } = await requireWorkspace(workspaceId);
   try {
     const message = await fn({
@@ -63,8 +83,9 @@ async function run(
     // Schema từ chối: lỗi theo ô, dịch vụ chưa được gọi nên không có gì để làm mới.
     if (typeof message === "object" && "invalid" in message)
       return invalidActionState(prev.runs + 1, message.invalid);
-    if (refresh === "with-action")
-      revalidatePath(`/app/${workspaceId}/conversations/${conversationId}`);
+    if (typeof message === "object" && "saved" in message)
+      return { ...done(prev, message.message), saved: message.saved };
+    revalidatePath(`/app/${workspaceId}/conversations/${conversationId}`);
     return typeof message === "string"
       ? done(prev, message)
       : done(prev, message.error, true);
@@ -82,7 +103,7 @@ export async function saveDraftAction(
   conversationId: string,
   prev: FormState,
   formData: FormData,
-) {
+): Promise<SaveDraftState> {
   return run(
     workspaceId,
     conversationId,
@@ -97,25 +118,28 @@ export async function saveDraftAction(
       const draftId = field(formData, "draftId");
       if (draftId === "") {
         const creationId = field(formData, "creationId");
-        await services.drafts.create({
+        const draft = await services.drafts.create({
           ...(creationId && { creationId, retry: prev.error && prev.runs > 0 }),
           actorId,
           workspaceId,
           conversationId,
           text,
         });
-        return "Đã lưu nháp.";
+        return { message: "Đã lưu nháp.", saved: receiptOf(draft) };
       }
-      await services.drafts.edit({
+      const draft = await services.drafts.edit({
         actorId,
         workspaceId,
         draftId,
+        expectedConversationId: conversationId,
         baseVersion: Number(field(formData, "baseVersion")),
         text,
       });
-      return "Đã lưu phiên bản mới của nháp.";
+      return {
+        message: "Đã lưu phiên bản mới của nháp.",
+        saved: receiptOf(draft),
+      };
     },
-    "after-receipt",
   );
 }
 

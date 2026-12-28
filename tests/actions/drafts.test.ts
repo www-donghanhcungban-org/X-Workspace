@@ -86,6 +86,29 @@ afterEach(async () => {
 });
 
 describe("bản nháp", () => {
+  it("biên nhận sửa nháp phải thuộc đúng hội thoại, kể cả cùng workspace", async () => {
+    const draft = await svc().create({
+      ...M,
+      workspaceId: ws,
+      conversationId: conv,
+      text: "A",
+    });
+    const other = await conversation(ws, "other");
+    await expect(
+      svc().edit({
+        ...M,
+        workspaceId: ws,
+        draftId: draft.id,
+        expectedConversationId: other,
+        baseVersion: 1,
+        text: "B",
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(
+      await svc().get({ ...M, workspaceId: ws, draftId: draft.id }),
+    ).toMatchObject({ currentVersion: 1, text: "A" });
+  });
+
   it("member soạn được; nháp mới ở phiên bản 1, nguồn human, trạng thái open; chuẩn hoá NFC", async () => {
     const d = await create("  Dạ còn hàng ạ ".normalize("NFD"));
     expect(d).toMatchObject({

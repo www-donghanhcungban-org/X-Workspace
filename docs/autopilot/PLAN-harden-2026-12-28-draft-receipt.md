@@ -1,0 +1,3 @@
+# Giữ biên nhận đã lưu trong hội thoại
+
+- [x] `T-677` Thay D-196 bằng biên nhận nhỏ D-198: phiên bản, nội dung, nguồn và khóa yêu cầu gửi mới từ đúng nháp vừa được lưu. Giữ revision đích đã hiển thị, kiểm lại khi gửi và ràng buộc hội thoại khi sửa. Không tự đọc lại hoặc phát lại yêu cầu ghi khi rớt mạng (nguồn: audit:AUD-CODE-067; files: app/app/[workspaceId]/conversations/, src/actions/drafts.ts, tests/actions/drafts.test.ts, tests/forms/draft-actions.test.ts, tests/app/draft-forms.test.tsx, e2e/conversations.spec.ts, docs/ops/AUDIT-STATUS.md) — Gate: `npm run e2e -- e2e/conversations.spec.ts --workers=2`

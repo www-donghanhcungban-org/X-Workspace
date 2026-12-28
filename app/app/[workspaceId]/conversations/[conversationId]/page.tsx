@@ -9,7 +9,6 @@ import {
   blockLabel,
   errorLabel,
 } from "@/src/actions/labels";
-import { AI_ANSWER_LABEL } from "@/src/ai/labels";
 import { NotFoundError } from "@/src/auth/errors";
 import {
   NEEDS_HUMAN_LABEL,
@@ -20,7 +19,7 @@ import { can } from "@/src/auth/permissions";
 import { formatDateTime } from "@/src/format/intl";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
-import { CancelButton, NewReply, OpenReply, ResolveButtons } from "./forms";
+import { CancelButton, ReplyComposer, ResolveButtons } from "./forms";
 
 export const metadata = { title: "Hội thoại — X-Workspace" };
 
@@ -167,42 +166,20 @@ export default async function ConversationPage({
               hệ thống cho phép gửi thật.
             </p>
           )}
-          {replyContext === null && open && !live && (
-            <p role="note" className="rounded border border-border p-3">
-              Hộp thư chưa được bật cho workspace này nên chưa thể yêu cầu gửi:
-              bạn vẫn lưu hoặc bỏ nháp được.
-            </p>
-          )}
-          {open === null && (
-            <NewReply
-              key={conversationId}
-              creationId={randomUUID()}
-              workspaceId={workspaceId}
-              conversationId={conversationId}
-            />
-          )}
-          {open?.source === "ai" && (
-            <p className="text-sm text-muted-foreground">
-              {AI_ANSWER_LABEL}: nháp này do AI gợi ý, có thể sai. Hãy đối chiếu
-              với tin của khách rồi sửa trước khi yêu cầu gửi; AI không tự gửi.
-            </p>
-          )}
-          {open && (
-            <OpenReply
-              key={`${open.id}-${open.currentVersion}`}
-              workspaceId={workspaceId}
-              conversationId={conversationId}
-              draft={open}
-              locked={live ? lockedReason(live.state) : null}
-              // Không có ngữ cảnh (module tắt) thì không có gì để người duyệt xem, nên không có nút gửi (D-142).
-              send={
-                replyContext && {
-                  contextRevision: replyContext.revision,
-                  idempotencyKey,
-                }
+          <ReplyComposer
+            workspaceId={workspaceId}
+            conversationId={conversationId}
+            creationId={randomUUID()}
+            renderId={idempotencyKey}
+            initialDraft={open}
+            locked={live ? lockedReason(live.state) : null}
+            send={
+              replyContext && {
+                contextRevision: replyContext.revision,
+                idempotencyKey,
               }
-            />
-          )}
+            }
+          />
         </section>
       )}
 

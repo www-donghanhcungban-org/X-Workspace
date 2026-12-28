@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { ConfirmSubmitButton } from "@/app/_components/confirm-submit-button";
@@ -10,6 +9,7 @@ import {
   useActionForm,
 } from "@/app/_components/use-action-form";
 import { LOST, online, useHydrated } from "@/app/_components/use-online-form";
+import { AI_ANSWER_LABEL } from "@/src/ai/labels";
 import { MAX_DRAFT_CHARS } from "@/src/actions/limits";
 
 import {
@@ -20,6 +20,7 @@ import {
   resolveUnknownAction,
   saveDraftAction,
   type FormState,
+  type SavedDraftReceipt,
 } from "../actions";
 import { DRAFT_FORM_KEYS, draftFormSchema } from "./draft-schema";
 
@@ -50,6 +51,7 @@ export function DraftEditor({
   discarding = false,
   onText,
   onSaving,
+  onSaved,
 }: {
   workspaceId: string;
   conversationId: string;
@@ -61,18 +63,18 @@ export function DraftEditor({
   /** Báo chữ đang có trong ô soạn: lúc dựng xong, mỗi lần người gõ và sau mỗi lần lưu. */
   onText?: (text: string) => void;
   onSaving?: (saving: boolean) => void;
+  onSaved?: (receipt: SavedDraftReceipt) => void;
 }) {
-  const router = useRouter();
   const [state, action, pending] = useActionState(
     online(async (prev, data) => {
-      // Nạp lại trang bằng GET riêng chỉ khi đã đọc đủ phản hồi lưu nháp.
+      // Dùng biên nhận nhỏ, không điều hướng toàn trang khi mạng mất ngay sau lúc lưu.
       const result = await saveDraftAction(
         workspaceId,
         conversationId,
         prev,
         data,
       );
-      if (!result.error) router.refresh();
+      if (!result.error && result.saved) onSaved?.(result.saved);
       return result;
     }, "Mất kết nối tới máy chủ nên chưa chắc nháp đã lưu. Chữ vẫn còn trong ô, hãy thử lại."),
     initial,
@@ -161,6 +163,80 @@ export function DraftEditor({
   );
 }
 
+/** Chỉ biên nhận đã đọc đủ mới được thay bản đang xem; dùng bản server khi action khác làm mới trang. */
+export function ReplyComposer({
+  workspaceId,
+  conversationId,
+  creationId,
+  renderId,
+  initialDraft,
+  locked,
+  send,
+}: {
+  workspaceId: string;
+  conversationId: string;
+  creationId: string;
+  renderId: string;
+  initialDraft: Omit<SavedDraftReceipt, "idempotencyKey"> | null;
+  locked: string | null;
+  send: { contextRevision: string; idempotencyKey: string } | null;
+}) {
+  const [local, setLocal] = useState<{
+    renderId: string;
+    receipt: SavedDraftReceipt;
+  } | null>(null);
+  const receipt = local?.renderId === renderId ? local.receipt : null;
+  const draft = receipt ?? initialDraft;
+  const onSaved = (saved: SavedDraftReceipt) =>
+    setLocal({ renderId, receipt: saved });
+  // Không lấy lại revision trong nền: người duyệt phải thấy chính ngữ cảnh đã chốt; server kiểm lại khi yêu cầu gửi.
+  const currentSend = send && {
+    ...send,
+    idempotencyKey: receipt?.idempotencyKey ?? send.idempotencyKey,
+  };
+  return (
+    <>
+      {draft && send === null && locked === null && (
+        <p role="note" className="rounded border border-border p-3">
+          Hộp thư chưa được bật cho workspace này nên chưa thể yêu cầu gửi: bạn
+          vẫn lưu hoặc bỏ nháp được.
+        </p>
+      )}
+      {draft?.source === "ai" && (
+        <p className="text-sm text-muted-foreground">
+          {AI_ANSWER_LABEL}: nháp này do AI gợi ý, có thể sai. Hãy đối chiếu với
+          tin của khách rồi sửa trước khi yêu cầu gửi; AI không tự gửi.
+        </p>
+      )}
+      {receipt && (
+        <p role="status" aria-live="polite">
+          Đã lưu nháp phiên bản {receipt.currentVersion}. Tải lại hội thoại để
+          xem thay đổi mới từ máy chủ.
+        </p>
+      )}
+      {draft ? (
+        <OpenReply
+          key={`${draft.id}-${draft.currentVersion}`}
+          workspaceId={workspaceId}
+          conversationId={conversationId}
+          draft={draft}
+          locked={locked}
+          send={currentSend}
+          onSaved={onSaved}
+        />
+      ) : (
+        <NewReply
+          key={conversationId}
+          workspaceId={workspaceId}
+          conversationId={conversationId}
+          creationId={creationId}
+          onSaved={onSaved}
+        />
+      )}
+    </>
+  );
+}
+
 /**
  * Hội thoại chưa có nháp: nhờ AI hoặc tự soạn, mỗi lúc một việc. AI soạn xong thì trang thay ô soạn bằng nháp của AI, nên nếu
  * để người gõ song song thì chữ chưa lưu sẽ mất.
@@ -169,10 +245,12 @@ export function NewReply({
   workspaceId,
   conversationId,
   creationId,
+  onSaved,
 }: {
   workspaceId: string;
   conversationId: string;
   creationId: string;
+  onSaved?: (receipt: SavedDraftReceipt) => void;
 }) {
   // Giữ mã của ô hiện tại qua các lần làm mới dữ liệu nền.
   const [initialId] = useState(creationId);
@@ -203,6 +281,7 @@ export function NewReply({
         creationId={initialId}
         locked={pending ? "Chờ gợi ý của AI rồi soạn tiếp." : null}
         onText={setText}
+        onSaved={onSaved}
       />
     </>
   );
@@ -220,6 +299,7 @@ export function OpenReply({
   draft,
   locked,
   send,
+  onSaved,
 }: {
   workspaceId: string;
   conversationId: string;
@@ -228,6 +308,7 @@ export function OpenReply({
   locked: string | null;
   /** null khi không có ngữ cảnh cho người duyệt xem (D-142): không có nút gửi. */
   send: { contextRevision: string; idempotencyKey: string } | null;
+  onSaved?: (receipt: SavedDraftReceipt) => void;
 }) {
   // null: chưa đọc được ô soạn. HTML của server cũng ở trạng thái này, nên nút gửi chỉ mở khi trang đã chạy xong mã; mở sớm
   // hơn thì trình duyệt tự gửi form và không có gì so chữ.
@@ -250,6 +331,7 @@ export function OpenReply({
         draft={draft}
         locked={locked}
         onText={setText}
+        onSaved={onSaved}
         onSaving={setSaving}
         discarding={discarding}
       />
