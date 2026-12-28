@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { ReplyContext } from "../conversations/reply-context";
 import type { AiGateway } from "./gateway";
-import { unbackedCommitments } from "./commitments";
+import { supportedTerms, unbackedCommitments } from "./commitments";
 import { checkInput, checkOutput } from "./guard";
 import { AiDisabledError } from "./port";
 
@@ -87,7 +87,7 @@ function parseJson(text: string): unknown {
  */
 export function numbersIn(text: string): Set<string> {
   const out = new Set<string>();
-  for (const m of text.normalize("NFC").matchAll(/\d(?:[\d.,]*\d)?/g))
+  for (const m of text.normalize("NFKC").matchAll(/\d(?:[\d.,]*\d)?/g))
     out.add(m[0].replace(/[.,]/g, "").replace(/^0+(?=\d)/, ""));
   return out;
 }
@@ -238,7 +238,18 @@ export function createReplyProposalService({
       // Cam kết thương mại (giao hàng, hoàn tiền, bảo hành, giảm giá…): chỉ được nêu nhóm mà CỬA HÀNG đã tự nói trong hội thoại.
       // Lời khách không đủ làm căn cứ, và mô hình không có nguồn chính sách nào khác.
       const storeTexts = picked.filter((p) => p.outgoing).map((p) => p.text);
-      if (unbackedCommitments(reply, storeTexts).length > 0)
+      if (
+        unbackedCommitments(reply, storeTexts).length > 0 ||
+        !supportedTerms(reply, storeTexts) ||
+        claims.some((claim) => {
+          const cited = picked.filter((_, i) => claim.sources.includes(i + 1));
+          if (!supportedTerms(claim.text, storeTexts)) return true;
+          return !supportedTerms(
+            claim.text,
+            cited.filter((p) => p.outgoing).map((p) => p.text),
+          );
+        })
+      )
         return reject("unsupported_commitment");
 
       return {
