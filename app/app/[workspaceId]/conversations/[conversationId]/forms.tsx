@@ -317,7 +317,13 @@ export function OpenReply({
   // Cùng một trạng thái cho cả ô soạn và các nút. Khi bỏ nháp thành công, ô hiện tại sẽ bị gỡ khỏi trang.
   const [discardState, discard, discarding] = useActionState(
     online(
-      discardDraftAction.bind(null, workspaceId, conversationId, draft.id),
+      discardDraftAction.bind(
+        null,
+        workspaceId,
+        conversationId,
+        draft.id,
+        draft.currentVersion,
+      ),
       LOST,
     ),
     initial,

@@ -190,7 +190,7 @@ describe("api1-bola qua Server Action: người ngoài nhắm workspace của ng
     for (const ws of [wsV, GHOST, "khong-phai-uuid"]) {
       const calls: Promise<unknown>[] = [
         saveDraftAction(ws, convV, initial, form({ text: "chèn" })),
-        discardDraftAction(ws, convV, draftV, initial),
+        discardDraftAction(ws, convV, draftV, 1, initial),
         proposeDraftAction(ws, convV, initial),
         setModuleAction(ws, "retail.stores", true, initial),
         importRetailCsvAction(ws, importInitial, csvForm(SALES_CSV)),
@@ -250,9 +250,9 @@ describe("api1-bola qua Server Action: người ngoài nhắm workspace của ng
         form({ draftId: draftV, baseVersion: "1", text: "sửa nháp" }),
       ),
     ).toMatchObject({ error: true, message: "Không tìm thấy mục này." });
-    expect(await discardDraftAction(wsX, convV, draftV, initial)).toMatchObject(
-      { error: true, message: "Không tìm thấy mục này." },
-    );
+    expect(
+      await discardDraftAction(wsX, convV, draftV, 1, initial),
+    ).toMatchObject({ error: true, message: "Không tìm thấy mục này." });
     expect(
       await setWebhookSecretAction(
         wsX,
@@ -274,7 +274,7 @@ describe("api1-bola qua Server Action: người ngoài nhắm workspace của ng
         ? saveDraftAction(wsV, convV, initial, form({ text: `đua ${i}` }))
         : i % 3 === 1
           ? saveDraftAction(wsX, convV, initial, form({ text: `đua ${i}` }))
-          : discardDraftAction(wsX, convV, draftV, initial),
+          : discardDraftAction(wsX, convV, draftV, 1, initial),
     );
     const results = await Promise.all(calls.map((p) => outcome(p)));
     for (const r of results) {

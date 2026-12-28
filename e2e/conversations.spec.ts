@@ -337,6 +337,68 @@ test("AUD-CODE-067: sau phản hồi lưu đầy đủ, mất đường đọc k
   await expect(page.getByLabel("Nháp (phiên bản 2)")).toHaveValue("Bản B");
 });
 
+test("AUD-CODE-068: phản hồi lưu đến muộn không cho bỏ phiên bản mới hơn của tab khác", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Danh sách hội thoại" })
+    .getByRole("link")
+    .first()
+    .click();
+  await waitHydrated(page.getByLabel("Soạn trả lời"));
+  await page.getByLabel("Soạn trả lời").fill("Bản v1");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(page.getByLabel("Nháp (phiên bản 1)")).toHaveValue("Bản v1");
+  const current = page.url();
+  let committed!: () => void;
+  let release!: () => void;
+  const saved = new Promise<void>((r) => {
+    committed = r;
+  });
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  let delayed = false;
+  let calls = 0;
+  await page.route("**/app/**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    calls++;
+    if (delayed) return route.continue();
+    delayed = true;
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    committed();
+    await held;
+    await route.fulfill({ response });
+  });
+  await page.getByLabel("Nháp (phiên bản 1)").fill("Bản v2");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await saved;
+  const other = await page.context().newPage();
+  await other.goto(current);
+  await expect(other.getByLabel("Nháp (phiên bản 2)")).toHaveValue("Bản v2");
+  await waitHydrated(other.getByLabel("Nháp (phiên bản 2)"));
+  await other.getByLabel("Nháp (phiên bản 2)").fill("Bản v3");
+  await other.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(other.getByLabel("Nháp (phiên bản 3)")).toHaveValue("Bản v3");
+  release();
+  await expect(page.getByLabel("Nháp (phiên bản 2)")).toHaveValue("Bản v2");
+  await page.getByRole("button", { name: "Bỏ nháp" }).click();
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Nháp vừa được người khác sửa" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Nháp (phiên bản 2)")).toHaveValue("Bản v2");
+  expect(calls).toBe(2);
+  await other.reload();
+  await expect(other.getByLabel("Nháp (phiên bản 3)")).toHaveValue("Bản v3");
+  await other.getByRole("button", { name: "Bỏ nháp" }).click();
+  await expect(other.getByLabel("Soạn trả lời")).toBeVisible();
+});
+
 test("AUD-CODE-036: sửa chữ sau khi mất phản hồi tạo nháp vẫn chỉ còn một nháp", async ({
   page,
 }) => {

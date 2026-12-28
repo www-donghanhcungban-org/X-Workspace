@@ -147,7 +147,7 @@ describe("yêu cầu gửi và chính sách", () => {
     for (const key of ["", "k".repeat(129)])
       await expect(request(d, key)).rejects.toBeInstanceOf(ValidationError);
     await expect(request(d, "k", "lạ")).rejects.toBeInstanceOf(ForbiddenError);
-    await e.drafts.discard({ ...M(), draftId: d });
+    await e.drafts.discard({ ...M(), draftId: d, expectedVersion: 1 });
     await expect(request(d, "k2")).rejects.toMatchObject({
       reason: "draft_closed",
     });

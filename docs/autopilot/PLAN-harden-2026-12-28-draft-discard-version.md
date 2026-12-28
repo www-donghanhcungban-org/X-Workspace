@@ -1,0 +1,3 @@
+# Bỏ nháp đúng phiên bản đã xem
+
+- [x] `T-678` D-200: thêm expectedVersion bắt buộc vào bỏ nháp, ràng buộc hội thoại từ trang và so phiên bản trong UPDATE ở cùng giao dịch với huỷ yêu cầu queued. Khi giữ biên nhận cũ, báo xung đột tại chỗ; không đổi nháp hoặc ledger. Kiểm hai tab Chromium và PostgreSQL tranh chấp khóa, bảo toàn hành vi huỷ gửi đang chạy (nguồn: audit:AUD-CODE-068; files: src/actions/drafts.ts, app/app/[workspaceId]/conversations/, tests/actions/, tests/app/draft-forms.test.tsx, e2e/conversations.spec.ts, docs/ops/AUDIT-STATUS.md) — Gate: `npm run e2e -- e2e/conversations.spec.ts --workers=2`

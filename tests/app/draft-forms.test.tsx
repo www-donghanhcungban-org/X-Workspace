@@ -423,6 +423,12 @@ describe("OpenReply: tin đi là bản đã lưu, nên không cho gửi khi ô s
         );
       try {
         await waitFor(() => expect(discardDraft).toHaveBeenCalledTimes(1));
+        expect(discardDraft.mock.calls[0]!.slice(0, 4)).toEqual([
+          "ws-1",
+          "cv1",
+          "d1",
+          1,
+        ]);
         expect(box()).toHaveAttribute("readonly");
         expect(sendButton()).toBeDisabled();
         expect(screen.getByRole("button", { name: "Lưu nháp" })).toBeDisabled();
