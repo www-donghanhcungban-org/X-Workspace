@@ -280,7 +280,12 @@ describe("bản nháp", () => {
         ConflictError,
       );
     }
-    await svc().discard({ ...M, draftId: draft.id, expectedVersion: 1 });
+    await svc().discard({
+      expectedConversationId: conv,
+      ...M,
+      draftId: draft.id,
+      expectedVersion: 1,
+    });
     await expect(create("B", retry)).rejects.toMatchObject({
       reason: "draft_closed",
     });
@@ -295,7 +300,12 @@ describe("bản nháp", () => {
     expect((await create("Dạ hết ạ")).id).not.toBe(d.id);
     const other = await create(undefined, { actorId: "other" });
     expect(other.id).not.toBe(d.id);
-    await svc().discard({ ...M, draftId: d.id, expectedVersion: 1 });
+    await svc().discard({
+      expectedConversationId: conv,
+      ...M,
+      draftId: d.id,
+      expectedVersion: 1,
+    });
     const fresh = await create();
     expect([d.id, other.id]).not.toContain(fresh.id);
     const ai = await create("AI viết", { source: "ai" });
@@ -398,6 +408,7 @@ describe("bản nháp", () => {
   it("nháp đã bỏ hoặc đã gửi không sửa được và không bỏ lại được", async () => {
     const d = await create();
     const off = await svc().discard({
+      expectedConversationId: conv,
       ...M,
       draftId: d.id,
       expectedVersion: 1,
@@ -407,7 +418,12 @@ describe("bản nháp", () => {
       svc().edit({ ...M, draftId: d.id, baseVersion: 1, text: "x" }),
     ).rejects.toMatchObject({ reason: "draft_closed" });
     await expect(
-      svc().discard({ ...M, draftId: d.id, expectedVersion: 1 }),
+      svc().discard({
+        expectedConversationId: conv,
+        ...M,
+        draftId: d.id,
+        expectedVersion: 1,
+      }),
     ).rejects.toMatchObject({
       reason: "draft_closed",
     });

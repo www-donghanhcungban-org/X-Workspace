@@ -237,7 +237,12 @@ describe("api1-bola: id của workspace khác dùng trong workspace của mình"
       }),
     );
     await denied(
-      draftSvc().discard({ ...w, draftId: B.draft, expectedVersion: 1 }),
+      draftSvc().discard({
+        expectedConversationId: B.conv,
+        ...w,
+        draftId: B.draft,
+        expectedVersion: 1,
+      }),
     );
     // danh sách lọc theo workspace: hội thoại của B cho kết quả rỗng, không lộ nháp của B
     expect(
