@@ -124,7 +124,9 @@ export function PostFields({
         const incompleteDate =
           dateInput instanceof HTMLInputElement && dateInput.validity.badInput;
         const fields = new FormData(event.currentTarget);
-        const scheduledAt = toIso(formString(fields, "scheduledAtLocal"));
+        const scheduledAt = state.recovery
+          ? sentTime.current
+          : toIso(formString(fields, "scheduledAtLocal"));
         const parsed = postFormSchema.safeParse({
           accountId: formString(fields, "accountId"),
           text: formString(fields, "text"),
