@@ -916,3 +916,10 @@
 - Chọn: Dùng khóa dòng cho hai lượt xác định và giữ 60 lượt đua tự do
 - Lý do (tiêu chí chất lượng cuối): Trong một lần đo coverage, 60 lượt chỉ thấy một bên thắng. Đợi cả hai yêu cầu chờ khóa trên cùng nháp giúp kiểm hai thứ tự thật. Kiểm cả mã xung đột để không tính lỗi của cả hai bên là một lần sửa thành công.
 - Đường lùi: Hoàn tác thay đổi bài kiểm tra, không đổi dịch vụ hay dữ liệu.
+
+### D-190 · 2026-12-27T23:44:56+00:00 · Kiểm lại bằng chứng blueprint khi checkout sạch thế nào?
+
+- Phương án: (1) Dùng nhật ký cục bộ cũ và tách ghi chú thủ công · (2) Tách lệnh kiểm, kiểm định dạng và chạy thử vòng lặp trong thư mục tạm
+- Chọn: Tách lệnh kiểm, kiểm định dạng và chạy thử vòng lặp trong thư mục tạm
+- Lý do (tiêu chí chất lượng cuối): T-662 đã xử lý một trong 21 dòng sai định dạng. Kiểm thử T-664 tái hiện 20 dòng còn lại. Hai mục vòng lặp cần xác minh cả khi không có bằng chứng T-510 hoặc khi Gate thất bại. T-665 cô lập script và PLAN, không ghi vào sổ dự án thật.
+- Đường lùi: Hoàn tác lát T-664/T-665 và đánh dấu lại các mục không thể kiểm.
