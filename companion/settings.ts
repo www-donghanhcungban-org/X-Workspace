@@ -18,7 +18,7 @@ const REMEMBERED = [
 ] as const;
 /** `proxyFor`: proxy đã nhớ được dùng với X-Workspace ở máy này (`local`) hay ở máy chủ (`remote`). */
 export type Settings = Partial<
-  Record<(typeof REMEMBERED)[number] | "proxyFor", string>
+  Record<(typeof REMEMBERED)[number] | "proxyFor" | "localProxy", string>
 >;
 
 /** Giá trị người dùng nêu trên dòng lệnh. Tham số sai để `parseConfig` báo lỗi. */
@@ -44,9 +44,16 @@ function isLocal(address: unknown): boolean {
   }
 }
 
-function proxyFor(saved: Settings): string {
-  // Tệp cũ không ghi thì không đoán: áp nhầm là cookie cục bộ đi ra ngoài, hoặc chương trình không khởi động được.
-  return saved.proxyFor ?? "remote";
+function localProxy(saved: Settings): string | undefined {
+  const value =
+    saved.localProxy ?? (saved.proxyFor === "local" ? saved.proxy : undefined);
+  return isLocal(value) ? value : undefined;
+}
+
+function remoteProxy(saved: Settings): string | undefined {
+  return saved.proxyFor === "local" && isLocal(saved.proxy)
+    ? undefined
+    : saved.proxy;
 }
 
 /** Ghép tuỳ chọn đã nhớ vào trước dòng lệnh: điều người dùng gõ lần này luôn thắng. */
@@ -57,27 +64,25 @@ export function withSaved(
 ): string[] {
   const now = typed(args);
   const skip = new Set<string>(Object.keys(now));
-  // X-Workspace chạy ngay trên máy này thì không đi qua proxy đã nhớ của máy khác.
-  if (
-    now["no-proxy"] ||
-    env.XW_COMPANION_PROXY?.trim() ||
-    // Cổng 127.0.0.1 đặt cho máy chủ có thể là đường hầm ra máy khác: cookie đăng nhập cục bộ sẽ đi theo.
-    (isLocal(now.url ?? saved.url) &&
-      !(isLocal(saved.proxy) && proxyFor(saved) === "local"))
-  )
-    skip.add("proxy");
+  // Không tự dùng đường hầm của máy chủ cho cookie cục bộ, kể cả cổng loopback.
+  const local = isLocal(now.url ?? saved.url);
+  const proxy = local ? localProxy(saved) : remoteProxy(saved);
+  if (now["no-proxy"] || env.XW_COMPANION_PROXY?.trim()) skip.add("proxy");
+  const defaults = { ...saved, proxy };
   // Vai chia theo từng cửa sổ: đổi số cửa sổ thì vai cũ không còn khớp.
   if (now.windows !== undefined && now.windows !== (saved.windows ?? "4"))
     skip.add("roles");
   const before = REMEMBERED.flatMap((key) =>
-    saved[key] === undefined || skip.has(key) ? [] : [`--${key}=${saved[key]}`],
+    defaults[key] === undefined || skip.has(key)
+      ? []
+      : [`--${key}=${defaults[key]}`],
   );
   return [...before, ...args];
 }
 
 /**
  * Phần của dòng lệnh đã ghép nên nhớ. Chỉ gọi sau khi `parseConfig` đã nhận. `saved` là điều đã nhớ: proxy bị gác lại cho
- * lần chạy này (nối thẳng, máy cục bộ, biến môi trường) thì vẫn còn cho lần sau.
+ * lần chạy này bằng --no-proxy thì vẫn còn cho lần sau.
  */
 export function toRemember(
   args: string[],
@@ -93,19 +98,20 @@ export function toRemember(
       continue;
     out[key] = key === "url" ? withoutSecrets(value) : value;
   }
-  if (out.proxy) out.proxyFor = isLocal(out.url) ? "local" : "remote";
-  // Proxy có mật khẩu ở biến môi trường là proxy mới của người dùng: cái cũ không được lặng lẽ quay lại.
-  const replaced = hasSecretSafe(env.XW_COMPANION_PROXY?.trim());
-  if (now.proxy === undefined && saved.proxy && !replaced) {
-    out.proxy = saved.proxy;
-    out.proxyFor = proxyFor(saved);
+  // Chỉ thay proxy của đích hiện tại. Biến môi trường không ghi ra đĩa.
+  const replace =
+    !now["no-proxy"] &&
+    (now.proxy !== undefined || !!env.XW_COMPANION_PROXY?.trim());
+  const local = isLocal(out.url);
+  const here = local && replace ? out.proxy : localProxy(saved);
+  const remote = !local && replace ? out.proxy : remoteProxy(saved);
+  delete out.proxy;
+  if (here && !hasSecret(here)) out.localProxy = here;
+  if (remote && URL.canParse(remote) && !hasSecret(remote)) {
+    out.proxy = remote;
+    out.proxyFor = "remote";
   }
   return out;
-}
-
-/** Biến môi trường chưa được kiểm khi có `--proxy` hay `--no-proxy` thắng nó. */
-function hasSecretSafe(proxy: string | undefined): boolean {
-  return !!proxy && URL.canParse(proxy) && hasSecret(proxy);
 }
 
 /** Địa chỉ chép từ trình duyệt có thể kèm tài khoản hay mã trong tham số. */
@@ -128,7 +134,7 @@ export function readSettings(file: string): Settings {
     if (typeof value !== "object" || value === null) return {};
     const record = value as Record<string, unknown>;
     return Object.fromEntries(
-      [...REMEMBERED, "proxyFor"].flatMap((key) =>
+      [...REMEMBERED, "proxyFor", "localProxy"].flatMap((key) =>
         typeof record[key] === "string" ? [[key, record[key]]] : [],
       ),
     );
