@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- **2026-12-28**. T-677, D-198 xử lý AUD-CODE-067 mở từ review #248. Chỉ đưa biên nhận lưu thành công về ô soạn; không gọi lại trang trong nền. Giữ bản xác nhận khi mất đường đọc, sửa tiếp dùng cùng ID và phiên bản mới nhất đã xác nhận, khóa gửi mới gắn ngữ cảnh người đã nhìn, kiểm lại tại server. Kiểm `npm run e2e -- e2e/conversations.spec.ts --workers=2` trên Chromium desktop và mobile với PostgreSQL thử; chưa gửi tin thật.
+
 - **2026-12-28**. #245 và #246 đã nhập vào main. D-195 bổ sung biên thời gian cho AC-RM-12: POST SocialAPI không thử lại sớm khi Retry-After vượt ngân sách. Kiểm qua điểm gọi gửi tin với transport giả: `npx vitest run tests/providers/send.test.ts tests/providers/socialapi`. GET vẫn theo hợp đồng F-002/AC-07 đã khóa, chưa thay đổi hành vi. Chưa thử với tài khoản thật.
 
 - **2026-12-28**. Đã xử lý AUD-CODE-032. T-672 (#245) và T-673 (D-194) chuyển 17 chỗ gắn tham số cho thao tác biểu mẫu sang Server Component. Lệnh kiểm là `npx vitest run tests/config/form-action-binding.test.ts` và `npm run e2e -- e2e/rights.spec.ts e2e/connections.spec.ts e2e/documents.spec.ts -g AUD-CODE-032` sau khi build và chuẩn bị CSDL thử. Toàn bộ lượt Chromium trên bản ghép có 159 ca đạt, 33 ca Companion chỉ dành cho máy tính được bỏ qua ở cấu hình di động.

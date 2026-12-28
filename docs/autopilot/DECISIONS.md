@@ -965,3 +965,10 @@
 - Chọn: Tách lần đọc GET sau khi nhận kết quả lưu thành công, giữ quyền và nghiệp vụ hiện có
 - Lý do (tiêu chí chất lượng cuối): Tái hiện AUD-CODE-034 trên Chromium: cắt phản hồi RSC tạo màn lỗi toàn trang sau một POST đã ghi. Tách phản hồi lưu nhỏ và lần đọc riêng giúp ô soạn giữ chữ khi phản hồi không đầy đủ; không tự phát POST lại; giữ các thao tác khác.
 - Đường lùi: Hoàn nguyên riêng thay đổi lưu nháp; kiểm lại AUD-CODE-034.
+
+### D-198 · 2026-12-28T06:27:36+00:00 · Thay D-196: giữ kết quả lưu nháp khi lần đọc tiếp theo mất mạng thế nào?
+
+- Phương án: (1) Dùng router.refresh tự động và đọc lại trang sau POST · (2) Trả biên nhận nháp nhỏ đã xác nhận, cập nhật composer tại chỗ, không tự điều hướng hay gọi lại
+- Chọn: Trả biên nhận nháp nhỏ đã xác nhận, cập nhật composer tại chỗ, không tự điều hướng hay gọi lại
+- Lý do (tiêu chí chất lượng cuối): AUD-CODE-067 đo được #248: POST thành công nhưng GET RSC và document bị cắt làm mất cả trang. Bản lưu vẫn còn. Biên nhận chỉ gồm id, version, text, nguồn và khóa yêu cầu gửi mới; giữ revision ngữ cảnh người đã xem, kiểm lại ở máy chủ, ràng buộc hội thoại. Cho đọc mới bằng tải lại chủ động, không tự POST nữa.
+- Đường lùi: Hoàn nguyên riêng bản biên nhận về #248, giữ sổ audit và không tự phát lại yêu cầu đã ghi.

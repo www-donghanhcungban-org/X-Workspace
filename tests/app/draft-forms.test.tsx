@@ -13,11 +13,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // FE-FORM-001 + FE-FORM-002 cho form soạn/sửa nháp: schema dùng chung chặn ở client, lỗi theo ô, và GIỮ chữ đang soạn
 // khi server từ chối (vd nháp vừa bị người khác sửa) thay vì quay về nội dung nháp đã lưu (D-149).
-const refresh = vi.hoisted(() => vi.fn());
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh }),
-}));
 const saveDraft = vi.hoisted(() => vi.fn());
 const proposeDraft = vi.hoisted(() => vi.fn());
 const discardDraft = vi.hoisted(() => vi.fn());
@@ -33,7 +28,14 @@ vi.mock("@/app/app/[workspaceId]/conversations/actions", () => ({
   resolveUnknownAction: resolveSend,
 }));
 
-const { CancelButton, DraftEditor, NewReply, OpenReply, ResolveButtons } =
+const {
+  CancelButton,
+  DraftEditor,
+  NewReply,
+  OpenReply,
+  ReplyComposer,
+  ResolveButtons,
+} =
   await import("@/app/app/[workspaceId]/conversations/[conversationId]/forms");
 
 const submit = (el: HTMLElement) => {
@@ -48,7 +50,6 @@ const OK = { message: "Đã lưu nháp.", error: false, runs: 1 };
 const ERR = { message: GENERAL, error: true, runs: 1 };
 
 beforeEach(() => {
-  refresh.mockClear();
   saveDraft.mockReset().mockResolvedValue(OK);
   discardDraft.mockReset().mockResolvedValue(OK);
   requestSend.mockReset().mockResolvedValue(OK);
@@ -127,22 +128,35 @@ describe("DraftEditor", () => {
     expect(text.value).toBe("Bản tôi đang soạn\ndòng hai");
   });
 
-  it("chỉ tải lại hội thoại khi đã nhận kết quả lưu thành công", async () => {
-    saveDraft.mockResolvedValueOnce(ERR).mockResolvedValueOnce({
-      message: "Đã lưu nháp.",
-      error: false,
-      runs: 2,
-    });
-    renderNew();
+  it("chỉ chuyển sang bản nháp mới khi đã nhận biên nhận", async () => {
+    const receipt = {
+      id: "d1",
+      currentVersion: 1,
+      text: "Nháp của tôi",
+      source: "human",
+      idempotencyKey: "key-1",
+    };
+    saveDraft
+      .mockResolvedValueOnce(ERR)
+      .mockResolvedValueOnce({ ...OK, saved: receipt });
+    const onSaved = vi.fn();
+    render(
+      <DraftEditor
+        workspaceId="ws-1"
+        conversationId="cv1"
+        draft={null}
+        onSaved={onSaved}
+      />,
+    );
     const text = screen.getByLabelText("Soạn trả lời");
-    type(text, "Nháp của tôi");
+    type(text, receipt.text);
     submit(text);
     await waitFor(() =>
       expect(screen.getByRole("status")).toHaveTextContent(GENERAL),
     );
-    expect(refresh).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
     submit(text);
-    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(receipt));
     expect(saveDraft).toHaveBeenCalledTimes(2);
   });
 
@@ -185,6 +199,60 @@ describe("DraftEditor", () => {
     expect(screen.queryByText("Đã lưu nháp.")).toBeNull();
     expect(saveDraft).toHaveBeenCalledTimes(1);
   });
+});
+
+it("AUD-CODE-067: nhận hai biên nhận do hai lần bấm lưu, dùng đúng ID và phiên bản", async () => {
+  const receipt = {
+    id: "d1",
+    currentVersion: 1,
+    text: "Bản A",
+    source: "human",
+    idempotencyKey: "key-1",
+  };
+  saveDraft
+    .mockResolvedValueOnce({ ...OK, saved: receipt })
+    .mockResolvedValueOnce({
+      ...OK,
+      saved: {
+        ...receipt,
+        currentVersion: 2,
+        text: "Bản B",
+        idempotencyKey: "key-2",
+      },
+    });
+  render(
+    <ReplyComposer
+      workspaceId="ws-1"
+      conversationId="cv1"
+      creationId="new-1"
+      renderId="r1"
+      initialDraft={null}
+      locked={null}
+      send={{ contextRevision: "old-review", idempotencyKey: "old-key" }}
+    />,
+  );
+  const first = screen.getByLabelText("Soạn trả lời");
+  type(first, "Bản A");
+  submit(first);
+  const second = await screen.findByLabelText("Nháp (phiên bản 1)");
+  expect(second).toHaveValue("Bản A");
+  type(second, "Bản B");
+  submit(second);
+  const saved = await screen.findByLabelText("Nháp (phiên bản 2)");
+  expect(saved).toHaveValue("Bản B");
+  expect(saveDraft).toHaveBeenCalledTimes(2);
+  const secondPayload = saveDraft.mock.calls[1]![3] as FormData;
+  expect(secondPayload.get("draftId")).toBe("d1");
+  expect(secondPayload.get("baseVersion")).toBe("1");
+  const sendButton = screen.getByRole("button", { name: "Yêu cầu gửi" });
+  await waitFor(() => expect(sendButton).toBeEnabled());
+  fireEvent.click(sendButton);
+  await waitFor(() => expect(requestSend).toHaveBeenCalledTimes(1));
+  expect(requestSend.mock.calls[0]!.slice(0, 3)).toEqual(["ws-1", "cv1", "d1"]);
+  const sendData = requestSend.mock.calls[0]![4] as FormData;
+  expect(sendData.get("expectedDraftVersion")).toBe("2");
+  expect(sendData.get("expectedContextRevision")).toBe("old-review");
+  expect(sendData.get("idempotencyKey")).toBe("key-2");
 });
 
 describe("NewReply: nhờ AI và tự soạn không giẫm lên nhau", () => {

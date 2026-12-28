@@ -23,7 +23,17 @@ function fd(entries: Record<string, string>): FormData {
 }
 
 beforeEach(() => {
-  for (const m of [create, edit]) m.mockReset();
+  for (const m of [create, edit])
+    m.mockReset().mockImplementation(
+      async (input: { text: string; baseVersion?: number }) => ({
+        id: "d1",
+        conversationId: "cv1",
+        currentVersion: (input.baseVersion ?? 0) + 1,
+        text: input.text,
+        source: "human",
+        status: "open",
+      }),
+    );
   requireWorkspace.mockReset().mockResolvedValue({
     user: { id: "u1", email: "a@example.com", name: "A" },
     workspace: { id: "ws-1", name: "WS" },
@@ -62,7 +72,18 @@ describe("saveDraftAction", () => {
       initial,
       fd({ draftId: "", baseVersion: "0", text: "  Dạ còn hàng  " }),
     );
-    expect(r).toEqual({ message: "Đã lưu nháp.", error: false, runs: 1 });
+    expect(r).toEqual({
+      message: "Đã lưu nháp.",
+      error: false,
+      runs: 1,
+      saved: {
+        id: "d1",
+        currentVersion: 1,
+        text: "Dạ còn hàng",
+        source: "human",
+        idempotencyKey: expect.any(String),
+      },
+    });
     expect(create).toHaveBeenCalledWith({
       actorId: "u1",
       workspaceId: "ws-1",
@@ -129,10 +150,18 @@ describe("saveDraftAction", () => {
       fd({ draftId: "d1", baseVersion: "3", text: "Bản mới" }),
     );
     expect(r.message).toBe("Đã lưu phiên bản mới của nháp.");
+    expect(r.saved).toEqual({
+      id: "d1",
+      currentVersion: 4,
+      text: "Bản mới",
+      source: "human",
+      idempotencyKey: expect.any(String),
+    });
     expect(edit).toHaveBeenCalledWith({
       actorId: "u1",
       workspaceId: "ws-1",
       draftId: "d1",
+      expectedConversationId: "cv1",
       baseVersion: 3,
       text: "Bản mới",
     });

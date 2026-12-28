@@ -18,7 +18,7 @@ import { createWorld, type World } from "../security/attack/world";
 /**
  * Nút "Yêu cầu gửi" cần `revision` của ngữ cảnh (D-142). Khi `core.inbox` tắt thì không có ngữ cảnh → không có nút gửi, và
  * trang phải nói lý do (chỉ khi người dùng còn lưu/bỏ nháp được: nháp đang có hành động chạy dở thì không hứa "bỏ nháp").
- * Trang thật render trên Postgres (PGlite) thật; chỉ thay `headers()`, `revalidatePath`, ngữ cảnh router và gốc ghép nối như `world.ts`.
+ * Trang thật render trên Postgres (PGlite) thật; chỉ thay `headers()`/`revalidatePath` và gốc ghép nối như `world.ts`.
  */
 const live = vi.hoisted(() => ({
   world: undefined as unknown as World,
@@ -26,11 +26,6 @@ const live = vi.hoisted(() => ({
 }));
 vi.mock("next/headers", () => ({ headers: async () => live.headers }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-// Render tĩnh bên ngoài App Router: chỉ cấp context refresh cho ô soạn.
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh: vi.fn() }),
-}));
 vi.mock("@/src/server/container", () => ({
   createContainer: () => live.world.container,
 }));
