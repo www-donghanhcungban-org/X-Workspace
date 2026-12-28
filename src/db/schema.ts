@@ -478,6 +478,8 @@ export const socialAccounts = pgTable(
     /** Id tài khoản bên provider. */
     externalId: text("external_id").notNull(),
     displayName: text("display_name").notNull(),
+    /** Trang danh sách còn dở, độc lập với lịch sử tin từng hội thoại. */
+    conversationCursor: text("conversation_cursor"),
     createdAt: createdAt(),
   },
   (t) => [

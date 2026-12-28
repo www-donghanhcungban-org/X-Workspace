@@ -166,3 +166,77 @@ describe("AC-RM-17 — hội thoại cũ hơn từng lỗi vẫn được thử 
     expect(rows.find((r) => r.externalId === "B")!.syncedThrough).toBeNull();
   });
 });
+
+describe("AUD-CODE-074 phân trang danh sách", () => {
+  function sixPages() {
+    const { provider } = fakeProvider(
+      Array.from({ length: 6 }, (_, i) => ({
+        id: String(i),
+        msgs: [m("m" + i, 6 - i)],
+      })),
+    );
+    const all = provider.listConversations!;
+    const cursors: (string | undefined)[] = [];
+    let expired = false;
+    provider.listConversations = async (q) => {
+      cursors.push(q.cursor);
+      if (expired && q.cursor === "5") {
+        expired = false;
+        throw new SocialApiError("hết hạn", 400, "invalid_cursor");
+      }
+      const i = Number(q.cursor ?? 0);
+      return {
+        items: [(await all(q)).items[i]!],
+        nextCursor: i === 5 ? null : String(i + 1),
+      };
+    };
+    return {
+      provider,
+      cursors,
+      expire: () => {
+        expired = true;
+      },
+    };
+  }
+
+  it("khởi động lại sau trang 5, vẫn đọc đầu danh sách và lấy trang 6 đúng tài khoản", async () => {
+    const { provider, cursors } = sixPages();
+    expect((await sync(provider)).more).toBe(true);
+    expect(cursors).toEqual([undefined, "1", "2", "3", "4"]);
+    const [first] = await t.db.select().from(socialAccounts);
+    const [other] = await t.db
+      .insert(socialAccounts)
+      .values({
+        connectionId: first!.connectionId,
+        platform: "facebook",
+        externalId: "page2",
+        displayName: "B",
+      })
+      .returning();
+    const second = sixPages();
+    await createConversationSync({
+      db: t.db,
+      errorCode: () => "internal",
+    }).syncAccount(
+      ws,
+      { ...account, id: other!.id, externalId: "page2" },
+      second.provider,
+    );
+    expect(second.cursors).toEqual([undefined, "1", "2", "3", "4"]);
+    expect((await sync(provider)).more).toBe(false);
+    expect(cursors.slice(5)).toEqual([undefined, "5"]);
+    expect((await msgIds()).filter((x) => x === "m5")).toHaveLength(1);
+    await sync(provider);
+    expect(await msgIds()).toHaveLength(11);
+  });
+
+  it("bỏ cursor hết hạn để quét lại kể cả khi đầu danh sách không có tin mới", async () => {
+    const { provider, expire } = sixPages();
+    await sync(provider);
+    expire();
+    await expect(sync(provider)).rejects.toThrow("hết hạn");
+    await sync(provider);
+    await sync(provider);
+    expect(await msgIds()).toEqual(["m0", "m1", "m2", "m3", "m4", "m5"]);
+  });
+});

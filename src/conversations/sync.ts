@@ -6,6 +6,8 @@ import {
   inboxItems,
   MESSAGE_DIRECTIONS,
   messages,
+  providerConnections,
+  socialAccounts,
 } from "../db/schema";
 import {
   listConversations,
@@ -442,16 +444,55 @@ export function createConversationSync({
         more: false,
       };
       const attempted = new Set<string>();
+      const [state] = await db
+        .select({ cursor: socialAccounts.conversationCursor })
+        .from(socialAccounts)
+        .innerJoin(
+          providerConnections,
+          eq(providerConnections.id, socialAccounts.connectionId),
+        )
+        .where(
+          and(
+            eq(providerConnections.workspaceId, workspaceId),
+            eq(socialAccounts.id, account.id),
+            eq(socialAccounts.externalId, account.externalId),
+            eq(socialAccounts.platform, account.platform),
+          ),
+        );
+      if (!state) throw new Error("Không tìm thấy tài khoản đồng bộ");
+      // Không ghi đè tiến độ nếu worker khác vừa đi tiếp.
+      const checkpoint = async (next: string | null) => {
+        if (next === state.cursor) return;
+        await db
+          .update(socialAccounts)
+          .set({ conversationCursor: next })
+          .where(
+            and(
+              eq(socialAccounts.id, account.id),
+              state.cursor === null
+                ? isNull(socialAccounts.conversationCursor)
+                : eq(socialAccounts.conversationCursor, state.cursor),
+            ),
+          );
+      };
       let cursor: string | undefined;
-      pages: for (let page = 0; ; page++) {
-        if (page >= SYNC_LIMITS.conversationPages) {
-          out.more = true;
-          break;
-        }
+      for (let page = 0; page < SYNC_LIMITS.conversationPages; page++) {
         const res = await listConversations(provider, {
           platform: account.platform,
           accountId: account.externalId,
           cursor,
+        }).catch(async (e: unknown) => {
+          if (
+            cursor &&
+            [
+              "invalid_cursor",
+              "cursor_expired",
+              "http.400",
+              "http.410",
+            ].includes(errorCode(e))
+          )
+            await checkpoint(null);
+          throw e;
         });
         for (const c of res.items) {
           if (!c.id || !c.participantId) {
@@ -473,13 +514,13 @@ export function createConversationSync({
             lastMs,
           );
           out.conversations++;
-          // Danh sách theo tin gần nhất trước: gặp hội thoại không có gì mới thì các hội thoại sau cũng vậy.
+          // Hội thoại đã biết không chứng minh những trang cũ hơn đã được đọc.
           if (
             lastMs !== undefined &&
             conv.syncedThrough !== null &&
             lastMs <= conv.syncedThrough.getTime()
           )
-            break pages;
+            continue;
           attempted.add(c.id);
           try {
             await syncOne(provider, account, conv, lastMs, out);
@@ -487,8 +528,16 @@ export function createConversationSync({
             out.failed.push({ conversationId: c.id, code: errorCode(e) });
           }
         }
-        if (res.nextCursor === null) break;
-        cursor = res.nextCursor;
+        // Luôn làm mới trang đầu. Dành các trang còn lại cho lần quét đang dở.
+        if (res.nextCursor === null) {
+          await checkpoint(null);
+          break;
+        }
+        cursor = page === 0 ? (state.cursor ?? res.nextCursor) : res.nextCursor;
+        if (page + 1 === SYNC_LIMITS.conversationPages) {
+          await checkpoint(cursor);
+          out.more = true;
+        }
       }
       await retryOwed(provider, account, attempted, out);
       await backfill(provider, account, out);
