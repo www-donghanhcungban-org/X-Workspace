@@ -276,3 +276,52 @@ test("AUD-CODE-036: sửa chữ sau khi mất phản hồi tạo nháp vẫn ch�
   await page.reload();
   await expect(box).toHaveValue("");
 });
+
+test("AUD-CODE-066: hai tab lưu cùng chữ, mất phản hồi rồi sửa ở tab sau", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Danh sách hội thoại" })
+    .getByRole("link")
+    .first()
+    .click();
+  const first = page.getByLabel("Soạn trả lời");
+  await waitHydrated(first);
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const second = other.getByLabel("Soạn trả lời");
+  await waitHydrated(second);
+  await first.fill("Nội dung chung");
+  await second.fill("Nội dung chung");
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  const saved = page.getByLabel("Nháp (phiên bản 1)");
+  await expect(saved).toHaveValue("Nội dung chung");
+
+  const save = other.getByRole("button", { name: "Lưu nháp" });
+  await other.route("**/conversations/*", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.abort();
+  });
+  await save.click();
+  await expect(other.getByText(/chưa chắc nháp đã lưu/)).toBeVisible();
+  await other.unroute("**/conversations/*");
+
+  await second.fill("Bản sửa ở tab thứ hai");
+  await save.click();
+  await expect(
+    other
+      .getByRole("status")
+      .filter({ hasText: /đã có nháp đang mở.*chép lại chữ đang soạn/ }),
+  ).toBeVisible();
+  await expect(second).toHaveValue("Bản sửa ở tab thứ hai");
+  await expect(second).toBeEditable();
+  await page.reload();
+  await expect(saved).toHaveValue("Nội dung chung");
+  await page.getByRole("button", { name: "Bỏ nháp" }).click();
+  await expect(first).toHaveValue("");
+  await other.close();
+});

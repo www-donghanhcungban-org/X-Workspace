@@ -2,9 +2,9 @@
 
 ## Đang làm
 
-- **2026-12-27**. Đã cập nhật `main` tới #232 (`843ec6b5`, xw-7). T-660, D-186 xử lý FB-009 và CMP-LIC-004. Đã đối chiếu 58 skill với X-Templates v3.52.0, thêm nguồn riêng từng thư mục, kiểm giấy phép cả trong SBOM. Chạy lại bằng `npx vitest run tests/config/licenses.test.ts tests/config/process-tooling.test.ts`. Blueprint sau thay đổi có 364 MUST đạt, 76 miễn, 71 mở. Việc ghép lại blueprint theo xw-7 vẫn tách riêng theo D-185.
-- **2026-12-28**. #233 (`fcc2c596`, T-650/T-651, D-187) sửa luồng lưu lại và bỏ nháp. Thử hai tab cùng lưu, phản hồi bị mất và yêu cầu đến đảo thứ tự. T-647 dùng chung cách giữ chữ khi mất mạng ở Tài liệu, Module và Hội thoại. Bản ghép có 24/24 ca Chromium đạt trên desktop và mobile giả lập. Lệnh kiểm sau khi build và chuẩn bị CSDL thử là `npm run e2e -- e2e/conversations.spec.ts e2e/documents.spec.ts --workers=2`. AUD-CODE-032 còn mở cho POST trực tiếp và các trang khác, AUD-CODE-034 còn mở cho phản hồi bị ngắt giữa chừng.
-- #234 cập nhật riêng semver gián tiếp lên 6.3.2 trong lockfile. Khi thử trên nhánh đó, `npm ci` và `npm audit` đều trả 0. Đối chiếu trạng thái các PR bằng GitHub trước khi triển khai.
+- **2026-12-27**. Đã đồng bộ xw-7 qua #232 (`843ec6b5`). T-660, D-186 xử lý FB-009 và CMP-LIC-004. Đã đối chiếu 58 skill với X-Templates v3.52.0, thêm nguồn riêng từng thư mục, kiểm giấy phép cả trong SBOM. Chạy lại bằng `npx vitest run tests/config/licenses.test.ts tests/config/process-tooling.test.ts`. Blueprint sau thay đổi có 364 MUST đạt, 76 miễn, 71 mở. Việc ghép lại blueprint theo xw-7 vẫn tách riêng theo D-185.
+- **2026-12-28**. #233 (`fcc2c596`, T-650/T-651, D-187) sửa luồng lưu lại và bỏ nháp. Thử hai tab cùng lưu, phản hồi bị mất và yêu cầu đến đảo thứ tự. #235 (`ca7a89f7`, T-647) dùng chung cách giữ chữ khi mất mạng ở Tài liệu, Module và Hội thoại. Bản ghép có 24/24 ca Chromium đạt trên desktop và mobile giả lập. Lệnh kiểm sau khi build và chuẩn bị CSDL thử là `npm run e2e -- e2e/conversations.spec.ts e2e/documents.spec.ts --workers=2`. AUD-CODE-032 còn mở cho POST trực tiếp và các trang khác, AUD-CODE-034 còn mở cho phản hồi bị ngắt giữa chừng.
+- #234 cập nhật riêng semver gián tiếp lên 6.3.2 trong lockfile. Khi thử trên nhánh đó, `npm ci` và `npm audit` đều trả 0. Đã đồng bộ `main` qua #235 ngày 28/12.
 
 - Đã phát hành 2.0.0 (#222), sửa Companion (#223–227), cập nhật bằng chứng blueprint (#228, #229, #231). Xem `git log --oneline main` để đối chiếu các bàn giao cũ.
 
