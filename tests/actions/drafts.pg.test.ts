@@ -180,6 +180,54 @@ d("tạo nháp đồng thời trên PostgreSQL", () => {
     expect(errors).toEqual([]);
   });
 
+  it("AUD-CODE-068: cả sửa và bỏ đã đọc v1, sửa giữ khóa trước thì bỏ không được hủy v2", async () => {
+    const e = await setup({}, database);
+    const input = {
+      actorId: "member",
+      workspaceId: e.ws,
+      draftId: await e.draft("A"),
+    };
+    const blocker = await pool.connect();
+    const waitForLocks = (count: number) =>
+      vi.waitFor(async () => {
+        const { rows } = await pool.query(
+          "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+        );
+        expect(rows).toHaveLength(count);
+      });
+    try {
+      await blocker.query("begin");
+      await blocker.query("select 1 from drafts where id = $1 for update", [
+        input.draftId,
+      ]);
+      const edit = e.drafts.edit({ ...input, baseVersion: 1, text: "B" });
+      // Cả hai đã qua load() ở READ COMMITTED, bị chặn ở UPDATE. Cho sửa xếp hàng trước.
+      await waitForLocks(1);
+      const discard = e.drafts.discard({ ...input, expectedVersion: 1 }).then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      );
+      await waitForLocks(2);
+      await blocker.query("commit");
+      await expect(edit).resolves.toMatchObject({
+        currentVersion: 2,
+        text: "B",
+      });
+      expect(await discard).toMatchObject({
+        error: { reason: "version_conflict" },
+      });
+      await expect(e.drafts.get(input)).resolves.toMatchObject({
+        status: "open",
+        currentVersion: 2,
+        text: "B",
+      });
+      expect(e.send).not.toHaveBeenCalled();
+    } finally {
+      await blocker.query("rollback");
+      blocker.release();
+    }
+  });
+
   it("yêu cầu gửi và sửa nháp cùng lúc: không bao giờ cả hai cùng được", async () => {
     const e = await setup({}, database);
     const base = { actorId: "member", workspaceId: e.ws };

@@ -18,16 +18,16 @@ afterEach(async () => {
 });
 
 const M = () => ({ actorId: "member", workspaceId: e.ws });
-const request = async (draftId: string, key = "k1") =>
+const request = async (draftId: string, key = "k1", version = 1) =>
   e.actions.requestSend({
     expectedContextRevision: await e.rev(),
-    expectedDraftVersion: 1,
+    expectedDraftVersion: version,
     ...M(),
     draftId,
     idempotencyKey: key,
   });
-const discard = (draftId: string, actorId = "member") =>
-  e.drafts.discard({ actorId, workspaceId: e.ws, draftId });
+const discard = (draftId: string, actorId = "member", expectedVersion = 1) =>
+  e.drafts.discard({ actorId, workspaceId: e.ws, draftId, expectedVersion });
 
 async function row(id: string) {
   const [r] = await e.t.db
@@ -55,6 +55,23 @@ function holdSend() {
 }
 
 describe("bỏ nháp đã yêu cầu gửi", () => {
+  it("phiên bản bỏ cũ không huỷ yêu cầu gửi ở phiên bản mới; đúng phiên bản vẫn huỷ an toàn", async () => {
+    const id = await e.draft("A");
+    await e.drafts.edit({ ...M(), draftId: id, baseVersion: 1, text: "B" });
+    const queued = await request(id, "new-v2", 2);
+    expect(queued.state).toBe("queued");
+    await expect(discard(id, "member", 1)).rejects.toMatchObject({
+      reason: "version_conflict",
+    });
+    expect(await draftStatus(id)).toBe("open");
+    expect((await row(queued.id)).state).toBe("queued");
+    expect(e.send).not.toHaveBeenCalled();
+    await discard(id, "member", 2);
+    expect((await row(queued.id)).state).toBe("cancelled");
+    expect(await draftStatus(id)).toBe("discarded");
+    expect(e.send).not.toHaveBeenCalled();
+  });
+
   it("queued → bỏ nháp huỷ hành động trong cùng giao dịch; việc nền không gọi nhà cung cấp", async () => {
     const draftId = await e.draft("Dạ còn ạ");
     const a = await request(draftId);

@@ -280,7 +280,7 @@ describe("bản nháp", () => {
         ConflictError,
       );
     }
-    await svc().discard({ ...M, draftId: draft.id });
+    await svc().discard({ ...M, draftId: draft.id, expectedVersion: 1 });
     await expect(create("B", retry)).rejects.toMatchObject({
       reason: "draft_closed",
     });
@@ -295,7 +295,7 @@ describe("bản nháp", () => {
     expect((await create("Dạ hết ạ")).id).not.toBe(d.id);
     const other = await create(undefined, { actorId: "other" });
     expect(other.id).not.toBe(d.id);
-    await svc().discard({ ...M, draftId: d.id });
+    await svc().discard({ ...M, draftId: d.id, expectedVersion: 1 });
     const fresh = await create();
     expect([d.id, other.id]).not.toContain(fresh.id);
     const ai = await create("AI viết", { source: "ai" });
@@ -358,14 +358,57 @@ describe("bản nháp", () => {
     await expect(save()).rejects.toMatchObject({ reason: "version_conflict" });
   });
 
+  it("AUD-CODE-068: bỏ nháp chỉ đúng phiên bản và hội thoại, không đổi nội dung khi xung đột", async () => {
+    const draft = await create("A");
+    const v2 = await svc().edit({
+      ...M,
+      draftId: draft.id,
+      baseVersion: 1,
+      text: "B",
+    });
+    expect(v2.currentVersion).toBe(2);
+    const target = { ...M, draftId: draft.id, expectedConversationId: conv };
+    await expect(
+      svc().discard({ ...target, expectedVersion: 1 }),
+    ).rejects.toMatchObject({ reason: "version_conflict" });
+    await expect(
+      svc().discard({
+        ...target,
+        expectedVersion: 2,
+        expectedConversationId: await conversation(ws, "discard-other"),
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    for (const version of [0, -1, 1.5, Number.NaN]) {
+      await expect(
+        svc().discard({ ...target, expectedVersion: version }),
+      ).rejects.toBeInstanceOf(ValidationError);
+    }
+    const unchanged = await svc().get({ ...M, draftId: draft.id });
+    expect(unchanged).toMatchObject({
+      status: "open",
+      currentVersion: 2,
+      text: "B",
+    });
+    expect(unchanged.versions.map((v) => v.text)).toEqual(["A", "B"]);
+    expect(
+      await svc().discard({ ...target, expectedVersion: 2 }),
+    ).toMatchObject({ status: "discarded", currentVersion: 2, text: "B" });
+  });
+
   it("nháp đã bỏ hoặc đã gửi không sửa được và không bỏ lại được", async () => {
     const d = await create();
-    const off = await svc().discard({ ...M, draftId: d.id });
+    const off = await svc().discard({
+      ...M,
+      draftId: d.id,
+      expectedVersion: 1,
+    });
     expect(off.status).toBe("discarded");
     await expect(
       svc().edit({ ...M, draftId: d.id, baseVersion: 1, text: "x" }),
     ).rejects.toMatchObject({ reason: "draft_closed" });
-    await expect(svc().discard({ ...M, draftId: d.id })).rejects.toMatchObject({
+    await expect(
+      svc().discard({ ...M, draftId: d.id, expectedVersion: 1 }),
+    ).rejects.toMatchObject({
       reason: "draft_closed",
     });
     const e = await create();

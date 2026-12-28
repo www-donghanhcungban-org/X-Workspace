@@ -482,16 +482,53 @@ export function createDraftService({
       actorId: string;
       workspaceId: string;
       draftId: string;
+      expectedVersion: number;
+      expectedConversationId?: string;
     }): Promise<DraftView> {
       await requireAction(db, input.actorId, input.workspaceId, "inbox.reply");
       const current = await load(input.workspaceId, input.draftId);
+      if (
+        input.expectedConversationId !== undefined &&
+        current.conversationId !== input.expectedConversationId
+      )
+        throw new NotFoundError();
+      if (
+        !Number.isSafeInteger(input.expectedVersion) ||
+        input.expectedVersion < 1
+      )
+        throw new ValidationError("Phiên bản nháp không hợp lệ");
       const row = await db.transaction(async (tx) => {
         const [d] = await tx
           .update(drafts)
           .set({ status: "discarded", updatedAt: now() })
-          .where(and(eq(drafts.id, current.id), eq(drafts.status, "open")))
+          // Không bỏ phiên bản khác với bản người dùng đang nhìn, kể cả khi sửa và bỏ đến đồng thời.
+          .where(
+            and(
+              eq(drafts.id, current.id),
+              eq(drafts.workspaceId, input.workspaceId),
+              eq(drafts.conversationId, current.conversationId),
+              eq(drafts.currentVersion, input.expectedVersion),
+              eq(drafts.status, "open"),
+            ),
+          )
           .returning();
-        if (!d) throw new ConflictError("draft_closed", "Bản nháp đã đóng");
+        if (!d) {
+          const [latest] = await tx
+            .select({ status: drafts.status })
+            .from(drafts)
+            .where(
+              and(
+                eq(drafts.id, current.id),
+                eq(drafts.workspaceId, input.workspaceId),
+              ),
+            );
+          if (latest?.status === "open")
+            throw new ConflictError(
+              "version_conflict",
+              "Bản nháp đã đổi phiên bản",
+            );
+          throw new ConflictError("draft_closed", "Bản nháp đã đóng");
+        }
         await tx
           .update(actionLedger)
           .set({

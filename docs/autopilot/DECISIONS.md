@@ -972,3 +972,10 @@
 - Chọn: Trả biên nhận nháp nhỏ đã xác nhận, cập nhật composer tại chỗ, không tự điều hướng hay gọi lại
 - Lý do (tiêu chí chất lượng cuối): AUD-CODE-067 đo được #248: POST thành công nhưng GET RSC và document bị cắt làm mất cả trang. Bản lưu vẫn còn. Biên nhận chỉ gồm id, version, text, nguồn và khóa yêu cầu gửi mới; giữ revision ngữ cảnh người đã xem, kiểm lại ở máy chủ, ràng buộc hội thoại. Cho đọc mới bằng tải lại chủ động, không tự POST nữa.
 - Đường lùi: Hoàn nguyên riêng bản biên nhận về #248, giữ sổ audit và không tự phát lại yêu cầu đã ghi.
+
+### D-200 · 2026-12-28T07:11:45+00:00 · Khi nháp thay đổi sau biên nhận, lệnh bỏ nháp kiểm thế nào?
+
+- Phương án: (1) Chỉ dùng ID và trạng thái open · (2) Ràng buộc ID, workspace, hội thoại và phiên bản người dùng đã thấy trong UPDATE nguyên tử
+- Chọn: Ràng buộc ID, workspace, hội thoại và phiên bản người dùng đã thấy trong UPDATE nguyên tử
+- Lý do (tiêu chí chất lượng cuối): AUD-CODE-068: hai tab lưu v2/v3, tab giữ biên nhận cũ đóng v3 mà chưa nhìn thấy. So phiên bản tại UPDATE trong giao dịch, không chỉ đọc trước; sai phiên bản không thay draft hay action ledger, báo xung đột. Cổng PostgreSQL ép cả hai thao tác chờ cùng khóa và kiểm đột biến.
+- Đường lùi: Hoàn nguyên riêng lát ràng buộc phiên bản; giữ nợ AUD-CODE-068 mở và không tự bỏ lại nháp.

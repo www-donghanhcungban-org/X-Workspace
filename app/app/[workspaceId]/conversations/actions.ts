@@ -185,6 +185,7 @@ export async function discardDraftAction(
   workspaceId: string,
   conversationId: string,
   draftId: string,
+  expectedVersion: number,
   prev: FormState,
 ) {
   return run(
@@ -192,7 +193,13 @@ export async function discardDraftAction(
     conversationId,
     prev,
     async ({ actorId, services }) => {
-      await services.drafts.discard({ actorId, workspaceId, draftId });
+      await services.drafts.discard({
+        actorId,
+        workspaceId,
+        draftId,
+        expectedVersion,
+        expectedConversationId: conversationId,
+      });
       return "Đã bỏ nháp.";
     },
   );
