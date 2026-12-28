@@ -3,6 +3,7 @@ import { formatDateTime } from "@/src/format/intl";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 import { CONSENT_TEXT } from "@/src/workspaces/consent";
 
+import { setAiCloudAction, setRetentionAction } from "./actions";
 import { AiConsentForm } from "./ai-consent-form";
 import { RetentionForm } from "./retention-form";
 
@@ -23,6 +24,9 @@ export default async function WorkspaceHome({
   const history = isOwner
     ? await svc.consentHistory({ actorId: user.id, workspaceId })
     : [];
+  // Lưu tham chiếu action đã gắn workspace trong cây Server Component.
+  // Nếu bind lại ở mỗi lượt render của useActionState, React chờ một Promise
+  // mới mỗi lần khôi phục kết quả POST trước hydration (AUD-CODE-032).
   return (
     <main>
       <h1 className="text-xl font-semibold">{workspace.name}</h1>
@@ -43,7 +47,7 @@ export default async function WorkspaceHome({
         {can(workspace.role, "workspace.settings") ? (
           <div className="mt-4">
             <RetentionForm
-              workspaceId={workspaceId}
+              saveAction={setRetentionAction.bind(null, workspaceId)}
               days={retention.days}
               forever={retention.forever}
             />
@@ -70,7 +74,7 @@ export default async function WorkspaceHome({
         {isOwner ? (
           <div className="mt-4">
             <AiConsentForm
-              workspaceId={workspaceId}
+              saveAction={setAiCloudAction.bind(null, workspaceId)}
               enabled={aiCloud.enabled}
             />
             {history.length > 0 && (
