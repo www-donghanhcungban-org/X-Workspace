@@ -224,3 +224,67 @@ test("người ngoài workspace không xem được trang đăng bài", async ({
     b.getByRole("heading", { name: "Không tìm thấy trang" }),
   ).toBeVisible();
 });
+
+test("T-667: chờ mã trang trước khi cho nhập và gửi bài", async ({ page }) => {
+  await setup(page);
+  await addAccount(page);
+  const scripts = "**/_next/static/**/*.js";
+  const gate = Promise.withResolvers<void>();
+  await page.route(scripts, async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  const submit = page.getByRole("button", { name: "Đăng / hẹn giờ" });
+  try {
+    await page.reload({ waitUntil: "commit" });
+    await expect(submit).toBeDisabled();
+    await expect(page.getByLabel("Nội dung")).not.toBeEditable();
+  } finally {
+    gate.resolve();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  await expect(submit).toBeEnabled();
+  await expect(page.getByLabel("Nội dung")).toBeEditable();
+});
+
+test("T-667: mất phản hồi sau khi xếp lịch, thử lại chỉ có một bài", async ({
+  page,
+}) => {
+  await setup(page);
+  await addAccount(page);
+  const text = page.getByLabel("Nội dung");
+  const schedule = page.getByLabel(/Hẹn giờ/);
+  const content = "Một bài sau hai lần gửi";
+  const date = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
+  await text.fill(content);
+  await schedule.fill(date);
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/posts", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await gate.promise;
+    await route.abort();
+  });
+  try {
+    await page.getByRole("button", { name: "Đăng / hẹn giờ" }).click();
+    await expect(
+      page.getByRole("button", { name: "Đang lưu…" }),
+    ).toBeDisabled();
+    await expect(text).not.toBeEditable();
+    await expect(schedule).not.toBeEditable();
+    await expect(page.getByRole("combobox")).toBeDisabled();
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.getByText(/chưa rõ bài đã được xếp lịch/)).toBeVisible();
+  await page.unroute("**/posts");
+  await expect(text).toHaveValue(content);
+  await expect(schedule).toHaveValue(date);
+  await page.getByRole("button", { name: "Thử lại" }).click();
+  await expect(text).toHaveValue("");
+  await page.reload();
+  await expect(
+    page.getByRole("list", { name: "Danh sách bài đăng" }).getByText(content),
+  ).toHaveCount(1);
+});

@@ -38,3 +38,30 @@ describe("PostForm (AUD-CODE-009): giữ nội dung đã gõ khi action trả l�
     );
   });
 });
+
+it("T-667: nếu giờ hẹn đã qua khi thử lại, giữ bài và hướng dẫn đối chiếu", async () => {
+  createPostAction
+    .mockReset()
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce({
+      created: 0,
+      error: "Giờ hẹn phải ở tương lai",
+      fieldErrors: { scheduledAt: "Giờ hẹn phải ở tương lai" },
+    });
+  render(<PostForm workspaceId="ws-1" accounts={accounts} />);
+  const text = screen.getByLabelText("Nội dung");
+  fireEvent.change(text, { target: { value: "Bài cần đối chiếu" } });
+  fireEvent.change(screen.getByLabelText(/Hẹn giờ/), {
+    target: { value: "2026-12-01T12:00" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Đăng/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+  expect(
+    await screen.findByText(/Không thể xác nhận lần gửi trước/),
+  ).toBeVisible();
+  expect(text).toHaveValue("Bài cần đối chiếu");
+  expect(screen.getByRole("button")).toBeDisabled();
+  const [first, retry] = createPostAction.mock.calls;
+  expect(first?.[2].get("idempotencyKey")).toBeTruthy();
+  expect([...retry?.[2].entries()]).toEqual([...first?.[2].entries()]);
+});
