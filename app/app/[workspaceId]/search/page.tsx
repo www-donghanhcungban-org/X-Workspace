@@ -2,6 +2,7 @@ import { AI_DISCLOSURE, SOURCE_LABEL } from "@/src/ai/labels";
 import { formatDate } from "@/src/format/intl";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
+import { askAction } from "./actions";
 import { AskForm } from "./ask-form";
 
 export const metadata = { title: "Tìm kiếm — X-Workspace" };
@@ -108,7 +109,7 @@ export default async function SearchPage({
           {AI_DISCLOSURE}
         </p>
         {ai.enabled ? (
-          <AskForm workspaceId={workspaceId} />
+          <AskForm submitAction={askAction.bind(null, workspaceId)} />
         ) : (
           <p role="note" className="rounded border border-border p-3">
             AI chưa được bật trên máy chủ này nên chưa hỏi đáp được; tìm kiếm ở

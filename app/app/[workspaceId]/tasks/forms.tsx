@@ -6,13 +6,8 @@ import { useRouter } from "next/navigation";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import { useActionForm } from "@/app/_components/use-action-form";
 
-import {
-  cancelTaskAction,
-  confirmBindingAction,
-  revokeBindingAction,
-  startPairingAction,
-  type TaskActionState,
-} from "./actions";
+import type { BoundFormAction } from "@/app/_components/action-state";
+import type { TaskActionState } from "./actions";
 import {
   CONSENT_KEYS,
   CONSENT_VALUE,
@@ -36,11 +31,12 @@ function Status({ state, id }: { state: TaskActionState; id?: string }) {
   );
 }
 
-export function PairingForm({ workspaceId }: { workspaceId: string }) {
-  const [state, action, pending] = useActionState(
-    startPairingAction.bind(null, workspaceId),
-    initial,
-  );
+export function PairingForm({
+  submitAction,
+}: {
+  submitAction: BoundFormAction<TaskActionState>;
+}) {
+  const [state, action, pending] = useActionState(submitAction, initial);
   return (
     <form action={action} className="flex flex-col gap-3">
       <button className={button} disabled={pending}>
@@ -64,18 +60,15 @@ export function PairingForm({ workspaceId }: { workspaceId: string }) {
 }
 
 export function ConfirmBindingForm({
-  workspaceId,
-  bindingId,
+  submitAction,
+
   consentText,
 }: {
-  workspaceId: string;
-  bindingId: string;
+  submitAction: BoundFormAction<TaskActionState>;
+
   consentText: string;
 }) {
-  const [state, action, pending] = useActionState(
-    confirmBindingAction.bind(null, workspaceId, bindingId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   const f = useActionForm(
     bindingConsentSchema,
     CONSENT_KEYS,
@@ -127,16 +120,11 @@ export function ConfirmBindingForm({
 }
 
 export function RevokeBindingForm({
-  workspaceId,
-  bindingId,
+  submitAction,
 }: {
-  workspaceId: string;
-  bindingId: string;
+  submitAction: BoundFormAction<TaskActionState>;
 }) {
-  const [state, action, pending] = useActionState(
-    revokeBindingAction.bind(null, workspaceId, bindingId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   return (
     <form action={action} className="mt-3 flex flex-col gap-2">
       <button
@@ -151,16 +139,11 @@ export function RevokeBindingForm({
 }
 
 export function CancelTaskForm({
-  workspaceId,
-  taskId,
+  submitAction,
 }: {
-  workspaceId: string;
-  taskId: string;
+  submitAction: BoundFormAction<TaskActionState>;
 }) {
-  const [state, action, pending] = useActionState(
-    cancelTaskAction.bind(null, workspaceId, taskId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   return (
     <form action={action} className="flex flex-col gap-2">
       <button

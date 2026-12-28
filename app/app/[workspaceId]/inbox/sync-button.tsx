@@ -2,23 +2,21 @@
 
 import { useActionState } from "react";
 
-import { syncAccountAction, type SyncState } from "./actions";
+import type { BoundFormAction } from "@/app/_components/action-state";
+import type { SyncState } from "./actions";
 
 const initial: SyncState = { message: null, error: false, runs: 0 };
 
 export function SyncButton({
-  workspaceId,
-  accountId,
+  submitAction,
+
   name,
 }: {
-  workspaceId: string;
-  accountId: string;
+  submitAction: BoundFormAction<SyncState>;
+
   name: string;
 }) {
-  const [state, action, pending] = useActionState(
-    syncAccountAction.bind(null, workspaceId, accountId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <button

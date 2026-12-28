@@ -6,6 +6,11 @@ import { can } from "@/src/auth/permissions";
 import { formatDateTime } from "@/src/format/intl";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
+import {
+  addAliasAction,
+  recordDecisionAction,
+  removeAliasAction,
+} from "./actions";
 import { AliasForm, DecisionForm, RemoveAliasButton } from "./forms";
 
 export const metadata = { title: "Dự án — X-Workspace" };
@@ -76,9 +81,12 @@ export default async function ProjectPage({
                 <span>{a.alias}</span>
                 {canWrite && (
                   <RemoveAliasButton
-                    workspaceId={workspaceId}
-                    projectId={projectId}
-                    aliasId={a.id}
+                    submitAction={removeAliasAction.bind(
+                      null,
+                      workspaceId,
+                      projectId,
+                      a.id,
+                    )}
                     alias={a.alias}
                   />
                 )}
@@ -87,7 +95,9 @@ export default async function ProjectPage({
           </ul>
         )}
         {canWrite && (
-          <AliasForm workspaceId={workspaceId} projectId={projectId} />
+          <AliasForm
+            submitAction={addAliasAction.bind(null, workspaceId, projectId)}
+          />
         )}
       </section>
 
@@ -118,8 +128,11 @@ export default async function ProjectPage({
             </p>
           ) : (
             <DecisionForm
-              workspaceId={workspaceId}
-              projectId={projectId}
+              submitAction={recordDecisionAction.bind(
+                null,
+                workspaceId,
+                projectId,
+              )}
               sources={sources}
               active={active}
             />

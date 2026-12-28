@@ -9,7 +9,8 @@ import {
 } from "@/app/_components/use-action-form";
 import { MAX_QUESTION_CHARS } from "@/src/ai/limits";
 
-import { askAction, type AskState } from "./actions";
+import type { BoundFormAction } from "@/app/_components/action-state";
+import type { AskState } from "./actions";
 import { AnswerView } from "./answer-view";
 import { ASK_FORM_KEYS, askFormSchema } from "./ask-schema";
 
@@ -21,11 +22,12 @@ const initial: AskState = {
   runs: 0,
 };
 
-export function AskForm({ workspaceId }: { workspaceId: string }) {
-  const [state, action, pending] = useActionState(
-    askAction.bind(null, workspaceId),
-    initial,
-  );
+export function AskForm({
+  submitAction,
+}: {
+  submitAction: BoundFormAction<AskState>;
+}) {
+  const [state, action, pending] = useActionState(submitAction, initial);
   // "Không trả lời được" không phải lỗi (không đánh dấu ô, không báo lỗi chung) nhưng người dùng sẽ diễn đạt lại câu hỏi:
   // coi như kết quả `error` với `useActionForm` chỉ để GIỮ câu đã gõ qua lần form reset của React (D-149); thông điệp lý
   // do vẫn hiện như kết quả (`result`). `error: null` và không có lỗi theo ô nên không sinh lỗi hiện ra.

@@ -6,6 +6,7 @@ import { CSV_COLUMNS } from "@/src/retail/csv";
 import { csvTemplate } from "@/src/retail/csv-template";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
+import { importRetailCsvAction } from "./actions";
 import { ImportForm } from "./forms";
 
 export const metadata = { title: "Nhập CSV bán lẻ — X-Workspace" };
@@ -83,7 +84,9 @@ export default async function RetailImportPage({
               </div>
             ))}
           </section>
-          <ImportForm workspaceId={workspaceId} />
+          <ImportForm
+            submitAction={importRetailCsvAction.bind(null, workspaceId)}
+          />
         </>
       )}
     </main>

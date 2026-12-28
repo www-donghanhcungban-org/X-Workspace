@@ -211,3 +211,31 @@ test("người khác không mở được trang kết nối của workspace mìn
     b.getByRole("heading", { name: "Không tìm thấy trang" }),
   ).toBeVisible();
 });
+
+test("AUD-CODE-032: gửi trước khi tải mã chỉ thêm tài khoản vào kết nối đã chọn", async ({
+  page,
+}) => {
+  await signUpAndCreateWorkspace(page, "Thử hai kết nối");
+  await page.getByRole("link", { name: "Kết nối" }).click();
+  const connection = (label: string) =>
+    page.getByRole("listitem", { name: `Kết nối ${label}`, exact: true });
+  for (const label of ["Đầu", "Sau"]) {
+    await page.getByLabel("Nhãn (để phân biệt các kết nối)").fill(label);
+    await page.getByLabel(/Khoá API/).fill("khoa-demo");
+    await page.getByRole("button", { name: "Thêm kết nối" }).click();
+    await expect(connection(label)).toBeVisible();
+  }
+
+  await page.route("**/_next/static/**/*.js", (route) => route.abort());
+  await page.reload();
+  const selected = connection("Sau");
+  await selected.getByText("Thêm tài khoản vào kết nối này").click();
+  await selected
+    .getByLabel("Mã tài khoản (id bên nhà cung cấp)")
+    .fill("page-2");
+  await selected.getByLabel("Tên hiển thị").fill("Trang Hai");
+  await selected.getByRole("button", { name: "Thêm tài khoản" }).click();
+  await page.waitForLoadState("load", { timeout: 8000 });
+  await expect(selected.getByText("Trang Hai", { exact: true })).toBeVisible();
+  await expect(connection("Đầu")).toContainText("Chưa có tài khoản nào");
+});

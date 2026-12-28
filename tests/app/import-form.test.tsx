@@ -2,15 +2,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ImportForm } from "@/app/app/[workspaceId]/retail/import/forms";
+
 // FE-FORM-001 + FE-FORM-002 cho form nhập CSV bán lẻ: luật hình dạng tệp/loại dùng chung với server chặn ở client, lỗi
 // theo ô (loại, tệp), lỗi chung chỉ mô tả, và khôi phục lựa chọn loại sau lỗi server (D-149).
-const importAction = vi.hoisted(() => vi.fn());
-vi.mock("@/app/app/[workspaceId]/retail/import/actions", () => ({
-  importRetailCsvAction: importAction,
-}));
-
-const { ImportForm } =
-  await import("@/app/app/[workspaceId]/retail/import/forms");
+const importAction = vi.fn();
 
 const idle = { errors: [], errorCount: 0, runs: 1 };
 const kind = () => screen.getByLabelText("Loại dữ liệu") as HTMLSelectElement;
@@ -34,7 +30,7 @@ beforeEach(() => {
 
 describe("ImportForm", () => {
   it("chưa có lỗi: hai ô có nhãn, không aria-invalid / aria-describedby; chỉ một ô tệp .csv", () => {
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     expect(screen.getAllByLabelText(/.+/)).toHaveLength(2);
     for (const el of [kind(), file()]) {
       expect(el).not.toHaveAttribute("aria-invalid");
@@ -46,7 +42,7 @@ describe("ImportForm", () => {
   });
 
   it("tệp rỗng: báo ngay ở ô tệp (không ở ô loại), KHÔNG gọi action", async () => {
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(new File([], "rong.csv"));
     submit();
     await waitFor(() =>
@@ -60,7 +56,7 @@ describe("ImportForm", () => {
   });
 
   it("tệp quá 5 MB: báo ngay ở ô tệp, KHÔNG gọi action (không tải lên)", async () => {
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(new File([new Uint8Array(5 * 1024 * 1024 + 1)], "lon.csv"));
     submit();
     await waitFor(() =>
@@ -70,7 +66,7 @@ describe("ImportForm", () => {
   });
 
   it("hợp lệ: action nhận loại và tệp; lời báo thành công hiện, không có lỗi", async () => {
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     fireEvent.change(kind(), { target: { value: "stock" } });
     choose(csv());
     submit();
@@ -92,7 +88,7 @@ describe("ImportForm", () => {
       fieldErrors: { kind: "Chọn loại dữ liệu cần nhập." },
       ...idle,
     });
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     fireEvent.change(kind(), { target: { value: "stock" } });
     choose(csv());
     submit();
@@ -111,7 +107,7 @@ describe("ImportForm", () => {
       fieldErrors: { kind: "Loại cũ không hợp lệ" },
       ...idle,
     });
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(csv());
     submit();
     await waitFor(() =>
@@ -128,7 +124,7 @@ describe("ImportForm", () => {
   });
 
   it("loại và tệp cùng sai ở lần thử mới: vẫn hiện cả hai lỗi client", async () => {
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     fireEvent.change(kind(), { target: { value: "bogus" } });
     choose(new File([], "rong.csv"));
     submit();
@@ -148,7 +144,7 @@ describe("ImportForm", () => {
       errorCount: 1,
       runs: 1,
     });
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     fireEvent.change(kind(), { target: { value: "stock" } });
     choose(csv());
     submit();
@@ -166,7 +162,7 @@ describe("ImportForm", () => {
       message: GENERAL,
       ...idle,
     });
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(csv());
     submit();
     await waitFor(() => expect(file()).toHaveAccessibleDescription(GENERAL));
@@ -177,7 +173,7 @@ describe("ImportForm", () => {
   });
 
   it("thành công rồi gửi tệp sai ở client: lời báo thành công cũ biến mất", async () => {
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(csv());
     submit();
     await waitFor(() =>
@@ -191,7 +187,7 @@ describe("ImportForm", () => {
   });
 
   it("lỗi tệp ở client rồi chọn tệp hợp lệ gửi lại: lỗi biến mất, action chạy, lời báo thành công hiện", async () => {
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(new File([], "rong.csv"));
     submit();
     await waitFor(() => expect(file()).toHaveAttribute("aria-invalid", "true"));
@@ -215,7 +211,7 @@ describe("ImportForm", () => {
       errorCount: 1,
       runs: 1,
     });
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(csv());
     submit();
     await waitFor(() => expect(file()).toHaveAccessibleDescription(SERVER));
@@ -238,7 +234,7 @@ describe("ImportForm", () => {
       message: GENERAL,
       ...idle,
     });
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(csv());
     submit();
     await waitFor(() => expect(kind()).toHaveAccessibleDescription(GENERAL));
@@ -261,7 +257,7 @@ describe("ImportForm", () => {
 
   it("bảng lỗi của lần trước ẩn trong lúc lần gửi kế còn chạy (không hiện lại sau lỗi client)", async () => {
     importAction.mockResolvedValueOnce(rejectedWithTable);
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(csv());
     submit();
     await waitFor(() =>
@@ -299,7 +295,7 @@ describe("ImportForm", () => {
 
   it("schema client báo lỗi ô loại: bảng lỗi cũ của server cũng ẩn", async () => {
     importAction.mockResolvedValueOnce(rejectedWithTable);
-    render(<ImportForm workspaceId="ws-1" />);
+    render(<ImportForm submitAction={importAction.bind(null, "ws-1")} />);
     choose(csv());
     submit();
     await waitFor(() =>

@@ -6,6 +6,7 @@ import { can } from "@/src/auth/permissions";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 import { isTaskTerminal, TASK_LABELS } from "@/src/tasks/labels";
 
+import { cancelTaskAction } from "../actions";
 import { CancelTaskForm, RefreshTasksButton } from "../forms";
 
 export const metadata = { title: "Chi tiết công việc — X-Workspace" };
@@ -81,7 +82,9 @@ export default async function TaskPage({
         </p>
       )}
       {!isTaskTerminal(task.state) && (
-        <CancelTaskForm workspaceId={workspaceId} taskId={task.id} />
+        <CancelTaskForm
+          submitAction={cancelTaskAction.bind(null, workspaceId, task.id)}
+        />
       )}
     </main>
   );

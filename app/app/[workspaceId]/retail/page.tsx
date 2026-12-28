@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ForbiddenError, NotFoundError } from "@/src/auth/errors";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
+import { createStoreAction } from "./actions";
 import { CreateStoreForm } from "./forms";
 export const metadata = { title: "Cửa hàng — X-Workspace" };
 export default async function StoresPage({
@@ -42,7 +43,12 @@ export default async function StoresPage({
           </Link>
         )}
       </div>
-      {manage && <CreateStoreForm workspaceId={workspaceId} />}
+      {manage && (
+        <CreateStoreForm
+          submitAction={createStoreAction.bind(null, workspaceId)}
+          workspaceId={workspaceId}
+        />
+      )}
       {stores.length === 0 ? (
         <p>
           {after

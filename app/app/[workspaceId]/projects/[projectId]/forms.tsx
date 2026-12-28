@@ -12,12 +12,8 @@ import {
   aliasFormSchema,
 } from "@/app/app/[workspaceId]/documents/document-schema";
 
-import {
-  addAliasAction,
-  recordDecisionAction,
-  removeAliasAction,
-  type ProjectState,
-} from "./actions";
+import type { BoundFormAction } from "@/app/_components/action-state";
+import type { ProjectState } from "./actions";
 import { DECISION_FORM_KEYS, decisionFormSchema } from "./decision-schema";
 
 const initial: ProjectState = { message: null, error: false, runs: 0 };
@@ -45,16 +41,11 @@ function Status({
 }
 
 export function AliasForm({
-  workspaceId,
-  projectId,
+  submitAction,
 }: {
-  workspaceId: string;
-  projectId: string;
+  submitAction: BoundFormAction<ProjectState>;
 }) {
-  const [state, action, pending] = useActionState(
-    addAliasAction.bind(null, workspaceId, projectId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   const f = useActionForm(
     aliasFormSchema,
     ALIAS_FORM_KEYS,
@@ -101,20 +92,15 @@ export function AliasForm({
 }
 
 export function RemoveAliasButton({
-  workspaceId,
-  projectId,
-  aliasId,
+  submitAction,
+
   alias,
 }: {
-  workspaceId: string;
-  projectId: string;
-  aliasId: string;
+  submitAction: BoundFormAction<ProjectState>;
+
   alias: string;
 }) {
-  const [state, action, pending] = useActionState(
-    removeAliasAction.bind(null, workspaceId, projectId, aliasId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   return (
     <form action={action} className="inline-flex items-center gap-2">
       <button
@@ -136,20 +122,17 @@ export interface SourceOption {
 }
 
 export function DecisionForm({
-  workspaceId,
-  projectId,
+  submitAction,
+
   sources,
   active,
 }: {
-  workspaceId: string;
-  projectId: string;
+  submitAction: BoundFormAction<ProjectState>;
+
   sources: SourceOption[];
   active: SourceOption[];
 }) {
-  const [state, action, pending] = useActionState(
-    recordDecisionAction.bind(null, workspaceId, projectId),
-    initial,
-  );
+  const [state, action, pending] = useActionState(submitAction, initial);
   const f = useActionForm(
     decisionFormSchema,
     DECISION_FORM_KEYS,

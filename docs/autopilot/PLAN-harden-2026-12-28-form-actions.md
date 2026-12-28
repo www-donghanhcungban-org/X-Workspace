@@ -1,0 +1,3 @@
+# Phản hồi của các biểu mẫu trong workspace
+
+- [x] `T-673` Gắn tham số cho các thao tác còn lại ở Server Component. Bắt lỗi tái tạo tham chiếu trong useActionState, giữ cách truyền tham số và quyền của từng thao tác (nguồn: audit:AUD-CODE-032; files: app/app/[workspaceId]/, tests/app/, tests/tasks/ui.test.tsx, tests/config/form-action-binding.test.ts, e2e/connections.spec.ts, docs/ops/AUDIT-STATUS.md, PROGRESS.md) — Gate: `npx vitest run tests/config/form-action-binding.test.ts tests/tasks/ui.test.tsx tests/app/connection-forms.test.tsx tests/app/ask-form.test.tsx tests/app/import-form.test.tsx tests/app/project-forms.test.tsx`

@@ -2,18 +2,15 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  AliasForm,
+  DecisionForm,
+} from "@/app/app/[workspaceId]/projects/[projectId]/forms";
+
 // FE-FORM-001 + FE-FORM-002 cho hai form ở trang dự án: schema dùng chung chặn ở client, lỗi theo từng ô,
 // giữ giá trị đã gõ (kể cả <select>) khi server từ chối (D-149).
-const addAlias = vi.hoisted(() => vi.fn());
-const recordDecision = vi.hoisted(() => vi.fn());
-vi.mock("@/app/app/[workspaceId]/projects/[projectId]/actions", () => ({
-  addAliasAction: addAlias,
-  recordDecisionAction: recordDecision,
-  removeAliasAction: vi.fn(),
-}));
-
-const { AliasForm, DecisionForm } =
-  await import("@/app/app/[workspaceId]/projects/[projectId]/forms");
+const addAlias = vi.fn();
+const recordDecision = vi.fn();
 
 const submit = (el: HTMLElement) => {
   const form = (el as HTMLInputElement).form;
@@ -33,7 +30,7 @@ beforeEach(() => {
 
 describe("AliasForm", () => {
   const renderForm = () =>
-    render(<AliasForm workspaceId="ws-1" projectId="p1" />);
+    render(<AliasForm submitAction={addAlias.bind(null, "ws-1", "p1")} />);
 
   it("chưa có lỗi: ô không có aria-invalid / aria-describedby", () => {
     renderForm();
@@ -112,8 +109,7 @@ describe("DecisionForm", () => {
   }) =>
     render(
       <DecisionForm
-        workspaceId="ws-1"
-        projectId="p1"
+        submitAction={recordDecision.bind(null, "ws-1", "p1")}
         sources={props?.sources ?? sources}
         active={props?.active ?? active}
       />,

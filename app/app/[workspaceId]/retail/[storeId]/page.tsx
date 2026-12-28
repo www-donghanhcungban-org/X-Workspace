@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ForbiddenError, NotFoundError } from "@/src/auth/errors";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
+import { setStoreGrantAction } from "../actions";
 import { GrantButton } from "../forms";
 export const metadata = { title: "Phân quyền cửa hàng — X-Workspace" };
 export default async function AccessPage({
@@ -65,9 +66,13 @@ export default async function AccessPage({
               </div>
               {(store.active || p.grant) && (
                 <GrantButton
-                  workspaceId={workspaceId}
-                  storeId={storeId}
-                  userId={p.id}
+                  submitAction={setStoreGrantAction.bind(
+                    null,
+                    workspaceId,
+                    storeId,
+                    p.id,
+                    !p.grant,
+                  )}
                   granted={!!p.grant}
                   name={p.email}
                 />
