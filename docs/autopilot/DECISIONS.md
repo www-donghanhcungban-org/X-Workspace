@@ -958,3 +958,10 @@
 - Chọn: Không phát lại POST nếu không thể chờ đủ; giữ nguyên hợp đồng GET đã khóa
 - Lý do (tiêu chí chất lượng cuối): Một lần gửi có thể tạo tác động bên ngoài. Chờ ngắn hơn thời gian nhà cung cấp yêu cầu tạo lần ghi thứ hai quá sớm; dừng ngay giữ nguyên ngân sách và quy tắc phân loại D-165.
 - Đường lùi: Hoàn nguyên lát thay đổi khi đã dừng outbound; không tự phát lại các lần gửi trước.
+
+### D-196 · 2026-12-28T05:51:03+00:00 · Khi phản hồi lưu nháp bị cắt, giữ trang và chữ thế nào?
+
+- Phương án: (1) Kèm trang hội thoại trong cùng phản hồi ghi, để Next xử lý lỗi toàn trang · (2) Tách lần đọc GET sau khi nhận kết quả lưu thành công, giữ quyền và nghiệp vụ hiện có
+- Chọn: Tách lần đọc GET sau khi nhận kết quả lưu thành công, giữ quyền và nghiệp vụ hiện có
+- Lý do (tiêu chí chất lượng cuối): Tái hiện AUD-CODE-034 trên Chromium: cắt phản hồi RSC tạo màn lỗi toàn trang sau một POST đã ghi. Tách phản hồi lưu nhỏ và lần đọc riêng giúp ô soạn giữ chữ khi phản hồi không đầy đủ; không tự phát POST lại; giữ các thao tác khác.
+- Đường lùi: Hoàn nguyên riêng thay đổi lưu nháp; kiểm lại AUD-CODE-034.

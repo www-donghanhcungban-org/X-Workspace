@@ -247,6 +247,42 @@ test("trang soạn tin: mất mạng lúc lưu không mất chữ; bỏ nháp c�
   ).toBeEnabled();
 });
 
+test("AUD-CODE-034: phản hồi lưu nháp bị cắt không thay trang hội thoại bằng màn lỗi", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Hội thoại", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Danh sách hội thoại" })
+    .getByRole("link")
+    .first()
+    .click();
+  const box = page.getByLabel("Soạn trả lời");
+  await waitHydrated(box);
+  const text = "Nội dung vẫn ở đây sau khi phản hồi bị cắt.";
+  await box.fill(text);
+  let writes = 0;
+  await page.route("**/app/**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    writes++;
+    const response = await route.fetch();
+    const body = await response.body();
+    expect(body.length).toBeGreaterThan(1);
+    await route.fulfill({
+      response,
+      body: body.subarray(0, Math.min(4000, Math.floor(body.length / 2))),
+    });
+  });
+  await page.getByRole("button", { name: "Lưu nháp" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "chưa chắc nháp đã lưu" }),
+  ).toBeVisible();
+  await expect(box).toHaveValue(text);
+  await page.reload();
+  await expect(page.getByLabel("Nháp (phiên bản 1)")).toHaveValue(text);
+  expect(writes).toBe(1);
+});
+
 test("AUD-CODE-036: sửa chữ sau khi mất phản hồi tạo nháp vẫn chỉ còn một nháp", async ({
   page,
 }) => {
