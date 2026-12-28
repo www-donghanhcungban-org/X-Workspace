@@ -59,7 +59,7 @@ jobs:
           permission-pull-requests: write
           permission-issues: write
       - id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
           # App tạo PR bằng danh tính bot và cho phép GitHub kích hoạt CI.
           # Chưa cấu hình App thì giữ hành vi GITHUB_TOKEN hiện tại.
