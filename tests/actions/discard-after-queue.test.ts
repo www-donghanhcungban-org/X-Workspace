@@ -2,8 +2,13 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createActionService } from "@/src/actions/ledger";
-import { ConflictError, ForbiddenError } from "@/src/auth/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "@/src/auth/errors";
 import { actionLedger, drafts, members } from "@/src/db/schema";
+import { ValidationError } from "@/src/providers/types";
 import { SocialApiError } from "@/src/providers/socialapi";
 import { seedTestUsers } from "../db/helpers";
 
@@ -27,7 +32,13 @@ const request = async (draftId: string, key = "k1", version = 1) =>
     idempotencyKey: key,
   });
 const discard = (draftId: string, actorId = "member", expectedVersion = 1) =>
-  e.drafts.discard({ actorId, workspaceId: e.ws, draftId, expectedVersion });
+  e.drafts.discard({
+    expectedConversationId: e.conv,
+    actorId,
+    workspaceId: e.ws,
+    draftId,
+    expectedVersion,
+  });
 
 async function row(id: string) {
   const [r] = await e.t.db
@@ -55,6 +66,34 @@ function holdSend() {
 }
 
 describe("bỏ nháp đã yêu cầu gửi", () => {
+  it.each([
+    ["AUD-CODE-069 thiếu hội thoại", undefined, 1, NotFoundError],
+    [
+      "AUD-CODE-069 sai hội thoại",
+      "00000000-0000-4000-8000-000000000000",
+      1,
+      NotFoundError,
+    ],
+    ["AUD-CODE-070 vượt int4", "current", 2147483648, ValidationError],
+  ] as const)(
+    "%s giữ nháp và yêu cầu gửi",
+    async (_, target, expectedVersion, error) => {
+      const draftId = await e.draft("A");
+      const queued = await request(draftId);
+      const input = {
+        ...M(),
+        draftId,
+        expectedVersion,
+        expectedConversationId: target === "current" ? e.conv : target,
+      };
+      await expect(
+        e.drafts.discard(input as Parameters<typeof e.drafts.discard>[0]),
+      ).rejects.toBeInstanceOf(error);
+      expect(await draftStatus(draftId)).toBe("open");
+      expect((await row(queued.id)).state).toBe("queued");
+    },
+  );
+
   it("phiên bản bỏ cũ không huỷ yêu cầu gửi ở phiên bản mới; đúng phiên bản vẫn huỷ an toàn", async () => {
     const id = await e.draft("A");
     await e.drafts.edit({ ...M(), draftId: id, baseVersion: 1, text: "B" });
