@@ -923,3 +923,10 @@
 - Chọn: Tách lệnh kiểm, kiểm định dạng và chạy thử vòng lặp trong thư mục tạm
 - Lý do (tiêu chí chất lượng cuối): T-662 đã xử lý một trong 21 dòng sai định dạng. Kiểm thử T-664 tái hiện 20 dòng còn lại. Hai mục vòng lặp cần xác minh cả khi không có bằng chứng T-510 hoặc khi Gate thất bại. T-665 cô lập script và PLAN, không ghi vào sổ dự án thật.
 - Đường lùi: Hoàn tác lát T-664/T-665 và đánh dấu lại các mục không thể kiểm.
+
+### D-191 · 2026-12-28T01:51:10+00:00 · Xử lý thế nào khi mất phản hồi xếp lịch bài đăng?
+
+- Phương án: (1) Cho phép sửa ngay rồi gửi lại · (2) Giữ nguyên nội dung, đích, thời điểm UTC và khóa đến khi đối chiếu xong
+- Chọn: Giữ nguyên nội dung, đích, thời điểm UTC và khóa đến khi đối chiếu xong
+- Lý do (tiêu chí chất lượng cuối): Dịch vụ chống trùng theo khóa và đối chiếu nội dung cùng tài khoản nhưng không phân biệt giờ hẹn. Cho sửa giờ sau mất phản hồi có thể khiến người dùng tưởng đã dời lịch. Nếu lần thử lại bị từ chối thì cần kiểm tra danh sách trước khi tạo mới.
+- Đường lùi: Hoàn tác T-667, không đổi schema hay dữ liệu bài đã xếp lịch.
