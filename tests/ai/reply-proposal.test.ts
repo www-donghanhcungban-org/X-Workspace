@@ -440,3 +440,36 @@ describe("nhãn", () => {
     );
   });
 });
+
+describe("AUD-CODE-073 phân loại trước khi cắt nguồn", () => {
+  it.each([0, 1495, 1500, 1600])(
+    "kiểm cả nội dung ở vị trí %i",
+    async (offset) => {
+      const { svc, complete } = service("{}");
+      const text = " ".repeat(offset) + "Bác sĩ kê đơn thuốc điều trị giúp tôi";
+      expect(await run(svc, ctx([["incoming", text]]))).toMatchObject({
+        proposed: false,
+        reason: "human_required",
+        disclosureId: null,
+      });
+      expect(complete).not.toHaveBeenCalled();
+    },
+  );
+  it("kiểm tin chờ nằm ngoài số nguồn gửi mô hình", async () => {
+    const { svc, complete } = service("{}");
+    const messages: ["incoming", string][] = [
+      ["incoming", "Bác sĩ kê đơn thuốc điều trị giúp tôi"],
+    ];
+    for (let i = 0; i < 40; i++) messages.push(["incoming", "Xin chào"]);
+    expect(await run(svc, ctx(messages))).toMatchObject({
+      reason: "human_required",
+    });
+    expect(complete).not.toHaveBeenCalled();
+  });
+  it("vẫn giới hạn tin thường khi đưa vào mô hình", async () => {
+    const { svc, complete } = service("{}");
+    await run(svc, ctx([["incoming", "a".repeat(1500) + "PHAN_DU"]]));
+    expect(complete).toHaveBeenCalledTimes(1);
+    expect(complete.mock.calls[0]![0].user).not.toContain("PHAN_DU");
+  });
+});

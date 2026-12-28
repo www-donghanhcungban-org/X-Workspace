@@ -73,6 +73,26 @@ describe("ngân sách AI (OPS-COST-004, AI-OBS-003)", () => {
     maxCallsPerPurposePerDay: 100,
   };
 
+  it.each([new Error("mất kết nối"), new DOMException("hủy", "AbortError")])(
+    "vẫn tính lượt sau khi mô hình đã nhận yêu cầu rồi báo %s",
+    async (error) => {
+      let calls = 0;
+      const gw = createAiGateway({
+        db: t.db,
+        budget: { ...budget, maxCallsPerDay: 1 },
+        model: model({
+          generate: async () => {
+            calls++;
+            throw error;
+          },
+        }),
+      });
+      await expect(call(gw)).rejects.toBe(error);
+      await expect(call(gw)).rejects.toBeInstanceOf(AiBudgetError);
+      expect(calls).toBe(1);
+    },
+  );
+
   it("80% cảnh báo, 100% chặn bằng mã lỗi và không gọi mô hình thêm", async () => {
     let calls = 0;
     const gw = createAiGateway({

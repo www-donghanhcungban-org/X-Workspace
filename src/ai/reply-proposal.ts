@@ -116,6 +116,19 @@ export function createReplyProposalService({
           disclosureId: null,
         };
 
+      // Kiểm toàn văn mọi tin đang chờ, kể cả tin vượt ngân sách nguồn của mô hình.
+      const pendingIds = new Set(context.replyTo);
+      for (const message of context.history) {
+        if (!pendingIds.has(message.id)) continue;
+        const verdict = checkInput(message.text);
+        if (!verdict.ok)
+          return {
+            proposed: false,
+            reason: verdict.reason,
+            disclosureId: null,
+          };
+      }
+
       // Nguồn = tin của CHÍNH hội thoại đích (đã lọc audience ở server), mới nhất ở cuối; cắt theo tổng dung lượng từ cuối.
       const picked: {
         n: number;
@@ -146,7 +159,6 @@ export function createReplyProposalService({
       picked.forEach((p, i) => {
         p.n = i + 1;
       });
-      const pendingIds = new Set(context.replyTo);
       const pending = picked.filter((p) => pendingIds.has(p.id));
       if (pending.length === 0)
         return {
@@ -154,13 +166,6 @@ export function createReplyProposalService({
           reason: "ai_context_not_ready",
           disclosureId: null,
         };
-
-      // Guardrail tất định trên chính tin khách cần trả lời, TRƯỚC mô hình (AI-GUARD-001/005/008).
-      for (const p of pending) {
-        const v = checkInput(p.text);
-        if (!v.ok)
-          return { proposed: false, reason: v.reason, disclosureId: null };
-      }
 
       const nonce = randomBytes(8)
         .toString("hex")
