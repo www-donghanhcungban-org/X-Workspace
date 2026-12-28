@@ -97,7 +97,8 @@ Key của Hermes có scope credential/profile và retention hữu hạn. Xoay `H
 - Thu hồi một binding chỉ ảnh hưởng binding đó. Consent giao việc được kiểm theo owner; rút liên kết chưa kích hoạt không huỷ công việc của người khác.
 - Xoá tài khoản bị chặn khi còn task active/unknown liên quan để không cascade mất run mapping. Dừng/đối soát trước khi xoá.
 - Transcript, memory, cache/skill của Hermes và tin tại Telegram có vòng đời riêng. Xoá nội dung X-Workspace không xác nhận các bản sao ngoài đã bị xoá.
-- Export tài khoản hiện hữu chưa xuất task/binding của F-008; nghiệp vụ xuất và xoá các bản sao agent còn thuộc HT-06. Các yêu cầu rights tương ứng đã mở lại trong blueprint, cần nghiệm thu trước rollout production.
+- Trong tệp `du-lieu-cua-toi.json`, đối chiếu `agentTasks` và `agentBindings` với công việc và ghép nối của chính người tải tại các workspace họ đang làm chủ. Hai danh sách chỉ chứa mã nội bộ, trạng thái và mốc thời gian. Nếu `agentHistoryTruncated` bằng `true`, ít nhất một danh sách đã vượt 10.000 dòng và chỉ giữ 10.000 dòng mới nhất theo thời điểm tạo. Khi đó, thiếu một dòng trong tệp chưa đủ để kết luận dữ liệu đã bị xoá.
+- HT-06 vẫn cần nghiệm thu quyền xuất, xoá và rút đồng ý trên cả Hermes và Telegram trước khi chạy thật.
 - Migration down chỉ dùng khi đã export dữ liệu cần giữ và xác nhận không còn công việc ngoài đang bay. Không xoá ledger để bỏ trạng thái unknown.
 
 ## 8. Zalo

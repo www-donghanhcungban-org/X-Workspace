@@ -937,3 +937,10 @@
 - Chọn: Chỉ xuất mã nội bộ, trạng thái và thời gian của người giao việc còn là chủ workspace
 - Lý do (tiêu chí chất lượng cuối): F-008 yêu cầu kiểm tra quyền chủ hiện hành và chủ thể của cả ghép nối lẫn công việc. Nội dung có thể chứa dữ liệu của người khác. Giới hạn từng danh sách ở 10.000 dòng gần nhất như mức sổ audit, báo rõ khi bị cắt. Nghiệm thu Hermes còn mở.
 - Đường lùi: Hoàn tác T-668, không có thay đổi dữ liệu hay schema.
+
+### D-193 · 2026-12-28T03:02:48+00:00 · Duyệt T-671 trong PLAN-harden về mô tả tệp tài khoản sau #242 như thế nào?
+
+- Phương án: (1) Đồng bộ F-008, hướng dẫn vận hành và ghi chú blueprint, kiểm cùng dữ liệu mẫu của tài khoản. · (2) Chỉ giữ mô tả trong OpenAPI.
+- Chọn: Đồng bộ F-008, hướng dẫn vận hành và ghi chú blueprint, kiểm cùng dữ liệu mẫu của tài khoản.
+- Lý do (tiêu chí chất lượng cuối): Hai kiểm thử tài liệu đều thất bại trước sửa. Người vận hành cần biết phạm vi của chủ hiện tại, giới hạn từng danh sách và phần HT-06 chưa nghiệm thu.
+- Đường lùi: Hoàn tác thay đổi tài liệu và kiểm thử nếu hợp đồng xuất thay đổi, mở lại AUD-DOC-014.

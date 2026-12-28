@@ -190,7 +190,9 @@ X-Workspace chỉ chuyển prompt owner đã xác thực sau che PII theo mẫu;
 
 Worker `agents.tick` dùng pg-boss kiểm ledger theo lô; payload không mang prompt/token. Audit giữ ID và mã trạng thái/lý do; log không chứa raw lỗi có dữ liệu nhạy cảm. Nội dung lệnh/kết quả trong X-Workspace được dọn sau 30 ngày; nonce hết hạn bị dọn; IDs/hash/run mapping/trạng thái còn lại phục vụ chống lặp và đối soát. Unknown chưa xử lý không bị xóa chỉ vì TTL.
 
-**Giới hạn quyền dữ liệu còn mở ở HT-06:** export tài khoản hiện chưa bao gồm task/binding; chưa có xuất/xóa/withdraw xuyên Hermes memory/cache và Telegram. Retention tại X-Workspace không chứng minh bản sao bên ngoài đã bị xóa. Guard vòng đời tài khoản giữ task chưa kết thúc để tránh cascade làm mất dấu vết; guard đó không thay thế tính năng export/erase xuyên hệ thống.
+**Tệp tài khoản và giới hạn HT-06.** `POST /app/account/export` trả về công việc (`agentTasks`) và ghép nối (`agentBindings`) của chính người đăng nhập tại các workspace họ đang làm chủ. Mỗi danh sách giữ tối đa 10.000 dòng mới nhất theo thời điểm tạo. Nếu một trong hai danh sách bị cắt, `agentHistoryTruncated` bằng `true`. Hai danh sách chỉ chứa mã nội bộ, trạng thái và mốc thời gian. Chúng không chứa lệnh, kết quả, mã Telegram hay bí mật ghép nối. Việc xuất, xoá và rút đồng ý trên cả Hermes và Telegram vẫn cần nghiệm thu.
+
+Xoá dữ liệu tại X-Workspace không xác nhận các bản sao bên ngoài đã bị xoá. Hệ thống chặn xoá tài khoản khi còn công việc chưa kết thúc để giữ dấu vết đối soát.
 
 Tắt tính năng chặn intake mới và mạng của module; trước bảo trì phải yêu cầu dừng các run đã biết rồi chờ/đối soát, bởi tắt ứng dụng không tự dừng Hermes. Trước migration down, xuất phần cần giữ bằng quy trình vận hành phù hợp và xác nhận không còn run/effect đang bay; không coi export tài khoản hiện tại là bản sao đầy đủ của ledger. Rollback không retry task hoặc xóa unknown để làm sạch UI.
 
