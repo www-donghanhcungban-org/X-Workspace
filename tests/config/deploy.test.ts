@@ -67,6 +67,19 @@ describe("cổng mạng (BASE-SEC-010)", () => {
     expect(db![1]).not.toMatch(/^\s*ports:/m);
   });
 
+  it("BASE-SEC-010: dev, Playwright và Lighthouse chỉ nghe trên loopback", () => {
+    const pkg = JSON.parse(read("package.json"));
+    const lighthouse = JSON.parse(read("lighthouserc.json"));
+    expect(pkg.scripts.dev).toBe("next dev -H 127.0.0.1");
+    expect(pkg.scripts.start).toBe("next start -H 127.0.0.1");
+    expect(lighthouse.ci.collect.startServerCommand).toBe(
+      "npm start -- -p 3100",
+    );
+    expect(read("playwright.config.ts")).toContain(
+      'command: "npm start -- -p 3100"',
+    );
+  });
+
   it("`npm start` ngoài container bind loopback; chỉ CMD của container mới 0.0.0.0 [F-005/AC-07]", () => {
     const pkg = JSON.parse(read("package.json")) as {
       scripts: Record<string, string>;

@@ -3,6 +3,10 @@
 Tài liệu này nói **cách báo cáo lỗ hổng** và **các hàng rào bảo mật đang chạy thật** trong X-Workspace.
 Mô hình mối đe doạ: `docs/THREAT-MODEL.md`.
 
+## Cổng mạng cục bộ
+
+`npm run dev` và `npm start` chỉ nghe trên `127.0.0.1`. Playwright và Lighthouse dùng cùng lệnh khởi động trên cổng 3100. Trong Docker, ứng dụng nghe trên `0.0.0.0` trong container. Compose chỉ chuyển cổng 3000 tới loopback của máy chủ và không công bố cổng PostgreSQL.
+
 ## Phiên bản được hỗ trợ
 
 Dự án **chưa phát hành bản ổn định đầu tiên** (chưa qua G7/GO-NO-GO) — chỉ `main` (nhánh phát triển) nhận bản vá bảo
