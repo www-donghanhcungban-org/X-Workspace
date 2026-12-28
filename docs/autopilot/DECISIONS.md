@@ -889,6 +889,13 @@
 - Lý do (tiêu chí chất lượng cuối): Hook SessionStart mới có thể dọn nhánh và worktree ngoài phiên. Giữ quyền chủ động cho người đang làm song song.
 - Đường lùi: Revert PR đồng bộ xw-7.
 
+### D-186 · 2026-12-27T16:09:42+00:00 · Duyệt PLAN-harden 2026-12-27 và xử lý CMP-LIC-004 thế nào?
+
+- Phương án: (1) Dùng danh sách skill miễn kiểm theo tên · (2) Ghi nguồn từng thư mục theo commit, kiểm bằng vendor-check --strict rồi sửa lỗi biểu mẫu và nháp theo sổ audit
+- Chọn: Ghi nguồn từng thư mục theo commit, kiểm bằng vendor-check --strict rồi sửa lỗi biểu mẫu và nháp theo sổ audit
+- Lý do (tiêu chí chất lượng cuối): 58 đường dẫn khớp X-Templates 919b2e9b, 51 tệp trùng hoàn toàn, 7 tệp có chỉnh sửa. LICENSE trùng bản gốc và NOTICE không có ngoại lệ cho skill. Ghi nguồn giữ nguyên kiểm tra khi thêm skill mới và không tái tạo manifest đã bỏ theo ADR-0003.
+- Đường lùi: Hoàn tác từng PR, mở lại mục tương ứng trong sổ.
+
 ### D-187 · 2026-12-27T17:17:50+00:00 · PR #233 xử lý thế nào khi hai lần lưu nháp đến đảo thứ tự hoặc hai tab cùng lưu một nội dung?
 
 - Phương án: (1) Thêm bảng liên kết từng yêu cầu với nháp và thứ tự gửi · (2) Nhận diện lần gửi đầu bằng mã phiên bản, giữ khóa phiên bản hiện có và báo xung đột khi không chắc

@@ -1,19 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
-
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import {
   outcomeOfRuns as outcomeOf,
   useActionForm,
 } from "@/app/_components/use-action-form";
+import { useOnlineForm } from "@/app/_components/use-online-form";
 
 import {
   addAliasAction,
   createProjectAction,
   importDocumentAction,
   removeAliasAction,
-  type DocState,
 } from "./actions";
 import {
   ALIAS_FORM_KEYS,
@@ -23,8 +21,6 @@ import {
   importDocumentFormSchema,
   projectFormSchema,
 } from "./document-schema";
-
-const initial: DocState = { message: null, error: false, runs: 0 };
 
 /** Lời nhắn của form: lỗi chung (mô tả các ô) hoặc, khi đã xong và không còn lỗi, lời báo thành công. */
 function Status({
@@ -57,9 +53,8 @@ export function AliasForm({
   projectId: string;
   projectName: string;
 }) {
-  const [state, action, pending] = useActionState(
+  const { state, action, pending, disabled } = useOnlineForm(
     addAliasAction.bind(null, workspaceId, projectId),
-    initial,
   );
   const f = useActionForm(
     aliasFormSchema,
@@ -79,6 +74,7 @@ export function AliasForm({
         <input
           id={id}
           name="alias"
+          readOnly={pending}
           defaultValue={f.kept?.alias}
           required
           maxLength={100}
@@ -93,7 +89,7 @@ export function AliasForm({
       </div>
       <button
         type="submit"
-        disabled={pending}
+        disabled={disabled}
         className="rounded border border-border px-3 py-1 disabled:opacity-60"
       >
         {pending ? "Đang thêm…" : "Thêm bí danh"}
@@ -116,16 +112,15 @@ export function RemoveAliasForm({
   aliasId: string;
   alias: string;
 }) {
-  const [state, action, pending] = useActionState(
+  const { state, action, disabled } = useOnlineForm(
     removeAliasAction.bind(null, workspaceId, aliasId),
-    initial,
   );
   return (
     <form action={action} className="flex items-center gap-2">
       <span>{alias}</span>
       <button
         type="submit"
-        disabled={pending}
+        disabled={disabled}
         aria-label={`Xoá bí danh ${alias}`}
         className="rounded border border-border px-2 py-1 disabled:opacity-60"
       >
@@ -137,9 +132,9 @@ export function RemoveAliasForm({
 }
 
 export function ImportForm({ workspaceId }: { workspaceId: string }) {
-  const [state, action, pending] = useActionState(
+  const { state, action, pending, disabled } = useOnlineForm(
     importDocumentAction.bind(null, workspaceId),
-    initial,
+    "Mất kết nối nên chưa rõ tài liệu đã được nhập chưa. Nội dung vẫn còn trong ô, bạn có thể thử lại.",
   );
   const f = useActionForm(
     importDocumentFormSchema,
@@ -154,6 +149,7 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
       <input
         id="doc-title"
         name="title"
+        readOnly={pending}
         defaultValue={f.kept?.title}
         required
         maxLength={200}
@@ -165,6 +161,7 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
       <textarea
         id="doc-content"
         name="content"
+        readOnly={pending}
         defaultValue={f.kept?.content}
         required
         rows={8}
@@ -175,7 +172,7 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={pending}
+          disabled={disabled}
           className="rounded border border-border px-3 py-1 disabled:opacity-60"
         >
           {pending ? "Đang nhập…" : "Nhập tài liệu"}
@@ -191,9 +188,8 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
 }
 
 export function ProjectForm({ workspaceId }: { workspaceId: string }) {
-  const [state, action, pending] = useActionState(
+  const { state, action, pending, disabled } = useOnlineForm(
     createProjectAction.bind(null, workspaceId),
-    initial,
   );
   const f = useActionForm(
     projectFormSchema,
@@ -212,6 +208,7 @@ export function ProjectForm({ workspaceId }: { workspaceId: string }) {
         <input
           id="project-name"
           name="name"
+          readOnly={pending}
           defaultValue={f.kept?.name}
           required
           maxLength={100}
@@ -226,7 +223,7 @@ export function ProjectForm({ workspaceId }: { workspaceId: string }) {
       </div>
       <button
         type="submit"
-        disabled={pending}
+        disabled={disabled}
         className="rounded border border-border px-3 py-1 disabled:opacity-60"
       >
         Tạo dự án

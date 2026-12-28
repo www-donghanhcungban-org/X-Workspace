@@ -1,4 +1,4 @@
-case-study-ft41
+X-Workspace
 Copyright (c) 2026 www-donghanhcungban-org
 
 Phạm vi giấy phép
@@ -12,7 +12,10 @@ Thành phần bên thứ ba
   TypeScript ban đầu): sinh từ https://github.com/vercel/next.js — MIT, Copyright (c) Vercel, Inc.
 - Khung phát triển (AGENTS.md, CLAUDE.md, GEMINI.md, .claude/, .cursor/, .clinerules,
   .windsurfrules, .github/, docs/framework/, docs/ops/, scripts/, tests/): chép từ
-  https://github.com/seeker19110/projects-template — MIT, cùng chủ sở hữu.
+  https://github.com/seeker19110/projects-template — MIT, cùng chủ sở hữu (phần di sản).
+- Công cụ quy trình .xtemplates/ và skill trong .claude/skills/ được tiếp quản từ
+  https://github.com/www-donghanhcungban-org/X-Templates — MIT, cùng chủ sở hữu.
+  Xem .xtemplates/README.md và SOURCE.md tại từng thư mục skill.
 - CODE_OF_CONDUCT.md dựa trên Contributor Covenant (https://www.contributor-covenant.org),
   CC BY 4.0.
 - Font Geist / Geist Mono được tải qua next/font lúc build, không nằm trong repo

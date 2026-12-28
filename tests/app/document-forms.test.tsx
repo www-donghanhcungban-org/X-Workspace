@@ -114,6 +114,35 @@ describe("ImportForm", () => {
     expect(content.value).toBe("Đổi trả bảy ngày");
   });
 
+  it("chờ phản hồi thì khoá chữ đang gửi, mất kết nối thì cho sửa tiếp", async () => {
+    const request = Promise.withResolvers<typeof OK>();
+    importDoc.mockReturnValueOnce(request.promise);
+    renderForm();
+    const title = screen.getByLabelText("Tiêu đề");
+    const content = screen.getByLabelText("Nội dung");
+    type(title, "Chính sách");
+    type(content, "Nội dung cũ");
+    submit(title);
+    await waitFor(() => expect(title).toHaveAttribute("readonly"));
+    expect(content).toHaveAttribute("readonly");
+    expect(screen.getByRole("button")).toBeDisabled();
+
+    request.reject(new TypeError("Failed to fetch"));
+    await waitFor(() =>
+      expect(title).toHaveAccessibleDescription(/Mất kết nối/),
+    );
+    expect(title).not.toHaveAttribute("readonly");
+    expect(content).not.toHaveAttribute("readonly");
+    expect(content).toHaveValue("Nội dung cũ");
+    type(content, "Nội dung mới");
+    submit(title);
+    await waitFor(() => expect(importDoc).toHaveBeenCalledTimes(2));
+    expect((importDoc.mock.calls[1]![2] as FormData).get("content")).toBe(
+      "Nội dung mới",
+    );
+    await waitFor(() => expect(content).toHaveValue(""));
+  });
+
   it("lỗi theo ô từ server hiện ở đúng ô nội dung", async () => {
     importDoc.mockResolvedValue({
       message: "Vui lòng sửa các trường bị đánh dấu.",
