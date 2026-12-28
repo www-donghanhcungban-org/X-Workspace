@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { ConfirmSubmitButton } from "@/app/_components/confirm-submit-button";
@@ -61,11 +62,19 @@ export function DraftEditor({
   onText?: (text: string) => void;
   onSaving?: (saving: boolean) => void;
 }) {
+  const router = useRouter();
   const [state, action, pending] = useActionState(
-    online(
-      saveDraftAction.bind(null, workspaceId, conversationId),
-      "Mất kết nối tới máy chủ nên chưa chắc nháp đã lưu. Chữ vẫn còn trong ô, hãy thử lại.",
-    ),
+    online(async (prev, data) => {
+      // Nạp lại trang bằng GET riêng chỉ khi đã đọc đủ phản hồi lưu nháp.
+      const result = await saveDraftAction(
+        workspaceId,
+        conversationId,
+        prev,
+        data,
+      );
+      if (!result.error) router.refresh();
+      return result;
+    }, "Mất kết nối tới máy chủ nên chưa chắc nháp đã lưu. Chữ vẫn còn trong ô, hãy thử lại."),
     initial,
   );
   const f = useActionForm(

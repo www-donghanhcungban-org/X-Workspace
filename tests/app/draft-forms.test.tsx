@@ -13,6 +13,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // FE-FORM-001 + FE-FORM-002 cho form soạn/sửa nháp: schema dùng chung chặn ở client, lỗi theo ô, và GIỮ chữ đang soạn
 // khi server từ chối (vd nháp vừa bị người khác sửa) thay vì quay về nội dung nháp đã lưu (D-149).
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh }),
+}));
 const saveDraft = vi.hoisted(() => vi.fn());
 const proposeDraft = vi.hoisted(() => vi.fn());
 const discardDraft = vi.hoisted(() => vi.fn());
@@ -43,6 +48,7 @@ const OK = { message: "Đã lưu nháp.", error: false, runs: 1 };
 const ERR = { message: GENERAL, error: true, runs: 1 };
 
 beforeEach(() => {
+  refresh.mockClear();
   saveDraft.mockReset().mockResolvedValue(OK);
   discardDraft.mockReset().mockResolvedValue(OK);
   requestSend.mockReset().mockResolvedValue(OK);
@@ -119,6 +125,25 @@ describe("DraftEditor", () => {
     expect(text).not.toHaveAttribute("aria-invalid");
     expect(screen.getByRole("status")).toHaveTextContent(GENERAL);
     expect(text.value).toBe("Bản tôi đang soạn\ndòng hai");
+  });
+
+  it("chỉ tải lại hội thoại khi đã nhận kết quả lưu thành công", async () => {
+    saveDraft.mockResolvedValueOnce(ERR).mockResolvedValueOnce({
+      message: "Đã lưu nháp.",
+      error: false,
+      runs: 2,
+    });
+    renderNew();
+    const text = screen.getByLabelText("Soạn trả lời");
+    type(text, "Nháp của tôi");
+    submit(text);
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(GENERAL),
+    );
+    expect(refresh).not.toHaveBeenCalled();
+    submit(text);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(saveDraft).toHaveBeenCalledTimes(2);
   });
 
   it("lỗi theo ô từ server: ô được đánh dấu và còn nguyên chữ", async () => {

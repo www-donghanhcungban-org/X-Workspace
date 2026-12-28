@@ -52,6 +52,7 @@ async function run(
     actorId: string;
     services: ReturnType<typeof getContainer>["services"];
   }) => Promise<string | { error: string } | { invalid: InvalidForm }>,
+  refresh: "with-action" | "after-receipt" = "with-action",
 ): Promise<FormState> {
   const { user } = await requireWorkspace(workspaceId);
   try {
@@ -62,7 +63,8 @@ async function run(
     // Schema từ chối: lỗi theo ô, dịch vụ chưa được gọi nên không có gì để làm mới.
     if (typeof message === "object" && "invalid" in message)
       return invalidActionState(prev.runs + 1, message.invalid);
-    revalidatePath(`/app/${workspaceId}/conversations/${conversationId}`);
+    if (refresh === "with-action")
+      revalidatePath(`/app/${workspaceId}/conversations/${conversationId}`);
     return typeof message === "string"
       ? done(prev, message)
       : done(prev, message.error, true);
@@ -113,6 +115,7 @@ export async function saveDraftAction(
       });
       return "Đã lưu phiên bản mới của nháp.";
     },
+    "after-receipt",
   );
 }
 
