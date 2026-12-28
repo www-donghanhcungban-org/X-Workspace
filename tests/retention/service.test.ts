@@ -178,6 +178,23 @@ describe("tin nhắn theo hội thoại quá hạn lưu", () => {
     expect((await svc().purgeExpired({ now: NOW })).conversations).toBe(0);
   });
 
+  it("AUD-DATA-012: không xóa dây chuyền tin ngoài lô khi hội thoại cũng quá hạn", async () => {
+    const c = await seedConv("c", ago(400));
+    for (let i = 0; i < 3; i++) await seedMsg(c, `cu${i}`, ago(400 + i));
+    const purge = () => svc().purgeExpired({ now: NOW, batchSize: 2 });
+    expect(await purge()).toMatchObject({
+      messages: 2,
+      conversations: 0,
+      more: true,
+    });
+    expect(await t.db.select().from(messages)).toHaveLength(1);
+    expect(await purge()).toMatchObject({
+      messages: 1,
+      conversations: 1,
+      more: false,
+    });
+  });
+
   it("tin nhắn cũng xoá theo lô và báo còn", async () => {
     const c = await seedConv("c", ago(1));
     for (let i = 0; i < 3; i++) await seedMsg(c, `cu${i}`, ago(400 + i));

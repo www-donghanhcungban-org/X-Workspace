@@ -1,4 +1,14 @@
-import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
+import {
+  type SQL,
+  type SQLWrapper,
+  and,
+  eq,
+  exists,
+  inArray,
+  lt,
+  notExists,
+  sql,
+} from "drizzle-orm";
 
 import type { Db } from "../auth/members";
 import {
@@ -72,21 +82,59 @@ export function createRetentionService({
       // Hạn tính theo từng workspace (D-010): số ngày riêng hoặc mặc định; workspace giữ vô thời hạn thì bỏ qua.
       const cutoff = sql`(${now.toISOString()}::timestamptz - make_interval(days => coalesce(${workspaces.inboxRetentionDays}, ${inboxDays}::int)))`;
       const purgeable = eq(workspaces.retainInboxForever, false);
+      // Danh sách ứng viên có thể đã cũ. Giữ chính sách ổn định đến hết
+      // giao dịch, luôn khóa workspace trước hội thoại và tin nhắn.
+      async function lockPolicies(tx: Db, rows: { workspaceId: string }[]) {
+        await tx
+          .select({ id: workspaces.id })
+          .from(workspaces)
+          .where(
+            inArray(workspaces.id, [
+              ...new Set(rows.map((row) => row.workspaceId)),
+            ]),
+          )
+          .orderBy(workspaces.id)
+          .for("share");
+      }
+      // Điều kiện nằm ngay trong DELETE để kiểm cả phiên bản hàng vừa được cập nhật.
+      const stillExpired = (
+        workspaceId: SQLWrapper,
+        condition: SQL | undefined,
+      ) =>
+        exists(
+          db
+            .select({ id: workspaces.id })
+            .from(workspaces)
+            .where(and(eq(workspaces.id, workspaceId), purgeable, condition)),
+        );
+      const expiredInbox = sql`${inboxItems.receivedAt} < ${cutoff}`;
+      const expiredMessage = sql`${messages.sentAt} < ${cutoff}`;
       const ids = await db
-        .select({ id: inboxItems.id })
+        .select({ workspaceId: inboxItems.workspaceId, id: inboxItems.id })
         .from(inboxItems)
         .innerJoin(workspaces, eq(workspaces.id, inboxItems.workspaceId))
-        .where(and(purgeable, sql`${inboxItems.receivedAt} < ${cutoff}`))
+        .where(and(purgeable, expiredInbox))
         .orderBy(inboxItems.receivedAt)
         .limit(batchSize + 1);
-      const batch = ids.slice(0, batchSize).map((r) => r.id);
+      const batch = ids.slice(0, batchSize);
       const deletedInbox =
         batch.length === 0
           ? []
-          : await db
-              .delete(inboxItems)
-              .where(inArray(inboxItems.id, batch))
-              .returning({ id: inboxItems.id });
+          : await db.transaction(async (tx) => {
+              await lockPolicies(tx, batch);
+              return tx
+                .delete(inboxItems)
+                .where(
+                  and(
+                    inArray(
+                      inboxItems.id,
+                      batch.map((row) => row.id),
+                    ),
+                    stillExpired(inboxItems.workspaceId, expiredInbox),
+                  ),
+                )
+                .returning({ id: inboxItems.id });
+            });
 
       const authCutoff = new Date(now.getTime() - AUTH_GRACE_MS);
       const sessions = await db
@@ -109,22 +157,25 @@ export function createRetentionService({
 
       // Tin nhắn theo hội thoại (ADR-0002): cùng hạn, tính từ lúc tin được gửi.
       const msgIds = await db
-        .select({ id: messages.id, conversationId: messages.conversationId })
+        .select({
+          workspaceId: messages.workspaceId,
+          id: messages.id,
+          conversationId: messages.conversationId,
+        })
         .from(messages)
         .innerJoin(workspaces, eq(workspaces.id, messages.workspaceId))
-        .where(and(purgeable, sql`${messages.sentAt} < ${cutoff}`))
+        .where(and(purgeable, expiredMessage))
         .orderBy(messages.sentAt)
         .limit(batchSize + 1);
-      const msgBatch = msgIds.slice(0, batchSize).map((r) => r.id);
+      const msgBatch = msgIds.slice(0, batchSize);
       const deletedMessages =
         msgBatch.length === 0
           ? []
           : await db.transaction(async (tx) => {
+              await lockPolicies(tx, msgBatch);
               // Xóa hội thoại lấy khóa cha trước khi cascade tin. Cùng thứ tự để tránh khóa chéo với trigger phiên bản.
               const parents = [
-                ...new Set(
-                  msgIds.slice(0, batchSize).map((row) => row.conversationId),
-                ),
+                ...new Set(msgBatch.map((row) => row.conversationId)),
               ].sort();
               await tx
                 .select({ id: conversations.id })
@@ -134,44 +185,67 @@ export function createRetentionService({
                 .for("update");
               return tx
                 .delete(messages)
-                .where(inArray(messages.id, msgBatch))
-                .returning({ id: messages.id });
-            });
-      // Hội thoại (giữ tên/id người nhắn) hết tin còn hạn thì xoá luôn; còn tin mới hơn hạn thì giữ.
-      const convIds = await db
-        .select({ id: conversations.id })
-        .from(conversations)
-        .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
-        .where(
-          and(
-            purgeable,
-            sql`coalesce(${conversations.lastMessageAt}, ${conversations.createdAt}) < ${cutoff}`,
-            notExists(
-              db
-                .select({ one: sql`1` })
-                .from(messages)
                 .where(
                   and(
-                    eq(messages.conversationId, conversations.id),
-                    sql`${messages.sentAt} >= ${cutoff}`,
+                    inArray(
+                      messages.id,
+                      msgBatch.map((row) => row.id),
+                    ),
+                    stillExpired(messages.workspaceId, expiredMessage),
                   ),
-                ),
-            ),
-          ),
-        )
+                )
+                .returning({ id: messages.id });
+            });
+      // Chỉ xóa hội thoại rỗng để cascade không xóa vượt lô, kể cả khi mọi tin đều cũ.
+      const expiredConversation = and(
+        sql`coalesce(${conversations.lastMessageAt}, ${conversations.createdAt}) < ${cutoff}`,
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(messages)
+            .where(eq(messages.conversationId, conversations.id)),
+        ),
+      );
+      const convIds = await db
+        .select({
+          workspaceId: conversations.workspaceId,
+          id: conversations.id,
+        })
+        .from(conversations)
+        .innerJoin(workspaces, eq(workspaces.id, conversations.workspaceId))
+        .where(and(purgeable, expiredConversation))
+        .orderBy(conversations.id)
         .limit(batchSize);
       const deletedConversations =
         convIds.length === 0
           ? []
-          : await db
-              .delete(conversations)
-              .where(
-                inArray(
-                  conversations.id,
-                  convIds.map((r) => r.id),
-                ),
-              )
-              .returning({ id: conversations.id });
+          : await db.transaction(async (tx) => {
+              await lockPolicies(tx, convIds);
+              const candidates = inArray(
+                conversations.id,
+                convIds.map((row) => row.id),
+              );
+              await tx
+                .select({ id: conversations.id })
+                .from(conversations)
+                .where(candidates)
+                .orderBy(conversations.id)
+                .for("update");
+              // Lệnh riêng sau khi đợi khóa cha để thấy cả tin vừa commit
+              // dù lastMessageAt chưa đổi. Khóa cha chặn INSERT qua khóa ngoại.
+              return tx
+                .delete(conversations)
+                .where(
+                  and(
+                    candidates,
+                    stillExpired(
+                      conversations.workspaceId,
+                      expiredConversation,
+                    ),
+                  ),
+                )
+                .returning({ id: conversations.id });
+            });
 
       const swept = evidence
         ? await evidence.sweepOrphanBlobs({ limit: batchSize })
