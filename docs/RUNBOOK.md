@@ -138,10 +138,14 @@ docker compose exec -T db psql -U social -d social < drizzle/0004_login_throttle
 30 2 * * * cd /đường/dẫn/x-workspace && DATABASE_URL=postgres://… BLOB_DIR=/data/blobs BACKUP_DIR=/var/backups/xw BACKUP_ALERT_WEBHOOK=https://… scripts/backup.sh >> /var/log/xw-backup.log 2>&1
 ```
 
-Chạy tay một lần để thử:
+Máy chạy lịch cần Bash, `flock` (util-linux), GNU coreutils, tar và công cụ PostgreSQL. Gắn volume `blobdata` chỉ đọc vào môi trường chạy lịch tại `/data/blobs`, hoặc đặt `BLOB_DIR` bằng đường dẫn thực của volume trên máy đó. Đường dẫn trong container ứng dụng không tự xuất hiện trên máy chủ. Trước khi bật lịch, kiểm tra một tệp đã biết có trong volume và trong bản nén. Thư mục rỗng vẫn có thể nén thành công khi gắn sai volume. Đặt `BACKUP_DIR` ngoài kho tệp trên bộ lưu trữ riêng.
+
+`BACKUP_KEEP` nhận số nguyên dương từ 1 đến 999999999, không có số 0 ở đầu. Để trống `BLOB_DIR` chỉ khi chủ đích sao lưu riêng DB. Hai loại bộ xoay vòng độc lập. Chỉ sử dụng bộ đã có `SHA256SUMS-<mốc>`, chạy `sha256sum -c SHA256SUMS-<mốc>` bên trong thư mục sao lưu và kiểm tra có cả dump và tệp nén nếu cần bằng chứng. Khi gặp `FAILED`, kiểm tra nhật ký, quyền đọc, điểm gắn volume, chỗ trống và lịch trùng trước khi chạy lại. Giữ bộ tốt gần nhất. Không lấy tệp rời của lượt dở dang để khôi phục.
+
+Chạy tay một lần để thử cả hai phần:
 
 ```bash
-DATABASE_URL=postgres://… BACKUP_DIR=./backups scripts/backup.sh
+DATABASE_URL=postgres://… BLOB_DIR=/data/blobs BACKUP_DIR=./backups scripts/backup.sh
 ```
 
 Nội dung kho bằng chứng nằm ở volume `blobdata` (`BLOB_DIR=/data/blobs`), **không** nằm trong dump Postgres: script sao lưu cả hai cùng mốc. Mất volume là mất nội dung dù metadata còn (đọc lại sẽ báo không tìm thấy). **Chưa có** kênh cảnh báo có người trực nối sẵn: `BACKUP_ALERT_WEBHOOK` do chủ triển khai đặt; chưa đặt thì chỉ có `FAILED` và exit code.
