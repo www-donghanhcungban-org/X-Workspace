@@ -147,26 +147,12 @@ describe("cổng AI", () => {
   });
 
   it("không ghi được nhật ký thì không gửi (thất bại đóng)", async () => {
-    // Chỉ `insert` hỏng; đọc (kiểm quyền) vẫn chạy để thấy đúng bước ghi nhật ký là bước chặn gửi.
-    const broken = new Proxy(t.db, {
-      get(target, prop, receiver) {
-        if (prop === "insert")
-          return () => {
-            throw new Error("db hỏng");
-          };
-        return Reflect.get(target, prop, receiver);
-      },
-    });
-    await expect(
-      createAiGateway({ db: broken, model: model() }).complete({
-        actorId: "member",
-        workspaceId: ws,
-        purpose: "answer",
-        system: "s",
-        user: "u",
-        itemCount: 0,
-      }),
-    ).rejects.toThrow("db hỏng");
+    // CSDL từ chối INSERT ngay trong giao dịch giữ chỗ, vẫn cho phép đọc.
+    await t.client.exec(
+      "alter table ai_disclosures add constraint reject_log check (false)",
+    );
+    await expect(ask(model())).rejects.toThrow(/insert into "ai_disclosures"/i);
+    expect(await rows()).toEqual([]);
     expect(calls).toEqual([]);
   });
 

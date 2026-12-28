@@ -69,9 +69,9 @@ export function createAiGateway({
   redact?: boolean;
 }) {
   /** Tỉ lệ đã dùng (0..) của cửa sổ 24 giờ; lượt `blocked` không tính vì không gửi gì. */
-  async function usage(workspaceId: string, purpose: string) {
+  async function usage(tx: Db, workspaceId: string, purpose: string) {
     const since = sql`now() - interval '24 hours'`;
-    const [row] = await db
+    const [row] = await tx
       .select({
         calls: count(),
         bytes: sql<number>`coalesce(sum(${aiDisclosures.bytesSent}), 0)`,
@@ -98,12 +98,13 @@ export function createAiGateway({
   }
 
   const disclosure = (
+    tx: Db,
     input: { actorId: string; workspaceId: string; purpose: string },
     m: ModelPort,
     counts: { itemCount: number; bytesSent: number },
     status: "sent" | "blocked",
   ) =>
-    db
+    tx
       .insert(aiDisclosures)
       .values({
         workspaceId: input.workspaceId,
@@ -161,19 +162,49 @@ export function createAiGateway({
         );
       const counts = { itemCount: input.itemCount, bytesSent };
 
-      // Ngân sách TRƯỚC mọi thứ có thể gửi ra ngoài: 100% → chặn bằng mã lỗi; 80% → cảnh báo.
-      const { ratio } = await usage(input.workspaceId, input.purpose);
-      if (ratio >= 1) {
-        await disclosure(input, model, counts, "blocked");
+      // Khóa theo workspace vì các mục đích chia sẻ cả trần lượt và byte.
+      // Đọc mức dùng sau khi lấy khóa, ghi sent rồi nhả khóa trước khi gọi mạng.
+      // Lượt đã gửi vẫn tính khi mô hình lỗi hoặc bị hủy. Chỉ blocked không tính.
+      const reservation = await db.transaction(async (tx) => {
+        const [workspace] = await tx
+          .select({ on: workspaces.aiCloudEnabled })
+          .from(workspaces)
+          .where(eq(workspaces.id, input.workspaceId))
+          .for("update");
+        const { ratio } = await usage(tx, input.workspaceId, input.purpose);
+        const denied =
+          ratio >= 1
+            ? "ai.budget_exceeded"
+            : !model.local &&
+                !(
+                  workspace?.on &&
+                  (await currentConsent(tx, input.workspaceId, "ai_cloud"))
+                    .granted
+                )
+              ? "ai.blocked"
+              : null;
+        const [row] = await disclosure(
+          tx,
+          input,
+          model,
+          counts,
+          denied ? "blocked" : "sent",
+        );
+        return { ratio, denied, id: row!.id } as const;
+      });
+      const { ratio, denied, id } = reservation;
+      if (denied) {
         if (log)
           logSecurityEvent(log, {
-            event: "ai.budget_exceeded",
+            event: denied,
             outcome: "denied",
             actor: input.actorId,
             targetType: "workspace",
             targetId: input.workspaceId,
           });
-        throw new AiBudgetError();
+        throw denied === "ai.budget_exceeded"
+          ? new AiBudgetError()
+          : new AiNotAllowedError();
       }
       if (ratio >= BUDGET_WARN_RATIO)
         log?.warn("ai budget warning", {
@@ -182,31 +213,6 @@ export function createAiGateway({
           used_ratio: Math.round(ratio * 100) / 100,
         });
 
-      if (!model.local) {
-        const [w] = await db
-          .select({ on: workspaces.aiCloudEnabled })
-          .from(workspaces)
-          .where(eq(workspaces.id, input.workspaceId));
-        // Cờ chưa đủ: phải có bản ghi đồng ý đang hiệu lực (CMP-VN-001). Thiếu bản ghi hoặc đã rút = không gửi.
-        const consented =
-          w?.on === true &&
-          (await currentConsent(db, input.workspaceId, "ai_cloud")).granted;
-        if (!consented) {
-          await disclosure(input, model, counts, "blocked");
-          if (log)
-            logSecurityEvent(log, {
-              event: "ai.blocked",
-              outcome: "denied",
-              actor: input.actorId,
-              targetType: "workspace",
-              targetId: input.workspaceId,
-            });
-          throw new AiNotAllowedError();
-        }
-      }
-
-      const [row] = await disclosure(input, model, counts, "sent");
-      const id = row!.id;
       const started = Date.now();
       try {
         const {
