@@ -118,6 +118,41 @@ describe("sendMessage qua SocialAPI", () => {
     ).rejects.toBeInstanceOf(SocialApiError);
   });
 
+  it.each([
+    { seconds: "30", requests: 2, waited: true },
+    { seconds: "31", requests: 1, waited: false },
+  ])(
+    "429 đã từ chối: Retry-After=$seconds, đúng $requests POST",
+    async ({ seconds, requests, waited }) => {
+      const sleep = vi.fn(async () => {});
+      const fetch = vi
+        .fn<typeof globalThis.fetch>()
+        .mockResolvedValueOnce(
+          Response.json(
+            { error: { code: "messaging.velocity_limit" } },
+            { status: 429, headers: { "Retry-After": seconds } },
+          ),
+        )
+        .mockResolvedValueOnce(json({ success: true, message_ids: ["m"] }));
+      const result = send(
+        createSocialApiProvider({ apiKey: KEY, fetch, sleep }),
+      );
+      if (waited) {
+        await expect(result).resolves.toEqual({ messageIds: ["m"] });
+        expect(sleep.mock.calls).toEqual([[30_000]]);
+      } else {
+        await expect(result).rejects.toMatchObject({
+          code: "messaging.velocity_limit",
+          reason: "rejected",
+        });
+        expect(sleep).not.toHaveBeenCalled();
+      }
+      expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(
+        Array(requests).fill("POST"),
+      );
+    },
+  );
+
   it("lỗi cửa sổ nhắn tin được nhận ra: reason window_closed", async () => {
     for (const code of [
       "messaging_window_closed",
