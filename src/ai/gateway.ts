@@ -70,7 +70,8 @@ export function createAiGateway({
 }) {
   /** Tỉ lệ đã dùng (0..) của cửa sổ 24 giờ; lượt `blocked` không tính vì không gửi gì. */
   async function usage(tx: Db, workspaceId: string, purpose: string) {
-    const since = sql`now() - interval '24 hours'`;
+    // now() là lúc mở giao dịch, có thể trước khoảng chờ khóa workspace.
+    const since = sql`statement_timestamp() - interval '24 hours'`;
     const [row] = await tx
       .select({
         calls: count(),
@@ -107,6 +108,7 @@ export function createAiGateway({
     tx
       .insert(aiDisclosures)
       .values({
+        createdAt: sql`statement_timestamp()`,
         workspaceId: input.workspaceId,
         actorId: input.actorId,
         purpose: input.purpose,

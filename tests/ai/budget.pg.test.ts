@@ -11,7 +11,7 @@ import { dropTestDatabase } from "../helpers/drop-test-db";
 
 const url = process.env.TEST_DATABASE_URL;
 it.skipIf(!url)(
-  "AUD-CODE-075 hai worker tranh lượt 500, chỉ một worker được gọi mô hình",
+  "AUD-CODE-075 và AUD-CODE-078 tranh lượt 500 và hết hạn khi chờ khóa",
   async () => {
     const name = "xw_budget_" + randomBytes(6).toString("hex");
     const admin = new pg.Client({ connectionString: url });
@@ -93,6 +93,40 @@ it.skipIf(!url)(
       expect(
         results.find((r) => r.status === "rejected")?.reason,
       ).toBeInstanceOf(AiBudgetError);
+      // Đẩy thời điểm hết hạn vào giữa lúc worker bắt đầu và lúc lấy được khóa.
+      const locker = await pool.connect();
+      let waiting;
+      try {
+        await locker.query("begin");
+        await locker.query("select id from workspaces where id=$1 for update", [
+          workspaceId,
+        ]);
+        waiting = Promise.allSettled([call()]);
+        await vi.waitFor(
+          async () => {
+            const r = await pool.query(
+              "select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock'",
+            );
+            expect(Number(r.rows[0].count)).toBe(1);
+          },
+          { timeout: 5000 },
+        );
+        await locker.query(
+          "update ai_disclosures set created_at=clock_timestamp()-interval '24 hours'",
+        );
+        await locker.query("commit");
+      } catch (e) {
+        await locker.query("rollback");
+        throw e;
+      } finally {
+        locker.release();
+      }
+      expect((await waiting)[0].status).toBe("fulfilled");
+      const fresh = await pool.query(
+        "select count(*) from ai_disclosures where status='ok' and created_at > (select max(created_at) + interval '24 hours' from ai_disclosures where purpose='seed')",
+      );
+      expect(Number(fresh.rows[0].count)).toBe(1);
+
       await pool.query(
         "update ai_disclosures set created_at=now()-interval '25 hours'",
       );
