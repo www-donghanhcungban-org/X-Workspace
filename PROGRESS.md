@@ -2,7 +2,9 @@
 
 ## Đang làm
 
-- **2026-12-28**. #236 (`1ef81b38`) ghi nguồn từng skill. #237 (`aacb67bd`, T-662/T-663) giữ nguyên báo cáo khi kiểm truy vấn và thử cả hai thứ tự gửi, sửa nháp. T-664/T-665 kiểm lại định dạng lệnh và bằng chứng trên checkout sạch. Lệnh kiểm là `npx vitest run tests/config/blueprint-evidence.test.ts` và `python3 .xtemplates/tests/test_loop_evidence.py`.
+- **2026-12-28**. #242 (T-668, D-192) bổ sung trạng thái và thời điểm của các ghép nối, công việc do chính người tải thực hiện tại workspace họ đang làm chủ. T-671 (AUD-DOC-014, D-193) đối chiếu đặc tả F-008 và hướng dẫn vận hành với tệp JSON. Lệnh kiểm là `npx vitest run tests/config/account-export-docs.test.ts tests/tasks/account-lifecycle.test.ts`. HT-06 và STD-PRIV-004 còn mở cho quyền dữ liệu trên Hermes và Telegram.
+- #240 (`2995b611`, T-667, D-191) giữ nội dung và lịch đăng khi mất phản hồi. #241 (`62f8a9ce`, T-669) ghi trách nhiệm trước khi vận hành, giữ nguyên quyền production. AUD-CODE-032 còn mở cho POST trực tiếp và các trang khác.
+- #236 (`1ef81b38`) ghi nguồn từng skill. #237 (`aacb67bd`) giữ nguyên báo cáo khi kiểm truy vấn và thử cả hai thứ tự gửi, sửa nháp. #238 (`b7b5d805`) giới hạn địa chỉ nghe khi phát triển và kiểm thử. #239 (`2b4f65f8`) kiểm lại định dạng lệnh và bằng chứng trên checkout sạch. Lệnh kiểm là `npx vitest run tests/config/blueprint-evidence.test.ts` và `python3 .xtemplates/tests/test_loop_evidence.py`.
 - **2026-12-27**. Đã đồng bộ xw-7 qua #232 (`843ec6b5`). T-660, D-186 xử lý FB-009 và CMP-LIC-004. Đã đối chiếu 58 skill với X-Templates v3.52.0, thêm nguồn riêng từng thư mục, kiểm giấy phép cả trong SBOM. Chạy lại bằng `npx vitest run tests/config/licenses.test.ts tests/config/process-tooling.test.ts`. Blueprint sau thay đổi có 364 MUST đạt, 76 miễn, 71 mở. Việc ghép lại blueprint theo xw-7 vẫn tách riêng theo D-185.
 - **2026-12-28**. #233 (`fcc2c596`, T-650/T-651, D-187) sửa luồng lưu lại và bỏ nháp. Thử hai tab cùng lưu, phản hồi bị mất và yêu cầu đến đảo thứ tự. #235 (`ca7a89f7`, T-647) dùng chung cách giữ chữ khi mất mạng ở Tài liệu, Module và Hội thoại. Bản ghép có 24/24 ca Chromium đạt trên desktop và mobile giả lập. Lệnh kiểm sau khi build và chuẩn bị CSDL thử là `npm run e2e -- e2e/conversations.spec.ts e2e/documents.spec.ts --workers=2`. AUD-CODE-032 còn mở cho POST trực tiếp và các trang khác, AUD-CODE-034 còn mở cho phản hồi bị ngắt giữa chừng.
 - #234 cập nhật riêng semver gián tiếp lên 6.3.2 trong lockfile. Khi thử trên nhánh đó, `npm ci` và `npm audit` đều trả 0. Đã đồng bộ `main` qua #235 ngày 28/12.
@@ -24,6 +26,6 @@
 
 ## Bàn giao phiên
 
-- Đã đồng bộ `main` tới #237 (`aacb67bd`). #238 giới hạn địa chỉ nghe khi phát triển và kiểm thử, đối chiếu trạng thái trên GitHub. Lệnh kiểm PR và worktree là `gh pr list`, `git worktree list` và `python3 .xtemplates/scripts/xt.py pr next --pr <N>`.
+- Đối chiếu GitHub trước khi tiếp tục các nhánh T-670 (thử lại giờ UTC sau đổi múi giờ), T-671 và T-672 (POST ở Tổng quan). Lệnh kiểm PR và worktree là `gh pr list`, `git worktree list` và `python3 .xtemplates/scripts/xt.py pr next --pr <N>`.
 - Hai stash cũ còn nguyên. Đối chiếu Git trước khi dùng các đường dẫn hay trạng thái PR trong bàn giao cũ.
 - Chưa xác minh điều kiện phát hành. Các mục cần hạ tầng hay người thật gồm RUM, log lỗi, kiểm tay trợ năng, quyền dữ liệu và nghiệm thu Hermes. Chưa có bằng chứng để đóng các mục đó.
