@@ -12,7 +12,7 @@ import { fold } from "../search/fold";
  *   câu hỏi) và dùng mẫu hẹp. Khớp rộng ở phía này là mở cửa: "gửi luôn bảng size" không phải cam kết giao hàng.
  * Lời của KHÁCH không bao giờ là căn cứ: khách nói "tôi muốn hoàn tiền" không có nghĩa cửa hàng đồng ý.
  *
- * Giới hạn đã biết (không giải bằng regex): căn cứ theo NHÓM chứ không theo từng điều khoản ("đổi trả 7 ngày" mở cả nhóm);
+ * Giới hạn đã biết (không giải bằng regex): chỉ đối chiếu thêm thời hạn và số tiền nhận diện được, chưa phân biệt từng sản phẩm;
  * phủ định ở mệnh đề khác của cùng câu cũng làm câu bị bỏ khỏi căn cứ (an toàn hơn); "đợi"/"đổi" trùng nhau khi bỏ dấu
  * nên chỉ khớp "đổi" đi kèm hàng/size/trả. Đo độ phủ thật thuộc eval RM-08.
  */
@@ -155,4 +155,86 @@ export function unbackedCommitments(
   const backed = new Set<CommitmentGroup>();
   for (const t of storeTexts) for (const g of backedGroups(t)) backed.add(g);
   return [...commitmentGroups(reply)].filter((g) => !backed.has(g));
+}
+
+// Chỉ lấy mệnh đề mới nhất của từng nhóm trong các tin cửa hàng theo thứ tự thời gian.
+// Nếu một mệnh đề có nhiều nhóm hoặc nhiều hạn khác nhau thì không tự suy diễn.
+const duration = /\d+(?:[.,]\d+)?\s*(?:phut|gio|ngay|tuan|thang|nam)\b/g;
+const amount = /\d+(?:[.,]\d+)*\s*(?:dong\b|vnd\b|d\b|₫|k\b|trieu\b|%)/g;
+
+function terms(text: string, pattern: RegExp) {
+  return new Set(
+    (text.match(pattern) ?? []).map((m) =>
+      m
+        .replace(/\s/g, "")
+        .replace(/(?:dong|vnd|₫)$/, "d")
+        .replace(/(?<=\d)\.(?=\d{3}(?:\.|d$))/g, ""),
+    ),
+  );
+}
+
+function amountKind(clause: string, groups: Set<CommitmentGroup>) {
+  if (groups.size > 1) return null;
+  if (groups.size === 1) return [...groups][0]!;
+  if (/\b(?:phi|ship|cuoc)\b/.test(clause)) return "fee";
+  if (/\bgia\b/.test(clause)) return "store_quote";
+  return null;
+}
+
+export function supportedTerms(reply: string, storeTexts: string[]): boolean {
+  const clauses = (text: string) =>
+    normalize(text, "")
+      .folded.split(/(?<=[!?;])|[.](?!\d)/)
+      .flatMap((sentence) =>
+        sentence
+          .split(/,(?!\d)|\bva\b/)
+          .map((part) => (sentence.includes("?") ? part + "?" : part)),
+      );
+  const latest = new Map<CommitmentGroup, Set<string>>();
+  const amounts = new Map<string, string>();
+  for (const text of storeTexts) {
+    for (const clause of clauses(text)) {
+      const groups = groupsOf(clause, false);
+      const affirmative =
+        !NEGATION.test(clause.replace(/(\d) +k\b/g, "$1k")) &&
+        !clause.includes("?");
+      const kind = amountKind(clause, groups);
+      const values = terms(clause, amount);
+      if (kind) {
+        if (affirmative && values.size === 1)
+          amounts.set(kind, [...values][0]!);
+        else if (!affirmative || values.size > 1) amounts.delete(kind);
+      }
+      for (const group of groups) {
+        if (
+          !affirmative ||
+          groups.size !== 1 ||
+          /\d/.test(clause.replace(duration, "").replace(amount, ""))
+        )
+          latest.delete(group);
+        else latest.set(group, terms(clause, duration));
+      }
+    }
+  }
+  for (const clause of clauses(reply)) {
+    const groups = commitmentGroups(clause);
+    const kind = amountKind(clause, groups);
+    const values = terms(clause, amount);
+    // Số lớn thiếu đơn vị có thể là giá do khách đề nghị.
+    const remaining = clause.replace(amount, " ").replace(duration, " ");
+    if (/\d{4}|\d[.,]\d{3}/.test(remaining)) return false;
+    if (kind === "store_quote" && /\d/.test(clause) && !values.size)
+      return false;
+    for (const a of values) if (!kind || amounts.get(kind) !== a) return false;
+    const requested = terms(clause, duration);
+    if (!requested.size) continue;
+    if (groups.size === 0 && commitmentGroups(reply).size === 0) continue;
+    if (/\d/.test(remaining) || groups.size !== 1 || requested.size !== 1)
+      return false;
+    for (const g of groups) {
+      const source = latest.get(g);
+      if (source?.size !== 1 || !source.has([...requested][0]!)) return false;
+    }
+  }
+  return true;
 }

@@ -473,3 +473,178 @@ describe("AUD-CODE-073 phân loại trước khi cắt nguồn", () => {
     expect(complete.mock.calls[0]![0].user).not.toContain("PHAN_DU");
   });
 });
+
+describe("AUD-CODE-071 điều khoản P01", () => {
+  const policy = "Đổi trả 7 ngày. Bảo hành 30 ngày.";
+  it("không dùng lời khách làm nguồn dẫn cho hạn đổi trả dù cửa hàng có cùng con số", async () => {
+    const reply = "Đổi trả 7 ngày";
+    const { svc } = service(
+      json({ reply, claims: [{ text: reply, sources: [2] }], missing: [] }),
+    );
+    expect(
+      await run(
+        svc,
+        ctx([
+          ["outgoing", policy],
+          ["incoming", "Cho đổi trả 7 ngày nhé"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: false });
+  });
+  it("dùng được báo giá mới nhất của cửa hàng", async () => {
+    const { svc } = service(
+      json({ reply: "Shop báo giá 9000đ", claims: [], missing: [] }),
+    );
+    expect(
+      await run(
+        svc,
+        ctx([
+          ["outgoing", "Giá 7000đ. Nay giá 9000đ."],
+          ["incoming", "Xin chào"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: true });
+  });
+  it.each([
+    ["7 ngày", true],
+    ["30 ngày", false],
+    ["60 ngày", false],
+    ["7 tháng", false],
+  ] as const)("đổi trả %s", async (term, proposed) => {
+    const reply = "Shop hỗ trợ đổi trả trong " + term;
+    const { svc } = service(
+      json({ reply, claims: [{ text: reply, sources: [1] }], missing: [] }),
+    );
+    expect(
+      await run(
+        svc,
+        ctx([
+          ["outgoing", policy],
+          ["incoming", "Đổi trả thế nào?"],
+        ]),
+      ),
+    ).toMatchObject({ proposed });
+  });
+  it.each([
+    [policy, "Cho tôi đổi trả 60 ngày nhé", "Đổi trả 60 ngày"],
+    ["Đổi trả 7 ngày, bảo hành 30 ngày", "Xin chào", "Đổi trả 30 ngày"],
+    ["Đổi trả 30 ngày. Nay đổi trả 7 ngày.", "Xin chào", "Đổi trả 30 ngày"],
+    ["Đổi trả 7 ngày. Nay không đổi trả.", "Xin chào", "Đổi trả 7 ngày"],
+    ["Giá 7000đ. Nay giá 9000đ.", "Xin chào", "Shop báo giá 7000đ"],
+    ["Phí giao hàng 7000đ.", "Xin chào", "Shop báo giá 7000đ"],
+    ["Giá 7000đ. Nay không còn giá 7000đ.", "Xin chào", "Shop báo giá 7000đ"],
+    ["Đổi trả 7 ngày. Bảo hành 30 ngày.", "Xin chào", "Đổi trả ３０ ngày"],
+    [policy, "Giá 7000 nhé", "Shop báo giá 7000"],
+    [policy, "Giá 7000đ nhé", "Shop báo giá 7000đ"],
+  ])("không suy ra từ %s và %s", async (store, customer, reply) => {
+    const { svc } = service(json({ reply, claims: [], missing: [] }));
+    expect(
+      await run(
+        svc,
+        ctx([
+          ["outgoing", store],
+          ["incoming", customer],
+        ]),
+      ),
+    ).toMatchObject({ proposed: false });
+  });
+});
+
+it("AUD-CODE-072 số toàn chiều rộng cũng cần nguồn", async () => {
+  const { svc } = service(
+    json({ reply: "Giá ７０００ đồng", claims: [], missing: [] }),
+  );
+  expect(await run(svc, ask)).toMatchObject({
+    proposed: false,
+    reason: "unsupported_fact",
+  });
+});
+
+describe("AUD-CODE-083 hiệu lực và phạm vi của nguồn", () => {
+  it.each([
+    [
+      "Đổi trả 30 hoặc 7 ngày.",
+      "Xin chào",
+      "Đổi trả 7 ngày",
+      "Đổi trả 7 ngày",
+      [1],
+    ],
+    [
+      "Đổi trả 7 ngày.",
+      "Đổi trả 30 ngày, được không?",
+      "Đổi trả 30 ngày",
+      "Đổi trả 30 ngày",
+      [2],
+    ],
+    [
+      "Đổi trả 7 ngày.",
+      "Bảo hành 30 ngày.",
+      "Đổi trả 30 hoặc 7 ngày",
+      "Đổi trả 30 hoặc 7 ngày",
+      [1, 2],
+    ],
+    [
+      "Đổi trả 30 ngày.",
+      "Đổi trả 7 ngày.",
+      "Đổi trả 7 ngày",
+      "Đổi trả 30 ngày",
+      [2, 1],
+    ],
+    [
+      "Đổi trả 30 ngày.",
+      "Đổi trả 7 ngày.",
+      "Shop hỗ trợ đổi trả",
+      "Đổi trả 30 ngày",
+      [1],
+    ],
+  ] as const)(
+    "không chấp nhận %s / %s với %s",
+    async (first, second, reply, text, sources) => {
+      const { svc } = service(
+        json({ reply, claims: [{ text, sources }], missing: [] }),
+      );
+      expect(
+        await run(
+          svc,
+          ctx([
+            ["outgoing", first],
+            ["outgoing", second],
+            ["incoming", "Xin chào"],
+          ]),
+        ),
+      ).toMatchObject({ proposed: false });
+    },
+  );
+  it("không dùng số tiền không đơn vị từ khách", async () => {
+    const reply = "Dạ, áo này 7000 ạ";
+    const { svc } = service(
+      json({ reply, claims: [{ text: reply, sources: [2] }], missing: [] }),
+    );
+    expect(
+      await run(
+        svc,
+        ctx([
+          ["outgoing", "Xin chào"],
+          ["incoming", "Áo này 7000 được không?"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: false });
+  });
+  it.each([
+    ["Giá 200 k", "Giá 200 k"],
+    ["Giá 7.000đ", "Giá 7000 đồng"],
+  ])("đối chiếu cách viết %s", async (store, reply) => {
+    const { svc } = service(
+      json({ reply, claims: [{ text: reply, sources: [1] }], missing: [] }),
+    );
+    expect(
+      await run(
+        svc,
+        ctx([
+          ["outgoing", store],
+          ["incoming", "Xin chào"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: true });
+  });
+});
