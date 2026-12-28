@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const createPostAction = vi.fn();
@@ -64,4 +64,34 @@ it("T-667: nếu giờ hẹn đã qua khi thử lại, giữ bài và hướng d
   const [first, retry] = createPostAction.mock.calls;
   expect(first?.[2].get("idempotencyKey")).toBeTruthy();
   expect([...retry?.[2].entries()]).toEqual([...first?.[2].entries()]);
+});
+
+it("T-670: thử lại kiểm và gửi giờ UTC đã lưu khi múi giờ thay đổi", async () => {
+  createPostAction
+    .mockReset()
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce({ created: 1, error: null });
+  render(<PostForm workspaceId="ws-1" accounts={accounts} />);
+  const text = screen.getByLabelText("Nội dung");
+  fireEvent.change(text, { target: { value: "Bài hẹn giờ" } });
+  fireEvent.change(screen.getByLabelText(/Hẹn giờ/), {
+    target: { value: "2026-12-01T12:00" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Đăng/ }));
+  const retry = await screen.findByRole("button", { name: "Thử lại" });
+  // Mô phỏng lần quy đổi sau đổi múi giờ vượt năm 9999.
+  const iso = vi
+    .spyOn(Date.prototype, "toISOString")
+    .mockReturnValue("+010000-01-01T07:59:00.000Z");
+  try {
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Nội dung")).toHaveValue(""),
+    );
+    expect(createPostAction).toHaveBeenCalledTimes(2);
+    const [first, second] = createPostAction.mock.calls;
+    expect(second?.[2].get("scheduledAt")).toBe(first?.[2].get("scheduledAt"));
+  } finally {
+    iso.mockRestore();
+  }
 });
