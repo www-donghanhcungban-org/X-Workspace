@@ -12,6 +12,8 @@ Khôi phục vào CSDL tạm tách biệt, đo thời gian, kiểm số dòng, r
 ADMIN_URL=postgres://<người-dùng>@<máy>:<cổng>/postgres DRILL_BY="<tên người chạy>" scripts/restore-drill.sh <thư-mục-sao-lưu>/db-<mốc>.dump
 ```
 
+Dùng URI quản trị có tên CSDL ở cuối đường dẫn. Script từ chối phần truy vấn để tránh tham số ghi đè đích phục hồi. Đặt tùy chọn TLS cần thiết bằng biến môi trường của libpq. Mỗi lượt tạo tên ngẫu nhiên và chỉ dọn sau khi tạo thành công. Nếu dọn thất bại, đối chiếu tên CSDL thử trong thông báo với nhật ký tạo trước khi xử lý. Không xóa theo tiền tố chung.
+
 Dòng in ra dán vào `docs/ops/restore-drills.md`. Đạt khi: thoát 0, `bảng` > 0, `migration` bằng số migration của bản phát hành, `user`/`messages`/`audit_events` cùng bậc với môi trường nguồn.
 
 ## B. Khôi phục thật (sự cố mất hoặc hỏng dữ liệu)
