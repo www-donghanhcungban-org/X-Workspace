@@ -242,7 +242,8 @@ export function createReplyProposalService({
         unbackedCommitments(reply, storeTexts).length > 0 ||
         !supportedTerms(reply, storeTexts) ||
         claims.some((claim) => {
-          const cited = claim.sources.map((n) => picked[n - 1]!);
+          const cited = picked.filter((_, i) => claim.sources.includes(i + 1));
+          if (!supportedTerms(claim.text, storeTexts)) return true;
           return !supportedTerms(
             claim.text,
             cited.filter((p) => p.outgoing).map((p) => p.text),

@@ -163,7 +163,14 @@ const duration = /\d+(?:[.,]\d+)?\s*(?:phut|gio|ngay|tuan|thang|nam)\b/g;
 const amount = /\d+(?:[.,]\d+)*\s*(?:dong\b|vnd\b|d\b|₫|k\b|trieu\b|%)/g;
 
 function terms(text: string, pattern: RegExp) {
-  return new Set((text.match(pattern) ?? []).map((m) => m.replace(/\s/g, "")));
+  return new Set(
+    (text.match(pattern) ?? []).map((m) =>
+      m
+        .replace(/\s/g, "")
+        .replace(/(?:dong|vnd|₫)$/, "d")
+        .replace(/(?<=\d)\.(?=\d{3}(?:\.|d$))/g, ""),
+    ),
+  );
 }
 
 function amountKind(clause: string, groups: Set<CommitmentGroup>) {
@@ -176,13 +183,21 @@ function amountKind(clause: string, groups: Set<CommitmentGroup>) {
 
 export function supportedTerms(reply: string, storeTexts: string[]): boolean {
   const clauses = (text: string) =>
-    normalize(text, "").folded.split(/(?<=[!?;\n])|[.,](?!\d)|\bva\b/);
+    normalize(text, "")
+      .folded.split(/(?<=[!?;])|[.](?!\d)/)
+      .flatMap((sentence) =>
+        sentence
+          .split(/,(?!\d)|\bva\b/)
+          .map((part) => (sentence.includes("?") ? part + "?" : part)),
+      );
   const latest = new Map<CommitmentGroup, Set<string>>();
   const amounts = new Map<string, string>();
   for (const text of storeTexts) {
     for (const clause of clauses(text)) {
       const groups = groupsOf(clause, false);
-      const affirmative = !NEGATION.test(clause) && !clause.includes("?");
+      const affirmative =
+        !NEGATION.test(clause.replace(/(\d) +k\b/g, "$1k")) &&
+        !clause.includes("?");
       const kind = amountKind(clause, groups);
       const values = terms(clause, amount);
       if (kind) {
@@ -191,7 +206,12 @@ export function supportedTerms(reply: string, storeTexts: string[]): boolean {
         else if (!affirmative || values.size > 1) amounts.delete(kind);
       }
       for (const group of groups) {
-        if (!affirmative || groups.size !== 1) latest.delete(group);
+        if (
+          !affirmative ||
+          groups.size !== 1 ||
+          /\d/.test(clause.replace(duration, "").replace(amount, ""))
+        )
+          latest.delete(group);
         else latest.set(group, terms(clause, duration));
       }
     }
@@ -200,13 +220,17 @@ export function supportedTerms(reply: string, storeTexts: string[]): boolean {
     const groups = commitmentGroups(clause);
     const kind = amountKind(clause, groups);
     const values = terms(clause, amount);
+    // Số lớn thiếu đơn vị có thể là giá do khách đề nghị.
+    const remaining = clause.replace(amount, " ").replace(duration, " ");
+    if (/\d{4}|\d[.,]\d{3}/.test(remaining)) return false;
     if (kind === "store_quote" && /\d/.test(clause) && !values.size)
       return false;
     for (const a of values) if (!kind || amounts.get(kind) !== a) return false;
     const requested = terms(clause, duration);
     if (!requested.size) continue;
     if (groups.size === 0 && commitmentGroups(reply).size === 0) continue;
-    if (groups.size !== 1 || requested.size !== 1) return false;
+    if (/\d/.test(remaining) || groups.size !== 1 || requested.size !== 1)
+      return false;
     for (const g of groups) {
       const source = latest.get(g);
       if (source?.size !== 1 || !source.has([...requested][0]!)) return false;

@@ -559,3 +559,92 @@ it("AUD-CODE-072 số toàn chiều rộng cũng cần nguồn", async () => {
     reason: "unsupported_fact",
   });
 });
+
+describe("AUD-CODE-083 hiệu lực và phạm vi của nguồn", () => {
+  it.each([
+    [
+      "Đổi trả 30 hoặc 7 ngày.",
+      "Xin chào",
+      "Đổi trả 7 ngày",
+      "Đổi trả 7 ngày",
+      [1],
+    ],
+    [
+      "Đổi trả 7 ngày.",
+      "Đổi trả 30 ngày, được không?",
+      "Đổi trả 30 ngày",
+      "Đổi trả 30 ngày",
+      [2],
+    ],
+    [
+      "Đổi trả 7 ngày.",
+      "Bảo hành 30 ngày.",
+      "Đổi trả 30 hoặc 7 ngày",
+      "Đổi trả 30 hoặc 7 ngày",
+      [1, 2],
+    ],
+    [
+      "Đổi trả 30 ngày.",
+      "Đổi trả 7 ngày.",
+      "Đổi trả 7 ngày",
+      "Đổi trả 30 ngày",
+      [2, 1],
+    ],
+    [
+      "Đổi trả 30 ngày.",
+      "Đổi trả 7 ngày.",
+      "Shop hỗ trợ đổi trả",
+      "Đổi trả 30 ngày",
+      [1],
+    ],
+  ] as const)(
+    "không chấp nhận %s / %s với %s",
+    async (first, second, reply, text, sources) => {
+      const { svc } = service(
+        json({ reply, claims: [{ text, sources }], missing: [] }),
+      );
+      expect(
+        await run(
+          svc,
+          ctx([
+            ["outgoing", first],
+            ["outgoing", second],
+            ["incoming", "Xin chào"],
+          ]),
+        ),
+      ).toMatchObject({ proposed: false });
+    },
+  );
+  it("không dùng số tiền không đơn vị từ khách", async () => {
+    const reply = "Dạ, áo này 7000 ạ";
+    const { svc } = service(
+      json({ reply, claims: [{ text: reply, sources: [2] }], missing: [] }),
+    );
+    expect(
+      await run(
+        svc,
+        ctx([
+          ["outgoing", "Xin chào"],
+          ["incoming", "Áo này 7000 được không?"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: false });
+  });
+  it.each([
+    ["Giá 200 k", "Giá 200 k"],
+    ["Giá 7.000đ", "Giá 7000 đồng"],
+  ])("đối chiếu cách viết %s", async (store, reply) => {
+    const { svc } = service(
+      json({ reply, claims: [{ text: reply, sources: [1] }], missing: [] }),
+    );
+    expect(
+      await run(
+        svc,
+        ctx([
+          ["outgoing", store],
+          ["incoming", "Xin chào"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: true });
+  });
+});
