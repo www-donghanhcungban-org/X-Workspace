@@ -68,7 +68,7 @@ Owner/admin ủy quyền một Page thử tại Việt Nam. Khi nghiệm thu pil
 
 - Given nhà cung cấp trả 200 sai hình dạng, hoặc 429
 - When client SocialAPI gọi
-- Then sai hình dạng là `client.invalid_response`; 429 có `Retry-After` hợp lệ thì chờ đúng số giây (cắt theo trần) rồi thử lại, dừng sau `maxRetries`; không có `Retry-After` thì không thử lại
+- Then sai hình dạng là `client.invalid_response`; GET gặp 429 có `Retry-After` hợp lệ thì chờ theo số giây (cắt theo trần) rồi thử lại, dừng sau `maxRetries`. POST chỉ thử lại với mã xác nhận chưa gửi (D-165), còn lượt thử và chờ được đủ thời gian yêu cầu. Vượt trần thì trả lỗi ngay, không chờ, không phát lại POST (D-195). Thiếu `Retry-After` hợp lệ thì không thử lại.
 
 ### AC-08 — Lỗi mạng và hết giờ không lộ khoá (ca lỗi)
 
@@ -93,7 +93,7 @@ Owner/admin ủy quyền một Page thử tại Việt Nam. Khi nghiệm thu pil
 | Nhóm                  | Ca cụ thể                                                                   | Hành vi mong đợi                                             | AC                  |
 | --------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------- |
 | Rỗng/null             | khoá rỗng/khoảng trắng; nhãn rỗng; `data: null` từ nhà cung cấp             | `ValidationError` trước khi gọi mạng; `null` thành mảng rỗng | AC-04, AC-07        |
-| Cực đại/độ dài        | `Retry-After` quá lớn; secret webhook > 256 ký tự; id ngoài/tên > 200 ký tự | cắt theo trần, không treo; từ chối secret và tên quá dài     | AC-05, AC-07, AC-10 |
+| Cực đại/độ dài        | `Retry-After` quá lớn; secret webhook > 256 ký tự; id ngoài/tên > 200 ký tự | GET cắt theo trần, POST không thử lại; từ chối secret và tên quá dài     | AC-05, AC-07, AC-10 |
 | Trùng lặp/idempotency | nhãn trùng sau NFC; tài khoản trùng                                         | `duplicate_label` / `duplicate_account`, không ghi đè        | AC-04, AC-05        |
 | Song song             | hai yêu cầu tạo cùng nhãn cùng lúc                                          | đúng một bản ghi, yêu cầu kia nhận `duplicate_label`         | AC-04               |
 | Mất mạng giữa chừng   | đứt kết nối; fetch treo                                                     | `client.network` / `client.timeout`, không lộ khoá           | AC-08               |

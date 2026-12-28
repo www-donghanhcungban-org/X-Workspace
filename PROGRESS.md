@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- **2026-12-28**. #245 và #246 đã nhập vào main. D-195 bổ sung biên thời gian cho AC-RM-12: POST SocialAPI không thử lại sớm khi Retry-After vượt ngân sách. Kiểm qua điểm gọi gửi tin với transport giả: `npx vitest run tests/providers/send.test.ts tests/providers/socialapi`. GET vẫn theo hợp đồng F-002/AC-07 đã khóa, chưa thay đổi hành vi. Chưa thử với tài khoản thật.
+
 - **2026-12-28**. Đã xử lý AUD-CODE-032. T-672 (#245) và T-673 (D-194) chuyển 17 chỗ gắn tham số cho thao tác biểu mẫu sang Server Component. Lệnh kiểm là `npx vitest run tests/config/form-action-binding.test.ts` và `npm run e2e -- e2e/rights.spec.ts e2e/connections.spec.ts e2e/documents.spec.ts -g AUD-CODE-032` sau khi build và chuẩn bị CSDL thử. Toàn bộ lượt Chromium trên bản ghép có 159 ca đạt, 33 ca Companion chỉ dành cho máy tính được bỏ qua ở cấu hình di động.
 
 - **2026-12-28**. #242 (T-668, D-192) bổ sung trạng thái và thời điểm của các ghép nối, công việc do chính người tải thực hiện tại workspace họ đang làm chủ. T-671 (#243, AUD-DOC-014, D-193) đối chiếu đặc tả F-008 và hướng dẫn vận hành với tệp JSON. Lệnh kiểm là `npx vitest run tests/config/account-export-docs.test.ts tests/tasks/account-lifecycle.test.ts`. HT-06 và STD-PRIV-004 còn mở cho quyền dữ liệu trên Hermes và Telegram.
@@ -28,6 +30,6 @@
 
 ## Bàn giao phiên
 
-- #244 (`5cb8f8f3`, T-670) giữ giờ UTC gốc khi thử gửi lại bài sau đổi múi giờ. Đối chiếu trạng thái merge của T-673 trước khi tiếp tục. Lệnh kiểm PR và worktree là `gh pr list`, `git worktree list` và `python3 .xtemplates/scripts/xt.py pr next --pr <N>`.
+- #244 (`5cb8f8f3`, T-670) giữ giờ UTC gốc khi thử gửi lại bài sau đổi múi giờ. T-673 đã ghép trong #246 (`5e717467`). Lệnh kiểm PR và worktree là `gh pr list`, `git worktree list` và `python3 .xtemplates/scripts/xt.py pr next --pr <N>`.
 - Hai stash cũ còn nguyên. Đối chiếu Git trước khi dùng các đường dẫn hay trạng thái PR trong bàn giao cũ.
 - Chưa xác minh điều kiện phát hành. Các mục cần hạ tầng hay người thật gồm RUM, log lỗi, kiểm tay trợ năng, quyền dữ liệu và nghiệm thu Hermes. Chưa có bằng chứng để đóng các mục đó.

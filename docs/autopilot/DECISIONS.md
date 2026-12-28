@@ -951,3 +951,10 @@
 - Chọn: Gắn mã đối tượng cho Server Action tại Server Component rồi truyền tham chiếu cho biểu mẫu.
 - Lý do (tiêu chí chất lượng cuối): Lưu thời hạn trả HTTP 200 nhưng thiếu thẻ đóng HTML sau 8 giây, dù tải lại thấy giá trị mới. Gắn lại tham số khi dựng useActionState tạo Promise mới mỗi lần React khôi phục kết quả. Gắn ở máy chủ giữ được POST trực tiếp, cả nhánh báo lỗi, và không đổi kiểm quyền. Tách Tổng quan để kiểm trước khi áp dụng cho các biểu mẫu cùng lỗi.
 - Đường lùi: Hoàn tác theo nhóm biểu mẫu, mở lại AUD-CODE-032 và kiểm bằng ca trình duyệt chặn tải các gói JS.
+
+### D-195 · 2026-12-28T05:07:36+00:00 · Thử lại POST SocialAPI thế nào khi Retry-After vượt ngân sách chờ?
+
+- Phương án: (1) Cắt thời gian chờ rồi phát lại yêu cầu · (2) Không phát lại POST nếu không thể chờ đủ; giữ nguyên hợp đồng GET đã khóa
+- Chọn: Không phát lại POST nếu không thể chờ đủ; giữ nguyên hợp đồng GET đã khóa
+- Lý do (tiêu chí chất lượng cuối): Một lần gửi có thể tạo tác động bên ngoài. Chờ ngắn hơn thời gian nhà cung cấp yêu cầu tạo lần ghi thứ hai quá sớm; dừng ngay giữ nguyên ngân sách và quy tắc phân loại D-165.
+- Đường lùi: Hoàn nguyên lát thay đổi khi đã dừng outbound; không tự phát lại các lần gửi trước.

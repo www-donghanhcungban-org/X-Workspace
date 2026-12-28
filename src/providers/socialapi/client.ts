@@ -177,7 +177,10 @@ export function createSocialApiClient(
           (method === "GET" || isUnsentRateLimit(err.code)) &&
           attempt < retryLimit
         ) {
-          await sleep(Math.min(secondsToMs(err.retryAfter), maxWaitMs));
+          const delayMs = secondsToMs(err.retryAfter);
+          // D-195: không phát lại lệnh ghi sớm hơn Retry-After.
+          if (method === "POST" && !(delayMs <= maxWaitMs)) throw err;
+          await sleep(Math.min(delayMs, maxWaitMs));
           continue;
         }
         throw err;
