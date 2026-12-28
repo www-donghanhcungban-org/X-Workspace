@@ -890,9 +890,9 @@ export function createActionService(deps: ActionServiceDeps) {
           // Đua với `recoverStuck`: dòng đã bị gỡ sang `send_unknown` trong lúc đang gửi. Giữ nguyên `send_unknown` (đối
           // soát/người quyết xác nhận sau, không đè trạng thái đã gỡ) nhưng nhà cung cấp VỪA nhận tin, nên ghi mã tin và
           // ĐÓNG nháp cùng lúc: nháp còn mở sẽ cho gửi trùng nếu người chọn "chưa gửi".
-          await db.transaction(async (tx) => {
+          const state = await db.transaction(async (tx) => {
             // Giữ cả mã lịch sử cũ lẫn mã trả muộn. Không thay quyết định xác nhận của người.
-            await tx
+            const [updated] = await tx
               .update(actionLedger)
               .set({
                 providerMessageIds: sql`array(select receipt from unnest(
@@ -911,9 +911,14 @@ export function createActionService(deps: ActionServiceDeps) {
                     ),
                   ),
                 ),
-              );
+              )
+              .returning({ state: actionLedger.state });
             await markDraftSent(a, tx);
+            return updated?.state;
           });
+          // Chỉ tính đã gửi khi dòng vừa ghi thực sự được xác nhận.
+          if (!state) return { status: "skipped" };
+          if (state === "send_unknown") return { status: "send_unknown" };
         }
         return { status: "sent" };
       } catch (e) {
