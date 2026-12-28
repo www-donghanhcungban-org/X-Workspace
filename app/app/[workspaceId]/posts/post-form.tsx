@@ -1,8 +1,10 @@
 "use client";
 
+import { unstable_isUnrecognizedActionError } from "next/navigation";
 import { useActionState, useRef, useState } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import { useHydrated } from "@/app/_components/use-online-form";
 import { formString } from "@/app/_components/form-schema";
 
 import { createPostAction, type PostFormState } from "./actions";
@@ -12,7 +14,9 @@ import {
   type PostFormFieldErrors,
 } from "./schema";
 
-const initial: PostFormState = { error: null, created: 0 };
+type PostState = PostFormState & { recovery?: "retry" | "check" };
+
+const initial: PostState = { error: null, created: 0 };
 const field =
   "mt-1 w-full rounded border border-border bg-background px-3 py-2";
 
@@ -33,7 +37,40 @@ export function PostForm({
   accounts: Account[];
 }) {
   const [state, action, pending] = useActionState(
-    createPostAction.bind(null, workspaceId),
+    async (prev: PostState, data: FormData): Promise<PostState> => {
+      try {
+        const result = await createPostAction(
+          workspaceId,
+          { created: prev.created, error: null },
+          data,
+        );
+        if (prev.recovery && result.error) {
+          // Ví dụ giờ hẹn đã qua. Lỗi của lần thử lại không nói được lần đầu có thành công hay không.
+          return {
+            created: prev.created,
+            recovery: "check",
+            error:
+              "Không thể xác nhận lần gửi trước. Chép lại nội dung rồi tải lại trang để kiểm tra danh sách bài đăng.",
+          };
+        }
+        return result;
+      } catch (error) {
+        if (error instanceof Error && "digest" in error) throw error;
+        if (unstable_isUnrecognizedActionError(error))
+          return {
+            created: prev.created,
+            recovery: "check",
+            error:
+              "Ứng dụng đã cập nhật. Chép lại nội dung rồi tải lại trang để kiểm tra danh sách bài đăng.",
+          };
+        return {
+          created: prev.created,
+          recovery: "retry",
+          error:
+            "Mất kết nối, chưa rõ bài đã được xếp lịch hay chưa. Thử lại để gửi đúng yêu cầu cũ hoặc chép nội dung rồi tải lại trang để kiểm tra.",
+        };
+      }
+    },
     initial,
   );
   // `key` đổi sau mỗi bài thành công: form dựng lại (xoá nội dung) và có khoá idempotency mới.
@@ -54,13 +91,17 @@ export function PostFields({
   pending,
   accounts,
 }: {
-  state: PostFormState;
+  state: PostState;
   action: (fd: FormData) => void;
   pending: boolean;
   accounts: Account[];
 }) {
+  const hydrated = useHydrated();
+  // Không đổi nội dung hoặc giờ hẹn của một yêu cầu có thể đã được lưu.
+  const locked = !hydrated || pending || !!state.recovery;
   // Khoá được tạo lúc gửi lần đầu rồi giữ nguyên: bấm gửi lại do mạng chậm không đăng đôi bài.
   const keyRef = useRef<string | null>(null);
+  const sentTime = useRef("");
   const [clientErrors, setClientErrors] = useState<PostFormFieldErrors | null>(
     null,
   );
@@ -101,15 +142,23 @@ export function PostFields({
       action={(fd) => {
         keyRef.current ??= crypto.randomUUID();
         fd.set("idempotencyKey", keyRef.current);
-        fd.set("scheduledAt", toIso(String(fd.get("scheduledAtLocal") ?? "")));
+        // Giữ nguyên UTC nếu múi giờ trình duyệt đổi trong khi chờ.
+        if (!state.recovery)
+          sentTime.current = toIso(String(fd.get("scheduledAtLocal") ?? ""));
+        fd.set("scheduledAt", sentTime.current);
         fd.delete("scheduledAtLocal");
         action(fd);
       }}
       className="flex max-w-xl flex-col gap-3"
     >
+      {/* Select bị khóa không có trong FormData. Giữ đích cũ khi thử lại. */}
+      {state.recovery && (
+        <input type="hidden" name="accountId" value={accountId} />
+      )}
       <label className="block" htmlFor="accountId">
         Tài khoản
         <select
+          disabled={locked}
           id="accountId"
           name="accountId"
           required
@@ -129,6 +178,7 @@ export function PostFields({
       <label className="block" htmlFor="text">
         Nội dung
         <textarea
+          readOnly={locked}
           id="text"
           name="text"
           required
@@ -145,6 +195,7 @@ export function PostFields({
         <input
           id="scheduledAtLocal"
           name="scheduledAtLocal"
+          readOnly={locked}
           type="datetime-local"
           className={field}
           value={scheduledAtLocal}
@@ -171,10 +222,16 @@ export function PostFields({
       </p>
       <button
         type="submit"
-        disabled={pending}
+        disabled={!hydrated || pending || state.recovery === "check"}
         className="self-start rounded bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
       >
-        {pending ? "Đang lưu…" : "Đăng / hẹn giờ"}
+        {pending
+          ? "Đang lưu…"
+          : state.recovery === "check"
+            ? "Cần tải lại trang"
+            : state.recovery === "retry"
+              ? "Thử lại"
+              : "Đăng / hẹn giờ"}
       </button>
     </form>
   );
