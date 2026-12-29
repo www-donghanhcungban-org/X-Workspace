@@ -66,7 +66,7 @@ Các lệnh dưới đây là cổng **sau khi bổ sung ca hồi quy tương �
 
 ### Công cụ và bằng chứng
 
-- [ ] `T-687` Xác minh cách ly thực của môi trường, giữ nguyên hàng rào. Ghi bằng chứng cho AUD-HAR-014, đối chiếu FB-012 và T-661 theo luồng riêng, rà lại 61 mục có tệp thay đổi rồi chạy lại kiểm tra nghiêm ngặt khi đã đủ điều kiện (nguồn: audit:AUD-HAR-014; files: docs/ops/AUDIT-STATUS.md, PROGRESS.md) — Gate: `python3 .xtemplates/scripts/xt.py doctor --json`
+- [x] `T-687` Xác minh cách ly thực của môi trường, giữ nguyên hàng rào. Ghi bằng chứng cho AUD-HAR-014, đối chiếu FB-012 và T-661 theo luồng riêng, rà lại 61 mục có tệp thay đổi rồi chạy lại kiểm tra nghiêm ngặt khi đã đủ điều kiện (nguồn: audit:AUD-HAR-014; files: docs/ops/AUDIT-STATUS.md, PROGRESS.md) — Gate: `python3 .xtemplates/scripts/xt.py doctor --json`
 
 T-687 chỉ xác nhận môi trường qua lệnh trên. Phần kiểm lại blueprint cần kết quả riêng của `loop verify --all`. Giữ nguyên lệnh bị chặn ở [T-661](PLAN-harden-2026-12-27.md) và không thử đường vòng. Đối chiếu PR #250 và T-676 ở worktree bí danh với nhánh chính trước khi dùng lại. T-676 là thay đổi hiệu năng riêng, không gộp vào PR dữ liệu.
 
