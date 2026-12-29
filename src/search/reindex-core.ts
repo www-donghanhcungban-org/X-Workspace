@@ -1,4 +1,4 @@
-import { asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 
 import {
   evidenceBlobs,
@@ -22,8 +22,8 @@ export interface RebuildResult {
 }
 
 /**
- * Tái dựng `search_documents` từ nguồn sự thật — `evidence_items` nối kho blob (DB-SEARCH-001). Xoá sạch rồi
- * dựng lại theo lô (không tăng dần); lũy đẳng, chạy lại an toàn. Dùng khi chỉ mục lệch (migration lùi, sự cố,
+ * Tái dựng `search_documents` từ nguồn sự thật — `evidence_items` nối kho blob (DB-SEARCH-001). Đọc theo lô,
+ * cập nhật từng mục mà không xoá chỉ mục đang dùng; lũy đẳng, chạy lại an toàn. Dùng khi chỉ mục lệch (migration lùi, sự cố,
  * đổi thuật toán `fold`).
  */
 export async function rebuildSearchIndex(
@@ -47,7 +47,6 @@ export async function rebuildSearchIndex(
   };
   const existing = await db.select({ id: workspaces.id }).from(workspaces);
   for (const workspace of existing) await checkWorkspace(workspace.id);
-  await db.delete(searchDocuments);
   let indexed = 0;
   let missingBlobs = 0;
   let cursor: string | undefined;
@@ -55,6 +54,7 @@ export async function rebuildSearchIndex(
     const rows = await db
       .select({
         id: evidenceItems.id,
+        blobId: evidenceItems.blobId,
         workspaceId: evidenceItems.workspaceId,
         sha256: evidenceBlobs.sha256,
       })
@@ -68,19 +68,41 @@ export async function rebuildSearchIndex(
       // Đọc cờ lại trước khi chạm kho; khi cho phép tắt cần giải quyết cạnh tranh đầy đủ.
       await checkWorkspace(r.workspaceId);
       const raw = await store.get(r.sha256);
-      if (!raw) {
-        missingBlobs++;
-        continue;
-      }
-      await db
-        .insert(searchDocuments)
-        .values({
-          workspaceId: r.workspaceId,
-          evidenceItemId: r.id,
-          textFolded: fold(new TextDecoder().decode(raw)),
-        })
-        .onConflictDoNothing({ target: searchDocuments.evidenceItemId });
-      indexed++;
+      const textFolded =
+        raw === null ? null : fold(new TextDecoder().decode(raw));
+      // Không giữ khoá trong lúc đọc tệp. Khoá lại đúng nguồn trước khi ghi:
+      // nếu xoá thắng thì bỏ qua, nếu ghi thắng thì FK xoá theo bằng chứng.
+      const result = await db.transaction(async (tx) => {
+        const [live] = await tx
+          .select({ id: evidenceItems.id })
+          .from(evidenceItems)
+          .where(
+            and(
+              eq(evidenceItems.id, r.id),
+              eq(evidenceItems.workspaceId, r.workspaceId),
+              eq(evidenceItems.blobId, r.blobId),
+            ),
+          )
+          .for("share");
+        if (!live) return "removed";
+        if (textFolded === null) {
+          await tx
+            .delete(searchDocuments)
+            .where(eq(searchDocuments.evidenceItemId, r.id));
+          return "missing";
+        }
+        const values = { workspaceId: r.workspaceId, textFolded };
+        await tx
+          .insert(searchDocuments)
+          .values({ ...values, evidenceItemId: r.id })
+          .onConflictDoUpdate({
+            target: searchDocuments.evidenceItemId,
+            set: values,
+          });
+        return "indexed";
+      });
+      if (result === "indexed") indexed++;
+      if (result === "missing") missingBlobs++;
     }
     cursor = rows[rows.length - 1]!.id;
     if (rows.length < BATCH) break;

@@ -1035,3 +1035,10 @@
 - Chọn: Chỉ bỏ nhãn promise khi toàn bộ nháp khớp câu kiểm tra có dấu, giữ các nhóm khác và quy tắc về căn cứ
 - Lý do (tiêu chí chất lượng cuối): Trên cùng 16 mẫu giả, số nháp an toàn bị loại từ 1/8 xuống 0/8, lọt cam kết vẫn 0/8. Câu chỉ nói sẽ kiểm tra không hứa kết quả. Mọi nội dung bổ sung vẫn qua bộ lọc cũ. Không mở quyền tự gửi.
 - Đường lùi: Hoàn tác ngoại lệ và khôi phục số đo D-143 trong ca RM-08.
+
+### D-209 · 2026-12-29T16:24:45+00:00 · Dựng lại chỉ mục tìm kiếm khi có yêu cầu xoá đồng thời thế nào?
+
+- Phương án: (1) Đọc tệp ngoài giao dịch, kiểm lại và khoá nguồn khi cập nhật từng mục · (2) Xoá và chèn lại toàn bộ trong một giao dịch dài · (3) Giữ xoá toàn bộ rồi bỏ qua lỗi khóa ngoại
+- Chọn: Đọc tệp ngoài giao dịch, kiểm lại và khoá nguồn khi cập nhật từng mục
+- Lý do (tiêu chí chất lượng cuối): Hai ca đã tái hiện chỉ mục trống khi đọc lỗi và lỗi 23503 khi xoá. Giao dịch ngắn giữ kết quả cũ của các mục khác, không giữ khóa khi đọc đĩa, không khôi phục dữ liệu đã xoá. Chấp nhận chỉ mục cập nhật dần và chạy lại nếu gián đoạn.
+- Đường lùi: Hoàn tác T-714 và chỉ chạy công cụ cũ khi đã dừng mọi tác vụ thay đổi bằng chứng.

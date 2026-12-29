@@ -1,4 +1,4 @@
-// Tái dựng chỉ mục tìm kiếm từ nguồn sự thật (DB-SEARCH-001): xoá sạch search_documents rồi dựng lại từ
+// Tái dựng chỉ mục tìm kiếm từ nguồn sự thật (DB-SEARCH-001): cập nhật từng mục từ
 // evidence_items + kho blob. Dùng khi chỉ mục lệch (migration lùi, sự cố, đổi thuật toán fold). Lũy đẳng.
 // Dùng: DATABASE_URL=... BLOB_DIR=... npx tsx scripts/reindex.ts
 import { closeSync, fstatSync, openSync, writeSync } from "node:fs";
