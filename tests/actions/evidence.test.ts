@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { EVIDENCE_LABEL } from "@/src/actions/labels";
+import { EVIDENCE_LABEL, unknownReceiptLabel } from "@/src/actions/labels";
 import { SocialApiError } from "@/src/providers/socialapi";
 import type { ProviderMessage } from "@/src/providers/types";
 
@@ -107,4 +107,13 @@ describe("mức bằng chứng của action confirmed", () => {
       expect(label).not.toMatch(/^Đã (giao|đọc)/);
     }
   });
+});
+
+it("AUD-CODE-015 thông báo mã tin không phải xác nhận đã gửi và không lộ mã", () => {
+  expect(unknownReceiptLabel([])).toBeNull();
+  expect(unknownReceiptLabel(["  "])).toBeNull();
+  const label = unknownReceiptLabel(["", "remote-private"]);
+  expect(label).toContain("đã trả mã tin");
+  expect(label).toContain("chưa xác nhận");
+  expect(label).not.toContain("remote-private");
 });

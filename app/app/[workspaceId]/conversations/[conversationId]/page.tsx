@@ -8,6 +8,7 @@ import {
   STATE_LABEL,
   blockLabel,
   errorLabel,
+  unknownReceiptLabel,
 } from "@/src/actions/labels";
 import { NotFoundError } from "@/src/auth/errors";
 import {
@@ -206,9 +207,10 @@ export default async function ConversationPage({
                 {a.state === "failed" && <p>{errorLabel(a.errorCode)}</p>}
                 {a.state === "send_unknown" && (
                   <p>
-                    Hệ thống không chắc tin đã đi hay chưa nên sẽ không tự gửi
-                    lại, tránh gửi trùng cho khách. Yêu cầu cũ vẫn có thể hoàn
-                    tất muộn; không gửi lại khi chưa xác minh được kết quả.
+                    {unknownReceiptLabel(a.providerMessageIds) ??
+                      "Yêu cầu gửi vẫn có thể hoàn tất muộn. "}
+                    Hệ thống không tự gửi lại. Để tránh gửi trùng cho khách, hãy
+                    xác minh kết quả trước khi gửi lại.
                     {a.reconcileResult === "not_found" &&
                       " Đã đối soát nhưng chưa thấy tin trong hội thoại."}
                     {a.reconcileResult === "incomplete" &&

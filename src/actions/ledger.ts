@@ -326,6 +326,22 @@ export function createActionService(deps: ActionServiceDeps) {
     });
   }
 
+  // Xoá workspace/hội thoại có thể xoá nháp rồi cập nhật sổ theo khoá ngoại.
+  // Giữ các dòng cha trước khi cập nhật sổ, chỉ trong giao dịch ghi biên nhận.
+  async function lockReceiptParents(tx: Db, id: string) {
+    await tx
+      .select({ id: drafts.id })
+      .from(actionLedger)
+      .innerJoin(workspaces, eq(workspaces.id, actionLedger.workspaceId))
+      .innerJoin(
+        conversations,
+        eq(conversations.id, actionLedger.conversationId),
+      )
+      .innerJoin(drafts, eq(drafts.id, actionLedger.draftId))
+      .where(eq(actionLedger.id, id))
+      .for("key share", { of: [workspaces, conversations, drafts] });
+  }
+
   /**
    * Xác nhận hành động VÀ đóng nháp trong MỘT giao dịch: không bao giờ có hành động `confirmed` mà nháp còn mở (giao diện
    * sẽ hiện lại nút gửi và người có thể gửi trùng). Một trong hai lệnh lỗi thì cả hai rút lại; hành động giữ nguyên trạng
@@ -337,6 +353,7 @@ export function createActionService(deps: ActionServiceDeps) {
     extra: Partial<typeof actionLedger.$inferInsert>,
   ) {
     return db.transaction(async (tx) => {
+      await lockReceiptParents(tx, id);
       const done = await finish(id, from, "confirmed", extra, tx);
       if (done) await markDraftSent(done, tx);
       return done;
@@ -890,9 +907,10 @@ export function createActionService(deps: ActionServiceDeps) {
           // Đua với `recoverStuck`: dòng đã bị gỡ sang `send_unknown` trong lúc đang gửi. Giữ nguyên `send_unknown` (đối
           // soát/người quyết xác nhận sau, không đè trạng thái đã gỡ) nhưng nhà cung cấp VỪA nhận tin, nên ghi mã tin và
           // ĐÓNG nháp cùng lúc: nháp còn mở sẽ cho gửi trùng nếu người chọn "chưa gửi".
-          await db.transaction(async (tx) => {
+          const state = await db.transaction(async (tx) => {
+            await lockReceiptParents(tx, a.id);
             // Giữ cả mã lịch sử cũ lẫn mã trả muộn. Không thay quyết định xác nhận của người.
-            await tx
+            const [updated] = await tx
               .update(actionLedger)
               .set({
                 providerMessageIds: sql`array(select receipt from unnest(
@@ -911,9 +929,14 @@ export function createActionService(deps: ActionServiceDeps) {
                     ),
                   ),
                 ),
-              );
-            await markDraftSent(a, tx);
+              )
+              .returning({ state: actionLedger.state });
+            if (updated) await markDraftSent(a, tx);
+            return updated?.state;
           });
+          // Chỉ tính đã gửi khi dòng vừa ghi thực sự được xác nhận.
+          if (!state) return { status: "skipped" };
+          if (state === "send_unknown") return { status: "send_unknown" };
         }
         return { status: "sent" };
       } catch (e) {
