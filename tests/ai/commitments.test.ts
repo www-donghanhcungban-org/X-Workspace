@@ -187,3 +187,31 @@ describe("RM-08 cập nhật căn cứ theo thứ tự tin cửa hàng", () => {
     ).toEqual([]);
   });
 });
+
+it("không tính phí không rút lại miễn phí hoặc cấp căn cứ mới", () => {
+  const previous = "Shop miễn phí giao hàng.";
+  expect(
+    unbackedCommitments(previous, [previous, "Shop không tính phí."]),
+  ).toEqual([]);
+  expect(unbackedCommitments(previous, ["Shop không tính phí."])).toEqual([
+    "discount",
+  ]);
+  expect(
+    unbackedCommitments(previous, [
+      previous,
+      "Shop không tính phí và không miễn phí giao hàng.",
+    ]),
+  ).toEqual(["discount"]);
+});
+
+it("tách câu theo dấu toàn chiều rộng trước khi cập nhật từng nhóm", () => {
+  expect(
+    unbackedCommitments("Shop hoàn tiền.", [
+      "Shop hoàn tiền.",
+      "Shop hoàn tiền！ Shop không bảo hành.",
+    ]),
+  ).toEqual([]);
+  expect([...backedGroups("Shop không hoàn tiền！ Shop hoàn tiền.")]).toEqual([
+    "refund",
+  ]);
+});

@@ -1077,3 +1077,10 @@
 - Chọn: Cập nhật từng nhóm theo thứ tự tin cửa hàng, phủ định gỡ căn cứ và xác nhận mới cấp lại
 - Lý do (tiêu chí chất lượng cuối): Ở 01346e46, nháp hoàn tiền vẫn được đề xuất khi cửa hàng đã rút lại và khách nhắc lại. Chỉ dùng tin chiều đi. Gỡ theo mẫu rộng, cấp theo mẫu hẹp. Có thể chặn nhầm khi một câu phủ định nhắc nhiều nhóm, ưu tiên chuyển người.
 - Đường lùi: Hoàn tác T-718 và giữ người duyệt kiểm tra lời rút lại trong lịch sử.
+
+### D-215 · 2026-12-29T23:46:49+00:00 · Có chấp nhận hai hồi quy loại nhầm ở T-718 không?
+
+- Phương án: (1) Chặn gộp, chuẩn hoá dấu câu và giữ căn cứ cũ khi chỉ xác nhận không tính phí · (2) Ghi nợ và chấp nhận loại nhầm
+- Chọn: Chặn gộp, chuẩn hoá dấu câu và giữ căn cứ cũ khi chỉ xác nhận không tính phí
+- Lý do (tiêu chí chất lượng cuối): Rà độc lập xếp cam. Hai ca đỏ trên 7ef94bc2 vi phạm trực tiếp D-214 và mục tiêu giảm loại nhầm của RM-08 nên nâng thành chặn. Hai giới hạn có từ trước về số tiền và thời điểm trùng xử lý riêng ở T-719.
+- Đường lùi: Hoàn tác T-718 nếu cần, giữ duyệt tay.

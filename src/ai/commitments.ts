@@ -136,17 +136,34 @@ export function commitmentGroups(text: string): Set<CommitmentGroup> {
   return groups;
 }
 
+function storeSentences(text: string) {
+  return text.normalize("NFKC").split(/(?<=[!?;\n])|[.](?!\d)/);
+}
+
+// Phủ định gỡ theo mẫu rộng. "Không tính phí" đứng riêng chỉ giữ căn cứ
+// đã có, không tự cấp quyền hứa miễn phí hay xác nhận số tiền.
+function revokedGroups(sentence: string): Set<CommitmentGroup> | null {
+  const { folded } = normalize(sentence, "");
+  if (!NEGATION.test(folded) && !NEGATION.test(normalize(sentence, " ").folded))
+    return null;
+  if (
+    /^(?:shop )?không tính phí(?: vận chuyển)?[!?;]?$/u.test(
+      normalize(sentence, "").plain.trim(),
+    )
+  )
+    return new Set();
+  return groupsOf(sentence, true);
+}
+
 /** Duyệt tin cửa hàng từ cũ tới mới. Chỉ câu khẳng định khớp mẫu hẹp mới cấp căn cứ. */
 function updateBacking(backed: Set<CommitmentGroup>, storeText: string) {
-  for (const clause of storeText.split(/(?<=[.!?;\n])/)) {
+  for (const clause of storeSentences(storeText)) {
     const c = clause.trim();
     if (!c) continue;
-    const { folded } = normalize(c, "");
-    if (NEGATION.test(folded) || NEGATION.test(normalize(c, " ").folded)) {
-      // Phủ định có thể nhắc lại cam kết bằng cách viết khác. Thu hồi theo
-      // mẫu rộng như phía nháp, kể cả khi chưa chắc đó là câu hỏi.
-      for (const group of groupsOf(c, true)) backed.delete(group);
-    } else if (!folded.includes("?")) {
+    const revoked = revokedGroups(c);
+    if (revoked) {
+      for (const group of revoked) backed.delete(group);
+    } else if (!c.includes("?")) {
       for (const group of groupsOf(c, false)) backed.add(group);
     }
   }
