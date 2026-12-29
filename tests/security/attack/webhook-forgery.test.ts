@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 
+import { MAX_WEBHOOK_BYTES } from "@/src/inbox/webhook";
 import { POST } from "@/app/api/webhooks/socialapi/[connectionId]/route";
 import {
   inboxItems,
@@ -299,6 +300,67 @@ describe("dò kết nối và thân khổng lồ", () => {
       "x".repeat(300),
     ])
       expect(await send(body, signed(body), id), id).toEqual(UNAUTHORIZED);
+  });
+
+  it.each([null, "1"])(
+    "AUD-SEC-002: ngừng đọc ngay khi quá trần (Content-Length %s)",
+    async (declared) => {
+      const cancel = vi.fn();
+      let reads = 0;
+      const body = new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            reads++;
+            if (reads === 1)
+              controller.enqueue(new Uint8Array(MAX_WEBHOOK_BYTES));
+            else if (reads === 2) controller.enqueue(new Uint8Array(1));
+            else controller.close();
+          },
+          cancel,
+        },
+        { highWaterMark: 0 },
+      );
+      const request = new Request("https://workspace.test/webhook", {
+        method: "POST",
+        body,
+        headers: declared === null ? {} : { "content-length": declared },
+        duplex: "half",
+      } as RequestInit);
+      const response = await POST(request, {
+        params: Promise.resolve({ connectionId: conn }),
+      });
+      expect(response.status).toBe(413);
+      expect(await response.json()).toEqual({ status: "too_large" });
+      expect(reads).toBe(2);
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(body.locked).toBe(false);
+      expect((await rows()).items).toEqual([]);
+    },
+  );
+
+  it("đúng trần byte vẫn xác minh được chữ ký và ghi sự kiện", async () => {
+    const raw = event("c-limit");
+    const body = raw + " ".repeat(MAX_WEBHOOK_BYTES - Buffer.byteLength(raw));
+    const bytes = Buffer.from(body);
+    const split = bytes.indexOf("à") + 1;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.subarray(0, split));
+        controller.enqueue(bytes.subarray(split));
+        controller.close();
+      },
+    });
+    const request = new Request("https://workspace.test/webhook", {
+      method: "POST",
+      headers: signed(body),
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    const response = await POST(request, {
+      params: Promise.resolve({ connectionId: conn }),
+    });
+    expect(response.status).toBe(200);
+    expect((await rows()).items).toHaveLength(1);
   });
 
   it("Content-Length khai > 256 KB → 413 trước khi đọc thân; thân thật quá trần dù khai nhỏ → 413", async () => {
