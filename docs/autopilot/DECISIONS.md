@@ -1042,3 +1042,10 @@
 - Chọn: Đọc tệp ngoài giao dịch, kiểm lại và khoá nguồn khi cập nhật từng mục
 - Lý do (tiêu chí chất lượng cuối): Hai ca đã tái hiện chỉ mục trống khi đọc lỗi và lỗi 23503 khi xoá. Giao dịch ngắn giữ kết quả cũ của các mục khác, không giữ khóa khi đọc đĩa, không khôi phục dữ liệu đã xoá. Chấp nhận chỉ mục cập nhật dần và chạy lại nếu gián đoạn.
 - Đường lùi: Hoàn tác T-714 và chỉ chạy công cụ cũ khi đã dừng mọi tác vụ thay đổi bằng chứng.
+
+### D-210 · 2026-12-29T17:03:43+00:00 · Giữ một Companion trên Windows mà không dùng tên pipe chung thế nào?
+
+- Phương án: (1) Khoá SQLite và yêu cầu rỗng trong thư mục hồ sơ riêng · (2) Tiếp tục dùng pipe với tên ngẫu nhiên công bố qua tệp cấu hình
+- Chọn: Khoá SQLite và yêu cầu rỗng trong thư mục hồ sơ riêng
+- Lý do (tiêu chí chất lượng cuối): Bỏ điểm lắng nghe toàn máy, chỉ có lệnh hiện cửa sổ. Khoá được Windows thu hồi khi tiến trình chết. Dùng quyền thư mục hồ sơ như với phiên Chrome. Chấp nhận chu kỳ kiểm tra 250 ms và cần tắt bản cũ trước khi nâng cấp.
+- Đường lùi: Tắt Companion trước khi hoàn tác T-715. Không xoá khoá hoặc hồ sơ đang dùng.

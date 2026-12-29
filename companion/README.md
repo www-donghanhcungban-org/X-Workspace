@@ -54,7 +54,7 @@ Mặc định Companion bắt buộc có proxy: mọi kết nối của Chrome, 
 
 ## Dữ liệu trên máy
 
-Mọi thứ nằm ở `~/.x-workspace/companion`: `chrome/` là trình duyệt, `profile/` là phiên đăng nhập, `settings.json` là tuỳ chọn đã nhớ (không có mật khẩu proxy; `--max-cycles` và `--no-proxy` không được nhớ; proxy `127.0.0.1` đã dùng cho máy chủ xa không tự áp cho X-Workspace chạy trên máy này), `control.sock` là kênh cục bộ để lần chạy sau gọi cửa sổ lên (chỉ nhận lệnh đó). Ai đọc được `profile/` thì dùng được phiên của bạn. Xoá thư mục này là gỡ sạch.
+Mọi thứ nằm ở `~/.x-workspace/companion`: `chrome/` là trình duyệt, `profile/` là phiên đăng nhập, `settings.json` là tuỳ chọn đã nhớ (không có mật khẩu proxy; `--max-cycles` và `--no-proxy` không được nhớ; proxy `127.0.0.1` đã dùng cho máy chủ xa không tự áp cho X-Workspace chạy trên máy này), trên Linux và macOS, `control.sock` là kênh cục bộ để lần chạy sau gọi cửa sổ lên. Ai đọc được `profile/` thì dùng được phiên của bạn. Xoá thư mục này là gỡ sạch.
 
 ## Khi gặp lỗi
 
@@ -62,3 +62,11 @@ Mọi thứ nằm ở `~/.x-workspace/companion`: `chrome/` là trình duyệt, 
 - **Linux báo lỗi sandbox** (Ubuntu 23.10 trở lên chặn): cho phép user namespace cho Chrome của Companion. Chỉ đặt `XW_COMPANION_NO_SANDBOX=1` trong container thử nghiệm.
 - **Các cửa sổ chồng lên nhau trên Linux:** phiên Wayland cần có XWayland để Companion chia được màn hình.
 - **Cửa sổ dừng vì lỗi lặp lại:** xem lý do ở terminal, sửa rồi bấm **Tiếp tục**.
+
+### Gọi lại cửa sổ trên Windows
+
+Tắt Companion trước khi nâng cấp từ bản dùng named pipe hoặc khi quay về bản đó. Hai phiên bản dùng kênh khác nhau nên không nhận ra nhau.
+
+Bản đang chạy giữ khoá SQLite trên `control.windows.lock`. Lần chạy tiếp theo tạo một tệp rỗng trong `control.windows.requests/`. Cứ 250 ms, bản đang chạy kiểm tra yêu cầu, xoá tệp hợp lệ và gọi cửa sổ lên. Windows nhả khoá khi tiến trình kết thúc. Tệp khoá có thể còn trên đĩa. Không xoá tệp này khi Companion đang chạy.
+
+Giữ thư mục dữ liệu trong hồ sơ cá nhân trên ổ cục bộ, không cấp quyền ghi cho người dùng khác. Các tệp kế thừa quyền thư mục Windows. Kiểm tra cơ chế này bằng `node tests/companion/windows-control.mjs` với các thư mục thử tạm.

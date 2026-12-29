@@ -1006,17 +1006,21 @@ describe("F-010/AC-08: nhớ tuỳ chọn và chỉ chạy một Companion", () 
       instanceAddress(dataDir(home)),
       () => shown++,
     );
-    const result = await run(home, []);
-    release!();
-    expect(result.out).toContain("đang chạy rồi");
-    expect(result.code).toBe(0);
-    expect(shown).toBe(1);
+    try {
+      const result = await run(home, []);
+      expect(result.out).toContain("đang chạy rồi");
+      expect(result.code).toBe(0);
+      await vi.waitFor(() => expect(shown).toBe(1));
+    } finally {
+      release!();
+    }
   });
 
-  it("trên Windows dùng ống đặt tên, không phụ thuộc hoa thường của đường dẫn", () => {
-    expect(instanceAddress("C:\\Users\\A", "win32")).toBe(
-      instanceAddress("c:\\users\\a", "win32"),
+  it("AUD-CODE-049 trên Windows tín hiệu nằm trong hồ sơ, không dùng pipe", () => {
+    const address = instanceAddress("C:\\Users\\A", "win32");
+    expect(address).toBe(join("C:\\Users\\A", "control.windows"));
+    expect(address.toLowerCase()).toBe(
+      instanceAddress("c:\\users\\a", "win32").toLowerCase(),
     );
-    expect(instanceAddress("C:\\Users\\A", "win32")).toMatch(/pipe/);
   });
 });
