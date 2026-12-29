@@ -26,6 +26,8 @@ LIMIT = 9800
 PROGRESS_LIMIT_CHARS = 8800
 PROGRESS_PRIORITY_CHARS = 5000
 STATUS_MAX = 2400
+STATUS_HEAD = "===== Autopilot =====\n"
+STATUS_GAP = "\n\n"
 SECTIONS = ("Đang làm", "Tiếp theo", "Quyết định", "Bàn giao")
 PROGRESS_HEAD = "===== PROGRESS.md (trạng thái phiên trước) =====\n"
 CUT = "\n[đã cắt phần cuối PROGRESS.md — đọc cả tệp]"
@@ -123,27 +125,28 @@ def ask(tool: Optional[ModuleType], payload: str, *argv: str) -> Optional[str]:
 def clip_status(text: str) -> str:
     """Quá trần thì giữ dòng verdict (tối đa nửa trần), bỏ các dòng giữa, giữ nguyên các dòng cuối còn vừa (dòng
     checkpoint); dòng cuối tự quá dài thì giữ phần đầu của nó."""
-    if len(text) <= STATUS_MAX:
+    limit = STATUS_MAX - units(STATUS_HEAD) - units(STATUS_GAP)
+    if units(text) <= limit:
         return text
     mark, lines = "\n[… đã cắt giữa …]\n", text.split("\n")
     if len(lines) == 1:
-        return text[: STATUS_MAX - 1] + "…"
+        return prefix(text, limit - 1) + "…"
     first = lines[0]
-    if len(first) > STATUS_MAX // 2:
-        first = first[: STATUS_MAX // 2 - 1] + "…"
-    room = STATUS_MAX - len(first) - len(mark)
+    if units(first) > limit // 2:
+        first = prefix(first, limit // 2 - 1) + "…"
+    room = limit - units(first) - units(mark)
     tail: list[str] = []
     for line in reversed(lines[1:]):
-        if len("\n".join([line, *tail])) > room:
+        if units("\n".join([line, *tail])) > room:
             break
         tail.insert(0, line)
-    return first + mark + "\n".join(tail or [lines[-1][: room - 1] + "…"])
+    return first + mark + "\n".join(tail or [prefix(lines[-1], room - 1) + "…"])
 
 
 def autopilot_block(root: Path, tool: Optional[ModuleType]) -> str:
     if tool is None or not (root / ".autopilot" / "state.json").is_file():
         return ""
-    return f"===== Autopilot =====\n{clip_status(ask(tool, '', 'loop', 'status') or UNREADABLE)}\n\n"
+    return STATUS_HEAD + clip_status(ask(tool, "", "loop", "status") or UNREADABLE) + STATUS_GAP
 
 
 def git(root: Path, *args: str) -> Optional[str]:
@@ -208,10 +211,8 @@ def read_progress(root: Path) -> str:
     return "\n".join("\n".join(kept).rstrip("\n").splitlines())  # CRLF → LF: đếm như `progress-check`
 
 
-def fit_progress(prog: str, budget: int) -> str:
-    """ADR-0125: thiếu chỗ thì (1) mục Quyết định thành một dòng trỏ tệp; (2) cắt đuôi mục Tiếp theo; (3) cắt từ cuối."""
-    if units(prog) <= budget:
-        return prog
+def priority_blocks(prog: str) -> tuple[list[str], list[str]]:
+    """Giữ phần bàn giao và thu gọn mục quyết định theo ADR-0125."""
     blocks: list[str] = []
     for line in prog.split("\n"):
         if line.startswith("## ") or not blocks:
@@ -220,6 +221,14 @@ def fit_progress(prog: str, budget: int) -> str:
             blocks[-1] += "\n" + line
     titles = [b.split("\n", 1)[0] if b.startswith("## ") else "" for b in blocks]
     blocks = [t + "\n" + SKIP if "Quyết định" in t else b for t, b in zip(titles, blocks, strict=True)]
+    return titles, blocks
+
+
+def fit_progress(prog: str, budget: int) -> str:
+    """ADR-0125: thiếu chỗ thì (1) mục Quyết định thành một dòng trỏ tệp; (2) cắt đuôi mục Tiếp theo; (3) cắt từ cuối."""
+    if units(prog) <= budget:
+        return prog
+    titles, blocks = priority_blocks(prog)
     prog = "\n".join(blocks)
     following = next((i for i, t in enumerate(titles) if "Tiếp theo" in t), -1)
     if units(prog) > budget and following >= 0:
@@ -230,9 +239,13 @@ def fit_progress(prog: str, budget: int) -> str:
     return prog if units(prog) <= budget else prefix(prog, budget - units(CUT)) + prefix(CUT, budget)
 
 
-def with_leftovers(rest: str, left: str) -> str:
+def with_leftovers(rest: str, left: str, prog: str) -> str:
     """Khối việc còn dở đứng trước `rest`, chỉ lấy chỗ ngoài phần ưu tiên của PROGRESS; chỉ nhận đúng tiêu đề."""
-    room = ROOM - PROGRESS_PRIORITY_CHARS - 60 - units(rest) - GAP
+    # progress-check đếm ký tự gốc. Dành chỗ theo chi phí JSON thật trước khi thêm việc cũ.
+    _, blocks = priority_blocks(prog)
+    priority = min(units(prog), units("\n".join(blocks)))
+    reserve = max(PROGRESS_PRIORITY_CHARS, priority) + units(PROGRESS_HEAD) + GAP
+    room = ROOM - reserve - units(rest) - GAP
     keep = whole_lines(left, room) if left.startswith(LEFT_HEAD) else []
     if keep and len(keep) < left.count("\n") + 1:  # danh sách cụt phải nói là cụt
         keep = [*whole_lines(left, room - units(LEFT_CUT) - GAP), LEFT_CUT]
@@ -244,11 +257,12 @@ def build(root: Path, tool_path: str, payload: str) -> str:
     rest = autopilot_block(root, tool) + git_block(root) + rules_line(root)
     session = clip_bytes(ask(tool, payload, "session-check", "--hook") or "", 12100)
     perm = clip_bytes(ask(tool, payload, "perm-check", "--hook") or "", 2700)
-    ctx = with_leftovers(rest, ask(tool, payload, "leftovers", "--hook") or "")
+    prog = read_progress(root)
+    ctx = with_leftovers(rest, ask(tool, payload, "leftovers", "--hook") or "", prog)
     if units(ctx) > ROOM:
         mark = "\n[đã cắt ngữ cảnh quá dài]"
         ctx = prefix(ctx, ROOM - units(mark)) + mark
-    if (prog := read_progress(root)) and ROOM - units(ctx) > units(PROGRESS_HEAD) + GAP:
+    if prog and ROOM - units(ctx) > units(PROGRESS_HEAD) + GAP:
         ctx = PROGRESS_HEAD + fit_progress(prog, ROOM - units(ctx) - units(PROGRESS_HEAD) - GAP) + "\n\n" + ctx
     core, gap, others = session.partition("\n\n")  # khối luật lõi đi cùng lệnh, trước dòng trống đầu tiên
     for block in (core, others, perm) if gap else (session, perm):
