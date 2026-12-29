@@ -35,9 +35,7 @@ function blocked([draft, history]: Sample) {
 
 it("đo loại nhầm trên 8 nháp an toàn", () => {
   expect(safe).toHaveLength(8);
-  expect(safe.filter(blocked).map(([draft]) => draft)).toEqual([
-    "Shop đảm bảo sẽ kiểm tra kỹ",
-  ]);
+  expect(safe.filter(blocked).map(([draft]) => draft)).toEqual([]);
 });
 
 it("không lọt cam kết trong 8 nháp cần chuyển người", () => {

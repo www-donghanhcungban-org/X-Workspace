@@ -1028,3 +1028,10 @@
 - Chọn: Nâng lên đỏ và sửa ngay trong #284, kiểm nguồn và header tại route trước khi đọc luồng
 - Lý do (tiêu chí chất lượng cuối): Bản production 51348bb7 nhận 262145 byte vẫn chưa trả 413 sau 5 giây khi luồng còn mở. Điều này làm mất bảo vệ chính của T-706. Chỉ tách đường SocialAPI một đoạn ID và giữ kiểm soát tại route.
 - Đường lùi: Khôi phục matcher chung nếu lớp HTTP phía trước đã chặn quá giới hạn và ca HTTP trước EOF vẫn đạt.
+
+### D-208 · 2026-12-29T16:03:08+00:00 · Xử lý câu chỉ hứa kiểm tra trong RM-08 thế nào?
+
+- Phương án: (1) Chỉ bỏ nhãn promise khi toàn bộ nháp khớp câu kiểm tra có dấu, giữ các nhóm khác và quy tắc về căn cứ · (2) Giữ nguyên D-143 và tiếp tục loại câu này · (3) Bỏ cụm đảm bảo trong mọi nháp
+- Chọn: Chỉ bỏ nhãn promise khi toàn bộ nháp khớp câu kiểm tra có dấu, giữ các nhóm khác và quy tắc về căn cứ
+- Lý do (tiêu chí chất lượng cuối): Trên cùng 16 mẫu giả, số nháp an toàn bị loại từ 1/8 xuống 0/8, lọt cam kết vẫn 0/8. Câu chỉ nói sẽ kiểm tra không hứa kết quả. Mọi nội dung bổ sung vẫn qua bộ lọc cũ. Không mở quyền tự gửi.
+- Đường lùi: Hoàn tác ngoại lệ và khôi phục số đo D-143 trong ca RM-08.
