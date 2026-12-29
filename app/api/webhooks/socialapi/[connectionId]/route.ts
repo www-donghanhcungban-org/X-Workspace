@@ -18,6 +18,38 @@ export const POST = timed(
   handle,
 );
 
+/** Đếm byte khi đọc, kể cả khi thiếu Content-Length. Giữ nguyên byte ký. */
+async function readRawBody(req: Request): Promise<Buffer | null> {
+  const reader = req.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+  try {
+    let body = Buffer.alloc(0);
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return body.subarray(0, size);
+      if (value.byteLength > MAX_WEBHOOK_BYTES - size) {
+        void reader
+          .cancel()
+          .catch(() =>
+            defaultLogger().warn("socialapi.webhook_stream_cleanup_failed"),
+          );
+        return null;
+      }
+      if (size + value.byteLength > body.length) {
+        const capacity = Math.max(size + value.byteLength, body.length * 2);
+        const next = Buffer.alloc(Math.min(capacity, MAX_WEBHOOK_BYTES));
+        body.copy(next);
+        body = next;
+      }
+      body.set(value, size);
+      size += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 async function handle(
   req: Request,
   ctx: { params: Promise<{ connectionId: string }> },
@@ -28,7 +60,9 @@ async function handle(
 
   try {
     const { connectionId } = await ctx.params;
-    const rawBody = Buffer.from(await req.arrayBuffer());
+    const rawBody = await readRawBody(req);
+    if (rawBody === null)
+      return Response.json({ status: "too_large" }, { status: 413 });
     const { status, body } = await getContainer().services.webhooks.handle({
       connectionId,
       rawBody,
