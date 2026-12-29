@@ -1014,3 +1014,10 @@
 - Chọn: Dừng chuyển tiêu điểm nếu thấy tab mới, ưu tiên tab người dùng
 - Lý do (tiêu chí chất lượng cuối): Chrome 160 tái hiện tab khách đang dùng bị thay bằng tab agent, vi phạm trực tiếp mục tiêu #269 nên nâng lỗi này lên chặn. Với cửa sổ nhiều tab, chưa xác minh được thứ tự cửa sổ hệ điều hành sau khi đặt lại vị trí. Giữ khoản này mở theo AC-08.
 - Đường lùi: Hoàn nguyên riêng thay đổi hiển thị cửa sổ.
+
+### D-206 · 2026-12-29T04:28:10+00:00 · Duyệt PLAN-harden T-696 đo lỗi lọc cam kết?
+
+- Phương án: (1) Mẫu giả phân lớp cố định trước khi đo thực tế · (2) Chờ có hội thoại thật
+- Chọn: Mẫu giả phân lớp cố định trước khi đo thực tế
+- Lý do (tiêu chí chất lượng cuối): Kiểm được hồi quy ngay, không cần dùng dữ liệu thật, giữ nợ kiểm độc lập
+- Đường lùi: Gỡ bộ mẫu khi có bản thay thế đã kiểm định
