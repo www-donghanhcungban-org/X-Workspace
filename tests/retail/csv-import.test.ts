@@ -82,6 +82,32 @@ const sales = () => t.db.select().from(retailSalesDaily);
 const batches = () => t.db.select().from(retailImportBatches);
 
 describe("nhập CSV doanh số và tồn kho", () => {
+  it("BASE-DATA-005: lưu nguyên số đồng VND qua schema đã migrate", async () => {
+    const { rows } = await t.client.query(
+      `SELECT table_name, column_name, data_type, is_nullable
+         FROM information_schema.columns
+        WHERE table_schema = 'public' AND column_name ILIKE '%revenue%'`,
+    );
+    expect(rows).toEqual([
+      {
+        table_name: "retail_sales_daily",
+        column_name: "revenue_vnd",
+        data_type: "bigint",
+        is_nullable: "NO",
+      },
+    ]);
+    const values = [-100_000_000_000, -1, 0, 1, 100_000_000_000];
+    const csv = values
+      .map((value, i) => `shop-a,2026-12-13,S${i},1,${value}`)
+      .join("\n");
+    expect(await run(SALES_H + csv)).toMatchObject({
+      status: "imported",
+      rowCount: values.length,
+    });
+    const stored = (await sales()).sort((a, b) => a.sku.localeCompare(b.sku));
+    expect(stored.map((row) => row.revenueVnd)).toEqual(values);
+  });
+
   it("[F-009/AC-01] tệp hợp lệ lưu trong một lô, ghi audit không chứa nội dung", async () => {
     const text = `${SALES_H}shop-a,2026-12-13,SKU-1,3,150000\nshop-a,2026-12-13,SKU-2,-1,-50000\n`;
     const r = await run(text);

@@ -84,18 +84,30 @@ describe("sàn blueprint quét trên mã đã commit", () => {
     ]);
   });
 
-  it("BASE-DATA-005 (điều kiện Không áp dụng): schema không có cột tiền hay kiểu số thực", () => {
+  it("BASE-DATA-005: doanh thu VND là bigint, phát hiện thêm cột tiền hoặc số thực", () => {
     const sql = tracked
       .filter(
         (f) => /^drizzle\/\d+_.*\.sql$/.test(f) && !f.endsWith(".down.sql"),
       )
       .map(read)
       .join("\n");
-    expect(
-      /"(price|amount|cost|money|balance|total|currency)[a-z_]*"|\b(real|double precision|numeric|money|float)\b/i.test(
-        sql,
-      ),
-    ).toBe(false);
+    const unsupportedMoney =
+      /"(price|amount|cost|money|balance|total|currency)[a-z_]*"|\b(real|double precision|numeric|money|float)\b/i;
+    const revenueColumns = (ddl: string) =>
+      ddl.match(/"[a-z0-9_]*revenue[a-z0-9_]*"/gi) ?? [];
+    expect(revenueColumns(sql)).toEqual(['"revenue_vnd"']);
+    expect(sql).toMatch(/"revenue_vnd"\s+bigint\s+NOT NULL/i);
+    for (const name of [
+      "revenue",
+      "revenue_usd",
+      "net_revenue_vnd",
+      "REVENUE_MINOR",
+    ]) {
+      expect(revenueColumns(`"${name}" bigint NOT NULL`)).toEqual([
+        `"${name}"`,
+      ]);
+    }
+    expect(unsupportedMoney.test(sql)).toBe(false);
   });
 
   it("BASE-DOC-003: có ADR chọn stack; mỗi ADR đủ bối cảnh, phương án, quyết định, hệ quả", () => {
@@ -213,7 +225,7 @@ describe("điều kiện Không áp dụng của MUST ở BLUEPRINT.md (T-510)",
     ).toEqual([]);
   });
 
-  it("DB-MODEL-002, XC-UNITS-005/006, QA-UNIT-004, UX-CONTENT-006: không lưu/tính/hiển thị tiền, không thanh toán", () => {
+  it("UX-CONTENT-006: kiểm dấu hiệu tích hợp thanh toán riêng với nhập doanh thu F-009", () => {
     expect(
       depHits(
         /stripe|paypal|momo|vnpay|zalopay|braintree|adyen|decimal\.js|big\.js|dinero|currency/i,
