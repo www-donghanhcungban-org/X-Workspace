@@ -296,12 +296,13 @@ describe("quy ước biến môi trường", () => {
     expect(() => loadEnv(env)).toThrow(ConfigError);
   });
 
-  it("git bỏ qua env thật và file khoá riêng", () => {
+  it("git bỏ qua env thật, file khoá riêng và bằng chứng kiểm thử tạm", () => {
     const paths = [
       ".env",
       ".env.production.local",
       "example.pem",
       "example.key",
+      ".tmp-verify/evidence/fixture.json",
     ];
     const ignored = execFileSync("git", ["check-ignore", "--stdin"], {
       input: `${paths.join("\n")}\n`,
