@@ -47,6 +47,16 @@ describe("nhãn", () => {
 });
 
 describe("describeActionError", () => {
+  it.each([
+    ["name_taken", "trùng"],
+    ["decision_not_active", "thay thế"],
+    ["project_limit", "dự án tối đa"],
+  ] as const)("giải thích xung đột %s", (reason, label) => {
+    const message = describeActionError(new ConflictError(reason, "nội bộ"));
+    expect(message).toContain(label);
+    expect(message).not.toContain("nội bộ");
+  });
+
   it("dịch lỗi người dùng gặp được", () => {
     expect(describeActionError(new ForbiddenError())).toMatch(/không có quyền/);
     expect(describeActionError(new NotFoundError())).toMatch(/Không tìm thấy/);
