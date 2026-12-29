@@ -1070,3 +1070,10 @@
 - Chọn: Chặn hai hồi quy, kiểm lại tab quản lý và tiếp tục khi cửa sổ đã đóng
 - Lý do (tiêu chí chất lượng cuối): Rà #293 xếp cam. Hai ca đỏ trên 206105e8 cho thấy kênh vừa thêm có thể thu nhỏ cửa sổ chỉ còn khách hoặc bỏ qua ô phóng to vẫn sống. Vi phạm trực tiếp D-212 và AC-08 nên nâng thành chặn.
 - Đường lùi: Hoàn tác T-716 nếu thao tác trạng thái cửa sổ gây lỗi.
+
+### D-214 · 2026-12-29T23:29:06+00:00 · Dùng căn cứ nào cho nháp khi cửa hàng rút lại lời đã nói?
+
+- Phương án: (1) Cập nhật từng nhóm theo thứ tự tin cửa hàng, phủ định gỡ căn cứ và xác nhận mới cấp lại · (2) Giữ mọi nhóm từng được đồng ý trong hội thoại
+- Chọn: Cập nhật từng nhóm theo thứ tự tin cửa hàng, phủ định gỡ căn cứ và xác nhận mới cấp lại
+- Lý do (tiêu chí chất lượng cuối): Ở 01346e46, nháp hoàn tiền vẫn được đề xuất khi cửa hàng đã rút lại và khách nhắc lại. Chỉ dùng tin chiều đi. Gỡ theo mẫu rộng, cấp theo mẫu hẹp. Có thể chặn nhầm khi một câu phủ định nhắc nhiều nhóm, ưu tiên chuyển người.
+- Đường lùi: Hoàn tác T-718 và giữ người duyệt kiểm tra lời rút lại trong lịch sử.

@@ -150,3 +150,40 @@ describe("unbackedCommitments", () => {
     ).toEqual(["refund"]);
   });
 });
+
+describe("RM-08 cập nhật căn cứ theo thứ tự tin cửa hàng", () => {
+  it.each([
+    "Shop không hoàn tiền.",
+    "Shop ngừng đổi trả.",
+    "Shop khô\u200bng hoàn tiền.",
+    "Shop không hoàn\u200btiền.",
+    "Shop KHÔNG hoàn tiền？",
+  ])("không dùng lời cũ sau khi rút lại: %s", (withdrawn) => {
+    expect(
+      unbackedCommitments("Shop hoàn tiền và bảo hành", [
+        "Shop hoàn tiền. Shop bảo hành.",
+        withdrawn,
+      ]),
+    ).toEqual(["refund"]);
+  });
+  it("theo thứ tự trong một tin và cho phép xác nhận lại", () => {
+    expect([...backedGroups("Shop bảo hành. Shop không bảo hành.")]).toEqual(
+      [],
+    );
+    expect(
+      unbackedCommitments("Shop bảo hành", [
+        "Shop không bảo hành.",
+        "Shop bảo hành.",
+      ]),
+    ).toEqual([]);
+  });
+  it("câu hỏi không tự xác nhận hay rút lại lời đã nói", () => {
+    expect([...backedGroups("Bạn muốn hoàn tiền？")]).toEqual([]);
+    expect(
+      unbackedCommitments("Shop hoàn tiền", [
+        "Shop hoàn tiền.",
+        "Bạn muốn hoàn tiền?",
+      ]),
+    ).toEqual([]);
+  });
+});
