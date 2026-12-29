@@ -986,3 +986,10 @@
 - Chọn: Giữ phạm vi MVP, chặn mất dữ liệu trước, sau đó xử lý sai lệch đồng bộ, biên nhận và trợ lý
 - Lý do (tiêu chí chất lượng cuối): Hai lượt kiểm trên dữ liệu giả đã làm mất tin vừa nhập, mất bộ sao lưu hoặc thiếu blob. Cần thử tranh chấp PostgreSQL và lỗi vận hành trước khi dựa vào biên nhận hay mở kênh. Xem AUDIT-REPORT-2026-12-28 và PLAN-harden-2026-12-28-audit.
 - Đường lùi: Tách từng bản sửa, dừng tác vụ bị ảnh hưởng trước khi hoàn nguyên. Giữ các bản sao đã xác thực và không phát lại bài hay tin.
+
+### D-203 · 2026-12-28T23:03:36+00:00 · Dùng TypeScript 7 với các công cụ đang cần API compiler cũ thế nào?
+
+- Phương án: (1) Giữ TypeScript 5.9 · (2) Chạy trực tiếp tsc 7.1.2 cho type-check và dùng @typescript/typescript6 cho API
+- Chọn: Chạy trực tiếp tsc 7.1.2 cho type-check và dùng @typescript/typescript6 cho API
+- Lý do (tiêu chí chất lượng cuối): Ngày 29/12/2026, PR #265 gặp 146 lỗi ở bốn bộ kiểm cú pháp. Hai bản cùng tồn tại theo https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ và https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/. Chỉ rõ đường dẫn tsc vì npm có thể nối bin tới bản 6. Sau npm ci, type-check, lint, bốn bộ kiểm và build đều qua.
+- Đường lùi: Khôi phục package.json và package-lock.json trước PR #265 rồi chạy npm ci.
