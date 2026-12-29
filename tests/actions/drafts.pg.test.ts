@@ -105,6 +105,87 @@ d("tạo nháp đồng thời trên PostgreSQL", () => {
     }
   });
 
+  it.each([
+    ["workspaces", false],
+    ["conversations", false],
+    ["conversations", true],
+  ] as const)(
+    "AUD-CODE-013 xoá %s khi nhận biên nhận (đã gỡ kẹt: %s) không khoá chéo sổ và nháp",
+    async (table, late) => {
+      const e = await setup({}, database);
+      const draftId = await e.draft();
+      const action = await e.actions.requestSend({
+        actorId: "member",
+        workspaceId: e.ws,
+        draftId,
+        expectedContextRevision: await e.rev(),
+        expectedDraftVersion: 1,
+        idempotencyKey: randomUUID(),
+      });
+      const deleting = await pool.connect();
+      let release!: () => void;
+      const ack = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      e.send.mockImplementationOnce(async () => {
+        await ack;
+        return { messageIds: ["receipt"] };
+      });
+      const dispatch = e.actions.dispatch({ actionId: action.id });
+      try {
+        await vi.waitFor(() => expect(e.send).toHaveBeenCalledTimes(1));
+        if (late) {
+          e.state.now = new Date(e.state.now.getTime() + 600_000);
+          expect(await e.actions.recoverStuck({ olderThanMs: 600_000 })).toBe(
+            1,
+          );
+        }
+        await deleting.query("begin");
+        const id = table === "workspaces" ? e.ws : e.conv;
+        await deleting.query(`select 1 from ${table} where id=$1 for update`, [
+          id,
+        ]);
+        await deleting.query("select 1 from drafts where id=$1 for update", [
+          draftId,
+        ]);
+        release();
+        await vi.waitFor(async () => {
+          const { rows } = await pool.query(
+            "select 1 from pg_stat_activity where datname = $1 and wait_event_type = 'Lock'",
+            [dbName],
+          );
+          expect(rows).toHaveLength(1);
+        });
+        await deleting.query(`delete from ${table} where id=$1`, [id]);
+        await deleting.query("commit");
+        expect(await dispatch).toEqual({
+          status:
+            table === "workspaces" ? "skipped" : late ? "send_unknown" : "sent",
+        });
+        const rows = await database.db
+          .select()
+          .from(schema.actionLedger)
+          .where(eq(schema.actionLedger.id, action.id));
+        if (table === "workspaces") expect(rows).toHaveLength(0);
+        else
+          expect(rows).toMatchObject([
+            {
+              state: late ? "send_unknown" : "confirmed",
+              draftId: null,
+              conversationId: null,
+              providerMessageIds: ["receipt"],
+            },
+          ]);
+        expect(e.send).toHaveBeenCalledTimes(1);
+      } finally {
+        release();
+        await deleting.query("rollback");
+        deleting.release();
+        await dispatch;
+      }
+    },
+  );
+
   it("lệnh xoá đang giữ workspace: AI chờ ở workspace chứ chưa giữ hội thoại, nên không deadlock", async () => {
     const e = await setup({}, database);
     const deleting = await pool.connect();

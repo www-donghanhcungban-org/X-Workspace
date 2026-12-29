@@ -16,6 +16,13 @@ export const STATE_LABEL: Record<ActionState, string> = {
   cancelled: "Đã huỷ",
 };
 
+/** Mã phản hồi chỉ dùng để nhắc kiểm tra trên nền tảng, không đổi mức bằng chứng. */
+export function unknownReceiptLabel(ids: readonly string[]): string | null {
+  return ids.some((id) => id.trim() !== "")
+    ? "Nhà cung cấp đã trả mã tin nhưng hệ thống chưa xác nhận được kết quả. Hãy kiểm tra trên nền tảng. "
+    : null;
+}
+
 /** Mức bằng chứng tin đã đi (AC-RM-16): không hiện mạnh hơn thứ hệ thống thật sự có. */
 export const EVIDENCE_LABEL: Record<DeliveryEvidence, string> = {
   provider_accepted:
