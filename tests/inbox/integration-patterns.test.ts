@@ -139,7 +139,10 @@ describe("webhook vào: HMAC trên thân thô (ARC-INT-008)", () => {
       /timingSafeEqual/,
     );
     const route = read("app/api/webhooks/socialapi/[connectionId]/route.ts");
-    expect(route).toMatch(/arrayBuffer\(\)|Buffer\.from\(await/);
+    expect(route).toContain("req.body?.getReader()");
+    expect(route).toContain("body.set(value, size)");
+    expect(route).toContain("const rawBody = await readRawBody(req)");
+    expect(route).not.toMatch(/req\.(arrayBuffer|text|json|blob|formData)\(/);
     const t = read("tests/inbox/webhook.test.ts");
     expect(t).toMatch(
       /sai chữ ký, thiếu chữ ký, timestamp cũ → cùng một phản hồi 401/,

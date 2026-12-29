@@ -154,6 +154,7 @@ describe("createProjectAction", () => {
     );
     const limit = await createProjectAction("ws-1", initial, form);
     expect(limit.fieldErrors).toBeUndefined();
+    expect(limit.message).toBe("Workspace đã đạt số lượng dự án tối đa.");
     expect(limit.error).toBe(true);
   });
 });
