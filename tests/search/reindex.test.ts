@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  evidenceItems,
   members,
   searchDocuments,
   workspaceFeatures,
@@ -32,6 +33,72 @@ afterEach(async () => {
 });
 
 describe("rebuildSearchIndex (DB-SEARCH-001)", () => {
+  async function seedDocument(externalId = "seed") {
+    return createEvidenceService({ db: t.db, store }).ingestAsSystem({
+      workspaceId: wsA,
+      source: "document",
+      externalId,
+      content: "Tài liệu gốc",
+      contentType: "text/plain",
+      observedAt: new Date("2026-11-22T08:00:00Z"),
+    });
+  }
+
+  it("AUD-CODE-010 lỗi đọc kho không làm trống chỉ mục đang dùng", async () => {
+    await seedDocument();
+    const before = await t.db.select().from(searchDocuments);
+    expect(before).toHaveLength(1);
+    store.get = async () => {
+      throw new Error("storage unavailable");
+    };
+    await expect(rebuildSearchIndex(t.db, store)).rejects.toThrow(
+      "storage unavailable",
+    );
+    expect(await t.db.select().from(searchDocuments)).toEqual(before);
+  });
+
+  it("AUD-CODE-010 xoá trong khi đọc không dựng lại mục đã xoá", async () => {
+    await seedDocument();
+    await seedDocument("second");
+    const [first, next] = await t.db
+      .select()
+      .from(evidenceItems)
+      .orderBy(evidenceItems.id);
+    await t.db.delete(searchDocuments);
+    const get = store.get.bind(store);
+    store.get = async (key) => {
+      const bytes = await get(key);
+      await t.db.delete(evidenceItems).where(eq(evidenceItems.id, first!.id));
+      store.get = get;
+      return bytes;
+    };
+    expect(await rebuildSearchIndex(t.db, store)).toEqual({
+      indexed: 1,
+      missingBlobs: 0,
+    });
+    expect(await t.db.select().from(searchDocuments)).toMatchObject([
+      { evidenceItemId: next!.id, textFolded: "tai lieu goc" },
+    ]);
+  });
+
+  it("AUD-TEST-002 đi qua mốc 500 và sửa cả chỉ mục đã có", async () => {
+    await seedDocument();
+    await t.db.execute(sql`
+      insert into evidence_items (workspace_id, blob_id, source, external_id, observed_at)
+      select workspace_id, blob_id, source, 'copy-' || n, observed_at
+      from evidence_items cross join generate_series(1, 500) as copies(n)
+      where workspace_id = ${wsA}
+    `);
+    await t.db.update(searchDocuments).set({ textFolded: "sai" });
+    expect(await rebuildSearchIndex(t.db, store)).toEqual({
+      indexed: 501,
+      missingBlobs: 0,
+    });
+    const rows = await t.db.select().from(searchDocuments);
+    expect(rows).toHaveLength(501);
+    expect(rows.every((r) => r.textFolded === "tai lieu goc")).toBe(true);
+  }, 60000);
+
   it("dựng lại đúng số dòng search_documents đã xoá, từ evidence_items + blob", async () => {
     const evidence = createEvidenceService({ db: t.db, store });
     await evidence.ingest({
@@ -98,9 +165,11 @@ describe("rebuildSearchIndex (DB-SEARCH-001)", () => {
     });
     await store.delete(lost.item.sha256);
 
-    await t.db.delete(searchDocuments);
     const result = await rebuildSearchIndex(t.db, store);
     expect(result).toEqual({ indexed: 1, missingBlobs: 1 });
+    expect(await t.db.select().from(searchDocuments)).toMatchObject([
+      { textFolded: "noi dung con blob" },
+    ]);
   });
 
   it("lũy đẳng: chạy lại trên chỉ mục đã đúng không đổi số dòng", async () => {
