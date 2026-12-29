@@ -90,7 +90,11 @@ APP_VERSION=<phiên-bản-trước> docker compose up -d --build
 
 Phần **ứng dụng** (image/tag cũ, `docker compose up` bản trước) **chưa diễn tập** trên môi trường thật (phiên phát triển không có Docker; chờ đích deploy T-541). Diễn tập trước lần chạy thật đầu tiên và sau mỗi thay đổi cách deploy.
 
-Phần **CSDL** đã diễn tập ngày 2026-11-24 (PGlite, migrator thật, dữ liệu tổng hợp ở mọi bảng): lùi các migration mới hơn mốc v1.0.0 (`drizzle/applied.sha256`; tại lần diễn tập đó là `drizzle/0021_consents.down.sql` rồi `drizzle/0020_audit_events.down.sql`) → sổ `drizzle.__drizzle_migrations` khớp, schema trùng bản dựng từ đầu tới mốc, dữ liệu bảng cũ còn nguyên, migrator tiến lại được. Bộ diễn tập đọc journal tại HEAD để lùi cả các migration được thêm sau đó; danh sách lịch sử trên không phải danh sách lùi cho bản hiện tại. Chạy lại:
+**Khi cần lùi CSDL**, đối chiếu sổ `drizzle.__drizzle_migrations` của CSDL đang chạy với `drizzle/meta/_journal.json` của bản đang chạy và bản đích. Chỉ xem xét các migration đã áp dụng sau mốc của bản đích, theo thứ tự ngược trong journal. Nếu lịch sử không khớp hoặc thiếu tệp `.down.sql`, dừng và xác minh lại trước khi thay đổi dữ liệu.
+
+**Diễn tập CSDL trên PGlite** dùng dữ liệu tổng hợp. Mốc thử v1.0.0 lấy từ `drizzle/applied.sha256`. Bộ thử đọc journal tại HEAD để xác định các migration mới hơn mốc. Nếu tất cả đã có trong tệp khóa, bộ thử lùi một migration cuối để kiểm tra đường lùi. Mốc thử có thể khác phiên bản cần khôi phục thực tế.
+
+Ngày 2026-12-29, cả năm ca đều đạt. Bộ thử kiểm tra sổ migration, so sánh schema với bản dựng tới mốc, kiểm dữ liệu các bảng cũ và chạy lại migrator theo chiều tiến. Chạy lại bằng lệnh sau.
 
 ```bash
 npx vitest run tests/db/rollback-drill.test.ts
