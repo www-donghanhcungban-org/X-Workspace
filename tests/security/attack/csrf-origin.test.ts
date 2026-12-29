@@ -98,17 +98,20 @@ describe("proxy (lớp 1): request đổi trạng thái từ trang khác bị 40
     ).toBe(200);
   });
 
-  it("proxy chạy cho trang/action, route auth và webhook; chỉ bỏ tài nguyên tĩnh", () => {
+  it("proxy giữ trang/action, auth và các đường lân cận webhook nhận luồng", () => {
     const matches = (url: string, headers?: Record<string, string>) =>
       unstable_doesMiddlewareMatch({ config, url, headers });
     for (const url of [
       SERVER_ACTION,
       `${APP}/app`,
       `${APP}/api/auth/sign-out`,
-      `${APP}/api/webhooks/socialapi/x`,
+      `${APP}/api/webhooks/socialapi`,
+      `${APP}/api/webhooks/socialapi/x/extra`,
+      `${APP}/api/webhooks/other/x`,
       `${APP}/login`,
     ])
       expect(matches(url), url).toBe(true);
+    expect(matches(`${APP}/api/webhooks/socialapi/x`)).toBe(false);
     expect(matches(`${APP}/_next/static/chunk.js`)).toBe(false);
     // Header prefetch do client gửi không được bỏ qua lớp kiểm tra hoặc header bảo mật.
     expect(matches(SERVER_ACTION, { "next-router-prefetch": "1" })).toBe(true);
