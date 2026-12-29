@@ -251,6 +251,32 @@ describe("AUD-CODE-074 phân trang danh sách", () => {
     },
   );
 
+  it("410 của worker chậm không xóa mốc worker khác vừa lưu", async () => {
+    const slow = sixPages(410, "pagination.cursor_expired");
+    await sync(slow.provider);
+    slow.expire();
+    const list = slow.provider.listConversations!;
+    const fast = sixPages();
+    fast.provider.listConversations = async ({ cursor }) => ({
+      items: [],
+      nextCursor: cursor ? String(Number(cursor) + 1) : "1",
+    });
+    slow.provider.listConversations = async (query) => {
+      if (query.cursor === "5") {
+        expect((await sync(fast.provider)).more).toBe(true);
+      }
+      return list(query);
+    };
+    await expect(sync(slow.provider)).rejects.toThrow("hết hạn");
+    const resumed = sixPages();
+    resumed.provider.listConversations = async ({ cursor }) => {
+      resumed.cursors.push(cursor);
+      return { items: [], nextCursor: cursor ? null : "1" };
+    };
+    await sync(resumed.provider);
+    expect(resumed.cursors).toEqual([undefined, "9"]);
+  });
+
   it("AUD-CODE-081 lỗi tạm thời giữ nguyên mốc", async () => {
     const { provider, expire } = sixPages(503, "http.503");
     await sync(provider);
