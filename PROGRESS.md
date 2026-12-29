@@ -2,15 +2,11 @@
 
 ## Đang làm
 
+- 2026-12-29 · AUD-CODE-013. PostgreSQL 16 thử tái hiện hai deadlock trước sửa. Sau sửa, kiểm xóa workspace, xóa hội thoại và phản hồi muộn, mỗi lượt gửi đúng một lần qua bộ giả. Kiểm `npx vitest run tests/actions/drafts.pg.test.ts -t AUD-CODE-013` với TEST_DATABASE_URL.
+
 - 2026-12-29 · ed01da39, AUD-CODE-015/016/017. Phản hồi muộn giữ trạng thái sổ khi đếm lô gửi. Hiện thông báo đã có mã tin mà không lộ mã, vẫn yêu cầu xác minh. Kiểm `npx vitest run tests/actions/confirm-atomic.test.ts tests/actions/evidence.test.ts`. Không dùng tài khoản thật.
 
-- 2026-12-29 · #260 (3ef12ab3, T-689) khép AUD-CODE-080. Kiểm `npx vitest run tests/jobs/runner.test.ts -t AUD-CODE-080`. Cổng trước khi đẩy đạt 3.157 ca với PostgreSQL thử. Còn AUD-HAR-014, nợ review và diễn tập T-686 với người vận hành độc lập.
-
-- 2026-12-29 · #259 (76c0ebfb, T-682) khép AUD-CODE-071, 072 và 083. Đã kiểm 54 ca bằng `npx vitest run tests/ai/reply-proposal.test.ts`. Bộ lọc có thể từ chối cả mã đơn bốn chữ số thiếu ngữ cảnh. Chưa phân biệt điều khoản giữa các sản phẩm.
-
-- 2026-12-29 · #258 (c7e03b29, T-683) khép AUD-CODE-074, 081 và 082. Đã kiểm 3.128 ca đạt ở cổng cục bộ. CI đạt. Migration 0040 chưa áp dụng lên dữ liệu thật.
-
-- 2026-12-28 · D-202. [Rà soát 13 nhóm](docs/ops/AUDIT-REPORT-2026-12-28.md) và [kế hoạch](docs/autopilot/PLAN-harden-2026-12-28-audit.md). Đã nhập #251 T-681 (8cff20d1), #252 T-680 (9526c91f) và #253 T-686 (3e576778). Gate-fast trên bản ghép đạt 3099 ca, 1 lỗi dự kiến, 1 bỏ qua. Ba lượt CI đạt. Đã khép AUD-DATA-012 đến 015. #254 (6b6ca63d, T-679) đã xử lý AUD-CODE-069 và 070, CI đạt. #255 (204abd7b, T-684) khép AUD-CODE-075 và 078, kiểm trên PostgreSQL thử. #256 (7fdc2c4b, T-688) khép AUD-CODE-073 sau 6 ca hồi quy. #257 (008ecac7, T-685) khép AUD-CODE-076 và 079, còn AUD-CODE-080. Chưa đủ điều kiện phát hành.
+- D-202 · #251–260 đã nhập. [Báo cáo 13 nhóm và bằng chứng từng PR](docs/ops/AUDIT-REPORT-2026-12-28.md) · [Kế hoạch](docs/autopilot/PLAN-harden-2026-12-28-audit.md). Migration 0040 chưa áp lên dữ liệu thật. Bộ lọc nháp có thể từ chối mã đơn bốn chữ số, chưa phân biệt điều khoản giữa các sản phẩm. Còn AUD-HAR-014, nợ review và diễn tập T-686 với người vận hành độc lập.
 
 - 2026-12-28: T-678/D-200, AUD-CODE-068: bỏ nháp đúng phiên bản đang xem; v3 của tab khác không bị đóng từ v2 cũ, queued mới không bị huỷ. Kiểm 18 E2E hội thoại, 7 ca PostgreSQL; chi tiết ở PLAN-harden-2026-12-28-draft-discard-version.md và sổ audit. Không gửi thật.
 - #249 T-677/D-198 sửa AUD-CODE-067: biên nhận lưu nháp tại chỗ, không tự GET; #248 T-675/D-196 xử lý phản hồi POST bị cắt (AUD-CODE-034). Kiểm 16 E2E trên bản #249.
