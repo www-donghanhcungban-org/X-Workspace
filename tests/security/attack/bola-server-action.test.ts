@@ -400,21 +400,27 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
     const before = await snapshotV();
 
     // Module tắt: dịch vụ từ chối trước khi đọc tệp.
+    const disabled = csvForm(SALES_CSV);
+    const disabledRead = vi.spyOn(disabled.get("file") as File, "arrayBuffer");
     expect(
-      await importRetailCsvAction(wsV, importInitial, csvForm(SALES_CSV)),
+      await importRetailCsvAction(wsV, importInitial, disabled),
     ).toMatchObject({
       status: "error",
       message: "Module cửa hàng bán lẻ đang tắt. Bật ở mục Module rồi thử lại.",
     });
+    expect.soft(disabledRead).not.toHaveBeenCalled();
 
     await setModuleAction(wsV, "retail.stores", true, initial);
     as(member);
+    const denied = csvForm(SALES_CSV);
+    const deniedRead = vi.spyOn(denied.get("file") as File, "arrayBuffer");
     expect(
-      await importRetailCsvAction(wsV, importInitial, csvForm(SALES_CSV)),
+      await importRetailCsvAction(wsV, importInitial, denied),
     ).toMatchObject({
       status: "error",
       message: "Bạn không có quyền thực hiện thao tác này.",
     });
+    expect.soft(deniedRead).not.toHaveBeenCalled();
     expect(await snapshotV()).toEqual(before);
 
     as(victim);
@@ -448,7 +454,10 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
     expect(rejected.errors[0]?.line).toBe(2);
     expect(await snapshotV()).toEqual(before);
 
-    const ok = await bad(csvForm(SALES_CSV));
+    const allowed = csvForm(SALES_CSV);
+    const read = vi.spyOn(allowed.get("file") as File, "arrayBuffer");
+    const ok = await bad(allowed);
+    expect(read).toHaveBeenCalledTimes(1);
     expect(ok).toMatchObject({
       status: "imported",
       message: "Đã nhập 1 dòng.",

@@ -84,7 +84,7 @@ export async function importRetailCsvAction(
       actorId: user.id,
       workspaceId,
       kind: parsed.data.kind,
-      bytes: new Uint8Array(await file.arrayBuffer()),
+      bytes: async () => new Uint8Array(await file.arrayBuffer()),
     });
     if (result.status === "rejected") {
       const message =
