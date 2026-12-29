@@ -1,3 +1,5 @@
+import { isCrossSiteMutation } from "@/src/security/csrf";
+import { newNonce, securityHeaders } from "@/src/security/headers";
 import { handleError } from "@/src/http/errors";
 import { trustedClientIp } from "@/src/http/client-ip";
 import { loadEnv, processEnv } from "@/src/config/env";
@@ -15,7 +17,20 @@ import { getContainer } from "@/src/server/runtime";
 export const POST = timed(
   "POST",
   "/api/webhooks/socialapi/[connectionId]",
-  handle,
+  async (req: Request, ctx: { params: Promise<{ connectionId: string }> }) => {
+    // Route nhận luồng trực tiếp, không qua bước đệm của Next Proxy.
+    const response = isCrossSiteMutation(req.method, req.headers)
+      ? new Response("Forbidden", { status: 403 })
+      : await handle(req, ctx);
+    const headers = securityHeaders({
+      nonce: newNonce(),
+      dev: processEnv().NODE_ENV !== "production",
+    });
+    for (const [key, value] of Object.entries(headers))
+      response.headers.set(key, value);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  },
 );
 
 /** Đếm byte khi đọc, kể cả khi thiếu Content-Length. Giữ nguyên byte ký. */

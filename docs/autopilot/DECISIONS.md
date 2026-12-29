@@ -1021,3 +1021,10 @@
 - Chọn: Mẫu giả phân lớp cố định trước khi đo thực tế
 - Lý do (tiêu chí chất lượng cuối): Kiểm được hồi quy ngay, không cần dùng dữ liệu thật, giữ nợ kiểm độc lập
 - Đường lùi: Gỡ bộ mẫu khi có bản thay thế đã kiểm định
+
+### D-207 · 2026-12-29T14:38:09+00:00 · Xử lý phát hiện đệm thân webhook trong review #284 thế nào?
+
+- Phương án: (1) Nâng lên đỏ và sửa ngay trong #284, kiểm nguồn và header tại route trước khi đọc luồng · (2) Ghi nợ cam và giữ đường qua proxy đợi EOF
+- Chọn: Nâng lên đỏ và sửa ngay trong #284, kiểm nguồn và header tại route trước khi đọc luồng
+- Lý do (tiêu chí chất lượng cuối): Bản production 51348bb7 nhận 262145 byte vẫn chưa trả 413 sau 5 giây khi luồng còn mở. Điều này làm mất bảo vệ chính của T-706. Chỉ tách đường SocialAPI một đoạn ID và giữ kiểm soát tại route.
+- Đường lùi: Khôi phục matcher chung nếu lớp HTTP phía trước đã chặn quá giới hạn và ca HTTP trước EOF vẫn đạt.
