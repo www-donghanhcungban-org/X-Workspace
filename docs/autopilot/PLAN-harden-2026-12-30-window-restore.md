@@ -11,3 +11,5 @@ Dùng Chrome for Testing 160 trong container không mạng, Xvfb 1600×1000 và 
 - Khi đợi Chrome báo thu nhỏ, cả ba lượt đều là xmessage, 1, 3, 4, 2. Cả bốn tiêu đề vẫn thuộc tab thứ hai.
 
 Kiểm riêng hàm hiện cửa sổ. Chưa đo trên Windows hay WSLg. Trình quản lý cửa sổ có thể hạn chế lấy tiêu điểm. Có thể thấy hiệu ứng thu nhỏ ngắn. Dừng chuyển tiêu điểm khi phát hiện tab mới, luôn gửi lệnh khôi phục cho cửa sổ vừa yêu cầu thu nhỏ.
+
+D-213 kiểm thêm hai trường hợp trên Chrome chạy ẩn với hồ sơ tạm và about:blank. Khi đóng trang quản lý lúc tạo phiên CDP, cửa sổ khách không nhận lệnh. Khi đóng cả cửa sổ ngay sau thu nhỏ, ô phóng to còn sống vẫn nhận lệnh hiện. Cả hai ca đều lỗi ở 206105e8 và đạt sau sửa.

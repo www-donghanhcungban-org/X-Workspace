@@ -107,8 +107,9 @@ export async function showWindows(
   const ordered = [...windows].sort((a, b) => priority(a[1]) - priority(b[1]));
   for (const [windowId, tabs] of ordered) {
     if (changed()) return;
-    if (!tabs.some((page) => managed.includes(page) && !page.isClosed()))
-      continue;
+    const hasManagedTab = () =>
+      tabs.some((page) => managed.includes(page) && !page.isClosed());
+    if (!hasManagedTab()) continue;
     if (tabs.length === 1) {
       await tabs[0]!.bringToFront();
       continue;
@@ -123,6 +124,7 @@ export async function showWindows(
       });
     try {
       if (changed()) return;
+      if (!hasManagedTab()) continue;
       try {
         await setState("minimized");
         // Trình quản lý cửa sổ xử lý bất đồng bộ. Khôi phục ngay có thể bị bỏ qua.
@@ -136,6 +138,16 @@ export async function showWindows(
       } finally {
         await setState("normal");
       }
+    } catch (error) {
+      // Chrome có thể báo cửa sổ biến mất trước khi Playwright báo đóng tab.
+      if (
+        !tabs.every((page) => page.isClosed()) &&
+        !(
+          error instanceof Error &&
+          /Browser window not found/i.test(error.message)
+        )
+      )
+        throw error;
     } finally {
       await cdp.detach();
     }

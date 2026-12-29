@@ -110,3 +110,38 @@ it("AUD-CODE-087 bỏ qua cửa sổ riêng chỉ có tab khách", async () => {
   expect(send).not.toHaveBeenCalled();
   expect(pages[0]!.bringToFront).toHaveBeenCalledOnce();
 });
+
+it("AUD-CODE-090 bỏ qua cửa sổ vừa đóng tab quản lý khi mở phiên CDP", async () => {
+  const { context, pages, send, closeSession } = browser([5, 5, 7]);
+  const managed = pages[0]!;
+  const getBrowser = context.browser.bind(context);
+  vi.spyOn(context, "browser").mockImplementation(() => {
+    vi.spyOn(managed, "isClosed").mockReturnValue(true);
+    return getBrowser();
+  });
+  await showWindows(context, null, [managed, pages[2]!]);
+  expect(send).not.toHaveBeenCalled();
+  expect(closeSession).toHaveBeenCalledOnce();
+  expect(pages[2]!.bringToFront).toHaveBeenCalledOnce();
+});
+
+it("AUD-CODE-091 vẫn hiện ô phóng to khi cửa sổ trước đóng trong lúc thu nhỏ", async () => {
+  const { context, pages, send, closeSession } = browser([5, 5, 7]);
+  send
+    .mockImplementationOnce(async () => {
+      for (const page of pages.slice(0, 2))
+        vi.spyOn(page, "isClosed").mockReturnValue(true);
+      return { bounds: { windowState: "minimized" } };
+    })
+    .mockRejectedValue(new Error("Browser window not found"));
+  await showWindows(context, pages[2]!, pages);
+  expect(closeSession).toHaveBeenCalledOnce();
+  expect(pages[2]!.bringToFront).toHaveBeenCalledOnce();
+});
+
+it("AUD-CODE-091 Chrome báo mất cửa sổ trước khi có sự kiện đóng tab", async () => {
+  const { context, pages, send } = browser([5, 5, 7]);
+  send.mockRejectedValue(new Error("Browser window not found"));
+  await showWindows(context, pages[2]!, pages);
+  expect(pages[2]!.bringToFront).toHaveBeenCalledOnce();
+});

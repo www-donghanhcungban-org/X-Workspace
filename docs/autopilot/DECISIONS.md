@@ -1063,3 +1063,10 @@
 - Chọn: Thu nhỏ rồi khôi phục đúng cửa sổ qua CDP, đợi phản hồi trạng thái có giới hạn
 - Lý do (tiêu chí chất lượng cuối): Chrome 160 và Openbox cho thấy cách cũ để bốn cửa sổ dưới ứng dụng khác. Sau sửa ba lượt đều giữ bốn tab thứ hai, ô phóng to trên cùng. Chỉ thao tác cửa sổ có trang Companion. Có thể chớp ngắn khi thu nhỏ.
 - Đường lùi: Hoàn tác T-716, giữ ưu tiên tab của D-205.
+
+### D-213 · 2026-12-29T17:50:06+00:00 · Gộp T-716 khi mất tab quản lý hoặc mất cửa sổ làm gián đoạn AC-08 không?
+
+- Phương án: (1) Chặn hai hồi quy, kiểm lại tab quản lý và tiếp tục khi cửa sổ đã đóng · (2) Ghi nợ hai lỗi rồi sửa ở cuối pha
+- Chọn: Chặn hai hồi quy, kiểm lại tab quản lý và tiếp tục khi cửa sổ đã đóng
+- Lý do (tiêu chí chất lượng cuối): Rà #293 xếp cam. Hai ca đỏ trên 206105e8 cho thấy kênh vừa thêm có thể thu nhỏ cửa sổ chỉ còn khách hoặc bỏ qua ô phóng to vẫn sống. Vi phạm trực tiếp D-212 và AC-08 nên nâng thành chặn.
+- Đường lùi: Hoàn tác T-716 nếu thao tác trạng thái cửa sổ gây lỗi.
