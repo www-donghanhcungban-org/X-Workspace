@@ -24,12 +24,17 @@ const policy = JSON.parse(
   readFileSync("license-policy.json", "utf-8"),
 ) as Policy;
 const lock = JSON.parse(readFileSync("package-lock.json", "utf-8")) as {
-  packages: Record<string, { version: string; license?: string | string[] }>;
+  packages: Record<
+    string,
+    { name?: string; version: string; license?: string | string[] }
+  >;
 };
 const entries = Object.entries(lock.packages)
   .filter(([k]) => k !== "")
   .map(([k, v]) => ({
-    name: k.slice(k.lastIndexOf("node_modules/") + "node_modules/".length),
+    name:
+      v.name ??
+      k.slice(k.lastIndexOf("node_modules/") + "node_modules/".length),
     version: v.version,
     license: Array.isArray(v.license)
       ? v.license.join(" OR ")
@@ -145,6 +150,7 @@ describe("SBOM CycloneDX và THIRD_PARTY_NOTICES (CMP-LIC-001, CMP-LIC-003)", ()
       bomFormat: string;
       components: {
         name: string;
+        purl: string;
         licenses?: {
           expression?: string;
           license?: { id?: string; name?: string };
@@ -152,9 +158,15 @@ describe("SBOM CycloneDX và THIRD_PARTY_NOTICES (CMP-LIC-001, CMP-LIC-003)", ()
       }[];
     };
     expect(bom.bomFormat).toBe("CycloneDX");
-    // npm 11 gộp các bản sao cùng name@version ở nhiều đường dẫn node_modules; npm 10 thì liệt kê từng đường dẫn.
-    const unique = new Set(entries.map((e) => `${e.name}@${e.version}`)).size;
-    expect(bom.components.length).toBeGreaterThanOrEqual(unique);
+    // npm gộp nhiều đường dẫn và bí danh của cùng gói. PURL giữ tên phát hành.
+    // Kiểm từng gói để bản sao của gói này không bù được gói khác bị thiếu.
+    const expected = new Set(
+      entries.map((e) => `pkg:npm/${e.name}@${e.version}`),
+    );
+    const actual = new Set(
+      bom.components.map((component) => decodeURIComponent(component.purl)),
+    );
+    expect([...expected].filter((purl) => !actual.has(purl))).toEqual([]);
     for (const { name, licenses } of bom.components) {
       expect(licenses?.length ?? 0, name).toBeGreaterThan(0);
       for (const { expression, license } of licenses ?? []) {
