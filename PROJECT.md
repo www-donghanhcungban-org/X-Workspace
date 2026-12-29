@@ -124,7 +124,7 @@ Chỉ số chính, mục tiêu số và điều kiện đo (đề xuất của p
 - CSDL: PostgreSQL 16 + Drizzle ORM 0.45.4 (migration có đường lùi) · pg 8.23.1.
 - Hàng đợi: pg-boss 12.43.0 (trên Postgres, không cần Redis).
 - Đăng nhập: Better Auth 1.7.31 · băm mật khẩu Argon2id bằng hash-wasm 4.13.0 (D-007).
-- Kiểm dữ liệu: Zod 4.6.7. Test: Vitest 5, Playwright 1.66, PGlite cho test CSDL.
+- Kiểm dữ liệu: Zod 4.6.7. Test: Vitest 5, Playwright 1.66, PGlite cho test CSDL. Xem [cập nhật bộ công cụ](docs/adr/0018-toolchain.md).
 - Triển khai: Docker (tầng cuối chạy không root) + Compose.
 
 ### Dữ liệu test và môi trường test (QA-DATA-001, QA-INT-001/002)

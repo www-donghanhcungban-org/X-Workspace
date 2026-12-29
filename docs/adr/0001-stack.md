@@ -46,10 +46,8 @@ Phiên bản đã xác minh bằng `npm view <gói> version`, 2026-11-22:
 | zod                       | 4.6.7            | validate dữ liệu ngoài                           |
 | @tanstack/react-query     | 5.108.2          | chỉ thêm khi UI cần cache phía client            |
 
-Khi chọn stack, nhóm giữ Vitest 4.1.12 và TypeScript 5 để nâng cấp riêng.
-PR #22 đã chuyển sang Vitest 5. Ngày 2026-12-29, PR #265 (D-203) dùng trình biên dịch TypeScript 7
-qua `@typescript/native` và giữ API JavaScript của TypeScript 6 cho Next.js cùng các kiểm tra JSX.
-Xem phiên bản được khóa trong `package-lock.json`.
+Đang dùng bản cũ hơn bản mới nhất, **cố ý giữ** tới khi có PR `/upgrade` riêng: vitest 4.1.12 (mới nhất 5.1.1),
+typescript ^5 (mới nhất 7.0.2).
 
 ### Hệ quả
 

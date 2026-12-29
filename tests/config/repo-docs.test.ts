@@ -281,7 +281,13 @@ describe("đối chiếu hướng dẫn với ứng dụng", () => {
       expect(read("docs/THREAT-MODEL.md")).toContain(key);
   });
   it("AUD-DOC-006/007 ghi nhận nâng cấp và đúng repo phát hành", () => {
-    expect(read("docs/adr/0001-stack.md")).toContain("D-203");
+    const original = read("docs/adr/0001-stack.md");
+    expect(original).toContain("vitest 4.1.12");
+    expect(original).not.toContain("D-203");
+    const updated = read("docs/adr/0018-toolchain.md");
+    expect(updated).toContain("D-203");
+    expect(updated).toContain("Vitest 5");
+    expect(updated).toContain("0001-stack.md");
     expect(read("docs/RUNBOOK.md")).toMatch(
       /Repo \/ nhánh phát hành.*www-donghanhcungban-org\/X-Workspace.*main/,
     );
