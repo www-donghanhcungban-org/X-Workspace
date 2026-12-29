@@ -901,6 +901,67 @@ describe("F-010/AC-08: nhớ tuỳ chọn và chỉ chạy một Companion", () 
     });
   const dataDir = (home: string) => join(home, ".x-workspace", "companion");
 
+  it("AUD-CODE-058 chuyển cấu hình cũ sang hai đích mà không lẫn đường hầm", () => {
+    const legacy = { url: local, proxy: tunnel, proxyFor: "local" };
+    const next = toRemember(withSaved(legacy, first), legacy);
+    expect(parseConfig(withSaved(next, ["--url", local])).proxy).toEqual({
+      server: tunnel,
+    });
+    const env = { XW_COMPANION_PROXY: "http://user:pw@proxy:8080" };
+    const changed = toRemember(withSaved(next, [], env), next, env);
+    expect(JSON.stringify(changed)).not.toContain("pw");
+    expect(changed.proxy).toBeUndefined();
+    expect(parseConfig(withSaved(changed, ["--url", local])).proxy).toEqual({
+      server: tunnel,
+    });
+  });
+
+  it("AUD-CODE-058 giữ riêng proxy cục bộ và máy chủ qua nhiều lần đổi đích", () => {
+    const saved = toRemember(["--url", local, "--proxy", tunnel]);
+    expect(() => parseConfig(withSaved(saved, ["--url", remote]))).toThrow(
+      /Chưa có proxy/,
+    );
+    const away = toRemember(withSaved(saved, first), saved);
+    const file = join(
+      mkdtempSync(join(tmpdir(), "xw-proxy-")),
+      "settings.json",
+    );
+    writeSettings(file, away);
+    const back = withSaved(readSettings(file), ["--url", local]);
+    expect(parseConfig(back).proxy).toEqual({ server: tunnel });
+    const again = toRemember(back, away);
+    expect(parseConfig(withSaved(again, ["--url", remote])).proxy).toEqual({
+      server: proxy,
+    });
+  });
+
+  it("AUD-CODE-060 biến môi trường không lưu ra đĩa và proxy cũ không tự quay lại", () => {
+    const saved = toRemember(first);
+    const env = { XW_COMPANION_PROXY: "http://moi:8888" };
+    const next = toRemember(withSaved(saved, [], env), saved, env);
+    expect(JSON.stringify(next)).not.toContain("moi");
+    expect(() => parseConfig(withSaved(next, []))).toThrow(/Chưa có proxy/);
+    const once = toRemember(withSaved(saved, ["--no-proxy"], env), saved, env);
+    expect(once.proxy).toBe(proxy);
+  });
+
+  it("AUD-CODE-059 báo chưa quên khi --reset kèm cấu hình sai", async () => {
+    const home = mkdtempSync(join(tmpdir(), "xw-reset-"));
+    mkdirSync(dataDir(home), { recursive: true });
+    const file = join(dataDir(home), "settings.json");
+    writeSettings(file, { url });
+    const result = await run(home, [
+      "--reset",
+      "--url",
+      local,
+      "--windows",
+      "0",
+    ]);
+    expect(result.code).toBe(1);
+    expect(result.out).toContain("Chưa quên");
+    expect(readSettings(file)).toEqual({ url });
+  });
+
   it("--reset gõ một mình vẫn quên hết và báo xong", async () => {
     const home = mkdtempSync(join(tmpdir(), "xw-rs-"));
     mkdirSync(dataDir(home), { recursive: true });

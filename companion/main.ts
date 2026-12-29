@@ -77,8 +77,15 @@ async function main() {
   // Mọi đường thoát đều đi qua `process.exit`: không nhả thì tệp socket còn lại cho lần sau.
   process.on("exit", release);
   // Kiểm sau khi hỏi bản đang chạy: gọi cửa sổ lên không cần gõ lại những gì không được nhớ.
-  const config = parseConfig(merged, process.env);
-  writeSettings(settingsFile, toRemember(merged, saved, process.env));
+  let config;
+  try {
+    config = parseConfig(merged, process.env);
+    writeSettings(settingsFile, toRemember(merged, saved, process.env));
+  } catch (error) {
+    if (forget)
+      console.error("Chưa quên các tuỳ chọn cũ. Chạy --reset riêng để xoá.");
+    throw error;
+  }
   if (config.proxy) await routeDownloads(config.proxy);
   const store = chromeStore(join(home, "chrome"));
   const shared = new Shared();

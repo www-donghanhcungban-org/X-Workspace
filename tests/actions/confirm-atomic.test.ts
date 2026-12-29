@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createActionService } from "@/src/actions/ledger";
 import { actionLedger, drafts } from "@/src/db/schema";
-import type { ProviderMessage } from "@/src/providers/types";
+import { ValidationError, type ProviderMessage } from "@/src/providers/types";
 
 import { type Env, NOW, setup } from "./helpers";
 
@@ -33,7 +33,7 @@ async function draftStatus(id: string) {
 }
 
 /** Bọc CSDL (cả giao dịch) để mọi `update` lên bảng `drafts` ném lỗi khi `armed.on`. */
-function faulty(armed: { on: boolean }) {
+function faulty(armed: { on: boolean; error?: Error }) {
   const wrap = <T extends object>(target: T): T =>
     new Proxy(target, {
       get(t, prop, recv) {
@@ -42,7 +42,9 @@ function faulty(armed: { on: boolean }) {
         if (prop === "update")
           return (table: unknown) => {
             if (armed.on && table === drafts)
-              throw new Error("Connection terminated unexpectedly");
+              throw (
+                armed.error ?? new Error("Connection terminated unexpectedly")
+              );
             return Reflect.apply(v, t, [table]);
           };
         if (prop === "transaction")
@@ -159,7 +161,21 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
     expect(await draftStatus(draftId)).toBe("open");
   });
 
-  it("đua với recoverStuck: dòng bị gỡ sang send_unknown lúc đang gửi, rồi nhà cung cấp trả lời → giữ send_unknown, lưu mã tin, ĐÓNG nháp", async () => {
+  it("AUD-CODE-016 lỗi xác thực khi đóng nháp sau biên nhận không phải từ chối gửi", async () => {
+    const svc = faulty({ on: true, error: new ValidationError("ghi nháp") });
+    const { a } = await queued();
+    expect(await svc.dispatch({ actionId: a.id })).toEqual({
+      status: "send_unknown",
+    });
+    expect(await row(a.id)).toMatchObject({
+      state: "send_unknown",
+      errorCode: "confirm_write_failed",
+      providerMessageIds: ["sapi-1"],
+    });
+    expect(e.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("AUD-CODE-017 đua với recoverStuck: dòng bị gỡ sang send_unknown lúc đang gửi, rồi nhà cung cấp trả lời → giữ send_unknown, lưu mã tin, ĐÓNG nháp", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     e.send.mockImplementationOnce(async () => {
@@ -167,13 +183,13 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
       return { messageIds: ["sapi-1"] };
     });
     const { a, draftId } = await queued();
-    const running = e.actions.dispatch({ actionId: a.id });
+    const running = e.actions.dispatchDue({ limit: 1 });
     await vi.waitFor(() => expect(e.send).toHaveBeenCalledTimes(1));
     e.state.now = new Date(NOW.getTime() + 10 * MIN);
     expect(await e.actions.recoverStuck({ olderThanMs: 10 * MIN })).toBe(1);
     expect((await row(a.id)).state).toBe("send_unknown");
     release();
-    expect(await running).toEqual({ status: "sent" });
+    expect(await running).toMatchObject({ sent: 0, send_unknown: 1 });
     expect(await row(a.id)).toMatchObject({
       state: "send_unknown",
       errorCode: null,
@@ -234,7 +250,7 @@ describe("xác nhận hành động và đóng nháp là một bước", () => {
       status: "confirmed",
     });
     release(); // lời gọi gửi ban đầu mới trả lời
-    await running;
+    expect(await running).toEqual({ status: "sent" });
     expect(await row(a.id)).toMatchObject({
       state: "confirmed",
       providerMessageIds: ["mid-found", "late"],

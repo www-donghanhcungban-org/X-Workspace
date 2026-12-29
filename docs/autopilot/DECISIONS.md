@@ -993,3 +993,10 @@
 - Chọn: Chạy trực tiếp tsc 7.1.2 cho type-check và dùng @typescript/typescript6 cho API
 - Lý do (tiêu chí chất lượng cuối): Ngày 29/12/2026, PR #265 gặp 146 lỗi ở bốn bộ kiểm cú pháp. Hai bản cùng tồn tại theo https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ và https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/. Chỉ rõ đường dẫn tsc vì npm có thể nối bin tới bản 6. Sau npm ci, type-check, lint, bốn bộ kiểm và build đều qua.
 - Đường lùi: Khôi phục package.json và package-lock.json trước PR #265 rồi chạy npm ci.
+
+### D-204 · 2026-12-29T02:48:40+00:00 · Giữ quyền mở socket Companion thế nào khi nhiều tiến trình khởi động hoặc chết giữa chừng?
+
+- Phương án: (1) Thư mục .recover khi phát hiện socket cũ · (2) Khóa ghi SQLite cục bộ từ trước bind tới sau listen trên Unix
+- Chọn: Khóa ghi SQLite cục bộ từ trước bind tới sau listen trên Unix
+- Lý do (tiêu chí chất lượng cuối): Review #268 tái hiện hai tiến trình cùng giữ chỗ và lần chạy sau bị chặn vô hạn sau SIGKILL. Node của Companion có node:sqlite. Khóa hệ điều hành tự nhả, không ghi dữ liệu ứng dụng. Xem cả hai lỗi là chặn vì phá điều kiện một chủ và khả năng khởi động lại.
+- Đường lùi: Hoàn nguyên lát socket, không cần chuyển dữ liệu.
