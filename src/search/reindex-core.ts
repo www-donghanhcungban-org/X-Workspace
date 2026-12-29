@@ -10,7 +10,10 @@ import type { Db } from "../db/types";
 import type { BlobStore } from "../evidence/blob-store";
 import { parseAvailableModules } from "../modules/availability";
 import { MODULES } from "../modules/registry";
-import { requireFeature } from "../modules/require-feature";
+import {
+  FeatureDisabledError,
+  requireFeature,
+} from "../modules/require-feature";
 import { fold } from "./fold";
 
 const BATCH = 500;
@@ -34,16 +37,29 @@ export async function rebuildSearchIndex(
   // Không xoá chỉ mục nếu không thể dựng đủ. Kiểm cấu hình ngay cả khi DB không có workspace.
   parseAvailableModules(availabilityConfig, MODULES);
   const checkWorkspace = async (workspaceId: string) => {
-    await requireFeature(db, {
-      workspaceId,
-      id: "core.search",
-      availabilityConfig,
-    });
-    await requireFeature(db, {
-      workspaceId,
-      id: "core.evidence",
-      availabilityConfig,
-    });
+    try {
+      await requireFeature(db, {
+        workspaceId,
+        id: "core.search",
+        availabilityConfig,
+      });
+      await requireFeature(db, {
+        workspaceId,
+        id: "core.evidence",
+        availabilityConfig,
+      });
+      return true;
+    } catch (error) {
+      // requireFeature cũng từ chối khi cả workspace vừa bị xoá.
+      // Chỉ bỏ qua nếu đã xác minh nguồn biến mất, không bỏ qua module bị tắt.
+      if (!(error instanceof FeatureDisabledError)) throw error;
+      const [workspace] = await db
+        .select({ id: workspaces.id })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId));
+      if (workspace) throw error;
+      return false;
+    }
   };
   const existing = await db.select({ id: workspaces.id }).from(workspaces);
   for (const workspace of existing) await checkWorkspace(workspace.id);
@@ -66,13 +82,21 @@ export async function rebuildSearchIndex(
     if (rows.length === 0) break;
     for (const r of rows) {
       // Đọc cờ lại trước khi chạm kho; khi cho phép tắt cần giải quyết cạnh tranh đầy đủ.
-      await checkWorkspace(r.workspaceId);
+      if (!(await checkWorkspace(r.workspaceId))) continue;
       const raw = await store.get(r.sha256);
       const textFolded =
         raw === null ? null : fold(new TextDecoder().decode(raw));
       // Không giữ khoá trong lúc đọc tệp. Khoá lại đúng nguồn trước khi ghi:
       // nếu xoá thắng thì bỏ qua, nếu ghi thắng thì FK xoá theo bằng chứng.
       const result = await db.transaction(async (tx) => {
+        // DELETE workspace đi từ cha tới con. Lấy khoá FK của workspace
+        // trước bằng chứng để INSERT chỉ mục không chờ ngược lại thao tác xoá.
+        const [parent] = await tx
+          .select({ id: workspaces.id })
+          .from(workspaces)
+          .where(eq(workspaces.id, r.workspaceId))
+          .for("key share");
+        if (!parent) return "removed";
         const [live] = await tx
           .select({ id: evidenceItems.id })
           .from(evidenceItems)
