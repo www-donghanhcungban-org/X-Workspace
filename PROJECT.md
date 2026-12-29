@@ -1,6 +1,6 @@
 # PROJECT.md — X-Workspace
 
-> Đặc tả dự án: nguồn sự thật về _cái gì cần xây_. Kế hoạch: `docs/work/2026-11-22-x-workspace-plan/working.md` (nền Social Manager: `docs/work/2026-11-22-social-manager-plan/working.md`); kế hoạch thi hành: `docs/autopilot/PLAN-xw-1.md` (đợt 0: `docs/autopilot/PLAN.md`); quyết định kiến trúc: `docs/adr/`; mô hình đe doạ: `docs/THREAT-MODEL.md`.
+> Kế hoạch sản phẩm nằm trong [working.md](docs/work/2026-11-22-x-workspace-plan/working.md). Theo dõi [tiến độ](PROGRESS.md), [kế hoạch hoàn thiện](docs/autopilot/PLAN-harden-2026-12-28-audit.md), [quyết định kiến trúc](docs/adr/) và [mô hình đe doạ](docs/THREAT-MODEL.md).
 
 ## 0. Loại dự án & Hồ sơ
 
@@ -87,7 +87,7 @@ Chỉ số chính, mục tiêu số và điều kiện đo (đề xuất của p
 
 | Chỉ số                                 | Mục tiêu                      | Điều kiện đo                                                    | Nơi đo                              |
 | -------------------------------------- | ----------------------------- | --------------------------------------------------------------- | ----------------------------------- |
-| LCP của trang workspace và hộp thư     | ≤ 2,5 s (trung vị 3 lần chạy) | Lighthouse mobile, mạng 4G giả lập, dữ liệu mẫu ~1.000 tin      | lab (chưa có Lighthouse CI, xem nợ) |
+| LCP của trang workspace và hộp thư     | ≤ 2,5 s (trung vị 3 lần chạy) | Lighthouse mobile, mạng 4G giả lập, dữ liệu mẫu ~1.000 tin      | lab (xem .github/workflows/lighthouse.yml) |
 | CLS                                    | ≤ 0,1                         | như trên                                                        | lab                                 |
 | INP (proxy lab: TBT)                   | ≤ 200 ms (TBT ≤ 300 ms)       | như trên                                                        | lab                                 |
 | JS client gzip (tổng)                  | ≤ 260 kB                      | `next build` Turbopack, `.next/static/chunks`                   | CI: `scripts/check-bundle.mjs`      |
@@ -118,13 +118,13 @@ Chỉ số chính, mục tiêu số và điều kiện đo (đề xuất của p
 
 ## 4. Tech stack
 
-Xác minh ngày 2026-11-22 (chi tiết và lý do: `docs/adr/0001-stack.md`).
+Đối chiếu với `package.json` và `package-lock.json` ngày 2026-12-29. Lý do lựa chọn ban đầu nằm trong [ADR-0001](docs/adr/0001-stack.md).
 
-- Frontend/Backend: Next.js 16.4.6 (App Router, Server Actions) · React 19.3.1 · TypeScript strict · Tailwind 4.
+- Frontend/Backend: Next.js 16.5.3 (App Router, Server Actions) · React 19.3.1 · TypeScript strict · Tailwind 4.
 - CSDL: PostgreSQL 16 + Drizzle ORM 0.45.4 (migration có đường lùi) · pg 8.23.1.
-- Hàng đợi: pg-boss 12.39.0 (trên Postgres, không cần Redis).
-- Đăng nhập: Better Auth 1.7.27 · băm mật khẩu Argon2id bằng hash-wasm 4.13.0 (D-007).
-- Kiểm dữ liệu: Zod 4.6.7. Test: Vitest 5, Playwright 1.65, PGlite cho test CSDL.
+- Hàng đợi: pg-boss 12.43.0 (trên Postgres, không cần Redis).
+- Đăng nhập: Better Auth 1.7.31 · băm mật khẩu Argon2id bằng hash-wasm 4.13.0 (D-007).
+- Kiểm dữ liệu: Zod 4.6.7. Test: Vitest 5, Playwright 1.66, PGlite cho test CSDL.
 - Triển khai: Docker (tầng cuối chạy không root) + Compose.
 
 ### Dữ liệu test và môi trường test (QA-DATA-001, QA-INT-001/002)
@@ -134,7 +134,14 @@ Xác minh ngày 2026-11-22 (chi tiết và lý do: `docs/adr/0001-stack.md`).
 
 ## 5. Thiết kế dữ liệu
 
-Bảng chính (định nghĩa ở `src/db/schema.ts`, `src/db/auth-schema.ts`; migration ở `drizzle/`): `workspaces`, `members`, `provider_connections`, `social_accounts`, `inbox_items`, `posts`, `login_throttle`, và bốn bảng của Better Auth (`user`, `session`, `account`, `verification`). Mọi thời điểm là `timestamptz`; mọi bảng của workspace có khoá ngoại `ON DELETE CASCADE`; quyền kiểm ở tầng dịch vụ (không dùng RLS).
+Các bảng chính được khai báo trong `src/db/schema.ts` và `src/db/auth-schema.ts`. Xem lịch sử thay đổi, khóa ngoại và hành vi khi xóa trong `drizzle/`. Dịch vụ kiểm quyền theo workspace.
+
+- Tài khoản và quyền gồm `user`, `session`, `account`, `verification`, `login_throttle`, `workspaces`, `members` và `workspace_features`.
+- Kết nối và hội thoại dùng `provider_connections`, `social_accounts`, `inbox_items`, `conversations`, `messages`, `source_checkpoints` và `connector_cursors`.
+- Gửi và đăng bài dùng `drafts`, `draft_versions`, `action_ledger` và `posts`.
+- Bộ nhớ dự án gồm `evidence_blobs`, `evidence_items`, `projects`, `project_aliases`, `project_links`, `search_documents` và `decisions`.
+- Nhật ký và đồng ý gồm `ai_disclosures`, `consents` và `audit_events`.
+- Bán lẻ lưu cửa hàng ở `retail_stores`, doanh số và tồn kho ở `retail_sales_daily`, `retail_stock_daily`. Giao việc dùng `agent_bindings`, `agent_tasks`, `agent_task_events` và `agent_deliveries`.
 
 ### Phân loại dữ liệu cá nhân và nhạy cảm (BASE-SEC-013)
 
@@ -202,7 +209,9 @@ Nguyên tắc: chỉ thu cái cần cho chức năng; lớp bí mật không bao
 ## 6. Kiến trúc & API
 
 - Luồng: trình duyệt → `proxy.ts` (CSP, CSRF, Cache-Control) → trang/Server Action (App Router) → dịch vụ (`src/*/service.ts`, nhận `Db`) → Postgres; worker pg-boss chạy trong cùng tiến trình (`RUN_WORKERS`), qua cổng `JobQueue`.
-- Điểm vào: Server Action của từng màn hình (chỉ POST, kèm kiểm Origin), `/api/auth/*` (Better Auth). Không có API công khai khác.
+- Giao diện gọi Server Actions qua POST. Better Auth xử lý `/api/auth/[...all]`.
+- Hai điểm nhận webhook qua POST là `/api/webhooks/socialapi/[connectionId]` và `/api/webhooks/telegram`. Mỗi nguồn có cơ chế kiểm tra riêng trên máy chủ.
+- Vận hành dùng `/api/health`, `/api/health/live` và `/api/metrics`. Metrics trả 404 khi chưa cấu hình `METRICS_TOKEN` và yêu cầu Bearer token khi bật.
 - Logic nhạy cảm ở server: mọi kiểm quyền (`src/auth/access.ts`), mã hoá/giải mã khoá, gọi nhà cung cấp, đăng bài.
 - Nhà cung cấp cắm được: `src/providers/` (registry, ma trận năng lực nền tảng × tính năng, adapter demo và SocialAPI); thêm nhà cung cấp = thêm adapter và một dòng đăng ký ở `src/server/container.ts`.
 
@@ -226,7 +235,7 @@ Theo `working.md` §4: đợt 0 nền (xong) → đợt 1 kết nối, hộp th�
 ## 10. Rủi ro & Giả định
 
 - Chưa thử SocialAPI bằng khoá thật; hình dạng phản hồi dựa tài liệu, chưa đối chiếu với dịch vụ sống (DEBT trong adapter). Kiểm chứng: chạy với khoá thật ở môi trường thử.
-- Chưa có webhook: hộp thư dựa vào đồng bộ định kỳ 5 phút.
+- Khi triển khai SocialAPI, cần thử nhận webhook thật và đối chiếu với đồng bộ định kỳ để xác nhận không mất hoặc trùng tin.
 - Chủ tài khoản tự xuất và tự xoá dữ liệu của mình (xem mục 5 §Quyền chủ thể). Còn thiếu: hàng chờ yêu cầu của người nhắn tin (khách của workspace, không có tài khoản) với hạn xử lý theo loại yêu cầu (CMP-VN-007, `loop defer`); `members.user_id` chưa có khoá ngoại tới `user.id`.
 - Image Docker chưa build được trong môi trường phát triển (không có daemon): cần chạy `docker compose up --build` một lần ở máy có Docker.
 - Giả định: người triển khai tự đặt reverse proxy có TLS và ghi đè header IP client.

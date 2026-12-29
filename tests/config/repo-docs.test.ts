@@ -248,3 +248,42 @@ describe("khai báo pháp lý và chuẩn (T-530)", () => {
     expect(ix).toMatch(/## Diễn tập/);
   });
 });
+
+describe("đối chiếu hướng dẫn với ứng dụng", () => {
+  it("AUD-DOC-005 ghi đầy đủ điểm vào API và các nhóm dữ liệu chính", () => {
+    const project = read("PROJECT.md");
+    const routes = readdirSync("app/api", { recursive: true, encoding: "utf8" })
+      .map((file) => file.replaceAll("\\", "/"))
+      .filter((file) => file.endsWith("/route.ts"));
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes)
+      expect(project).toContain("/api/" + route.slice(0, -"/route.ts".length));
+    for (const table of [
+      "messages",
+      "action_ledger",
+      "project_aliases",
+      "evidence_items",
+      "agent_tasks",
+      "retail_stores",
+    ])
+      expect(project).toContain("`" + table + "`");
+    expect(project).not.toMatch(/Chưa có webhook|Không có API công khai khác/);
+  });
+  it("AUD-DOC-002/003 hướng dẫn cấu hình và mô hình đe dọa có AI", () => {
+    for (const key of ["AI_API_KEY", "AI_MODEL", "AI_BASE_URL", "BLOB_DIR"])
+      expect(read("README.md")).toContain("`" + key + "`");
+    for (const key of [
+      "AI_BASE_URL",
+      "action_ledger",
+      "ai_disclosures",
+      "TM-20",
+    ])
+      expect(read("docs/THREAT-MODEL.md")).toContain(key);
+  });
+  it("AUD-DOC-006/007 ghi nhận nâng cấp và đúng repo phát hành", () => {
+    expect(read("docs/adr/0001-stack.md")).toContain("D-203");
+    expect(read("docs/RUNBOOK.md")).toMatch(
+      /Repo \/ nhánh phát hành.*www-donghanhcungban-org\/X-Workspace.*main/,
+    );
+  });
+});

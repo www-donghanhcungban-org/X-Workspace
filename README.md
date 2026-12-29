@@ -1,10 +1,10 @@
 # X-Workspace
 
-Web app tự host để một nhóm quản lý mạng xã hội ở một nơi: hộp thư hợp nhất, đăng bài và lên lịch, tự động trả lời bằng AI, thống kê. Dành cho người/nhóm vận hành nhiều trang và tài khoản muốn giữ dữ liệu và khoá của mình.
+X-Workspace là ứng dụng tự host để nhóm quản lý hộp thư, soạn phản hồi, lên lịch đăng bài và tra cứu quyết định theo dự án. Mỗi workspace có thành viên, quyền truy cập và nguồn dữ liệu riêng.
 
 Nguồn dữ liệu **cắm được nhiều nhà cung cấp** (`src/providers/`): SocialAPI, demo, và nhà cung cấp tự viết thêm. Mỗi nhà cung cấp khai báo nền tảng × tính năng nó hỗ trợ; tính năng chưa có trả lỗi rõ ràng, không giả vờ chạy.
 
-> Trạng thái: đang xây. Đã có: đăng nhập, workspace và phân quyền, kết nối nhà cung cấp, hộp thư, đăng bài và lịch, hàng đợi nền, nhận webhook SocialAPI (bật ở màn hình Kết nối: dán secret, trỏ SocialAPI tới địa chỉ hiển thị). Chưa có: tự động trả lời AI, thống kê. Xem `PROGRESS.md`.
+> Khi bật AI, nhóm có thể hỏi đáp theo nguồn và tạo nháp để người dùng kiểm tra trước khi gửi. Để nhận webhook SocialAPI, đặt secret trong màn hình Kết nối và trỏ nhà cung cấp tới địa chỉ hiển thị. Xem [tiến độ và các bước cần kiểm trước khi chạy thật](PROGRESS.md).
 
 ## Yêu cầu môi trường
 

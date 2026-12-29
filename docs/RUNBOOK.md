@@ -1,4 +1,4 @@
-# RUNBOOK — X-Workspace · cập nhật 2026-11-22 · chủ: chủ dự án
+# RUNBOOK — X-Workspace · cập nhật 2026-12-29 · chủ: chủ dự án
 
 > Mọi lệnh chạy ở thư mục gốc repo trên máy chủ chạy Docker Compose. Không ghi giá trị bí mật ở đây, chỉ ghi nơi đặt chúng. Chưa diễn tập: các mục ghi `chưa` ở bảng "Diễn tập và hạn", gồm rollback ứng dụng (image/tag cũ; phần lùi migration CSDL đã diễn tập 2026-11-24) (đánh dấu "chưa diễn tập" bên dưới) — diễn tập một lần trước khi chạy thật.
 
@@ -7,7 +7,7 @@
 | Mục                     | Giá trị                                                                                                                                                                                             |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Môi trường              | một môi trường do người triển khai tự đặt (không có staging dựng sẵn)                                                                                                                               |
-| Repo / nhánh phát hành  | repo `Social-Manager` · nhánh chính (xem `docs/ops/release-readiness.md`)                                                                                                                           |
+| Repo / nhánh phát hành  | `www-donghanhcungban-org/X-Workspace` · `main` (xem `docs/ops/release-readiness.md`)                                                                                                                           |
 | Hạ tầng                 | một máy chủ chạy `docker-compose.yml`: `app` (Next.js + worker nền) và `db` (PostgreSQL 16)                                                                                                         |
 | Dashboard / log / trace | chưa có dashboard; log JSON ra stdout của container `app` (`docker compose logs app`)                                                                                                               |
 | Kho bí mật              | biến môi trường của shell/CI chạy `docker compose` (`POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `APP_SECRET_KEY`, `BETTER_AUTH_URL`); khoá nhà cung cấp nằm mã hoá trong bảng `provider_connections` |
@@ -253,3 +253,4 @@ Job nền thử lại tối đa 4 lần (cách nhau mũ có jitter, trần 1 gi�
 | 2026-11-22 | bản đầu tiên                        | MUST BASE-DOC-004 trước đợt 2 |
 | 2026-11-24 | diễn tập lùi migration CSDL (T-581) | cổng rollback ADR-0062        |
 | 2026-12-24 | thêm proxy/VPN cho mạng xã hội      | F-011, D-180                  |
+| 2026-12-29 | đối chiếu repo và nhánh phát hành | D-012, AUD-DOC-007 |
