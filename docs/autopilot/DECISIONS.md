@@ -1000,3 +1000,17 @@
 - Chọn: Chạy trực tiếp tsc 7.1.2 cho type-check và dùng @typescript/typescript6 cho API
 - Lý do (tiêu chí chất lượng cuối): Ngày 29/12/2026, PR #265 gặp 146 lỗi ở bốn bộ kiểm cú pháp. Hai bản cùng tồn tại theo https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ và https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/. Chỉ rõ đường dẫn tsc vì npm có thể nối bin tới bản 6. Sau npm ci, type-check, lint, bốn bộ kiểm và build đều qua.
 - Đường lùi: Khôi phục package.json và package-lock.json trước PR #265 rồi chạy npm ci.
+
+### D-204 · 2026-12-29T02:48:40+00:00 · Giữ quyền mở socket Companion thế nào khi nhiều tiến trình khởi động hoặc chết giữa chừng?
+
+- Phương án: (1) Thư mục .recover khi phát hiện socket cũ · (2) Khóa ghi SQLite cục bộ từ trước bind tới sau listen trên Unix
+- Chọn: Khóa ghi SQLite cục bộ từ trước bind tới sau listen trên Unix
+- Lý do (tiêu chí chất lượng cuối): Review #268 tái hiện hai tiến trình cùng giữ chỗ và lần chạy sau bị chặn vô hạn sau SIGKILL. Node của Companion có node:sqlite. Khóa hệ điều hành tự nhả, không ghi dữ liệu ứng dụng. Xem cả hai lỗi là chặn vì phá điều kiện một chủ và khả năng khởi động lại.
+- Đường lùi: Hoàn nguyên lát socket, không cần chuyển dữ liệu.
+
+### D-205 · 2026-12-29T03:23:47+00:00 · Khi hiện lại Companion, nên xử lý thế nào nếu tab thay đổi trong lúc hỏi Chrome?
+
+- Phương án: (1) Tiếp tục đưa tab cũ ra trước · (2) Dừng chuyển tiêu điểm nếu thấy tab mới, ưu tiên tab người dùng
+- Chọn: Dừng chuyển tiêu điểm nếu thấy tab mới, ưu tiên tab người dùng
+- Lý do (tiêu chí chất lượng cuối): Chrome 160 tái hiện tab khách đang dùng bị thay bằng tab agent, vi phạm trực tiếp mục tiêu #269 nên nâng lỗi này lên chặn. Với cửa sổ nhiều tab, chưa xác minh được thứ tự cửa sổ hệ điều hành sau khi đặt lại vị trí. Giữ khoản này mở theo AC-08.
+- Đường lùi: Hoàn nguyên riêng thay đổi hiển thị cửa sổ.

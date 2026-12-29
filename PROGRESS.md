@@ -8,6 +8,8 @@
 
 - 2026-12-29 · ed01da39, AUD-CODE-015/016/017. Phản hồi muộn giữ trạng thái sổ khi đếm lô gửi. Hiện thông báo đã có mã tin mà không lộ mã, vẫn yêu cầu xác minh. Kiểm `npx vitest run tests/actions/confirm-atomic.test.ts tests/actions/evidence.test.ts`. Không dùng tài khoản thật.
 
+- 2026-12-29 · #265 D-203 TypeScript, #266 biên nhận, #267 cấu hình proxy, #268 D-204 khóa socket đã nhập. AUD-CODE-045 giữ tab đang xem khi hiện cửa sổ nhiều tab. Kiểm `npx vitest run tests/companion`. Còn xác minh Windows (049), cảnh báo AI (SEC-015), cách ly (HAR-014) và diễn tập phục hồi (T-686).
+
 - D-202 · #251–260 đã nhập. [Báo cáo 13 nhóm và bằng chứng từng PR](docs/ops/AUDIT-REPORT-2026-12-28.md) · [Kế hoạch](docs/autopilot/PLAN-harden-2026-12-28-audit.md). Migration 0040 chưa áp lên dữ liệu thật. Bộ lọc nháp có thể từ chối mã đơn bốn chữ số, chưa phân biệt điều khoản giữa các sản phẩm. Còn AUD-HAR-014, nợ review và diễn tập T-686 với người vận hành độc lập.
 
 - 2026-12-28: T-678/D-200, AUD-CODE-068: bỏ nháp đúng phiên bản đang xem; v3 của tab khác không bị đóng từ v2 cũ, queued mới không bị huỷ. Kiểm 18 E2E hội thoại, 7 ca PostgreSQL; chi tiết ở PLAN-harden-2026-12-28-draft-discard-version.md và sổ audit. Không gửi thật.
