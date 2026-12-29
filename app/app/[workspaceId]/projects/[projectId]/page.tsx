@@ -33,13 +33,14 @@ export default async function ProjectPage({
   const { user, workspace } = await requireWorkspace(workspaceId);
   const { knowledge } = getContainer().services;
   const base = { actorId: user.id, workspaceId, projectId };
-  const profile = await knowledge.profile(base).catch(notFoundOn);
-  const [list, timeline, decisions] = await Promise.all([
-    knowledge.list({ actorId: user.id, workspaceId }),
+  const profile = await knowledge
+    .profileWithAliasEntries(base)
+    .catch(notFoundOn);
+  const [timeline, decisions] = await Promise.all([
     knowledge.timeline({ ...base, limit: 50 }),
     knowledge.listDecisions({ ...base, includeSuperseded: true }),
   ]);
-  const aliases = list.find((p) => p.id === projectId)?.aliases ?? [];
+  const aliases = profile.aliasEntries;
   const canWrite = can(workspace.role, "projects.write");
   const sources = timeline.items.map((i) => ({
     id: i.id,

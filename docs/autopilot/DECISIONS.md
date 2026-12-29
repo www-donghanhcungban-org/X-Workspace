@@ -973,6 +973,13 @@
 - Lý do (tiêu chí chất lượng cuối): AUD-CODE-067 đo được #248: POST thành công nhưng GET RSC và document bị cắt làm mất cả trang. Bản lưu vẫn còn. Biên nhận chỉ gồm id, version, text, nguồn và khóa yêu cầu gửi mới; giữ revision ngữ cảnh người đã xem, kiểm lại ở máy chủ, ràng buộc hội thoại. Cho đọc mới bằng tải lại chủ động, không tự POST nữa.
 - Đường lùi: Hoàn nguyên riêng bản biên nhận về #248, giữ sổ audit và không tự phát lại yêu cầu đã ghi.
 
+### D-199 · 2026-12-28T06:46:46+00:00 · Trang chi tiết dự án lấy mã bí danh bằng cách nào?
+
+- Phương án: (1) Tải danh sách cả workspace lần nữa rồi lọc tại ứng dụng · (2) Lấy ID bí danh trong truy vấn hồ sơ sẵn có, lọc workspace và project
+- Chọn: Lấy ID bí danh trong truy vấn hồ sơ sẵn có, lọc workspace và project
+- Lý do (tiêu chí chất lượng cuối): Fixture 200 dự án cho thấy truy vấn bí danh lặp 2 lần; một lần đã đúng dự án nhưng thiếu ID. Lấy cả ID ngay truy vấn đã kiểm quyền, giữ trường aliases cũ và chỉ đổi trang thành đọc aliasEntries. Kế tiếp sau sửa biên nhận, không đổi phần hội thoại.
+- Đường lùi: Hoàn nguyên riêng lát truy vấn hồ sơ, không migration.
+
 ### D-200 · 2026-12-28T07:11:45+00:00 · Khi nháp thay đổi sau biên nhận, lệnh bỏ nháp kiểm thế nào?
 
 - Phương án: (1) Chỉ dùng ID và trạng thái open · (2) Ràng buộc ID, workspace, hội thoại và phiên bản người dùng đã thấy trong UPDATE nguyên tử
