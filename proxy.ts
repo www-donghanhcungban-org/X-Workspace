@@ -39,7 +39,10 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!_next/static|_next/image|favicon.ico).*)",
+      // Next đệm thân đến EOF trước khi gọi route qua proxy. Webhook này
+      // tự kiểm nguồn và đặt header để có thể trả 413 ngay khi quá trần.
+      source:
+        "/((?!_next/static|_next/image|favicon.ico|api/webhooks/socialapi/[^/]+/?$).*)",
     },
   ],
 };
