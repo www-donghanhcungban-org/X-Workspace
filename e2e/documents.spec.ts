@@ -143,6 +143,13 @@ test("FE-FORM-001: bí danh ở trang dự án — chặn khoảng trắng theo 
   ).toBeVisible();
   await expect(alias).toHaveAttribute("aria-invalid", "true");
   await expect(alias).toHaveValue("lan hồ chí minh");
+
+  await page
+    .getByRole("button", { name: "Bỏ bí danh Lan Hồ Chí Minh" })
+    .click();
+  await expect(page.getByText("Chưa có bí danh.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Chưa có bí danh.")).toBeVisible();
 });
 
 for (const route of ["documents", "modules"]) {

@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- 2026-12-29 · T-676, D-199, AUD-PERF-003. Với 200 dự án giả, trang chi tiết chỉ truy vấn bí danh một lần và giới hạn theo workspace lẫn dự án. Đạt 13 ca bằng `npx vitest run tests/knowledge/project-page-queries.test.ts tests/knowledge/decisions.test.ts` và 2 ca desktop/mobile bằng `npx playwright test e2e/documents.spec.ts --workers=1 -g 'bí danh ở trang dự án'` gồm gỡ và tải lại trang. Chưa đo độ trễ production.
+
 - 2026-12-29 · AUD-CODE-013. PostgreSQL 16 thử tái hiện hai deadlock trước sửa. Sau sửa, kiểm xóa workspace, xóa hội thoại và phản hồi muộn, mỗi lượt gửi đúng một lần qua bộ giả. Kiểm `npx vitest run tests/actions/drafts.pg.test.ts -t AUD-CODE-013` với TEST_DATABASE_URL.
 
 - 2026-12-29 · ed01da39, AUD-CODE-015/016/017. Phản hồi muộn giữ trạng thái sổ khi đếm lô gửi. Hiện thông báo đã có mã tin mà không lộ mã, vẫn yêu cầu xác minh. Kiểm `npx vitest run tests/actions/confirm-atomic.test.ts tests/actions/evidence.test.ts`. Không dùng tài khoản thật.

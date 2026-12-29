@@ -195,6 +195,59 @@ export function createKnowledgeService({
     return row;
   }
 
+  type ProfileInput = {
+    actorId: string;
+    workspaceId: string;
+    projectId: string;
+  };
+  async function loadProfile(input: ProfileInput): Promise<{
+    profile: ProjectProfile;
+    aliasEntries: ProjectView["aliases"];
+  }> {
+    await requireAction(db, input.actorId, input.workspaceId, "projects.read");
+    const p = await requireProject(input.workspaceId, input.projectId);
+    const aliases = await db
+      .select({ id: projectAliases.id, alias: projectAliases.alias })
+      .from(projectAliases)
+      .where(
+        and(
+          eq(projectAliases.workspaceId, input.workspaceId),
+          eq(projectAliases.projectId, p.id),
+        ),
+      )
+      .orderBy(asc(projectAliases.aliasKey));
+    const linkRows = await db
+      .select({ type: projectLinks.targetType, n: count() })
+      .from(projectLinks)
+      .where(eq(projectLinks.projectId, p.id))
+      .groupBy(projectLinks.targetType);
+    const [stats] = await db
+      .select({ n: count(), last: max(evidenceItems.observedAt) })
+      .from(evidenceItems)
+      .where(inProjectScope(input.workspaceId, p.id));
+    const active = await db
+      .select()
+      .from(decisions)
+      .where(and(eq(decisions.projectId, p.id), eq(decisions.status, "active")))
+      .orderBy(desc(decisions.decidedAt), desc(decisions.id));
+    const linked = (t: string) => linkRows.find((r) => r.type === t)?.n ?? 0;
+    return {
+      profile: {
+        id: p.id,
+        name: p.name,
+        aliases: aliases.map((a) => a.alias),
+        linked: {
+          conversations: linked("conversation"),
+          evidence: linked("evidence"),
+        },
+        evidenceCount: stats!.n,
+        lastActivityAt: stats!.last,
+        activeDecisions: active.map(decisionView),
+      },
+      aliasEntries: aliases,
+    };
+  }
+
   return {
     async createProject(input: {
       actorId: string;
@@ -651,53 +704,17 @@ export function createKnowledgeService({
       return rows.map(decisionView);
     },
 
-    /** Hồ sơ dự án dựng bằng mã từ dữ liệu có nguồn (không dùng AI): bí danh, số nguồn, hoạt động gần nhất, quyết định hiệu lực. */
-    async profile(input: {
-      actorId: string;
-      workspaceId: string;
-      projectId: string;
-    }): Promise<ProjectProfile> {
-      await requireAction(
-        db,
-        input.actorId,
-        input.workspaceId,
-        "projects.read",
-      );
-      const p = await requireProject(input.workspaceId, input.projectId);
-      const aliases = await db
-        .select({ alias: projectAliases.alias })
-        .from(projectAliases)
-        .where(eq(projectAliases.projectId, p.id))
-        .orderBy(asc(projectAliases.aliasKey));
-      const linkRows = await db
-        .select({ type: projectLinks.targetType, n: count() })
-        .from(projectLinks)
-        .where(eq(projectLinks.projectId, p.id))
-        .groupBy(projectLinks.targetType);
-      const [stats] = await db
-        .select({ n: count(), last: max(evidenceItems.observedAt) })
-        .from(evidenceItems)
-        .where(inProjectScope(input.workspaceId, p.id));
-      const active = await db
-        .select()
-        .from(decisions)
-        .where(
-          and(eq(decisions.projectId, p.id), eq(decisions.status, "active")),
-        )
-        .orderBy(desc(decisions.decidedAt), desc(decisions.id));
-      const linked = (t: string) => linkRows.find((r) => r.type === t)?.n ?? 0;
-      return {
-        id: p.id,
-        name: p.name,
-        aliases: aliases.map((a) => a.alias),
-        linked: {
-          conversations: linked("conversation"),
-          evidence: linked("evidence"),
-        },
-        evidenceCount: stats!.n,
-        lastActivityAt: stats!.last,
-        activeDecisions: active.map(decisionView),
-      };
+    /** Hồ sơ dự án dựng bằng mã từ dữ liệu có nguồn (không dùng AI). Giữ nguyên hợp đồng tên bí danh. */
+    async profile(input: ProfileInput): Promise<ProjectProfile> {
+      return (await loadProfile(input)).profile;
+    },
+
+    /** Trang chi tiết cần ID để gỡ bí danh: dùng chung một lượt đọc đã kiểm quyền. */
+    async profileWithAliasEntries(
+      input: ProfileInput,
+    ): Promise<ProjectProfile & { aliasEntries: ProjectView["aliases"] }> {
+      const { profile, aliasEntries } = await loadProfile(input);
+      return { ...profile, aliasEntries };
     },
 
     /** Gắn một hội thoại hoặc một bằng chứng vào dự án (cùng workspace). Gắn lại là lũy đẳng. */
