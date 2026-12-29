@@ -15,6 +15,19 @@ const workflows = readdirSync(wfDir)
 const lines = (text: string) => text.split("\n");
 
 describe("GitHub Actions an toàn (WF-CI, SEC-SUPPLY)", () => {
+  it.each(["codeql.yml", "dependency-review.yml", "release.yml"])(
+    "AUD-CI-001: %s không giữ thông tin xác thực Git sau checkout",
+    (file) => {
+      const steps = read(`${wfDir}/${file}`)
+        .split(/^      - /m)
+        .filter((step) => /^(?: +)?uses: actions\/checkout@/m.test(step));
+      expect(steps.length).toBeGreaterThan(0);
+      for (const step of steps) {
+        expect(step).toMatch(/^          persist-credentials: false *$/m);
+      }
+    },
+  );
+
   it("release-please cấp token App giới hạn repo và giữ fallback khi chưa cấu hình", () => {
     const release = read(`${wfDir}/release.yml`);
     expect(release).toContain("if: ${{ vars.XT_RELEASE_APP_ID != '' }}");
