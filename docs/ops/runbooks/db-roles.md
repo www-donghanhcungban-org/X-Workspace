@@ -20,6 +20,14 @@ psql "$ADMIN_DATABASE_URL" \
 Sau đó dùng hai biến môi trường riêng: `MIGRATION_DATABASE_URL` (vai trò `xw_migrate`, chỉ lúc deploy
 chạy migration) và `DATABASE_URL` (vai trò `xw_app`, ứng dụng runtime dùng liên tục).
 
+Quyền mặc định trong `public` chỉ áp dụng cho bảng và sequence mới do `xw_migrate` tạo.
+Chạy tập lệnh một lần trên CSDL riêng của ứng dụng. Các lệnh `ON ALL` cấp quyền cả trên
+đối tượng có sẵn, nên cần kiểm kê trước khi chạy. Với cụm đã cấu hình theo bản cũ,
+kiểm tra `\ddp` và `\dp public.*` để rà quyền mặc định và quyền đã cấp. Không chạy lại
+tập lệnh tạo vai trò. Thay đổi mặc định không sửa quyền của bảng cũ.
+
+Kiểm thử trên PostgreSQL 16 tạm bằng `bash tests/db/roles.sh` (Docker, không nối mạng).
+
 ## Kiểm
 
 ```sql
