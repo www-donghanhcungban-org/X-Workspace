@@ -123,7 +123,17 @@ function groupsOf(text: string, draft: boolean): Set<CommitmentGroup> {
 
 /** Các nhóm cam kết mà văn bản NHÁP nêu ra (khớp rộng). Rỗng nếu không có. */
 export function commitmentGroups(text: string): Set<CommitmentGroup> {
-  return groupsOf(text, true);
+  const groups = groupsOf(text, true);
+  // D-208: chỉ nhận cả câu có dấu, không bỏ từ hay tách mệnh đề.
+  // Hứa kiểm tra không bảo đảm kết quả, thời hạn hoặc quyền lợi.
+  if (
+    groups.has("promise") &&
+    /^(?:dạ )?shop đảm bảo sẽ kiểm tra(?: kỹ| lại)?(?: ạ| nhé)?[.!]?$/iu.test(
+      text.normalize("NFC").trim(),
+    )
+  )
+    groups.delete("promise");
+  return groups;
 }
 
 /**

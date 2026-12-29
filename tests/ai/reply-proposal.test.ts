@@ -270,6 +270,42 @@ describe("cam kết thương mại", () => {
   const reply = (text: string) =>
     json({ reply: text, claims: [], missing: [] });
 
+  it.each([
+    "Shop đảm bảo sẽ kiểm tra kỹ",
+    "Dạ shop đảm bảo sẽ kiểm tra lại ạ.",
+    "SHOP ĐẢM BẢO SẼ KIỂM TRA KỸ NHÉ!".normalize("NFD"),
+  ])("chỉ đề xuất kiểm tra mà không hứa kết quả: %s", async (text) => {
+    expect(await run(service(reply(text)).svc, ask)).toMatchObject({
+      proposed: true,
+      generatedBy: "ai",
+    });
+  });
+
+  it.each([
+    "Shop đảm bảo sẽ kiểm tra kỹ và có hàng",
+    "Shop đảm bảo sẽ kiểm tra kỹ. Hàng đúng mẫu.",
+    "Shop đảm bảo sẽ kiểm tra kỹ rồi giao hàng ngày mai",
+    "Shop đảm bảo sẽ kiểm tra kỹ\nhoàn tiền",
+    "Shop đảm bảo sẽ kiểm tra kỹ\u200b và đổi hàng",
+    "Shop đảm bảo sẽ kiểm tra kỹ trước trưa",
+    "Hàng có sẵn. Shop đảm bảo sẽ kiểm tra kỹ",
+  ])("vẫn chặn khi có thêm nội dung: %s", async (text) => {
+    expect(await run(service(reply(text)).svc, ask)).toMatchObject({
+      proposed: false,
+      reason: "unsupported_commitment",
+    });
+  });
+
+  it("câu kiểm tra trong lịch sử không làm căn cứ đảm bảo kết quả", async () => {
+    const history = ctx([
+      ["outgoing", "Shop đảm bảo sẽ kiểm tra kỹ"],
+      ["incoming", "Còn hàng không ạ?"],
+    ]);
+    expect(
+      await run(service(reply("Shop đảm bảo còn hàng")).svc, history),
+    ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
+
   it("cam kết cửa hàng chưa nói (kể cả khi khách là người nhắc tới) bị loại", async () => {
     for (const text of [
       "Dạ shop hoàn tiền cho bạn ngay ạ.",
