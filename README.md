@@ -59,7 +59,8 @@ Cấu hình bằng biến môi trường, kiểm lúc khởi động (thiếu/sa
 | `OUTBOUND_LIVE`                  | `false` (mặc định): khoá gửi trả lời khách qua action ledger; còn cần owner bật workspace   |
 | `BLOB_DIR`                       | Thư mục lưu bản gốc tài liệu theo hash (mặc định `./.data/blobs`; sao lưu cùng CSDL)        |
 | `AI_BASE_URL`                    | Điểm cuối AI tương thích OpenAI; trống = tắt AI (điểm cuối ngoài máy cần owner bật)         |
-| `AI_MODEL`, `AI_API_KEY`         | Tên mô hình và khoá API (bí mật) của điểm cuối AI; khoá có thể bỏ trống khi chạy cục bộ     |
+| `AI_MODEL`                       | Tên mô hình. Bắt buộc khi đặt `AI_BASE_URL`.                                               |
+| `AI_API_KEY`                     | Khoá bí mật của điểm cuối AI. Có thể bỏ trống nếu mô hình cục bộ không yêu cầu khoá.       |
 | `CLIENT_IP_HEADER`               | Header do reverse proxy đặt chứa IP client                                                  |
 | `AUTH_RATE_LIMIT_PER_MIN`        | Hạn mức đăng nhập mỗi IP mỗi phút (mặc định 10)                                             |
 | `AGENT_TASKS_ENABLED`            | `false` (mặc định); bật kênh giao việc Hermes + Telegram khi đã cấu hình đầy đủ             |
