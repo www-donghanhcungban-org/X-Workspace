@@ -10,7 +10,7 @@ Cần Node.js 22.18 trở lên và mã nguồn dự án đã `npm ci`. Mở tran
 npm run companion -- --url https://may-chu/app/<mã workspace> --windows 8 --proxy http://may-proxy:8888
 ```
 
-Companion nhớ các tuỳ chọn, nên các lần sau chỉ cần `npm run companion`. Gõ lại tuỳ chọn nào thì tuỳ chọn đó được thay; `--reset` để quên hết. Mật khẩu proxy và `--no-proxy` không được nhớ. Đang chạy rồi mà chạy lần nữa thì các cửa sổ đang có được gọi lên.
+Companion nhớ các tuỳ chọn, nên các lần sau chỉ cần `npm run companion`. Gõ lại tuỳ chọn nào thì tuỳ chọn đó được thay; `--reset` để quên hết. Mật khẩu proxy và `--no-proxy` không được nhớ. Nếu dùng `--reset` kèm tuỳ chọn sai, Companion báo lỗi và giữ cấu hình cũ. Đang chạy rồi mà chạy lần nữa thì các cửa sổ đang có được gọi lên.
 
 Lần đầu Companion tải Chrome bản ổn định mới nhất, rồi chờ bạn đăng nhập ở một cửa sổ bất kỳ. Các lần sau không phải đăng nhập lại, cho tới khi hết phiên.
 
@@ -29,6 +29,8 @@ Mặc định Companion bắt buộc có proxy: mọi kết nối của Chrome, 
 
 - Đặt bằng `--proxy http://máy:cổng` (nhận cả `https://` và `socks5://`).
 - Proxy có mật khẩu thì đặt ở biến `XW_COMPANION_PROXY`, để mật khẩu không hiện trong danh sách tiến trình.
+- Companion nhớ riêng proxy cho X-Workspace trên máy này và proxy cho máy chủ xa. Khi đổi đích, nếu chưa đặt proxy cho máy chủ xa, hãy nhập lại `--proxy`.
+- Khi dùng `XW_COMPANION_PROXY`, Companion quên proxy cũ của đích đang mở và không ghi giá trị biến ra đĩa. Lần sau cần tiếp tục đặt biến hoặc chọn lại proxy.
 - Tắt bằng `--no-proxy`. Dùng cách này khi cả máy đã nối VPN.
 - X-Workspace chạy ngay trên máy này (`localhost`) thì không cần proxy.
 
