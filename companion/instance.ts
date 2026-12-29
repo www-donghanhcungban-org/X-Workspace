@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
   mkdirSync,
+  readFileSync,
+  statSync,
   readdirSync,
   rmSync,
   unlinkSync,
@@ -21,24 +23,57 @@ export function instanceAddress(
 }
 
 // Khoá ghi tồn tại suốt vòng đời chủ, Windows tự nhả nếu tiến trình chết.
-// Mỗi yêu cầu là một tệp rỗng riêng. Không đọc nội dung hoặc thực thi lệnh từ tệp.
+// Tệp yêu cầu rỗng, tên gắn với đúng phiên chủ. Chỉ đọc mã phiên từ tệp .owner.
 async function claimWindows(address: string, onShow: () => void) {
   const { DatabaseSync } = await import("node:sqlite");
   const inbox = address + ".requests";
   mkdirSync(inbox, { recursive: true, mode: 0o700 });
   const lock = new DatabaseSync(address + ".lock");
+  const ownerFile = address + ".owner";
+  const owner = randomUUID();
+  let request: string | undefined;
   try {
-    lock.exec("BEGIN IMMEDIATE");
+    for (let attempt = 0; ; attempt++) {
+      // Chỉ chủ đích danh tiêu thụ tệp. Không tính lỗi truy cập là đã nhận.
+      if (request && !statSync(request, { throwIfNoEntry: false })) {
+        lock.close();
+        return null;
+      }
+      try {
+        lock.exec("BEGIN IMMEDIATE");
+        break;
+      } catch (error) {
+        if ((error as { errcode?: number }).errcode !== 5) throw error;
+      }
+      if (attempt >= 100)
+        throw new Error("Companion chưa xác nhận yêu cầu hiện cửa sổ.");
+      let current = "";
+      try {
+        current = readFileSync(ownerFile, "utf8");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+      // Chủ có thể vừa lấy khoá, chưa ghi xong mã phiên.
+      if (
+        /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(current) &&
+        !request?.startsWith(join(inbox, current + "."))
+      ) {
+        if (request) rmSync(request, { force: true });
+        const file = join(inbox, current + "." + randomUUID() + ".show");
+        writeFileSync(file, "", { flag: "wx", mode: 0o600 });
+        request = file;
+      }
+      await delay(50);
+    }
+    if (request) rmSync(request, { force: true });
+    writeFileSync(ownerFile, owner, { mode: 0o600 });
   } catch (error) {
     lock.close();
-    if ((error as { errcode?: number }).errcode !== 5) throw error;
-    writeFileSync(join(inbox, randomUUID() + ".show"), "", {
-      flag: "wx",
-      mode: 0o600,
-    });
-    return null;
+    if (request) rmSync(request, { force: true });
+    throw error;
   }
 
+  const received = new Set<string>();
   const poll = setInterval(() => {
     let names: string[];
     try {
@@ -47,15 +82,24 @@ async function claimWindows(address: string, onShow: () => void) {
       return;
     }
     for (const name of names) {
-      if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.show$/.test(name))
+      if (
+        !name.startsWith(owner + ".") ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.show$/.test(
+          name.slice(owner.length + 1),
+        )
+      )
         continue;
+      if (!received.has(name)) {
+        onShow();
+        received.add(name);
+      }
       try {
         unlinkSync(join(inbox, name));
+        received.delete(name);
       } catch {
         // Windows có thể vẫn đang đóng tệp của tiến trình gửi. Thử lại lượt sau.
         continue;
       }
-      onShow();
     }
   }, 250);
   poll.unref();

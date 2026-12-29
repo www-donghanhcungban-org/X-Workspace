@@ -67,6 +67,6 @@ Mọi thứ nằm ở `~/.x-workspace/companion`: `chrome/` là trình duyệt, 
 
 Tắt Companion trước khi nâng cấp từ bản dùng named pipe hoặc khi quay về bản đó. Hai phiên bản dùng kênh khác nhau nên không nhận ra nhau.
 
-Bản đang chạy giữ khoá SQLite trên `control.windows.lock`. Lần chạy tiếp theo tạo một tệp rỗng trong `control.windows.requests/`. Cứ 250 ms, bản đang chạy kiểm tra yêu cầu, xoá tệp hợp lệ và gọi cửa sổ lên. Windows nhả khoá khi tiến trình kết thúc. Tệp khoá có thể còn trên đĩa. Không xoá tệp này khi Companion đang chạy.
+Bản đang chạy giữ khoá SQLite trên `control.windows.lock`. Lần chạy tiếp theo tạo một tệp rỗng trong `control.windows.requests/`. Cứ 250 ms, bản đang chạy kiểm tra yêu cầu mang đúng mã phiên trong `control.windows.owner`, gọi hiện cửa sổ rồi xoá tệp để xác nhận đã nhận. Bên gửi chờ khoảng 5 giây, thử lấy lại khoá nếu chủ đã thoát và báo lỗi nếu hết hạn. Phiên mới bỏ qua yêu cầu của phiên cũ. Windows nhả khoá khi tiến trình kết thúc. Tệp khoá có thể còn trên đĩa. Không xoá tệp này khi Companion đang chạy.
 
 Giữ thư mục dữ liệu trong hồ sơ cá nhân trên ổ cục bộ, không cấp quyền ghi cho người dùng khác. Các tệp kế thừa quyền thư mục Windows. Kiểm tra cơ chế này bằng `node tests/companion/windows-control.mjs` với các thư mục thử tạm.

@@ -1049,3 +1049,10 @@
 - Chọn: Khoá SQLite và yêu cầu rỗng trong thư mục hồ sơ riêng
 - Lý do (tiêu chí chất lượng cuối): Bỏ điểm lắng nghe toàn máy, chỉ có lệnh hiện cửa sổ. Khoá được Windows thu hồi khi tiến trình chết. Dùng quyền thư mục hồ sơ như với phiên Chrome. Chấp nhận chu kỳ kiểm tra 250 ms và cần tắt bản cũ trước khi nâng cấp.
 - Đường lùi: Tắt Companion trước khi hoàn tác T-715. Không xoá khoá hoặc hồ sơ đang dùng.
+
+### D-211 · 2026-12-29T17:14:19+00:00 · Có chặn gộp khi lệnh Windows báo đã gọi nhưng chủ thoát trước lượt đọc không?
+
+- Phương án: (1) Chặn và sửa ngay trong T-715, đợi xác nhận theo mã phiên và thử nhận lại khoá · (2) Ghi nợ và chấp nhận thông báo thành công sai
+- Chọn: Chặn và sửa ngay trong T-715, đợi xác nhận theo mã phiên và thử nhận lại khoá
+- Lý do (tiêu chí chất lượng cuối): Rà #292 đánh giá cam. Tái hiện trên Windows và ca hồi quy đỏ tại 6904f4f0 cho thấy vi phạm trực tiếp AC-08 do kênh mới gây ra. Lỗi còn phát lại yêu cầu của người dùng sang phiên sau. Nâng thành chặn như D-205.
+- Đường lùi: Dừng Companion rồi hoàn tác T-715 nếu phát sinh lỗi tương thích.

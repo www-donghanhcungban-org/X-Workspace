@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -30,6 +36,25 @@ if (process.send) {
       assert.fail("sai hồ sơ"),
     );
     assert.ok(releaseOther);
+    // Chủ thoát sau khi nhận khóa nhưng trước lượt đọc yêu cầu đầu tiên.
+    const old = await claimInstance(address, () => assert.fail("chủ đã thoát"));
+    const pending = claimInstance(address, () =>
+      assert.fail("phát lại yêu cầu cũ"),
+    );
+    const inbox = address + ".requests";
+    for (
+      let i = 0;
+      i < 50 && !readdirSync(inbox).some((name) => name.endsWith(".show"));
+      i++
+    )
+      await delay(2);
+    assert.ok(readdirSync(inbox).some((name) => name.endsWith(".show")));
+    old();
+    const replacement = await pending;
+    assert.ok(replacement, "phải lấy lại khóa khi chủ chưa nhận yêu cầu");
+    await delay(300);
+    replacement();
+    assert.ok(!readdirSync(inbox).some((name) => name.endsWith(".show")));
     const claims = Array.from({ length: 4 }, () => {
       const child = fork(new URL(import.meta.url), [home]);
       children.push(child);
