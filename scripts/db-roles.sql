@@ -8,7 +8,6 @@
 CREATE ROLE xw_migrate WITH LOGIN PASSWORD :'migrate_password' NOSUPERUSER NOCREATEROLE NOCREATEDB;
 GRANT ALL PRIVILEGES ON DATABASE :"dbname" TO xw_migrate;
 GRANT ALL PRIVILEGES ON SCHEMA public TO xw_migrate;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO xw_migrate;
 
 -- Vai trò `xw_app`: chạy ứng dụng lúc phục vụ request/job nền — chỉ đọc/ghi dữ liệu, không tạo/xoá bảng.
 CREATE ROLE xw_app WITH LOGIN PASSWORD :'app_password' NOSUPERUSER NOCREATEROLE NOCREATEDB;
@@ -17,7 +16,7 @@ GRANT USAGE ON SCHEMA public TO xw_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO xw_app;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO xw_app;
 -- Bảng drizzle.__drizzle_migrations ngoài schema public: app không cần đọc/ghi, chỉ xw_migrate.
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO xw_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE ON SEQUENCES TO xw_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE xw_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO xw_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE xw_migrate IN SCHEMA public GRANT USAGE ON SEQUENCES TO xw_app;
 
 -- Xác nhận: xw_app không có quyền DDL, không phải superuser/createrole/createdb (kiểm máy: §Kiểm ở runbook).

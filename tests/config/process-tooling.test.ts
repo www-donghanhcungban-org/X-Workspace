@@ -337,3 +337,51 @@ for sample in samples:
     expect(ctx).toContain("Autopilot");
   }
 });
+
+it("LOOP-CTX-001 giữ Bàn giao trước danh sách việc cũ sau khi escape JSON", () => {
+  const program = String.raw`
+import json, sys
+from pathlib import Path
+sys.path.insert(0, ".claude/hooks")
+import session_context as hook
+hook.load_tool = lambda _: None
+hook.autopilot_block = lambda *_: "===== Autopilot =====\n" + "a"*2350 + "\n\n"
+hook.git_block = lambda _: "===== Git =====\n" + "g"*750 + "\n\n"
+hook.rules_line = lambda _: "Luật vận hành: AGENTS.md"
+hook.ask = lambda _tool, _payload, cmd, *_: left if cmd == "leftovers" else ""
+for count in [0, 208]:
+    body = 'Cập nhật "nhật ký" 🧪. ' * count
+    hook.read_progress = lambda _: "# PROGRESS.md\n## Đang làm\n" + body + "\n## Tiếp theo\nT-700\n## Quyết định\nD-200\n## Bàn giao phiên\nHANDOVER_MARKER"
+    left = hook.LEFT_HEAD + " từ trước =====\n" + "x"*190 + "\n" + "\n".join("- Nhánh " + "z"*90 for _ in range(11))
+    print(hook.output(hook.build(Path("."), "", "")), end="")
+`;
+  const output = execFileSync("python3", ["-c", program], {
+    encoding: "utf-8",
+  });
+  const lines = output.trimEnd().split("\n");
+  expect(lines).toHaveLength(2);
+  for (const line of lines) {
+    expect(line.length + 1).toBeLessThanOrEqual(9800);
+    expect(JSON.parse(line).hookSpecificOutput.additionalContext).toContain(
+      "HANDOVER_MARKER",
+    );
+  }
+  expect(lines[0]).toContain("===== Việc còn dở");
+});
+
+it("LOOP-CTX-001 tính cả tiêu đề và dòng trống trong trần 2400 của Autopilot", () => {
+  const program = String.raw`
+import sys
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, ".claude/hooks")
+import session_context as hook
+with patch.object(Path, "is_file", return_value=True):
+    hook.ask = lambda *_: "verdict: " + "a" * 1200 + "\n" + "b" * 1150 + "\ncheckpoint: T-701"
+    print(hook.autopilot_block(Path("."), hook), end="")
+`;
+  const block = execFileSync("python3", ["-c", program], { encoding: "utf-8" });
+  expect(block).toMatch(/^===== Autopilot =====\nverdict:/);
+  expect(block).toMatch(/checkpoint: T-701\n\n$/);
+  expect(block.length).toBeLessThanOrEqual(2400);
+});
