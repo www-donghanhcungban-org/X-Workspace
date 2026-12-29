@@ -55,7 +55,7 @@ export function createRetailImportService({
       actorId: string;
       workspaceId: string;
       kind: RetailImportKind;
-      bytes: Uint8Array;
+      bytes: Uint8Array | (() => Promise<Uint8Array>);
     }): Promise<ImportResult> {
       if (!UUID.test(input.workspaceId)) throw new ForbiddenError();
       // Chỉ owner/admin (quyền quản lý cửa hàng); thành viên thường không nhập dữ liệu hộ cửa hàng.
@@ -71,7 +71,9 @@ export function createRetailImportService({
         availabilityConfig: moduleAvailabilityConfig,
       });
 
-      const parsed = parseRetailCsv(input.kind, input.bytes, now());
+      const bytes =
+        typeof input.bytes === "function" ? await input.bytes() : input.bytes;
+      const parsed = parseRetailCsv(input.kind, bytes, now());
       if (!parsed.ok)
         return {
           status: "rejected",
@@ -80,7 +82,7 @@ export function createRetailImportService({
           errorCount: parsed.errorCount,
         };
       const rows = parsed.rows as (SalesRow | StockRow)[];
-      const sha = fileSha256Of(input.bytes);
+      const sha = fileSha256Of(bytes);
 
       return db.transaction(async (transaction) => {
         const tx = transaction as unknown as Db;
@@ -150,7 +152,7 @@ export function createRetailImportService({
             workspaceId: input.workspaceId,
             kind: input.kind,
             fileSha256: sha,
-            sizeBytes: input.bytes.byteLength,
+            sizeBytes: bytes.byteLength,
             rowCount: rows.length,
             createdBy: input.actorId,
           })

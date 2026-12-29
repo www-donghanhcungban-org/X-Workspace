@@ -123,12 +123,12 @@ describe("importRetailCsvAction", () => {
       actorId: string;
       workspaceId: string;
       kind: string;
-      bytes: Uint8Array;
+      bytes: () => Promise<Uint8Array>;
     };
     expect(arg.actorId).toBe("u1");
     expect(arg.workspaceId).toBe("ws-1");
     expect(arg.kind).toBe("stock");
-    expect(new TextDecoder().decode(arg.bytes)).toBe("a,b\n1,2\n");
+    expect(new TextDecoder().decode(await arg.bytes())).toBe("a,b\n1,2\n");
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(
       "/app/ws-1/retail/import",
     );
