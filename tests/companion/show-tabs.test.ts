@@ -35,3 +35,15 @@ it("AUD-CODE-045 đưa cửa sổ phóng to một tab lên sau cùng", async () 
   );
   expect(pages[0]!.bringToFront).toHaveBeenCalledOnce();
 });
+
+it("AUD-CODE-086 không giành lại tiêu điểm nếu có tab mới trong lúc hỏi Chrome", async () => {
+  const { context, pages, detach } = browser([5, 7, 5]);
+  const guest = pages.pop()!;
+  const before = pages.slice();
+  vi.spyOn(context, "pages").mockImplementation(() => pages.slice());
+  detach.mockImplementationOnce(async () => {
+    pages.push(guest);
+  });
+  await showSingleTabs(context, before[0]!);
+  for (const page of pages) expect(page.bringToFront).not.toHaveBeenCalled();
+});

@@ -86,7 +86,10 @@ export async function showSingleTabs(
   zoomed: Page | null,
 ) {
   const windows = new Map<number, Page | null>();
-  for (const page of context.pages()) {
+  const snapshot = new Set(context.pages());
+  // Mỗi lần chờ Chrome có thể xuất hiện tab mới trong bất kỳ cửa sổ nào.
+  const changed = () => context.pages().some((page) => !snapshot.has(page));
+  for (const page of snapshot) {
     if (page.isClosed()) continue;
     const cdp = await context.newCDPSession(page);
     try {
@@ -98,9 +101,10 @@ export async function showSingleTabs(
   }
   const single = [...windows.values()];
   for (const page of single) {
+    if (changed()) return;
     if (page && page !== zoomed && !page.isClosed()) await page.bringToFront();
   }
-  if (zoomed && single.includes(zoomed) && !zoomed.isClosed())
+  if (!changed() && zoomed && single.includes(zoomed) && !zoomed.isClosed())
     await zoomed.bringToFront();
 }
 
