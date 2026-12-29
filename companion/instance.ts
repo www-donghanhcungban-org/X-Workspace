@@ -1,17 +1,112 @@
-import { createHash } from "node:crypto";
-import { rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+  mkdirSync,
+  readFileSync,
+  statSync,
+  readdirSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { connect, createServer, type Server } from "node:net";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-/** Mỗi thư mục dữ liệu một Companion. Windows không có socket dạng tệp nên dùng ống đặt tên. */
+const WINDOWS_CONTROL = "control.windows";
+
+/** Windows dùng thư mục hồ sơ riêng thay cho tên pipe chung toàn máy. */
 export function instanceAddress(
   home: string,
   platform: NodeJS.Platform = process.platform,
 ): string {
-  if (platform !== "win32") return join(home, "control.sock");
-  const id = createHash("sha256").update(home.toLowerCase()).digest("hex");
-  return `\\\\.\\pipe\\xw-companion-${id.slice(0, 16)}`;
+  return join(home, platform === "win32" ? WINDOWS_CONTROL : "control.sock");
+}
+
+// Khoá ghi tồn tại suốt vòng đời chủ, Windows tự nhả nếu tiến trình chết.
+// Tệp yêu cầu rỗng, tên gắn với đúng phiên chủ. Chỉ đọc mã phiên từ tệp .owner.
+async function claimWindows(address: string, onShow: () => void) {
+  const { DatabaseSync } = await import("node:sqlite");
+  const inbox = address + ".requests";
+  mkdirSync(inbox, { recursive: true, mode: 0o700 });
+  const lock = new DatabaseSync(address + ".lock");
+  const ownerFile = address + ".owner";
+  const owner = randomUUID();
+  let request: string | undefined;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      // Chỉ chủ đích danh tiêu thụ tệp. Không tính lỗi truy cập là đã nhận.
+      if (request && !statSync(request, { throwIfNoEntry: false })) {
+        lock.close();
+        return null;
+      }
+      try {
+        lock.exec("BEGIN IMMEDIATE");
+        break;
+      } catch (error) {
+        if ((error as { errcode?: number }).errcode !== 5) throw error;
+      }
+      if (attempt >= 100)
+        throw new Error("Companion chưa xác nhận yêu cầu hiện cửa sổ.");
+      let current = "";
+      try {
+        current = readFileSync(ownerFile, "utf8");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+      // Chủ có thể vừa lấy khoá, chưa ghi xong mã phiên.
+      if (
+        /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(current) &&
+        !request?.startsWith(join(inbox, current + "."))
+      ) {
+        if (request) rmSync(request, { force: true });
+        const file = join(inbox, current + "." + randomUUID() + ".show");
+        writeFileSync(file, "", { flag: "wx", mode: 0o600 });
+        request = file;
+      }
+      await delay(50);
+    }
+    if (request) rmSync(request, { force: true });
+    writeFileSync(ownerFile, owner, { mode: 0o600 });
+  } catch (error) {
+    lock.close();
+    if (request) rmSync(request, { force: true });
+    throw error;
+  }
+
+  const received = new Set<string>();
+  const poll = setInterval(() => {
+    let names: string[];
+    try {
+      names = readdirSync(inbox);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (
+        !name.startsWith(owner + ".") ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.show$/.test(
+          name.slice(owner.length + 1),
+        )
+      )
+        continue;
+      if (!received.has(name)) {
+        onShow();
+        received.add(name);
+      }
+      try {
+        unlinkSync(join(inbox, name));
+        received.delete(name);
+      } catch {
+        // Windows có thể vẫn đang đóng tệp của tiến trình gửi. Thử lại lượt sau.
+        continue;
+      }
+    }
+  }, 250);
+  poll.unref();
+  return () => {
+    clearInterval(poll);
+    if (lock.isOpen) lock.close();
+  };
 }
 
 /** Có Companion đang nghe thì nhờ nó đưa cửa sổ lên. Phân biệt socket cũ và đường dẫn chưa có. */
@@ -78,10 +173,10 @@ export async function claimInstance(
   address: string,
   onShow: () => void,
 ): Promise<(() => void) | null> {
-  const pipe = address.startsWith("\\\\");
+  if (basename(address) === WINDOWS_CONTROL)
+    return claimWindows(address, onShow);
   // Không gọi được cửa sổ thì vẫn chạy; khoá hồ sơ của Chrome còn chặn bản thứ hai.
-  if (!pipe && Buffer.byteLength(address) > MAX_SOCKET_PATH)
-    return () => undefined;
+  if (Buffer.byteLength(address) > MAX_SOCKET_PATH) return () => undefined;
   const server = createServer((socket) => {
     socket.on("error", () => undefined);
     socket.once("data", (data) => {
@@ -89,17 +184,7 @@ export async function claimInstance(
       socket.end();
     });
   });
-  if (!pipe) {
-    if (!(await claimSocket(address, server))) return null;
-  } else {
-    try {
-      await listen(address, server);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EADDRINUSE") throw e;
-      if ((await ask(address)) === "shown") return null;
-      await listen(address, server);
-    }
-  }
+  if (!(await claimSocket(address, server))) return null;
   server.unref();
   return () => void server.close();
 }

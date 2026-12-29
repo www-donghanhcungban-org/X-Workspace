@@ -88,3 +88,16 @@ it.runIf(process.platform !== "win32")(
     }
   },
 );
+
+it("AUD-CODE-049 một chủ, hai hồ sơ độc lập và tự nhả khoá sau khi chủ bị dừng", async () => {
+  const child = spawn(
+    process.execPath,
+    ["tests/companion/windows-control.mjs"],
+    {
+      stdio: ["ignore", "ignore", "inherit"],
+      timeout: 15000,
+    },
+  );
+  const [code] = await once(child, "exit");
+  expect(code).toBe(0);
+}, 20000);
