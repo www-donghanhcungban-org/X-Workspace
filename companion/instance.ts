@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { rmSync } from "node:fs";
+import { mkdirSync, rmdirSync, rmSync } from "node:fs";
 import { connect, createServer, type Server } from "node:net";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 /** Mỗi thư mục dữ liệu một Companion. Windows không có socket dạng tệp nên dùng ống đặt tên. */
 export function instanceAddress(
@@ -13,12 +14,16 @@ export function instanceAddress(
   return `\\\\.\\pipe\\xw-companion-${id.slice(0, 16)}`;
 }
 
-/** Có Companion đang nghe thì nhờ nó đưa cửa sổ lên. Không ai nghe thì trả false. */
-function ask(address: string): Promise<boolean> {
-  return new Promise((resolve) => {
+/** Có Companion đang nghe thì nhờ nó đưa cửa sổ lên. Phân biệt socket cũ và đường dẫn chưa có. */
+function ask(address: string): Promise<"shown" | "stale" | "absent"> {
+  return new Promise((resolve, reject) => {
     const socket = connect(address);
-    socket.once("connect", () => socket.end("show\n", () => resolve(true)));
-    socket.once("error", () => resolve(false));
+    socket.once("connect", () => socket.end("show\n", () => resolve("shown")));
+    socket.once("error", (error: NodeJS.ErrnoException) => {
+      if (error.code === "ECONNREFUSED") resolve("stale");
+      else if (error.code === "ENOENT") resolve("absent");
+      else reject(error);
+    });
   });
 }
 
@@ -30,6 +35,47 @@ function listen(address: string, server: Server): Promise<void> {
       resolve();
     });
   });
+}
+
+// Chỉ một tiến trình được kiểm lại và dọn socket cũ. Không xoá khoá của
+// tiến trình khác khi hết hạn chờ vì nó vẫn có thể đang mở socket.
+async function recoverSocket(
+  address: string,
+  server: Server,
+): Promise<boolean> {
+  const lock = address + ".recover";
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      mkdirSync(lock, { mode: 0o700 });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      await delay(25);
+      if ((await ask(address)) === "shown") return false;
+      continue;
+    }
+    try {
+      const result = await ask(address);
+      if (result === "shown") return false;
+      if (result === "stale") rmSync(address, { force: true });
+      try {
+        await listen(address, server);
+      } catch (error) {
+        // Một lần khởi động mới có thể đã nghe ngay sau khi xoá.
+        if (
+          (error as NodeJS.ErrnoException).code === "EADDRINUSE" &&
+          (await ask(address)) === "shown"
+        )
+          return false;
+        throw error;
+      }
+      return true;
+    } finally {
+      rmdirSync(lock);
+    }
+  }
+  throw new Error(
+    "Không thể dọn socket. Hãy kiểm tra xem Companion còn chạy không.",
+  );
 }
 
 /** Hệ điều hành cắt cụt đường dẫn socket dài hơn chừng này (Linux 107 byte, macOS 103). */
@@ -59,10 +105,10 @@ export async function claimInstance(
     await listen(address, server);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EADDRINUSE") throw e;
-    if (await ask(address)) return null;
+    if ((await ask(address)) === "shown") return null;
     // Lần chạy trước bị tắt ngang để lại tệp socket không ai nghe.
-    if (!pipe) rmSync(address, { force: true });
-    await listen(address, server);
+    if (pipe) await listen(address, server);
+    else if (!(await recoverSocket(address, server))) return null;
   }
   server.unref();
   return () => void server.close();
