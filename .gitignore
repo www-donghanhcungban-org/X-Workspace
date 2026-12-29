@@ -86,3 +86,4 @@ __pycache__/
 /test-results
 /playwright-report
 /.data/
+/.tmp-verify/

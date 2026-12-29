@@ -4,6 +4,7 @@ Postgres,user.name,PII,hiển thị tên người dùng,hợp đồng (cung cấ
 Postgres,account.password,bí mật,xác thực,hợp đồng (cung cấp dịch vụ),đến khi xoá tài khoản,không (chỉ băm Argon2id),không
 Postgres,session.token,bí mật,duy trì phiên,hợp đồng (cung cấp dịch vụ),7 ngày kể từ lúc tạo; xoá hẳn sau 1 ngày hết hạn,cookie phiên ở trình duyệt,không
 Postgres,session.ip_address,PII,phát hiện lạm dụng,lợi ích chính đáng (an ninh),cùng vòng đời phiên,không,không
+Postgres,rate_limit.key,PII,giới hạn yêu cầu xác thực theo đường dẫn và IP nếu có,lợi ích chính đáng (an ninh),dọn dòng cũ hơn cửa sổ dài nhất khi đặt lại bộ đếm hết hạn; không có hạn xóa cố định,không,không
 Postgres,session.user_agent,PII,phát hiện lạm dụng,lợi ích chính đáng (an ninh),cùng vòng đời phiên,không,không
 Postgres,audit_events.source_ip,PII,audit trail: ai làm ở đâu (CMP-AUDIT-002),nghĩa vụ pháp lý và lợi ích chính đáng (an ninh),giữ ≥ 12 tháng; không xoá tự động,không,không
 Postgres,audit_events.user_agent,PII,audit trail: ai làm ở đâu (CMP-AUDIT-002),nghĩa vụ pháp lý và lợi ích chính đáng (an ninh),giữ ≥ 12 tháng; không xoá tự động,không,không

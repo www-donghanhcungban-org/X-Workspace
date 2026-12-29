@@ -114,6 +114,13 @@ const invIds = new Set(inv.map((r) => r[1]!));
 
 /** Kiểm kê dữ liệu cá nhân (STD-PRIV-002, CMP-PRIV-001): đối chiếu máy với migration và bảng phân loại. */
 describe("kiểm kê dữ liệu cá nhân docs/compliance/data-inventory.csv (STD-PRIV-002, CMP-PRIV-001)", () => {
+  it("AUD-DATA-009: khóa giới hạn đăng nhập có thể chứa IP", () => {
+    const entry = inv.find((r) => r[1] === "rate_limit.key");
+    expect(entry?.[2]).toBe("PII");
+    expect(entry?.[3]).toContain("IP");
+    expect(entry?.[5]).toContain("không có hạn xóa cố định");
+  });
+
   it("đủ cột; mọi hàng đủ 8 ô, không ô nào rỗng", () => {
     expect(header).toEqual([
       "system",
