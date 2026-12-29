@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- 2026-12-30 · T-717 đối chiếu [kênh Windows #292](docs/autopilot/PLAN-harden-2026-12-30-windows-instance.md) và [gọi cửa sổ nhiều tab #293](docs/autopilot/PLAN-harden-2026-12-30-window-restore.md). Đã sửa AUD-CODE-049 và AUD-CODE-087. Kiểm `python3 .xtemplates/scripts/xt.py audit check docs/ops/AUDIT-STATUS.md --strict` còn AUD-HAR-014 và AUD-SEC-015. Chưa đủ điều kiện phát hành. Khi thử Windows cần kiểm riêng quyền hồ sơ với hai tài khoản và thứ tự cửa sổ trên máy thật.
+
 - 2026-12-29 · [Kế hoạch hoàn thiện sau #270](docs/work/2026-12-29-completion-review/working.md) theo D-202 và [bảng tra 70 MUST, 81 mục audit](docs/work/2026-12-29-completion-review/inventory.csv). Bắt đầu với AUD-HAR-014, AUD-CODE-087, AUD-CODE-049 và AUD-SEC-015. Mốc tiếp theo là nghiệm thu một kênh trong bảy ngày. Chưa đủ điều kiện ký phát hành.
 
 - 2026-12-29 · T-676, D-199, AUD-PERF-003. Với 200 dự án giả, trang chi tiết chỉ truy vấn bí danh một lần và giới hạn theo workspace lẫn dự án. Đạt 13 ca bằng `npx vitest run tests/knowledge/project-page-queries.test.ts tests/knowledge/decisions.test.ts` và 2 ca desktop/mobile bằng `npx playwright test e2e/documents.spec.ts --workers=1 -g 'bí danh ở trang dự án'` gồm gỡ và tải lại trang. Chưa đo độ trễ production.
