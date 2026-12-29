@@ -81,11 +81,12 @@ async function openWindows(
 }
 
 /** Playwright có thể báo mọi tab đều visible. Không chọn thay người dùng trong cửa sổ nhiều tab. */
-export async function showSingleTabs(
+export async function showWindows(
   context: BrowserContext,
   zoomed: Page | null,
+  managed: readonly Page[],
 ) {
-  const windows = new Map<number, Page | null>();
+  const windows = new Map<number, Page[]>();
   const snapshot = new Set(context.pages());
   // Mỗi lần chờ Chrome có thể xuất hiện tab mới trong bất kỳ cửa sổ nào.
   const changed = () => context.pages().some((page) => !snapshot.has(page));
@@ -94,18 +95,51 @@ export async function showSingleTabs(
     const cdp = await context.newCDPSession(page);
     try {
       const { windowId } = await cdp.send("Browser.getWindowForTarget");
-      windows.set(windowId, windows.has(windowId) ? null : page);
+      const tabs = windows.get(windowId) ?? [];
+      tabs.push(page);
+      windows.set(windowId, tabs);
     } finally {
       await cdp.detach();
     }
   }
-  const single = [...windows.values()];
-  for (const page of single) {
+  const priority = (tabs: Page[]) =>
+    Number(zoomed !== null && tabs.includes(zoomed));
+  const ordered = [...windows].sort((a, b) => priority(a[1]) - priority(b[1]));
+  for (const [windowId, tabs] of ordered) {
     if (changed()) return;
-    if (page && page !== zoomed && !page.isClosed()) await page.bringToFront();
+    if (!tabs.some((page) => managed.includes(page) && !page.isClosed()))
+      continue;
+    if (tabs.length === 1) {
+      await tabs[0]!.bringToFront();
+      continue;
+    }
+    // Phiên cấp trình duyệt vẫn còn nếu một tab đóng giữa hai lệnh.
+    const cdp = await context.browser()?.newBrowserCDPSession();
+    if (!cdp) continue;
+    const setState = (windowState: "minimized" | "normal") =>
+      cdp.send("Browser.setWindowBounds", {
+        windowId,
+        bounds: { windowState },
+      });
+    try {
+      if (changed()) return;
+      try {
+        await setState("minimized");
+        // Trình quản lý cửa sổ xử lý bất đồng bộ. Khôi phục ngay có thể bị bỏ qua.
+        for (let n = 0; n < 10; n++) {
+          const { bounds } = await cdp.send("Browser.getWindowBounds", {
+            windowId,
+          });
+          if (bounds.windowState === "minimized") break;
+          await sleep(20);
+        }
+      } finally {
+        await setState("normal");
+      }
+    } finally {
+      await cdp.detach();
+    }
   }
-  if (!changed() && zoomed && single.includes(zoomed) && !zoomed.isClosed())
-    await zoomed.bringToFront();
 }
 
 async function place(
@@ -296,7 +330,7 @@ export function startSession(o: SessionOptions) {
           if (cell)
             await place(context, page, zoomed === page ? grid.screen : cell);
         }
-        await showSingleTabs(context, zoomed);
+        await showWindows(context, zoomed, pages);
       };
       const runs = pages.map((page, i) => {
         const { role, window } = windows[i]!;

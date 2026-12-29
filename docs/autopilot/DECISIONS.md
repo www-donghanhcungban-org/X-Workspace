@@ -1056,3 +1056,10 @@
 - Chọn: Chặn và sửa ngay trong T-715, đợi xác nhận theo mã phiên và thử nhận lại khoá
 - Lý do (tiêu chí chất lượng cuối): Rà #292 đánh giá cam. Tái hiện trên Windows và ca hồi quy đỏ tại 6904f4f0 cho thấy vi phạm trực tiếp AC-08 do kênh mới gây ra. Lỗi còn phát lại yêu cầu của người dùng sang phiên sau. Nâng thành chặn như D-205.
 - Đường lùi: Dừng Companion rồi hoàn tác T-715 nếu phát sinh lỗi tương thích.
+
+### D-212 · 2026-12-29T17:29:49+00:00 · Đưa cửa sổ nhiều tab của Companion lên mà không đổi tab thế nào?
+
+- Phương án: (1) Thu nhỏ rồi khôi phục đúng cửa sổ qua CDP, đợi phản hồi trạng thái có giới hạn · (2) Chỉ đặt lại vị trí và bỏ qua cửa sổ có tab khách
+- Chọn: Thu nhỏ rồi khôi phục đúng cửa sổ qua CDP, đợi phản hồi trạng thái có giới hạn
+- Lý do (tiêu chí chất lượng cuối): Chrome 160 và Openbox cho thấy cách cũ để bốn cửa sổ dưới ứng dụng khác. Sau sửa ba lượt đều giữ bốn tab thứ hai, ô phóng to trên cùng. Chỉ thao tác cửa sổ có trang Companion. Có thể chớp ngắn khi thu nhỏ.
+- Đường lùi: Hoàn tác T-716, giữ ưu tiên tab của D-205.
