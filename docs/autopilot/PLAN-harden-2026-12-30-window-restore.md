@@ -4,7 +4,7 @@
 
 ## Đo thứ tự cửa sổ ngày 30/12/2026
 
-Dùng Chrome for Testing 160 trong container không mạng, Xvfb 1600×1000 và Openbox. Tạo bốn cửa sổ với Target.createTarget, mỗi cửa sổ có một trang chính và một tab thứ hai đang chọn mang tiêu đề riêng. Đưa xmessage lên trước bằng xdotool. Đọc `xprop -root _NET_CLIENT_LIST_STACKING _NET_ACTIVE_WINDOW` trước và sau khi gọi hàm hiện cửa sổ với trang chính thứ hai làm ô phóng to. Kiểm tiêu đề bằng `xdotool getwindowname`. Thứ tự dưới đây tính từ dưới lên.
+Dùng Chrome for Testing 161.0.8219.4 trong container Debian 12 không mạng, Xvfb 1600×1000 và Openbox 3.6.1. Phiên bản lấy từ browser.version() và kiểm lại bằng chrome --version. [Video lấy mẫu ở ba giai đoạn](../ops/evidence/companion-ac08-2026-12-30.mp4) phát ở 5 khung hình/giây, không dùng để đo độ trễ. Tạo bốn cửa sổ với Target.createTarget, mỗi cửa sổ có một trang chính và một tab thứ hai đang chọn mang tiêu đề riêng. Đưa xmessage lên trước bằng xdotool. Đọc `xprop -root _NET_CLIENT_LIST_STACKING _NET_ACTIVE_WINDOW` trước và sau khi gọi hàm hiện cửa sổ với trang chính thứ hai làm ô phóng to. Kiểm tiêu đề bằng `xdotool getwindowname`. Thứ tự dưới đây tính từ dưới lên.
 
 - Tại 7f446cca, trước và sau đều là 1, 2, 3, 4, xmessage.
 - Gửi lệnh thu nhỏ và khôi phục liền nhau có lần để cửa sổ 2 dưới xmessage.
