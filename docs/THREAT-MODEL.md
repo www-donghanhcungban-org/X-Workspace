@@ -1,10 +1,10 @@
 ---
-version: 8
-updated: 2026-12-24
+version: 9
+updated: 2026-12-29
 owner: chủ dự án
 ---
 
-# THREAT-MODEL — X-Workspace · phiên bản 8 · 2026-12-24
+# THREAT-MODEL — X-Workspace · phiên bản 9 · 2026-12-29
 
 > Chủ: chủ dự án · Duyệt: chưa có người duyệt riêng (phiên chính tự soạn theo ADR-0008 của khung; cần người chịu trách nhiệm bảo mật xem lại trước khi chạy thật) · Phạm vi: web app, CSDL, hàng đợi nền, kho bằng chứng, cổng AI, sổ hành động gửi tin, tích hợp nhà cung cấp mạng xã hội và GitHub · Ngoài phạm vi: hạ tầng host/reverse proxy của người triển khai, bảo mật phía nhà cung cấp (SocialAPI, GitHub, nhà cung cấp mô hình).
 
@@ -171,6 +171,10 @@ Tên hạng mục theo bản OWASP Top 10:2025 (chưa đối chiếu lại ngu�
 | A09:2025 | Security Logging and Alerting Failures | log JSON che bí mật, ghi người thao tác; **chưa có cảnh báo tự động** (RUNBOOK §2) — việc mở mục 6                               | TM-15                                                       |
 | A10:2025 | Mishandling of Exceptional Conditions  | lỗi nhà cung cấp quy về mã chung, timeout mọi client, retry hữu hạn, `send_unknown` thay vì đoán, tắt êm                         | TM-12, TM-13, TM-25                                         |
 
+### A03 — Công cụ kiểm kiểu và kiểm thử
+
+[ADR-0018](adr/0018-toolchain.md) ghi lại hai gói TypeScript dùng khi dựng và kiểm tra mã. Nếu lệnh mặc định trỏ nhầm trình biên dịch, kiểm kiểu có thể khác bản dự kiến. Thay đổi lockfile cũng có thể đưa mã mới vào tiến trình CI. Khi rà nâng cấp, đối chiếu cả hai ánh xạ với lockfile, cài bằng `npm ci`, kiểm đường dẫn `@typescript/native/bin/tsc` trong `type-check` và chạy lại các bộ kiểm JSX cùng bản dựng. Các bước này không cần khóa nhà cung cấp thật. Quyết định không thêm luồng dữ liệu người dùng.
+
 ### Ngữ cảnh gửi tin theo ADR-0013
 
 Tin khách commit muộn hoặc thay đổi ánh xạ người nhận có thể làm nội dung đã duyệt không còn phù hợp. Phiên bản tin đến được tăng trong giao dịch ghi tin. Dấu đích và phiên bản được đối chiếu lúc yêu cầu và tại lần đọc cuối trước khi gửi. Action cũ thiếu dấu phải duyệt lại. Các test `tests/actions/dispatch-stale.test.ts` và `tests/actions/request-send.integration.test.ts` kiểm trường hợp này trên dữ liệu thử.
@@ -219,3 +223,4 @@ Kiểm bằng `tests/actions/ledger-stuck.test.ts` và `tests/providers/socialap
 | 6 | 2026-12-16 | rà tin commit muộn, đổi đích và giới hạn checkpoint | ADR-0013, D-151, D-152 |
 | 7 | 2026-12-17 | rà thử lại HTTP 429, xử lý từ chối muộn và rủi ro còn lại của TM-23 | ADR-0015, D-162, D-165 |
 | 8 | 2026-12-24 | bổ sung TM-34 cho Companion chạy trên máy người dùng, TM-35 cho đường ra mạng xã hội qua proxy | ADR-0016, ADR-0017, D-178, D-180 |
+| 9 | 2026-12-29 | Rà A03 cho trình biên dịch và API TypeScript trong CI | ADR-0018, D-203 |
