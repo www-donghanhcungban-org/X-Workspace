@@ -35,6 +35,32 @@ LEFT_CUT = "… danh sách bị cắt vì thiếu chỗ: chạy lệnh `leftover
 UNREADABLE = "không đọc được trạng thái"
 
 
+def output(ctx: str) -> str:
+    out = {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": ctx}}
+    return json.dumps(out, ensure_ascii=False) + "\n"
+
+
+def units(text: str) -> int:
+    """Độ dài chuỗi trong JSON, tính theo đơn vị UTF-16 như phía nhận."""
+    return len(json.dumps(text, ensure_ascii=False).encode("utf-16-le")) // 2 - 2
+
+
+ROOM = LIMIT - len(output(""))
+GAP = units("\n\n")
+
+
+def prefix(text: str, room: int) -> str:
+    """Cắt trên văn bản gốc để không tách đôi ký tự hoặc chuỗi thoát JSON."""
+    lo, hi = 0, min(len(text), max(0, room))
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if units(text[:mid]) <= room:
+            lo = mid
+        else:
+            hi = mid - 1
+    return text[:lo]
+
+
 def clip_bytes(text: str, size: int) -> str:
     """Tối đa `size` byte UTF-8, không cắt giữa ký tự."""
     return text.encode("utf-8", "replace")[:size].decode("utf-8", "ignore")
@@ -44,7 +70,7 @@ def whole_lines(text: str, room: int) -> list[str]:
     """Các dòng đầu còn nguyên vẹn vừa trong `room` ký tự."""
     keep: list[str] = []
     for line in text.split("\n"):
-        if len("\n".join([*keep, line])) > room:
+        if units("\n".join([*keep, line])) > room:
             break
         keep.append(line)
     return keep
@@ -184,7 +210,7 @@ def read_progress(root: Path) -> str:
 
 def fit_progress(prog: str, budget: int) -> str:
     """ADR-0125: thiếu chỗ thì (1) mục Quyết định thành một dòng trỏ tệp; (2) cắt đuôi mục Tiếp theo; (3) cắt từ cuối."""
-    if len(prog) <= budget:
+    if units(prog) <= budget:
         return prog
     blocks: list[str] = []
     for line in prog.split("\n"):
@@ -196,20 +222,20 @@ def fit_progress(prog: str, budget: int) -> str:
     blocks = [t + "\n" + SKIP if "Quyết định" in t else b for t, b in zip(titles, blocks, strict=True)]
     prog = "\n".join(blocks)
     following = next((i for i, t in enumerate(titles) if "Tiếp theo" in t), -1)
-    if len(prog) > budget and following >= 0:
-        keep = budget - (len(prog) - len(blocks[following])) - len(CUT)
+    if units(prog) > budget and following >= 0:
+        keep = budget - (units(prog) - units(blocks[following])) - units(CUT)
         if keep >= 0:
-            blocks[following] = blocks[following][:keep] + CUT
+            blocks[following] = prefix(blocks[following], keep) + CUT
             prog = "\n".join(blocks)
-    return prog if len(prog) <= budget else prog[: max(budget - len(CUT), 0)] + CUT
+    return prog if units(prog) <= budget else prefix(prog, budget - units(CUT)) + prefix(CUT, budget)
 
 
 def with_leftovers(rest: str, left: str) -> str:
     """Khối việc còn dở đứng trước `rest`, chỉ lấy chỗ ngoài phần ưu tiên của PROGRESS; chỉ nhận đúng tiêu đề."""
-    room = LIMIT - PROGRESS_PRIORITY_CHARS - 60 - len(rest) - 2
+    room = ROOM - PROGRESS_PRIORITY_CHARS - 60 - units(rest) - GAP
     keep = whole_lines(left, room) if left.startswith(LEFT_HEAD) else []
     if keep and len(keep) < left.count("\n") + 1:  # danh sách cụt phải nói là cụt
-        keep = [*whole_lines(left, room - len(LEFT_CUT) - 1), LEFT_CUT]
+        keep = [*whole_lines(left, room - units(LEFT_CUT) - GAP), LEFT_CUT]
     return "\n".join(keep) + "\n\n" + rest if len(keep) > 2 else rest
 
 
@@ -219,11 +245,14 @@ def build(root: Path, tool_path: str, payload: str) -> str:
     session = clip_bytes(ask(tool, payload, "session-check", "--hook") or "", 12100)
     perm = clip_bytes(ask(tool, payload, "perm-check", "--hook") or "", 2700)
     ctx = with_leftovers(rest, ask(tool, payload, "leftovers", "--hook") or "")
-    if prog := read_progress(root):
-        ctx = PROGRESS_HEAD + fit_progress(prog, LIMIT - len(ctx) - len(PROGRESS_HEAD) - 2) + "\n\n" + ctx
+    if units(ctx) > ROOM:
+        mark = "\n[đã cắt ngữ cảnh quá dài]"
+        ctx = prefix(ctx, ROOM - units(mark)) + mark
+    if (prog := read_progress(root)) and ROOM - units(ctx) > units(PROGRESS_HEAD) + GAP:
+        ctx = PROGRESS_HEAD + fit_progress(prog, ROOM - units(ctx) - units(PROGRESS_HEAD) - GAP) + "\n\n" + ctx
     core, gap, others = session.partition("\n\n")  # khối luật lõi đi cùng lệnh, trước dòng trống đầu tiên
     for block in (core, others, perm) if gap else (session, perm):
-        keep = whole_lines(block, LIMIT - len(ctx) - 2)
+        keep = whole_lines(block, ROOM - units(ctx) - GAP)
         if len(keep) > 1:
             ctx += "\n\n" + "\n".join(keep)
     return ctx
@@ -232,8 +261,5 @@ def build(root: Path, tool_path: str, payload: str) -> str:
 def main() -> int:
     root, tool_path = Path(sys.argv[1]), sys.argv[2]
     payload = sys.stdin.buffer.read().decode("utf-8", "replace")
-    out = {
-        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": build(root, tool_path, payload)}
-    }
-    sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8", "replace") + b"\n")
+    sys.stdout.buffer.write(output(build(root, tool_path, payload)).encode("utf-8", "replace"))
     return 0

@@ -303,3 +303,37 @@ describe("MUST vòng lặp và hướng dẫn agent (T-511)", () => {
     ).toBe(true);
   });
 });
+
+it("LOOP-CTX-001 giữ JSON trọn vẹn với ký tự thoát và emoji", () => {
+  const program = `
+import sys, json, io
+samples = json.load(sys.stdin)
+sys.path.insert(0, ".claude/hooks")
+import session_context as hook
+hook.load_tool = lambda _: None
+hook.ask = lambda *args: ""
+hook.git_block = lambda _: "===== Git ====="
+hook.autopilot_block = lambda *_: "Autopilot"
+sys.argv = ["test", ".", ""]
+sys.stdin = io.TextIOWrapper(io.BytesIO())
+for sample in samples:
+    hook.read_progress = lambda _: "# PROGRESS.md" + chr(10) + "## Đang làm" + chr(10) + sample
+    hook.main()
+`;
+  const samples = ["x", "🧪", "\n", "\t", "\\", '"', "\u0001"].map((c) =>
+    c.repeat(12000),
+  );
+  const out = execFileSync("python3", ["-c", program], {
+    input: JSON.stringify(samples),
+    encoding: "utf-8",
+  });
+  const lines = out.trimEnd().split("\n");
+  expect(lines).toHaveLength(samples.length);
+  for (const line of lines) {
+    expect(line.length + 1).toBeLessThanOrEqual(9800);
+    const ctx = JSON.parse(line).hookSpecificOutput.additionalContext;
+    expect(ctx).toContain("## Đang làm");
+    expect(ctx).toContain("===== Git =====");
+    expect(ctx).toContain("Autopilot");
+  }
+});
