@@ -28,6 +28,26 @@ describe("GitHub Actions an toàn (WF-CI, SEC-SUPPLY)", () => {
     },
   );
 
+  it("AUD-CI-006: tạo tag từ SHA đã kiểm, không nội suy biểu thức vào shell", () => {
+    const assets = read(`${wfDir}/release.yml`).split("  release-assets:")[1]!;
+    const tag = assets
+      .split("      - name: Chuyển tag release")[1]!
+      .split("      - uses:")[0]!;
+    const script = tag.split("run: |")[1]!;
+    const beforeTag = assets.split("      - name: Chuyển tag release")[0]!;
+    expect(beforeTag).toContain('[[ "$SHA" =~ ^[0-9a-f]{40}$ ]]');
+    expect(beforeTag).toContain(
+      'git merge-base --is-ancestor "$SHA" origin/main',
+    );
+    expect(script).not.toContain("${{");
+    expect(script).toContain('object="$SHA"');
+    expect(script).toContain('"repos/$GITHUB_REPOSITORY/git/tags"');
+    expect(script).toContain('"repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG"');
+    expect(assets.split("    steps:")[0]).toContain(
+      "SHA: ${{ needs.release-please.outputs.sha }}",
+    );
+  });
+
   it("release-please cấp token App giới hạn repo và giữ fallback khi chưa cấu hình", () => {
     const release = read(`${wfDir}/release.yml`);
     expect(release).toContain("if: ${{ vars.XT_RELEASE_APP_ID != '' }}");
