@@ -12,6 +12,7 @@ import {
   evidenceItems,
   messages,
   searchDocuments,
+  workspaces,
   type EvidenceContentType,
   type EvidenceSource,
 } from "../db/schema";
@@ -121,8 +122,19 @@ export function createEvidenceService({
     const sha256 = createHash("sha256").update(bytes).digest("hex");
 
     return db.transaction(async (tx) => {
+      // Khoá theo hash tới hết giao dịch: việc quét blob mồ côi cùng khoá nên không xoá tệp ngay lúc ta vừa ghi.
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${sha256}, 0))`,
+      );
       // Giữ tin trong đúng workspace tới khi liên kết được ghi, kể cả khi có tác vụ xoá đồng thời.
       if (input.messageId !== undefined) {
+        // Xoá tài khoản khoá workspace trước khi xoá dây chuyền các tin.
+        const [workspace] = await tx
+          .select({ id: workspaces.id })
+          .from(workspaces)
+          .where(eq(workspaces.id, input.workspaceId))
+          .for("key share");
+        if (!workspace) throw new NotFoundError();
         const [message] = await tx
           .select({ id: messages.id })
           .from(messages)
@@ -135,10 +147,6 @@ export function createEvidenceService({
           .for("share");
         if (!message) throw new NotFoundError();
       }
-      // Khoá theo hash tới hết giao dịch: việc quét blob mồ côi cùng khoá nên không xoá tệp ngay lúc ta vừa ghi.
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${sha256}, 0))`,
-      );
       await store.put(sha256, bytes);
       const inserted = await tx
         .insert(evidenceBlobs)
