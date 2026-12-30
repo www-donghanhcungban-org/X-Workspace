@@ -323,6 +323,82 @@ describe("cam kết thương mại", () => {
       ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
   });
 
+  it.each(["Shop không chuyển khoản lại.", "Shop không hoàn\u200btiền."])(
+    "xác nhận lại không phục hồi số tiền cũ sau %s",
+    async (withdrawn) => {
+      expect(
+        await run(
+          service(reply("Shop hoàn tiền 100.000 đ.")).svc,
+          ctx([
+            ["outgoing", "Shop hoàn tiền 100.000 đ."],
+            ["outgoing", withdrawn],
+            ["outgoing", "Shop hoàn tiền."],
+            ["incoming", "Shop hoàn bao nhiêu?"],
+          ]),
+        ),
+      ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+    },
+  );
+
+  it.each([true, false])(
+    "rút lại thắng khi trùng thời điểm dù đổi thứ tự UUID (%s)",
+    async (reverse) => {
+      const store = ["Shop hoàn tiền.", "Shop không hoàn tiền."];
+      if (reverse) store.reverse();
+      const context = ctx([
+        ["outgoing", "Shop bảo hành."],
+        ["outgoing", store[0]!],
+        ["outgoing", store[1]!],
+        ["incoming", "Đơn này thế nào shop?"],
+      ]);
+      context.history[2]!.sentAt = context.history[1]!.sentAt;
+      expect(
+        await run(service(reply("Shop hoàn tiền.")).svc, context),
+      ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+      expect(
+        await run(service(reply("Shop bảo hành.")).svc, context),
+      ).toMatchObject({ proposed: true });
+    },
+  );
+
+  it("cho phép xác nhận lại sau thời điểm có hai tin trái nhau", async () => {
+    const context = ctx([
+      ["outgoing", "Shop không hoàn tiền."],
+      ["outgoing", "Shop hoàn tiền."],
+      ["outgoing", "Shop hoàn tiền 50.000 đ."],
+      ["incoming", "Đơn này thế nào shop?"],
+    ]);
+    context.history[1]!.sentAt = context.history[0]!.sentAt;
+    expect(
+      await run(service(reply("Shop hoàn tiền 50.000 đ.")).svc, context),
+    ).toMatchObject({ proposed: true });
+  });
+
+  it("không dùng một nửa nhóm tin khi trần 40 nguồn cắt mất lời rút", async () => {
+    const context = ctx([
+      ["outgoing", "Shop không hoàn tiền."],
+      ["outgoing", "Shop hoàn tiền."],
+      ...Array.from({ length: 38 }, (): ["outgoing", string] => [
+        "outgoing",
+        "Đã nhận.",
+      ]),
+      ["incoming", "Đơn này thế nào shop?"],
+    ]);
+    context.history[1]!.sentAt = context.history[0]!.sentAt;
+    expect(
+      await run(service(reply("Shop hoàn tiền.")).svc, context),
+    ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
+  it("không dùng cam kết cũ nếu tin sau bị cắt trước lời rút", async () => {
+    const context = ctx([
+      ["outgoing", "Shop hoàn tiền."],
+      ["outgoing", "a".repeat(1500) + " Shop không hoàn tiền."],
+      ["incoming", "Đơn này thế nào shop?"],
+    ]);
+    expect(
+      await run(service(reply("Shop hoàn tiền.")).svc, context),
+    ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
   it("RM-08 từ chối nháp dựa vào lời đã rút dù khách nhắc lại", async () => {
     expect(
       await run(

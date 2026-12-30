@@ -155,33 +155,59 @@ function revokedGroups(sentence: string): Set<CommitmentGroup> | null {
   return groupsOf(sentence, true);
 }
 
-/** Duyệt tin cửa hàng từ cũ tới mới. Chỉ câu khẳng định khớp mẫu hẹp mới cấp căn cứ. */
-function updateBacking(backed: Set<CommitmentGroup>, storeText: string) {
-  for (const clause of storeSentences(storeText)) {
-    const c = clause.trim();
-    if (!c) continue;
-    const revoked = revokedGroups(c);
-    if (revoked) {
-      for (const group of revoked) backed.delete(group);
-    } else if (!c.includes("?")) {
-      for (const group of groupsOf(c, false)) backed.add(group);
+type StoreText = string | { text: string; sentAt: number };
+
+// UUID chỉ định thứ tự hiển thị. Nếu nhiều tin cùng thời điểm thì lời rút
+// của bất kỳ tin nào cũng thắng. Tin muộn hơn có thể xác nhận lại.
+function* storeUpdates(history: StoreText[]) {
+  for (let i = 0; i < history.length;) {
+    const first = history[i]!;
+    const batch = [typeof first === "string" ? first : first.text];
+    i++;
+    if (typeof first !== "string") {
+      while (i < history.length) {
+        const next = history[i]!;
+        if (typeof next === "string" || next.sentAt !== first.sentAt) break;
+        batch.push(next.text);
+        i++;
+      }
     }
+    const tied = new Set<CommitmentGroup>();
+    for (const text of batch) {
+      for (const sentence of storeSentences(text)) {
+        if (!sentence.trim()) continue;
+        const revoked = revokedGroups(sentence);
+        if (batch.length > 1 && revoked)
+          for (const group of revoked) tied.add(group);
+        yield { sentence, revoked };
+      }
+    }
+    if (tied.size) yield { sentence: null, revoked: tied };
   }
 }
 
-export function backedGroups(storeText: string): Set<CommitmentGroup> {
+function backing(history: StoreText[]) {
   const backed = new Set<CommitmentGroup>();
-  updateBacking(backed, storeText);
+  for (const { sentence, revoked } of storeUpdates(history)) {
+    if (revoked) {
+      for (const group of revoked) backed.delete(group);
+    } else if (sentence && !sentence.includes("?")) {
+      for (const group of groupsOf(sentence, false)) backed.add(group);
+    }
+  }
   return backed;
+}
+
+export function backedGroups(storeText: string): Set<CommitmentGroup> {
+  return backing([storeText]);
 }
 
 /** Chỉ truyền tin chiều đi theo thứ tự thời gian. Lời khách không phải căn cứ. */
 export function unbackedCommitments(
   reply: string,
-  storeTexts: string[],
+  storeTexts: StoreText[],
 ): CommitmentGroup[] {
-  const backed = new Set<CommitmentGroup>();
-  for (const text of storeTexts) updateBacking(backed, text);
+  const backed = backing(storeTexts);
   return [...commitmentGroups(reply)].filter((g) => !backed.has(g));
 }
 
@@ -209,7 +235,10 @@ function amountKind(clause: string, groups: Set<CommitmentGroup>) {
   return null;
 }
 
-export function supportedTerms(reply: string, storeTexts: string[]): boolean {
+export function supportedTerms(
+  reply: string,
+  storeTexts: StoreText[],
+): boolean {
   const clauses = (text: string) =>
     normalize(text, "")
       .folded.split(/(?<=[!?;])|[.](?!\d)/)
@@ -220,8 +249,8 @@ export function supportedTerms(reply: string, storeTexts: string[]): boolean {
       );
   const latest = new Map<CommitmentGroup, Set<string>>();
   const amounts = new Map<string, string>();
-  for (const text of storeTexts) {
-    for (const clause of clauses(text)) {
+  for (const { sentence, revoked } of storeUpdates(storeTexts)) {
+    for (const clause of sentence ? clauses(sentence) : []) {
       const groups = groupsOf(clause, false);
       const affirmative =
         !NEGATION.test(clause.replace(/(\d) +k\b/g, "$1k")) &&
@@ -242,6 +271,11 @@ export function supportedTerms(reply: string, storeTexts: string[]): boolean {
           latest.delete(group);
         else latest.set(group, terms(clause, duration));
       }
+    }
+    // Xác nhận lại nhóm không khôi phục tiền hay thời hạn đã rút.
+    for (const group of revoked ?? []) {
+      amounts.delete(group);
+      latest.delete(group);
     }
   }
   for (const clause of clauses(reply)) {

@@ -136,12 +136,18 @@ export function createReplyProposalService({
         text: string;
         line: string;
         outgoing: boolean;
+        sentAt: number;
       }[] = [];
+      // Tin bị cắt có thể chứa lời rút ở cuối. Chỉ dùng căn cứ muộn hơn
+      // thời điểm ấy, kể cả khi giới hạn nguồn cắt ngang các tin trùng giờ.
+      let cutoff = -Infinity;
       let budget = TOTAL_SOURCE_CHARS;
       for (let i = context.history.length - 1; i >= 0; i--) {
         if (picked.length >= MAX_SOURCES || budget <= 0) break;
         const m = context.history[i]!;
         const text = m.text.slice(0, Math.min(PER_SOURCE_CHARS, budget));
+        if (m.direction === "outgoing" && text.length < m.text.length)
+          cutoff = Math.max(cutoff, m.sentAt.getTime());
         budget -= text.length;
         const who = m.direction === "incoming" ? "khách" : "cửa hàng";
         const file =
@@ -154,6 +160,7 @@ export function createReplyProposalService({
           text,
           line: `${who}${file}`,
           outgoing: m.direction === "outgoing",
+          sentAt: m.sentAt.getTime(),
         });
       }
       picked.forEach((p, i) => {
@@ -237,7 +244,10 @@ export function createReplyProposalService({
 
       // Cam kết thương mại (giao hàng, hoàn tiền, bảo hành, giảm giá…): chỉ được nêu nhóm mà CỬA HÀNG đã tự nói trong hội thoại.
       // Lời khách không đủ làm căn cứ, và mô hình không có nguồn chính sách nào khác.
-      const storeTexts = picked.filter((p) => p.outgoing).map((p) => p.text);
+      const omitted =
+        context.history[context.history.length - picked.length - 1];
+      if (omitted) cutoff = Math.max(cutoff, omitted.sentAt.getTime());
+      const storeTexts = picked.filter((p) => p.outgoing && p.sentAt > cutoff);
       if (
         unbackedCommitments(reply, storeTexts).length > 0 ||
         !supportedTerms(reply, storeTexts) ||
@@ -246,7 +256,7 @@ export function createReplyProposalService({
           if (!supportedTerms(claim.text, storeTexts)) return true;
           return !supportedTerms(
             claim.text,
-            cited.filter((p) => p.outgoing).map((p) => p.text),
+            cited.filter((p) => p.outgoing && p.sentAt > cutoff),
           );
         })
       )

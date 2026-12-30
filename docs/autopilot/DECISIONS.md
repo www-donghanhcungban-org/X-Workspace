@@ -1084,3 +1084,10 @@
 - Chọn: Chặn gộp, chuẩn hoá dấu câu và giữ căn cứ cũ khi chỉ xác nhận không tính phí
 - Lý do (tiêu chí chất lượng cuối): Rà độc lập xếp cam. Hai ca đỏ trên 7ef94bc2 vi phạm trực tiếp D-214 và mục tiêu giảm loại nhầm của RM-08 nên nâng thành chặn. Hai giới hạn có từ trước về số tiền và thời điểm trùng xử lý riêng ở T-719.
 - Đường lùi: Hoàn tác T-718 nếu cần, giữ duyệt tay.
+
+### D-216 · 2026-12-30T00:18:07+00:00 · Có dùng UUID để chọn giữa lời hứa và lời rút cùng thời điểm không?
+
+- Phương án: (1) Ưu tiên lời rút theo nhóm, bỏ giá trị đã rút và chỉ nhận nguồn đầy đủ sau mốc bị cắt · (2) Chọn tin có UUID lớn hơn làm căn cứ mới nhất
+- Chọn: Ưu tiên lời rút theo nhóm, bỏ giá trị đã rút và chỉ nhận nguồn đầy đủ sau mốc bị cắt
+- Lý do (tiêu chí chất lượng cuối): UUID không phản ánh thứ tự nguồn. Ca đỏ cho thấy đảo hai tin cùng thời điểm làm thay đổi kết quả, lời rút cũng có thể nằm ngoài phần được chọn. Ưu tiên chuyển người khi chưa đủ căn cứ. Không thay đổi nội dung đưa vào mô hình.
+- Đường lùi: Hoàn tác T-719 và duyệt thủ công những lời hứa, số tiền và thời hạn trùng thời điểm.
