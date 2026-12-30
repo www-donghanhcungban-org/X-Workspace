@@ -443,6 +443,78 @@ describe("cam kết thương mại", () => {
       ).toMatchObject({ proposed });
     },
   );
+  it.each([
+    [
+      "Shop hoàn tiền 100k.",
+      "Shop hoàn tiền 200k.",
+      "Shop hoàn tiền 100k.",
+      false,
+    ],
+    [
+      "Shop hoàn tiền 100k.",
+      "Shop hoàn tiền 200k.",
+      "Shop hoàn tiền 200k.",
+      false,
+    ],
+    [
+      "Shop bảo hành 6 tháng.",
+      "Shop bảo hành 12 tháng.",
+      "Shop bảo hành 6 tháng.",
+      false,
+    ],
+    ["Giá 100k.", "Giá 200k.", "Giá 100k.", false],
+    [
+      "Shop hoàn tiền 100 k.",
+      "Shop hoàn tiền 100k.",
+      "Shop hoàn tiền 100k.",
+      true,
+    ],
+    [
+      "Shop hoàn tiền 100k.",
+      "Shop bảo hành 12 tháng.",
+      "Shop hoàn tiền 100k.",
+      true,
+    ],
+    [
+      "Shop hoàn tiền 200k. Shop hoàn tiền 100k.",
+      "Shop hoàn tiền 100k.",
+      "Shop hoàn tiền 100k.",
+      true,
+    ],
+  ] as const)(
+    "AUD-CODE-098 cùng giờ %s và %s, nháp %s",
+    async (a, b, draft, proposed) => {
+      for (const [first, second] of [
+        [a, b],
+        [b, a],
+      ] as const) {
+        const context = ctx([
+          ["outgoing", first],
+          ["outgoing", second],
+          ["incoming", "Shop tư vấn giúp?"],
+        ]);
+        context.history[1]!.sentAt = context.history[0]!.sentAt;
+        expect(await run(service(reply(draft)).svc, context)).toMatchObject(
+          proposed
+            ? { proposed }
+            : { proposed, reason: "unsupported_commitment" },
+        );
+      }
+    },
+  );
+  it("AUD-CODE-098 xác nhận muộn hơn thay thế hai số tiền mâu thuẫn", async () => {
+    const context = ctx([
+      ["outgoing", "Shop hoàn tiền 100k."],
+      ["outgoing", "Shop hoàn tiền 200k."],
+      ["outgoing", "Shop hoàn tiền 150k."],
+      ["incoming", "Shop tư vấn giúp?"],
+    ]);
+    context.history[1]!.sentAt = context.history[0]!.sentAt;
+    expect(
+      await run(service(reply("Shop hoàn tiền 150k.")).svc, context),
+    ).toMatchObject({ proposed: true });
+  });
+
   it("RM-08 từ chối nháp dựa vào lời đã rút dù khách nhắc lại", async () => {
     expect(
       await run(

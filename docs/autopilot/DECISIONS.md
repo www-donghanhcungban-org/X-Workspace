@@ -1098,3 +1098,10 @@
 - Chọn: Chặn và dùng chung cách nhận diện k ở cuối cụm tiền
 - Lý do (tiêu chí chất lượng cuối): Rà #296 xếp cam. Ca đỏ ở 60f9d969 làm mất số tiền dù không có lời rút, trái D-216. Giữ k trong cụm k hoàn tiền là phủ định. Xuống dòng mềm không tách từ phủ định khỏi cam kết.
 - Đường lùi: Hoàn tác T-719 nếu cần và kiểm tra bằng tay toàn bộ điều khoản liên quan.
+
+### D-218 · 2026-12-30T01:13:19+00:00 · Chọn số tiền hoặc thời hạn nào nếu nhiều tin cùng lúc đưa ra giá trị trái nhau?
+
+- Phương án: (1) Không dùng giá trị mâu thuẫn, chỉ dùng lại sau khi cửa hàng xác nhận ở thời điểm muộn hơn · (2) Chọn theo thứ tự UUID
+- Chọn: Không dùng giá trị mâu thuẫn, chỉ dùng lại sau khi cửa hàng xác nhận ở thời điểm muộn hơn
+- Lý do (tiêu chí chất lượng cuối): Đảo hai tin cùng thời điểm làm thay đổi kết quả nháp ở AUD-CODE-098. So giá trị chuẩn hoá cuối cùng trong từng tin theo từng loại. Giữ các nhóm độc lập và giá trị trùng nhau. Khi chưa đủ căn cứ chuyển người duyệt.
+- Đường lùi: Hoàn tác T-720 và đối chiếu thủ công điều khoản trùng thời điểm.
