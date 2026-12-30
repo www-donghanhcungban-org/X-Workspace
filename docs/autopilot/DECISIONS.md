@@ -1126,3 +1126,10 @@
 - Chọn: Cấm liên kết tin khi nhập tay, kiểm tra và khóa hàng tin trong giao dịch hệ thống
 - Lý do (tiêu chí chất lượng cuối): AUD-DATA-004 tái hiện được khi gọi trực tiếp dịch vụ. Chặn trước khi ghi blob.
 - Đường lùi: Hoàn tác thay đổi dịch vụ và giữ ca kiểm thử để đánh giá lại.
+
+### D-222 · 2026-12-30T06:09:17+00:00 · Làm sao tránh sót tệp khi nhập song song với xóa workspace?
+
+- Phương án: (1) Khóa workspace khi nhập, nâng khóa riêng workspace sắp xóa trước lúc gom hash · (2) Quét định kỳ toàn bộ kho ngoài DB
+- Chọn: Khóa workspace khi nhập, nâng khóa riêng workspace sắp xóa trước lúc gom hash
+- Lý do (tiêu chí chất lượng cuối): Tái hiện trên PostgreSQL 16 còn một tệp sau xóa. Đồng bộ trước khi đọc hash tránh cửa sổ bỏ sót và bảo toàn tệp dùng chung.
+- Đường lùi: Hoàn tác thay đổi hai dịch vụ nếu có hồi quy khóa, giữ kiểm thử đồng thời.
