@@ -12,6 +12,7 @@ import {
   evidenceItems,
   messages,
   searchDocuments,
+  workspaces,
   type EvidenceContentType,
   type EvidenceSource,
 } from "../db/schema";
@@ -91,7 +92,7 @@ export function createEvidenceService({
    * xuất hiện. Lỗi ở bước nào cũng không để lại dòng DB trỏ vào nội dung không có; tệp mồ côi (ghi xong rồi DB lỗi) vô hại
    * vì địa chỉ theo nội dung và không dòng nào trỏ tới.
    */
-  async function ingestRaw(input: IngestInput): Promise<IngestResult> {
+  async function ingestRaw({ ...input }: IngestInput): Promise<IngestResult> {
     if (!UUID.test(input.workspaceId)) throw new NotFoundError();
     await requireEvidence(input.workspaceId);
     if (!(EVIDENCE_SOURCES as readonly string[]).includes(input.source))
@@ -125,6 +126,27 @@ export function createEvidenceService({
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${sha256}, 0))`,
       );
+      // Giữ tin trong đúng workspace tới khi liên kết được ghi, kể cả khi có tác vụ xoá đồng thời.
+      if (input.messageId !== undefined) {
+        // Xoá tài khoản khoá workspace trước khi xoá dây chuyền các tin.
+        const [workspace] = await tx
+          .select({ id: workspaces.id })
+          .from(workspaces)
+          .where(eq(workspaces.id, input.workspaceId))
+          .for("key share");
+        if (!workspace) throw new NotFoundError();
+        const [message] = await tx
+          .select({ id: messages.id })
+          .from(messages)
+          .where(
+            and(
+              eq(messages.id, input.messageId),
+              eq(messages.workspaceId, input.workspaceId),
+            ),
+          )
+          .for("share");
+        if (!message) throw new NotFoundError();
+      }
       await store.put(sha256, bytes);
       const inserted = await tx
         .insert(evidenceBlobs)
@@ -402,13 +424,15 @@ export function createEvidenceService({
     ingestAsSystem: ingestRaw,
 
     /** Người dùng nhập tay (tài liệu): cần quyền ghi kho. */
-    async ingest(input: IngestInput & { actorId: string }) {
+    async ingest({ ...input }: IngestInput & { actorId: string }) {
       await requireAction(
         db,
         input.actorId,
         input.workspaceId,
         "evidence.write",
       );
+      if (input.source === "message" || input.messageId !== undefined)
+        throw new ValidationError("Không thể gắn tin nhắn khi nhập tay");
       return ingestRaw(input);
     },
 
