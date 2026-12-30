@@ -137,14 +137,20 @@ export function commitmentGroups(text: string): Set<CommitmentGroup> {
 }
 
 function storeSentences(text: string) {
-  return text.normalize("NFKC").split(/(?<=[!?;\n])|[.](?!\d)/);
+  // Xuống dòng có thể nằm giữa từ phủ định và nhóm, hoặc giữa nhóm và số tiền.
+  return text.normalize("NFKC").split(/(?<=[!?;])|[.](?!\d)/);
+}
+
+// Chỉ nhận k là đơn vị ở cuối cụm tiền. "Đơn 123 k hoàn tiền" vẫn phủ định.
+function negative(text: string) {
+  return NEGATION.test(text.replace(/(\d) +k(?=\s*(?:[,!?;]|$))/g, "$1k"));
 }
 
 // Phủ định gỡ theo mẫu rộng. "Không tính phí" đứng riêng chỉ giữ căn cứ
 // đã có, không tự cấp quyền hứa miễn phí hay xác nhận số tiền.
 function revokedGroups(sentence: string): Set<CommitmentGroup> | null {
   const { folded } = normalize(sentence, "");
-  if (!NEGATION.test(folded) && !NEGATION.test(normalize(sentence, " ").folded))
+  if (!negative(folded) && !negative(normalize(sentence, " ").folded))
     return null;
   if (
     /^(?:shop )?không tính phí(?: vận chuyển)?[!?;]?$/u.test(
@@ -252,9 +258,7 @@ export function supportedTerms(
   for (const { sentence, revoked } of storeUpdates(storeTexts)) {
     for (const clause of sentence ? clauses(sentence) : []) {
       const groups = groupsOf(clause, false);
-      const affirmative =
-        !NEGATION.test(clause.replace(/(\d) +k\b/g, "$1k")) &&
-        !clause.includes("?");
+      const affirmative = !negative(clause) && !clause.includes("?");
       const kind = amountKind(clause, groups);
       const values = terms(clause, amount);
       if (kind) {

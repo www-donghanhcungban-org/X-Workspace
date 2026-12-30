@@ -399,6 +399,50 @@ describe("cam kết thương mại", () => {
       await run(service(reply("Shop hoàn tiền.")).svc, context),
     ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
   });
+  it.each([
+    ["Shop không\nhoàn tiền 100.000 đ.", "Shop hoàn tiền 100.000 đ.", false],
+    ["Shop không\r\nbảo hành 12 tháng.", "Shop bảo hành 12 tháng.", false],
+    ["Shop hoàn tiền\n100.000 đ.", "Shop hoàn tiền 100.000 đ.", true],
+    ["Shop bảo hành\n12 tháng.", "Shop bảo hành 12 tháng.", true],
+  ] as const)(
+    "giữ nghĩa khi xuống dòng trong %s",
+    async (store, draft, proposed) => {
+      expect(
+        await run(
+          service(reply(draft)).svc,
+          ctx([
+            ["outgoing", store],
+            ["incoming", "Đơn này thế nào shop?"],
+          ]),
+        ),
+      ).toMatchObject(
+        proposed
+          ? { proposed }
+          : { proposed, reason: "unsupported_commitment" },
+      );
+    },
+  );
+
+  it.each([
+    ["Shop hoàn tiền 100 k.", true],
+    ["Shop k hoàn tiền 100 k.", false],
+    ["Đơn 123 k hoàn tiền 100k.", false],
+    ["Shop không hoàn tiền 100 k.", false],
+  ] as const)(
+    "phân biệt đơn vị k và phủ định trong %s",
+    async (store, proposed) => {
+      expect(
+        await run(
+          service(reply("Shop hoàn tiền 100k.")).svc,
+          ctx([
+            ["outgoing", store],
+            ["outgoing", "Shop hoàn tiền."],
+            ["incoming", "Đơn này thế nào shop?"],
+          ]),
+        ),
+      ).toMatchObject({ proposed });
+    },
+  );
   it("RM-08 từ chối nháp dựa vào lời đã rút dù khách nhắc lại", async () => {
     expect(
       await run(

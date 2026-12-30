@@ -1091,3 +1091,10 @@
 - Chọn: Ưu tiên lời rút theo nhóm, bỏ giá trị đã rút và chỉ nhận nguồn đầy đủ sau mốc bị cắt
 - Lý do (tiêu chí chất lượng cuối): UUID không phản ánh thứ tự nguồn. Ca đỏ cho thấy đảo hai tin cùng thời điểm làm thay đổi kết quả, lời rút cũng có thể nằm ngoài phần được chọn. Ưu tiên chuyển người khi chưa đủ căn cứ. Không thay đổi nội dung đưa vào mô hình.
 - Đường lùi: Hoàn tác T-719 và duyệt thủ công những lời hứa, số tiền và thời hạn trùng thời điểm.
+
+### D-217 · 2026-12-30T00:41:59+00:00 · Có gộp T-719 khi 100 k bị hiểu là phủ định và mất số tiền hợp lệ?
+
+- Phương án: (1) Chặn và dùng chung cách nhận diện k ở cuối cụm tiền · (2) Chấp nhận loại nhầm rồi xử lý ở cuối pha
+- Chọn: Chặn và dùng chung cách nhận diện k ở cuối cụm tiền
+- Lý do (tiêu chí chất lượng cuối): Rà #296 xếp cam. Ca đỏ ở 60f9d969 làm mất số tiền dù không có lời rút, trái D-216. Giữ k trong cụm k hoàn tiền là phủ định. Xuống dòng mềm không tách từ phủ định khỏi cam kết.
+- Đường lùi: Hoàn tác T-719 nếu cần và kiểm tra bằng tay toàn bộ điều khoản liên quan.
