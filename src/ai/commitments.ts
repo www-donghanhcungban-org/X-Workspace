@@ -179,16 +179,16 @@ function* storeUpdates(history: StoreText[]) {
       }
     }
     const tied = new Set<CommitmentGroup>();
-    for (const text of batch) {
+    for (const [index, text] of batch.entries()) {
       for (const sentence of storeSentences(text)) {
         if (!sentence.trim()) continue;
         const revoked = revokedGroups(sentence);
         if (batch.length > 1 && revoked)
           for (const group of revoked) tied.add(group);
-        yield { sentence, revoked };
+        yield { sentence, revoked, index };
       }
     }
-    if (tied.size) yield { sentence: null, revoked: tied };
+    yield { sentence: null, revoked: tied, index: batch.length };
   }
 }
 
@@ -253,9 +253,16 @@ export function supportedTerms(
           .split(/,(?!\d)|\bva\b/)
           .map((part) => (sentence.includes("?") ? part + "?" : part)),
       );
-  const latest = new Map<CommitmentGroup, Set<string>>();
-  const amounts = new Map<string, string>();
-  for (const { sentence, revoked } of storeUpdates(storeTexts)) {
+  const confirmed = new Map<string, string>();
+  // Trong một tin, giá trị sau cùng thay thế giá trị trước. Giữa các tin
+  // cùng giờ, chỉ giữ giá trị mà mọi tin đề cập tới nó đều xác nhận.
+  const pending = new Map<string, Map<number, string | null>>();
+  function record(key: string, index: number, value: string | null) {
+    const byMessage = pending.get(key) ?? new Map<number, string | null>();
+    byMessage.set(index, value);
+    pending.set(key, byMessage);
+  }
+  for (const { sentence, revoked, index } of storeUpdates(storeTexts)) {
     for (const clause of sentence ? clauses(sentence) : []) {
       const groups = groupsOf(clause, false);
       const affirmative = !negative(clause) && !clause.includes("?");
@@ -263,8 +270,8 @@ export function supportedTerms(
       const values = terms(clause, amount);
       if (kind) {
         if (affirmative && values.size === 1)
-          amounts.set(kind, [...values][0]!);
-        else if (!affirmative || values.size > 1) amounts.delete(kind);
+          record(kind, index, [...values][0]!);
+        else if (!affirmative || values.size > 1) record(kind, index, null);
       }
       for (const group of groups) {
         if (
@@ -272,14 +279,33 @@ export function supportedTerms(
           groups.size !== 1 ||
           /\d/.test(clause.replace(duration, "").replace(amount, ""))
         )
-          latest.delete(group);
-        else latest.set(group, terms(clause, duration));
+          record("duration:" + group, index, null);
+        else {
+          const durations = terms(clause, duration);
+          const key = "duration:" + group;
+          // Câu không nêu hạn làm hết hiệu lực hạn từ mốc cũ, nhưng không
+          // mâu thuẫn với một tin khác nêu rõ hạn ở cùng thời điểm.
+          if (!durations.size && !pending.get(key)?.has(index)) {
+            confirmed.delete(key);
+            continue;
+          }
+          record(key, index, durations.size === 1 ? [...durations][0]! : null);
+        }
       }
     }
     // Xác nhận lại nhóm không khôi phục tiền hay thời hạn đã rút.
     for (const group of revoked ?? []) {
-      amounts.delete(group);
-      latest.delete(group);
+      record(group, index, null);
+      record("duration:" + group, index, null);
+    }
+    if (sentence === null) {
+      for (const [key, byMessage] of pending) {
+        const choices = new Set(byMessage.values());
+        const value = choices.values().next().value;
+        if (choices.size === 1 && value) confirmed.set(key, value);
+        else confirmed.delete(key);
+      }
+      pending.clear();
     }
   }
   for (const clause of clauses(reply)) {
@@ -291,15 +317,15 @@ export function supportedTerms(
     if (/\d{4}|\d[.,]\d{3}/.test(remaining)) return false;
     if (kind === "store_quote" && /\d/.test(clause) && !values.size)
       return false;
-    for (const a of values) if (!kind || amounts.get(kind) !== a) return false;
+    for (const a of values)
+      if (!kind || confirmed.get(kind) !== a) return false;
     const requested = terms(clause, duration);
     if (!requested.size) continue;
     if (groups.size === 0 && commitmentGroups(reply).size === 0) continue;
     if (/\d/.test(remaining) || groups.size !== 1 || requested.size !== 1)
       return false;
     for (const g of groups) {
-      const source = latest.get(g);
-      if (source?.size !== 1 || !source.has([...requested][0]!)) return false;
+      if (confirmed.get("duration:" + g) !== [...requested][0]) return false;
     }
   }
   return true;
