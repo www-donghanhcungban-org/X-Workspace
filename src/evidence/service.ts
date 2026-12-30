@@ -126,15 +126,15 @@ export function createEvidenceService({
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${sha256}, 0))`,
       );
+      // Mọi nguồn phải giữ workspace trước khi ghi tệp để lệnh xoá đợi đủ các hash.
+      const [workspace] = await tx
+        .select({ id: workspaces.id })
+        .from(workspaces)
+        .where(eq(workspaces.id, input.workspaceId))
+        .for("key share");
+      if (!workspace) throw new NotFoundError();
       // Giữ tin trong đúng workspace tới khi liên kết được ghi, kể cả khi có tác vụ xoá đồng thời.
       if (input.messageId !== undefined) {
-        // Xoá tài khoản khoá workspace trước khi xoá dây chuyền các tin.
-        const [workspace] = await tx
-          .select({ id: workspaces.id })
-          .from(workspaces)
-          .where(eq(workspaces.id, input.workspaceId))
-          .for("key share");
-        if (!workspace) throw new NotFoundError();
         const [message] = await tx
           .select({ id: messages.id })
           .from(messages)

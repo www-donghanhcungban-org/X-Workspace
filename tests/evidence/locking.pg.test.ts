@@ -5,6 +5,9 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 
+import { hashPassword } from "@/src/auth/password";
+import { createLoginThrottle } from "@/src/auth/throttle";
+import { createAccountRightsService } from "@/src/retention/account";
 import * as schema from "@/src/db/schema";
 import { createEvidenceService } from "@/src/evidence/service";
 import { createMemoryBlobStore } from "@/src/evidence/blob-store";
@@ -107,4 +110,75 @@ describe.skipIf(!adminUrl)("AUD-DATA-004", () => {
       failed: 0,
     });
   });
+
+  it("xóa tài khoản đợi lần nhập tài liệu đang ghi trước khi gom tệp", async () => {
+    const db = drizzle(pool, { schema });
+    const password = "fixture-only-strong-123";
+    const userId = "owner";
+    await db
+      .insert(schema.user)
+      .values({ id: userId, name: "Owner", email: "owner@example.test" });
+    await db.insert(schema.account).values({
+      id: "cred",
+      accountId: userId,
+      userId,
+      providerId: "credential",
+      password: await hashPassword(password),
+      updatedAt: new Date(),
+    });
+    const [ws] = await db
+      .insert(schema.workspaces)
+      .values({ name: "Solo" })
+      .returning();
+    const workspaceId = ws!.id;
+    await db
+      .insert(schema.members)
+      .values({ userId, workspaceId, role: "owner" });
+    const store = createMemoryBlobStore();
+    const evidence = createEvidenceService({ db, store });
+    const rights = createAccountRightsService({
+      db,
+      evidence,
+      throttle: createLoginThrottle({
+        db,
+        secret: "k".repeat(40),
+        purpose: "delete-account",
+      }),
+    });
+    const put = store.put.bind(store);
+    let deletion: ReturnType<typeof rights.deleteAccount> | undefined;
+    store.put = async (sha, bytes) => {
+      await put(sha, bytes);
+      deletion = rights.deleteAccount({ userId, password });
+      // Chỉ nhả lần ghi sau khi phiên xoá chờ khóa hoặc đã kết thúc.
+      const done = deletion.then(() => true);
+      for (let i = 0; i < 250; i++) {
+        const waiting = await pool.query(
+          "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and cardinality(pg_blocking_pids(pid)) > 0",
+        );
+        if (
+          waiting.rowCount ||
+          (await Promise.race([
+            done,
+            new Promise((resolve) => setTimeout(() => resolve(false), 20)),
+          ]))
+        )
+          return;
+      }
+      throw new Error("Không quan sát được phiên xoá");
+    };
+    const ingest = evidence.ingestAsSystem({
+      workspaceId,
+      source: "document",
+      externalId: "doc",
+      content: "Nội dung riêng",
+      contentType: "text/plain",
+      observedAt: new Date(),
+    });
+    const [result] = await Promise.allSettled([ingest]);
+    expect(deletion).toBeDefined();
+    await deletion;
+    expect(store.size).toBe(0);
+    expect(result.status).toBe("fulfilled");
+  }, 15000);
 });
