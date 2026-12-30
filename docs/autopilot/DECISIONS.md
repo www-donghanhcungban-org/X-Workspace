@@ -1112,3 +1112,10 @@
 - Chọn: Chặn hồi quy và giữ thời hạn rõ ràng của tin cùng lúc
 - Lý do (tiêu chí chất lượng cuối): Rà #297 xếp cam. Hai ca đỏ ở 116a8cde vi phạm D-218 vì không có hai thời hạn trái nhau. Vẫn bỏ hạn nếu có phủ định hoặc nhiều giá trị bất đồng, giữ D-216 khi tin cùng lúc có lời rút.
 - Đường lùi: Hoàn tác T-720 và yêu cầu kiểm tra tay mọi giá trị cùng thời điểm.
+
+### D-220 · 2026-12-30T04:07:35+00:00 · Truyền SHA cho hai bước phát hành thế nào?
+
+- Phương án: (1) Dùng chung biến môi trường của job · (2) Gán lại ở từng bước
+- Chọn: Dùng chung biến môi trường của job
+- Lý do (tiêu chí chất lượng cuối): AUD-CI-006 cần cùng giá trị khi kiểm và tạo tag, tránh nội suy vào shell.
+- Đường lùi: Chuyển SHA về env riêng của từng bước.
