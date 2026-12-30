@@ -1119,3 +1119,10 @@
 - Chọn: Dùng chung biến môi trường của job
 - Lý do (tiêu chí chất lượng cuối): AUD-CI-006 cần cùng giá trị khi kiểm và tạo tag, tránh nội suy vào shell.
 - Đường lùi: Chuyển SHA về env riêng của từng bước.
+
+### D-221 · 2026-12-30T05:23:31+00:00 · Cách ngăn gắn tin ngoài workspace khi nhập bằng chứng?
+
+- Phương án: (1) Cấm liên kết tin khi nhập tay, kiểm tra và khóa hàng tin trong giao dịch hệ thống · (2) Chỉ kiểm ở biểu mẫu
+- Chọn: Cấm liên kết tin khi nhập tay, kiểm tra và khóa hàng tin trong giao dịch hệ thống
+- Lý do (tiêu chí chất lượng cuối): AUD-DATA-004 tái hiện được khi gọi trực tiếp dịch vụ. Chặn trước khi ghi blob.
+- Đường lùi: Hoàn tác thay đổi dịch vụ và giữ ca kiểm thử để đánh giá lại.

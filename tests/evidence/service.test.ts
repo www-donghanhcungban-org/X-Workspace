@@ -71,6 +71,18 @@ afterEach(async () => {
 });
 
 describe("ingest", () => {
+  it("AUD-DATA-004: quyền nhập tay không cho phép gắn ID tin nhắn", async () => {
+    await expect(
+      svc().ingest({
+        ...base(),
+        actorId: "admin",
+        source: "message",
+        messageId: wsB,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(store.size).toBe(0);
+  });
+
   it("lưu nội dung theo hash, trả lại nguyên văn kèm kiểm hash", async () => {
     const r = await svc().ingest({ actorId: "admin", ...base() });
     expect(r).toMatchObject({
