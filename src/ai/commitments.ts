@@ -282,11 +282,14 @@ export function supportedTerms(
           record("duration:" + group, index, null);
         else {
           const durations = terms(clause, duration);
-          record(
-            "duration:" + group,
-            index,
-            durations.size === 1 ? [...durations][0]! : null,
-          );
+          const key = "duration:" + group;
+          // Câu không nêu hạn làm hết hiệu lực hạn từ mốc cũ, nhưng không
+          // mâu thuẫn với một tin khác nêu rõ hạn ở cùng thời điểm.
+          if (!durations.size && !pending.get(key)?.has(index)) {
+            confirmed.delete(key);
+            continue;
+          }
+          record(key, index, durations.size === 1 ? [...durations][0]! : null);
         }
       }
     }

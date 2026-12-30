@@ -1105,3 +1105,10 @@
 - Chọn: Không dùng giá trị mâu thuẫn, chỉ dùng lại sau khi cửa hàng xác nhận ở thời điểm muộn hơn
 - Lý do (tiêu chí chất lượng cuối): Đảo hai tin cùng thời điểm làm thay đổi kết quả nháp ở AUD-CODE-098. So giá trị chuẩn hoá cuối cùng trong từng tin theo từng loại. Giữ các nhóm độc lập và giá trị trùng nhau. Khi chưa đủ căn cứ chuyển người duyệt.
 - Đường lùi: Hoàn tác T-720 và đối chiếu thủ công điều khoản trùng thời điểm.
+
+### D-219 · 2026-12-30T01:50:22+00:00 · Tin chỉ nêu số tiền có làm mất thời hạn được xác nhận trong tin cùng lúc không?
+
+- Phương án: (1) Chặn hồi quy và giữ thời hạn rõ ràng của tin cùng lúc · (2) Ghi nợ và chấp nhận loại cả thời hạn không mâu thuẫn
+- Chọn: Chặn hồi quy và giữ thời hạn rõ ràng của tin cùng lúc
+- Lý do (tiêu chí chất lượng cuối): Rà #297 xếp cam. Hai ca đỏ ở 116a8cde vi phạm D-218 vì không có hai thời hạn trái nhau. Vẫn bỏ hạn nếu có phủ định hoặc nhiều giá trị bất đồng, giữ D-216 khi tin cùng lúc có lời rút.
+- Đường lùi: Hoàn tác T-720 và yêu cầu kiểm tra tay mọi giá trị cùng thời điểm.

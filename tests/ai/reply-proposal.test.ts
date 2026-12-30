@@ -464,6 +464,30 @@ describe("cam kết thương mại", () => {
     ],
     ["Giá 100k.", "Giá 200k.", "Giá 100k.", false],
     [
+      "Shop hoàn tiền 100k.",
+      "Shop hoàn tiền trong 5 ngày.",
+      "Shop hoàn tiền trong 5 ngày.",
+      true,
+    ],
+    [
+      "Shop có bảo hành.",
+      "Shop bảo hành 6 tháng.",
+      "Shop bảo hành 6 tháng.",
+      true,
+    ],
+    [
+      "Shop không bảo hành.",
+      "Shop bảo hành 6 tháng.",
+      "Shop bảo hành 6 tháng.",
+      false,
+    ],
+    [
+      "Shop bảo hành 3 tháng hoặc 6 tháng.",
+      "Shop bảo hành 6 tháng.",
+      "Shop bảo hành 6 tháng.",
+      false,
+    ],
+    [
       "Shop hoàn tiền 100 k.",
       "Shop hoàn tiền 100k.",
       "Shop hoàn tiền 100k.",
@@ -502,6 +526,19 @@ describe("cam kết thương mại", () => {
       }
     },
   );
+  it("AUD-CODE-099 tin chung muộn hơn không kế thừa hạn cũ", async () => {
+    expect(
+      await run(
+        service(reply("Shop bảo hành 6 tháng.")).svc,
+        ctx([
+          ["outgoing", "Shop bảo hành 6 tháng."],
+          ["outgoing", "Shop có bảo hành."],
+          ["incoming", "Shop tư vấn giúp?"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
+
   it("AUD-CODE-098 xác nhận muộn hơn thay thế hai số tiền mâu thuẫn", async () => {
     const context = ctx([
       ["outgoing", "Shop hoàn tiền 100k."],
