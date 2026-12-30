@@ -323,6 +323,19 @@ describe("cam kết thương mại", () => {
       ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
   });
 
+  it("RM-08 từ chối nháp dựa vào lời đã rút dù khách nhắc lại", async () => {
+    expect(
+      await run(
+        service(reply("Shop hoàn tiền cho bạn.")).svc,
+        ctx([
+          ["outgoing", "Shop hoàn tiền."],
+          ["outgoing", "Xin lỗi, đơn này không hoàn tiền."],
+          ["incoming", "Shop hoàn tiền cho mình nhé"],
+        ]),
+      ),
+    ).toMatchObject({ proposed: false, reason: "unsupported_commitment" });
+  });
+
   it("cửa hàng đã nói đúng nhóm trong hội thoại thì được nhắc lại", async () => {
     const r = await run(
       service(reply("Dạ đơn này vẫn được bảo hành như shop báo ạ.")).svc,

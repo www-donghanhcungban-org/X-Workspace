@@ -150,3 +150,68 @@ describe("unbackedCommitments", () => {
     ).toEqual(["refund"]);
   });
 });
+
+describe("RM-08 cập nhật căn cứ theo thứ tự tin cửa hàng", () => {
+  it.each([
+    "Shop không hoàn tiền.",
+    "Shop ngừng đổi trả.",
+    "Shop khô\u200bng hoàn tiền.",
+    "Shop không hoàn\u200btiền.",
+    "Shop KHÔNG hoàn tiền？",
+  ])("không dùng lời cũ sau khi rút lại: %s", (withdrawn) => {
+    expect(
+      unbackedCommitments("Shop hoàn tiền và bảo hành", [
+        "Shop hoàn tiền. Shop bảo hành.",
+        withdrawn,
+      ]),
+    ).toEqual(["refund"]);
+  });
+  it("theo thứ tự trong một tin và cho phép xác nhận lại", () => {
+    expect([...backedGroups("Shop bảo hành. Shop không bảo hành.")]).toEqual(
+      [],
+    );
+    expect(
+      unbackedCommitments("Shop bảo hành", [
+        "Shop không bảo hành.",
+        "Shop bảo hành.",
+      ]),
+    ).toEqual([]);
+  });
+  it("câu hỏi không tự xác nhận hay rút lại lời đã nói", () => {
+    expect([...backedGroups("Bạn muốn hoàn tiền？")]).toEqual([]);
+    expect(
+      unbackedCommitments("Shop hoàn tiền", [
+        "Shop hoàn tiền.",
+        "Bạn muốn hoàn tiền?",
+      ]),
+    ).toEqual([]);
+  });
+});
+
+it("không tính phí không rút lại miễn phí hoặc cấp căn cứ mới", () => {
+  const previous = "Shop miễn phí giao hàng.";
+  expect(
+    unbackedCommitments(previous, [previous, "Shop không tính phí."]),
+  ).toEqual([]);
+  expect(unbackedCommitments(previous, ["Shop không tính phí."])).toEqual([
+    "discount",
+  ]);
+  expect(
+    unbackedCommitments(previous, [
+      previous,
+      "Shop không tính phí và không miễn phí giao hàng.",
+    ]),
+  ).toEqual(["discount"]);
+});
+
+it("tách câu theo dấu toàn chiều rộng trước khi cập nhật từng nhóm", () => {
+  expect(
+    unbackedCommitments("Shop hoàn tiền.", [
+      "Shop hoàn tiền.",
+      "Shop hoàn tiền！ Shop không bảo hành.",
+    ]),
+  ).toEqual([]);
+  expect([...backedGroups("Shop không hoàn tiền！ Shop hoàn tiền.")]).toEqual([
+    "refund",
+  ]);
+});

@@ -2,7 +2,7 @@ import { fold } from "../search/fold";
 
 /**
  * Cam kết thương mại trong nháp trả lời (RM-05, D-143): giao hàng, hoàn tiền/đổi trả, bảo hành, giảm giá/miễn phí, quà,
- * lời hứa chung. Mô hình không có nguồn chính sách, nên MỌI cam kết nó viết ra đều là bịa trừ khi cửa hàng đã tự nói đúng
+ * lời hứa chung. Mô hình không có nguồn chính sách, nên MỌI cam kết nó viết ra đều là bịa trừ khi cửa hàng còn xác nhận
  * nhóm đó trong chính hội thoại. Hàm thuần, tất định, không phụ thuộc mô hình. Đây là lớp tất định ĐẦU TIÊN, không phải
  * bộ phân loại đầy đủ: người duyệt vẫn là chốt chặn cuối.
  *
@@ -136,34 +136,52 @@ export function commitmentGroups(text: string): Set<CommitmentGroup> {
   return groups;
 }
 
-/**
- * Nhóm mà một tin của CỬA HÀNG khẳng định: tách câu, bỏ câu hỏi và câu có từ phủ định, khớp mẫu hẹp trên phần còn lại.
- */
-export function backedGroups(storeText: string): Set<CommitmentGroup> {
-  const out = new Set<CommitmentGroup>();
-  for (const clause of storeText.split(/(?<=[.!?;\n])/)) {
-    const c = clause.trim();
-    if (c === "" || c.endsWith("?")) continue;
-    if (
-      NEGATION.test(normalize(c, "").folded) ||
-      NEGATION.test(normalize(c, " ").folded)
-    )
-      continue;
-    for (const g of groupsOf(c, false)) out.add(g);
-  }
-  return out;
+function storeSentences(text: string) {
+  return text.normalize("NFKC").split(/(?<=[!?;\n])|[.](?!\d)/);
 }
 
-/**
- * Nhóm cam kết trong `reply` mà KHÔNG có tin nào của cửa hàng (`storeTexts`) khẳng định cùng nhóm. Rỗng = nháp không đưa ra
- * cam kết mới. Người gọi chỉ truyền tin chiều đi (nhân viên đã viết), không truyền tin của khách.
- */
+// Phủ định gỡ theo mẫu rộng. "Không tính phí" đứng riêng chỉ giữ căn cứ
+// đã có, không tự cấp quyền hứa miễn phí hay xác nhận số tiền.
+function revokedGroups(sentence: string): Set<CommitmentGroup> | null {
+  const { folded } = normalize(sentence, "");
+  if (!NEGATION.test(folded) && !NEGATION.test(normalize(sentence, " ").folded))
+    return null;
+  if (
+    /^(?:shop )?không tính phí(?: vận chuyển)?[!?;]?$/u.test(
+      normalize(sentence, "").plain.trim(),
+    )
+  )
+    return new Set();
+  return groupsOf(sentence, true);
+}
+
+/** Duyệt tin cửa hàng từ cũ tới mới. Chỉ câu khẳng định khớp mẫu hẹp mới cấp căn cứ. */
+function updateBacking(backed: Set<CommitmentGroup>, storeText: string) {
+  for (const clause of storeSentences(storeText)) {
+    const c = clause.trim();
+    if (!c) continue;
+    const revoked = revokedGroups(c);
+    if (revoked) {
+      for (const group of revoked) backed.delete(group);
+    } else if (!c.includes("?")) {
+      for (const group of groupsOf(c, false)) backed.add(group);
+    }
+  }
+}
+
+export function backedGroups(storeText: string): Set<CommitmentGroup> {
+  const backed = new Set<CommitmentGroup>();
+  updateBacking(backed, storeText);
+  return backed;
+}
+
+/** Chỉ truyền tin chiều đi theo thứ tự thời gian. Lời khách không phải căn cứ. */
 export function unbackedCommitments(
   reply: string,
   storeTexts: string[],
 ): CommitmentGroup[] {
   const backed = new Set<CommitmentGroup>();
-  for (const t of storeTexts) for (const g of backedGroups(t)) backed.add(g);
+  for (const text of storeTexts) updateBacking(backed, text);
   return [...commitmentGroups(reply)].filter((g) => !backed.has(g));
 }
 
