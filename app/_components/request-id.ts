@@ -1,9 +1,5 @@
-import { UUID } from "@/src/auth/access";
-
-/** Đọc khoá yêu cầu của form tạo mới ở server action; vắng hoặc sai dạng thì bỏ qua. */
+/** Đọc khoá yêu cầu của form tạo mới; ô trống (chưa có JS) thì bỏ qua, sai dạng do dịch vụ từ chối. */
 export function requestIdOf(formData: FormData): { requestId?: string } {
   const value = formData.get("requestId");
-  return typeof value === "string" && UUID.test(value)
-    ? { requestId: value }
-    : {};
+  return typeof value === "string" && value !== "" ? { requestId: value } : {};
 }

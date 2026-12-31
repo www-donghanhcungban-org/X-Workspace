@@ -61,9 +61,10 @@ export function createWorkspaceService({
       const name = input.name.normalize("NFC").trim();
       if (name === "" || name.length > MAX_NAME)
         throw new ValidationError(`Tên phải dài 1-${MAX_NAME} ký tự`);
-      const id = input.requestId
-        ? requestRowId("workspace", input.requestId, input.actorId)
-        : undefined;
+      const id =
+        input.requestId !== undefined
+          ? requestRowId("workspace", input.requestId, input.actorId)
+          : undefined;
       return db.transaction(async (tx) => {
         // Chèn trước khi đếm trần: lần gửi lại phải nhận kết quả cũ, và lỗi trần hoàn tác cả dòng vừa chèn.
         const [ws] = await tx

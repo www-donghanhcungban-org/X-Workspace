@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import { useKeepFormOnLost } from "@/app/_components/use-online-form";
+import { useRequestId } from "@/app/_components/use-request-id";
 import {
   outcomeOfRuns as outcomeOf,
   useActionForm,
@@ -132,7 +134,14 @@ export function DecisionForm({
   sources: SourceOption[];
   active: SourceOption[];
 }) {
-  const [state, action, pending] = useActionState(submitAction, initial);
+  const [state, action, pending] = useActionState(
+    useKeepFormOnLost<ProjectState>(submitAction, (prev, message) => ({
+      message,
+      error: true,
+      runs: prev.runs + 1,
+    })),
+    initial,
+  );
   const f = useActionForm(
     decisionFormSchema,
     DECISION_FORM_KEYS,
@@ -140,8 +149,21 @@ export function DecisionForm({
     pending,
   );
   const fallback = f.general ? f.statusId : undefined;
+  const { stamp, reset } = useRequestId();
+  // Ghi xong: lần gửi sau là quyết định mới, kể cả khi trùng nội dung.
+  useEffect(() => {
+    if (state.runs > 0 && !state.error) reset();
+  }, [state, reset]);
   return (
-    <form action={action} onSubmit={f.onSubmit} className="flex flex-col gap-2">
+    <form
+      action={action}
+      onSubmit={(e) => {
+        stamp(e.currentTarget);
+        f.onSubmit(e);
+      }}
+      className="flex flex-col gap-2"
+    >
+      <input type="hidden" name="requestId" />
       <label htmlFor="decision-text">Nội dung quyết định</label>
       <textarea
         id="decision-text"
