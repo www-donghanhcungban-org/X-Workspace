@@ -46,6 +46,9 @@ jobs:
             echo "Node $cycle hết hỗ trợ bảo mật trước $limit — nâng .nvmrc và engines." >&2
             exit 1
           fi
+          if [[ ! "$eol" > "$(date -u -d '+180 days' +%F)" ]]; then
+            echo "::warning::Node $cycle hết hỗ trợ ngày $eol, còn dưới 6 tháng."
+          fi
 
   nextjs-eol:
     name: nextjs-eol
@@ -70,6 +73,9 @@ jobs:
           if [[ ! "$eol" > "$limit" ]]; then
             echo "Next.js $cycle hết hỗ trợ bảo mật trước $limit — nâng package.json." >&2
             exit 1
+          fi
+          if [[ ! "$eol" > "$(date -u -d '+180 days' +%F)" ]]; then
+            echo "::warning::Next.js $cycle hết hỗ trợ ngày $eol, còn dưới 6 tháng."
           fi
 
   postgres-eol:
@@ -96,6 +102,9 @@ jobs:
             echo "Postgres $cycle hết hỗ trợ bảo mật trước $limit — nâng docker-compose.yml." >&2
             exit 1
           fi
+          if [[ ! "$eol" > "$(date -u -d '+180 days' +%F)" ]]; then
+            echo "::warning::Postgres $cycle hết hỗ trợ ngày $eol, còn dưới 6 tháng."
+          fi
 
   base-image-eol:
     name: base-image-eol
@@ -120,4 +129,7 @@ jobs:
           if [[ ! "$eol" > "$limit" ]]; then
             echo "Debian $codename hết hỗ trợ bảo mật trước $limit — nâng base image trong Dockerfile." >&2
             exit 1
+          fi
+          if [[ ! "$eol" > "$(date -u -d '+180 days' +%F)" ]]; then
+            echo "::warning::Debian $codename hết hỗ trợ ngày $eol, còn dưới 6 tháng."
           fi
