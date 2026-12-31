@@ -915,7 +915,12 @@ class FindError(Exception):
 @functools.cache
 def _stem(word: str) -> str:
     """Số nhiều tiếng Anh về số ít; âm tiết tiếng Việt không kết thúc bằng `s` nên không bị đụng."""
-    if not word.isascii() or len(word) <= 3 or word.endswith("ss") or not word.endswith("s"):
+    if (
+        not word.isascii()
+        or len(word) <= 3
+        or word.endswith("ss")
+        or not word.endswith("s")
+    ):
         return word
     return word[:-3] + "y" if word.endswith("ies") else word[:-1]
 
@@ -963,7 +968,9 @@ def _headings(core: Any, doc: Any) -> dict[int, str]:
             stack = {level: name for level, name in stack.items() if level < depth}
             stack[depth] = match[2]
         else:
-            found[number] = " / ".join(n for level, n in stack.items() if level > 1 and n != GENERIC_HEADING)
+            found[number] = " / ".join(
+                n for level, n in stack.items() if level > 1 and n != GENERIC_HEADING
+            )
     return found
 
 
@@ -990,7 +997,18 @@ def load_entries(core: Any, framework: Path) -> tuple[list[Entry], list[str]]:
             }
             path = f"{doc.rel}.md"
             entries.append(
-                Entry(item.id, item.level, item.scale, item.text, path, item.line, doc.title, heading, fields, doc.body)
+                Entry(
+                    item.id,
+                    item.level,
+                    item.scale,
+                    item.text,
+                    path,
+                    item.line,
+                    doc.title,
+                    heading,
+                    fields,
+                    doc.body,
+                )
             )
     if not entries:
         raise FindError(f"không có mục yêu cầu nào trong {framework}")
@@ -1023,7 +1041,9 @@ class Query:
     sequence: list[str]  # mọi âm tiết theo thứ tự, để so cụm
     terms: list[str]  # âm tiết được tính điểm, không trùng
     pairs: list[tuple[str, str]]
-    synonyms: list[tuple[list[Gram], list[tuple[Gram, str]]]]  # (cách gọi đã gõ, còn lại)
+    synonyms: list[
+        tuple[list[Gram], list[tuple[Gram, str]]]
+    ]  # (cách gọi đã gõ, còn lại)
 
 
 @functools.cache  # đề mục, tên module, đường tệp lặp lại ở mọi mục cùng tệp
@@ -1046,20 +1066,32 @@ def _contains(keys: Sequence[str], phrase: Gram) -> bool:
 
 
 def concepts() -> list[list[str]]:
-    return [[name.strip() for name in line.split("|")] for line in CONCEPTS.strip().splitlines()]
+    return [
+        [name.strip() for name in line.split("|")]
+        for line in CONCEPTS.strip().splitlines()
+    ]
 
 
 def symptoms() -> list[tuple[list[str], list[str]]]:
     """(cách tả, thuật ngữ của khung) của từng dòng trong `SYMPTOMS`."""
-    sides = [line.split("=>") for line in SYMPTOMS.strip().splitlines() if not line.startswith("#")]
-    return [([n.strip() for n in told.split("|")], [n.strip() for n in meant.split("|")]) for told, meant in sides]
+    sides = [
+        line.split("=>")
+        for line in SYMPTOMS.strip().splitlines()
+        if not line.startswith("#")
+    ]
+    return [
+        ([n.strip() for n in told.split("|")], [n.strip() for n in meant.split("|")])
+        for told, meant in sides
+    ]
 
 
 def _near(keys: Sequence[str], phrase: Gram) -> bool:
     """Các âm tiết của `phrase` có đủ, đúng thứ tự, chen tối đa `GAP` âm tiết khác ("trang web chậm")."""
     for start, key in enumerate(keys):
         if key == phrase[0]:
-            rest = iter(keys[start + 1 : start + len(phrase) + (GAP if len(phrase) > 1 else 0)])
+            rest = iter(
+                keys[start + 1 : start + len(phrase) + (GAP if len(phrase) > 1 else 0)]
+            )
             if all(k in rest for k in phrase[1:]):
                 return True
     return False
@@ -1070,16 +1102,29 @@ def parse_query(raw: Sequence[str]) -> Query:
     form = folded if all(folded(w) == _stem(w) for w in typed) else toned
     sequence = [form(w) for w in typed]
     stop = {form(w) for w in words(STOPWORDS)}
-    terms = list(dict.fromkeys(k for k in sequence if k not in stop)) or list(dict.fromkeys(sequence))
-    pairs = list(dict.fromkeys(p for p in zip(sequence, sequence[1:]) if not stop.issuperset(p)))
+    terms = list(dict.fromkeys(k for k in sequence if k not in stop)) or list(
+        dict.fromkeys(sequence)
+    )
+    pairs = list(
+        dict.fromkeys(p for p in zip(sequence, sequence[1:]) if not stop.issuperset(p))
+    )
     synonyms = []
     for names in concepts():
         phrases = [(_keys(form, name), name) for name in names]
         here = [phrase for phrase, _ in phrases if _contains(sequence, phrase)]
         if here:
-            synonyms.append((here, [(phrase, name) for phrase, name in phrases if phrase not in here]))
+            synonyms.append(
+                (
+                    here,
+                    [(phrase, name) for phrase, name in phrases if phrase not in here],
+                )
+            )
     for told, meant in symptoms():
-        here = [phrase for phrase in (_keys(form, name) for name in told) if _near(sequence, phrase)]
+        here = [
+            phrase
+            for phrase in (_keys(form, name) for name in told)
+            if _near(sequence, phrase)
+        ]
         if here:
             synonyms.append((here, [(_keys(form, name), name) for name in meant]))
     shown: dict[str, str] = {}
@@ -1093,7 +1138,11 @@ def _wanted(query: Query) -> set[Gram]:
     phrases = [*query.pairs, *((term,) for term in query.terms)]
     for here, others in query.synonyms:
         phrases += [*here, *(phrase for phrase, _ in others)]
-    return {gram for phrase in phrases for gram in (*_parts(phrase), *((key,) for key in phrase))}
+    return {
+        gram
+        for phrase in phrases
+        for gram in (*_parts(phrase), *((key,) for key in phrase))
+    }
 
 
 def _count(keys: Gram, wanted: set[Gram], starts: set[str]) -> dict[Gram, int]:
@@ -1114,7 +1163,10 @@ class Indexed:
 
 
 def _index(form: Form, entry: Entry, wanted: set[Gram], starts: set[str]) -> Indexed:
-    fields = {name: _count(_keys(form, text), wanted, starts) for name, text in entry.fields.items()}
+    fields = {
+        name: _count(_keys(form, text), wanted, starts)
+        for name, text in entry.fields.items()
+    }
     return Indexed(fields, len(_keys(form, entry.fields["mục"])))
 
 
@@ -1134,7 +1186,9 @@ def _typed_value(query: Query, phrase: Gram, idf: Idf) -> float:
     return value * (1 + PHRASE_BONUS * (len(phrase) - 1) / len(phrase))
 
 
-def _typed(query: Query, doc: Indexed, idf: Idf, weights: dict[str, float]) -> tuple[float, set[str], list[str]]:
+def _typed(
+    query: Query, doc: Indexed, idf: Idf, weights: dict[str, float]
+) -> tuple[float, set[str], list[str]]:
     """(điểm, âm tiết đã khớp, lý do) của chính chữ người dùng gõ."""
     score = 0.0
     covered: set[str] = set()
@@ -1148,22 +1202,42 @@ def _typed(query: Query, doc: Indexed, idf: Idf, weights: dict[str, float]) -> t
     for pair in query.pairs:
         found = [name for name in weights if pair in doc.fields[name]]
         if found:
-            score += PHRASE_BONUS * (idf(pair[0]) + idf(pair[1])) / 2 * sum(weights[n] for n in found)
-            why.append(f"cụm “{query.shown[pair[0]]} {query.shown[pair[1]]}”: {', '.join(found)}")
+            score += (
+                PHRASE_BONUS
+                * (idf(pair[0]) + idf(pair[1]))
+                / 2
+                * sum(weights[n] for n in found)
+            )
+            why.append(
+                f"cụm “{query.shown[pair[0]]} {query.shown[pair[1]]}”: {', '.join(found)}"
+            )
     return score, covered, why
 
 
-def _score(query: Query, doc: Indexed, idf: Idf, length: float) -> tuple[float, list[str]]:
+def _score(
+    query: Query, doc: Indexed, idf: Idf, length: float
+) -> tuple[float, list[str]]:
     """(điểm, lý do khớp) của một mục; `length` = độ dài chữ của mục so với trung bình (mục dài khớp ngẫu nhiên hơn)."""
     weights = {**WEIGHTS, "mục": WEIGHTS["mục"] / (0.5 + 0.5 * length)}
     score, covered, why = _typed(query, doc, idf, weights)
-    for here, others in query.synonyms:  # mỗi khái niệm chỉ tính cách gọi khớp mạnh nhất, không cộng dồn
+    for (
+        here,
+        others,
+    ) in (
+        query.synonyms
+    ):  # mỗi khái niệm chỉ tính cách gọi khớp mạnh nhất, không cộng dồn
         best: tuple[float, list[str], str] = (0.0, [], "")
         typed_value = max(_typed_value(query, phrase, idf) for phrase in here)
         for there, name_there in others:
-            found = [n for n in weights if _has(doc, n, there) and not any(_has(doc, n, h) for h in here)]
+            found = [
+                n
+                for n in weights
+                if _has(doc, n, there) and not any(_has(doc, n, h) for h in here)
+            ]
             if found:
-                gain = max(sum(map(idf, there)), typed_value) * sum(weights[n] for n in found)
+                gain = max(sum(map(idf, there)), typed_value) * sum(
+                    weights[n] for n in found
+                )
                 best = max(best, (gain, found, name_there), key=lambda row: row[0])
         gain, found, name_there = best
         if found:
@@ -1181,12 +1255,18 @@ def _rarity(total: int, seen: int) -> float:
 def _pages(query: Query, entries: Sequence[Entry]) -> dict[str, float]:
     """Đường tệp → module ấy nói về câu hỏi tới đâu (0–1, BM25 trên cả tệp). Văn xuôi của module tả tình huống bằng
     lời thường nhiều hơn chữ của mục."""
-    weight: dict[Gram, float] = {**{(term,): 1.0 for term in query.terms}, **dict.fromkeys(query.pairs, 1.0)}
+    weight: dict[Gram, float] = {
+        **{(term,): 1.0 for term in query.terms},
+        **dict.fromkeys(query.pairs, 1.0),
+    }
     for _, others in query.synonyms:
         for phrase, _ in others:
             for gram in _parts(phrase):
                 weight[gram] = weight.get(gram, 0.0) + 1 / len(others)
-    pages = {path: _keys(query.form, text) for path, text in {e.path: e.page for e in entries}.items()}
+    pages = {
+        path: _keys(query.form, text)
+        for path, text in {e.path: e.page for e in entries}.items()
+    }
     average = sum(map(len, pages.values())) / len(pages) or 1.0
     starts = {gram[0] for gram in weight}
     counts = {path: _count(keys, set(weight), starts) for path, keys in pages.items()}
@@ -1195,13 +1275,16 @@ def _pages(query: Query, entries: Sequence[Entry]) -> dict[str, float]:
     for path, found in counts.items():
         damp = 1.2 * (0.25 + 0.75 * len(pages[path]) / average)
         scores[path] = sum(
-            weight[gram] * _rarity(len(pages), seen[gram]) * 2.2 * n / (n + damp) for gram, n in found.items()
+            weight[gram] * _rarity(len(pages), seen[gram]) * 2.2 * n / (n + damp)
+            for gram, n in found.items()
         )
     top = max(scores.values()) or 1.0
     return {path: score / top for path, score in scores.items()}
 
 
-def split_ids(raw: Sequence[str], ids: Sequence[str]) -> tuple[dict[str, tuple[int, str]], list[str]]:
+def split_ids(
+    raw: Sequence[str], ids: Sequence[str]
+) -> tuple[dict[str, tuple[int, str]], list[str]]:
     """(ID → (bậc, lý do), phần còn lại của câu hỏi). Bậc 2: khớp trọn; bậc 1: khớp tiền tố."""
     tokens = " ".join(raw).split()
     hits: dict[str, tuple[int, str]] = {}
@@ -1212,7 +1295,11 @@ def split_ids(raw: Sequence[str], ids: Sequence[str]) -> tuple[dict[str, tuple[i
         alone = len(tokens) == 1 and len(word) > 1 and word.isupper()
         exact = wanted in ids
         prefixed = ("-" in word or alone) and ID_WORD_RE.fullmatch(word)
-        matched = [i for i in ids if i == wanted or (not exact and prefixed and i.startswith(wanted))]
+        matched = [
+            i
+            for i in ids
+            if i == wanted or (not exact and prefixed and i.startswith(wanted))
+        ]
         for item_id in matched:
             tier = (2, f"ID trọn {wanted}") if exact else (1, f"tiền tố ID {wanted}")
             hits[item_id] = max(hits.get(item_id, tier), tier)
@@ -1221,7 +1308,9 @@ def split_ids(raw: Sequence[str], ids: Sequence[str]) -> tuple[dict[str, tuple[i
     return hits, rest
 
 
-def rank(entries: Sequence[Entry], raw: Sequence[str]) -> list[tuple[Entry, float, list[str]]]:
+def rank(
+    entries: Sequence[Entry], raw: Sequence[str]
+) -> list[tuple[Entry, float, list[str]]]:
     """Mục khớp câu hỏi, tốt nhất trước. Câu hỏi không có chữ nào → mọi mục theo ID."""
     ordered = sorted(entries, key=lambda e: e.id)
     if not " ".join(raw).strip():
@@ -1233,7 +1322,9 @@ def rank(entries: Sequence[Entry], raw: Sequence[str]) -> list[tuple[Entry, floa
         wanted = _wanted(query)
         starts = {gram[0] for gram in wanted}
         docs = [_index(query.form, e, wanted, starts) for e in ordered]
-        frequency = _seen({gram for found in doc.fields.values() for gram in found} for doc in docs)
+        frequency = _seen(
+            {gram for found in doc.fields.values() for gram in found} for doc in docs
+        )
 
         def idf(key: str) -> float:
             return _rarity(len(docs), frequency.get((key,), 0))
@@ -1243,8 +1334,13 @@ def rank(entries: Sequence[Entry], raw: Sequence[str]) -> list[tuple[Entry, floa
         for entry, doc in zip(ordered, docs):
             score, why = _score(query, doc, idf, doc.length / average)
             if score > 0:
-                factor = RETIRED_FACTOR if entry.text.startswith(RETIRED_PREFIX) else 1.0
-                scored[entry.id] = (score * factor * (1 + PAGE_WEIGHT * pages[entry.path]), why)
+                factor = (
+                    RETIRED_FACTOR if entry.text.startswith(RETIRED_PREFIX) else 1.0
+                )
+                scored[entry.id] = (
+                    score * factor * (1 + PAGE_WEIGHT * pages[entry.path]),
+                    why,
+                )
     found = []
     for entry in ordered:
         tier, reason = hits.get(entry.id, (0, ""))
@@ -1255,7 +1351,9 @@ def rank(entries: Sequence[Entry], raw: Sequence[str]) -> list[tuple[Entry, floa
     return [(entry, round(score, 4), why) for _, score, entry, why in found]
 
 
-def _blueprint(core: Any, args: argparse.Namespace) -> tuple[dict[str, str] | None, list[str]]:
+def _blueprint(
+    core: Any, args: argparse.Namespace
+) -> tuple[dict[str, str] | None, list[str]]:
     path = args.blueprint or core.project_dir() / "BLUEPRINT.md"
     if args.blueprint is None and not path.exists():
         if args.status:
@@ -1264,7 +1362,9 @@ def _blueprint(core: Any, args: argparse.Namespace) -> tuple[dict[str, str] | No
     return statuses(core, path)
 
 
-def search(core: Any, args: argparse.Namespace) -> tuple[list[dict[str, Any]], int, list[str]]:
+def search(
+    core: Any, args: argparse.Namespace
+) -> tuple[list[dict[str, Any]], int, list[str]]:
     """(kết quả đã cắt theo --limit, tổng số khớp, cảnh báo)."""
     entries, errors = load_entries(core, args.framework)
     state, warnings = _blueprint(core, args)
@@ -1299,14 +1399,25 @@ def _render(result: dict[str, Any]) -> str:
     text = result["text"]
     if len(text) > TEXT_SHOWN:
         text = text[:TEXT_SHOWN].rstrip() + "…"
-    lines = [f"{result['id']}  {level}{state}  {result['path']}:{result['line']}", f"  {text}"]
+    lines = [
+        f"{result['id']}  {level}{state}  {result['path']}:{result['line']}",
+        f"  {text}",
+    ]
     if result["matched"]:
         lines.append(f"  khớp: {'; '.join(result['matched'])}")
     return "\n".join(lines)
 
 
 WORKFLOW_FILES = ("README.md", "product.md", "delivery.md")
-WORKFLOW_HEADER = ("Nhóm", "Hạng mục", "Việc", "Skill", "Bằng chứng", "Ca biên", "Theo dõi")
+WORKFLOW_HEADER = (
+    "Nhóm",
+    "Hạng mục",
+    "Việc",
+    "Skill",
+    "Bằng chứng",
+    "Ca biên",
+    "Theo dõi",
+)
 WORKFLOW_SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 WORKFLOW_SEPARATOR = re.compile(r":?-{3,}:?")
 WORKFLOW_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
@@ -1346,12 +1457,13 @@ def _workflow_row(path: str, number: int, raw: str) -> Workflow:
     cells = _workflow_cells(raw)
     if len(cells) != len(WORKFLOW_HEADER) or not all(cells):
         raise FindError(f"{path}:{number}: hàng quy trình cần đủ bảy ô")
-    group, category, task, skill, evidence, negative, metric = cells
-    if not re.fullmatch(r"[0-9]{2}", group):
+    if not re.fullmatch(r"[0-9]{2}", cells[0]):
         raise FindError(f"{path}:{number}: nhóm cần có hai chữ số")
-    if not (WORKFLOW_SLUG.fullmatch(category) and WORKFLOW_SLUG.fullmatch(skill)):
-        raise FindError(f"{path}:{number}: hạng mục và skill phải dùng tên chữ thường có thể nối bằng dấu gạch")
-    return Workflow(path, number, group, category, task, skill, evidence, negative, metric)
+    if not (WORKFLOW_SLUG.fullmatch(cells[1]) and WORKFLOW_SLUG.fullmatch(cells[3])):
+        raise FindError(
+            f"{path}:{number}: hạng mục và skill phải dùng tên chữ thường có thể nối bằng dấu gạch"
+        )
+    return Workflow(path, number, *cells)
 
 
 def _workflow_markdown(lines: Iterable[str]) -> Iterator[str]:
@@ -1375,7 +1487,9 @@ def _first_table_row(
 ) -> tuple[int, str]:
     _, line = next(numbered, (0, ""))
     divider = _workflow_cells(line)
-    if len(divider) != len(header) or not all(map(WORKFLOW_SEPARATOR.fullmatch, divider)):
+    if len(divider) != len(header) or not all(
+        map(WORKFLOW_SEPARATOR.fullmatch, divider)
+    ):
         raise FindError(f"{path}:{number}: thiếu hàng phân cách của bảng quy trình")
     index, raw = next(numbered, (0, ""))
     if not raw.lstrip().startswith("|") or _workflow_cells(raw) == header:
@@ -1383,7 +1497,9 @@ def _first_table_row(
     return index, raw
 
 
-def _table_lines(guide: Path, path: str, header: tuple[str, ...]) -> Iterator[tuple[int, str]]:
+def _table_lines(
+    guide: Path, path: str, header: tuple[str, ...]
+) -> Iterator[tuple[int, str]]:
     try:
         lines = guide.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeError) as exc:
@@ -1404,14 +1520,19 @@ def _table_lines(guide: Path, path: str, header: tuple[str, ...]) -> Iterator[tu
 
 
 def _workflow_table(guide: Path, path: str) -> list[Workflow]:
-    return [_workflow_row(path, i, raw) for i, raw in _table_lines(guide, path, WORKFLOW_HEADER)]
+    return [
+        _workflow_row(path, i, raw)
+        for i, raw in _table_lines(guide, path, WORKFLOW_HEADER)
+    ]
 
 
 def _workflow_words(text: str) -> tuple[str, ...]:
     return tuple(map(folded, words(text)))
 
 
-def _workflow_score(row: Workflow, query: tuple[str, ...], weights: dict[str, float]) -> float:
+def _workflow_score(
+    row: Workflow, query: tuple[str, ...], weights: dict[str, float]
+) -> float:
     """Giữ thứ tự khớp trọn. Khi tra gần đúng, ưu tiên từ đặc trưng và cặp liền nhau trong tên việc."""
     task = _workflow_words(row.task)
     category = _workflow_words(row.category)
@@ -1425,7 +1546,11 @@ def _workflow_score(row: Workflow, query: tuple[str, ...], weights: dict[str, fl
         return 0
     # Thuật ngữ viết tắt trong tên việc vẫn đủ phân biệt khi chỉ khớp một từ trong hai.
     if len(hits) == 1 and len(weights) > 1:
-        acronyms = {folded(w.casefold()) for w in WORD_RE.findall(row.task) if w.isupper() and len(w) >= 2}
+        acronyms = {
+            folded(w.casefold())
+            for w in WORD_RE.findall(row.task)
+            if w.isupper() and len(w) >= 2
+        }
         if hits.isdisjoint(acronyms):
             return 0
     pairs = set(zip(query, query[1:])) & set(zip(task, task[1:]))
@@ -1433,7 +1558,9 @@ def _workflow_score(row: Workflow, query: tuple[str, ...], weights: dict[str, fl
     return min(9_998, score + 5 * len(pairs))
 
 
-def _search_workflows(framework: Path, raw: str, query: tuple[str, ...]) -> list[Workflow]:
+def _search_workflows(
+    framework: Path, raw: str, query: tuple[str, ...]
+) -> list[Workflow]:
     terms = {part for part in query if len(part) > 1 and part not in WORKFLOW_STOP}
     if "AI" in WORD_RE.findall(raw):
         terms.add("ai")  # phân biệt tên lĩnh vực với đại từ hỏi "ai"
@@ -1441,7 +1568,9 @@ def _search_workflows(framework: Path, raw: str, query: tuple[str, ...]) -> list
     for name in WORKFLOW_FILES:
         path = f"workflows/{name}"
         rows.extend(_workflow_table(framework / path, path))
-    seen = Counter(word for row in rows for word in terms.intersection(_workflow_words(row.task)))
+    seen = Counter(
+        word for row in rows for word in terms.intersection(_workflow_words(row.task))
+    )
     weights = {word: _rarity(len(rows), seen[word]) for word in terms}
     scores = []
     for row in rows:
@@ -1455,7 +1584,17 @@ WORKFLOW_STOP = frozenset(_workflow_words(f"{STOPWORDS} {WORKFLOW_FILLER}"))
 
 
 GUIDE_PATH = "workflows/guides.md"
-GUIDE_HEADER = ("Mã", "Phạm vi", "Skill", "Dấu hiệu", "Bắt đầu", "Thực hiện", "Kiểm", "Dừng khi", "Bàn giao")
+GUIDE_HEADER = (
+    "Mã",
+    "Phạm vi",
+    "Skill",
+    "Dấu hiệu",
+    "Bắt đầu",
+    "Thực hiện",
+    "Kiểm",
+    "Dừng khi",
+    "Bàn giao",
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1498,15 +1637,31 @@ def _guides(framework: Path) -> dict[str, Guide]:
         if len(cells) != len(GUIDE_HEADER) or not all(cells):
             raise FindError(f"{GUIDE_PATH}:{line}: cần đủ chín ô hướng dẫn")
         name, scope, skill, cues, start, steps, check, stop, handover = cells
-        guide = Guide(GUIDE_PATH, line, name, scope, skill, cues, start, steps, check, stop, handover)
-        if guide.name in names or not all(map(WORKFLOW_SLUG.fullmatch, (guide.name, guide.skill))):
+        guide = Guide(
+            GUIDE_PATH,
+            line,
+            name,
+            scope,
+            skill,
+            cues,
+            start,
+            steps,
+            check,
+            stop,
+            handover,
+        )
+        if guide.name in names or not all(
+            map(WORKFLOW_SLUG.fullmatch, (guide.name, guide.skill))
+        ):
             raise FindError(f"{GUIDE_PATH}:{line}: mã trùng hoặc tên không hợp lệ")
         if not all(map(words, guide.cues.split(","))):
             raise FindError(f"{GUIDE_PATH}:{line}: dấu hiệu trống")
         names.add(guide.name)
         for key in guide.scope.split():
             if key in routes or not WORKFLOW_SLUG.fullmatch(key.removeprefix("/")):
-                raise FindError(f"{GUIDE_PATH}:{line}: phạm vi trùng hoặc không hợp lệ: {key}")
+                raise FindError(
+                    f"{GUIDE_PATH}:{line}: phạm vi trùng hoặc không hợp lệ: {key}"
+                )
             routes[key] = guide
     return routes
 
@@ -1523,20 +1678,27 @@ def _compatible_cue(label: str, typed: tuple[str, ...]) -> bool:
     expected = words(label)
     return any(
         all(
-            folded(a) == folded(b) and (a.isascii() or b.isascii() or toned(a) == toned(b))
+            folded(a) == folded(b)
+            and (a.isascii() or b.isascii() or toned(a) == toned(b))
             for a, b in zip(typed[start : start + len(expected)], expected)
         )
         for start in range(len(typed) - len(expected) + 1)
     )
 
 
-def _guide_score(guide: Guide, phrase: str, typed: tuple[str, ...]) -> tuple[int, Guide]:
+def _guide_score(
+    guide: Guide, phrase: str, typed: tuple[str, ...]
+) -> tuple[int, Guide]:
     # So cả cụm có biên từ. Một dấu hiệu lặp nhiều lần vẫn chỉ tính một lần.
     name = " ".join(_workflow_words(guide.name))
     if phrase.strip() in (name, "kho " + name):
         return 10_000, dataclasses.replace(guide, matched=(guide.name,))
     cues = _guide_cues(guide.cues)
-    hits = {cue: label for cue, label in cues if f" {' '.join(cue)} " in phrase and _compatible_cue(label, typed)}
+    hits = {
+        cue: label
+        for cue, label in cues
+        if f" {' '.join(cue)} " in phrase and _compatible_cue(label, typed)
+    }
     return sum(map(len, hits)), dataclasses.replace(guide, matched=tuple(hits.values()))
 
 
@@ -1554,18 +1716,26 @@ def _attach_guide(row: Workflow, routes: dict[str, Guide]) -> GuidedWorkflow:
     return GuidedWorkflow(**dataclasses.asdict(row), guide=guide)
 
 
-def _workflow_results(args: argparse.Namespace, raw: str, query: tuple[str, ...]) -> Sequence[Guide | Workflow]:
+def _workflow_results(
+    args: argparse.Namespace, raw: str, query: tuple[str, ...]
+) -> Sequence[Guide | Workflow]:
     if not args.guide:
         return _search_workflows(args.framework, raw, query)
     routes = _guides(args.framework)
     if not args.workflow:
         return _match_guides(routes, tuple(words(raw)))
-    return [_attach_guide(row, routes) for row in _search_workflows(args.framework, raw, query)]
+    return [
+        _attach_guide(row, routes)
+        for row in _search_workflows(args.framework, raw, query)
+    ]
 
 
 def _run_workflow(args: argparse.Namespace) -> int:
     if args.level or args.status or args.blueprint is not None:
-        print("✗ --workflow và --guide không dùng cùng --level, --status hoặc --blueprint", file=sys.stderr)
+        print(
+            "✗ --workflow và --guide không dùng cùng --level, --status hoặc --blueprint",
+            file=sys.stderr,
+        )
         return 2
     raw = " ".join(args.query)
     query = _workflow_words(raw)
@@ -1579,10 +1749,21 @@ def _run_workflow(args: argparse.Namespace) -> int:
         return 2
     shown = rows[: args.limit]
     if args.json:
-        result = {"query": raw, "total": len(rows), "results": [dataclasses.asdict(row) for row in shown]}
+        result = {
+            "query": raw,
+            "total": len(rows),
+            "results": [dataclasses.asdict(row) for row in shown],
+        }
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif shown:
-        print("\n".join([*(row.render() for row in shown), f"{len(shown)}/{len(rows)} quy trình khớp"]))
+        print(
+            "\n".join(
+                [
+                    *(row.render() for row in shown),
+                    f"{len(shown)}/{len(rows)} quy trình khớp",
+                ]
+            )
+        )
     if not rows:
         print(f"✗ không có quy trình nào khớp “{raw}”", file=sys.stderr)
     return 0 if rows else 1
@@ -1604,11 +1785,19 @@ def run(core: Any, args: argparse.Namespace) -> int:
         print(f"⚠ {warning}", file=sys.stderr)
     query = " ".join(args.query)
     if args.json:
-        print(json.dumps({"query": query, "total": total, "results": results}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"query": query, "total": total, "results": results},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
     elif results:
         print("\n".join([*map(_render, results), f"{len(results)}/{total} mục khớp"]))
     if not results:
-        print(f"✗ không có yêu cầu nào khớp “{query}” với bộ lọc đã chọn", file=sys.stderr)
+        print(
+            f"✗ không có yêu cầu nào khớp “{query}” với bộ lọc đã chọn", file=sys.stderr
+        )
     return 0 if results else 1
 
 
@@ -1620,21 +1809,45 @@ def _limit(raw: str) -> int:
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("query", nargs="*", metavar="CHỮ", help="chữ, ID hoặc tiền tố ID cần tìm")
-    parser.add_argument("--workflow", action="store_true", help="tra quy trình, skill và bằng chứng theo việc cần làm")
     parser.add_argument(
-        "--guide", action="store_true", help="tra hướng dẫn theo tình huống hoặc bổ sung cho --workflow"
+        "query", nargs="*", metavar="CHỮ", help="chữ, ID hoặc tiền tố ID cần tìm"
     )
-    parser.add_argument("--level", type=str.upper, choices=("MUST", "SHOULD", "MAY"), help="mức ghi trong khung")
     parser.add_argument(
-        "--status", choices=tuple(STATUSES), help="trạng thái trong blueprint (none: không có trong blueprint)"
+        "--workflow",
+        action="store_true",
+        help="tra quy trình, skill và bằng chứng theo việc cần làm",
     )
-    parser.add_argument("--blueprint", type=Path, help="mặc định: BLUEPRINT.md ở gốc dự án, nếu có")
-    parser.add_argument("--limit", type=_limit, default=LIMIT, help=f"số kết quả tối đa (mặc định {LIMIT})")
+    parser.add_argument(
+        "--guide",
+        action="store_true",
+        help="tra hướng dẫn theo tình huống hoặc bổ sung cho --workflow",
+    )
+    parser.add_argument(
+        "--level",
+        type=str.upper,
+        choices=("MUST", "SHOULD", "MAY"),
+        help="mức ghi trong khung",
+    )
+    parser.add_argument(
+        "--status",
+        choices=tuple(STATUSES),
+        help="trạng thái trong blueprint (none: không có trong blueprint)",
+    )
+    parser.add_argument(
+        "--blueprint", type=Path, help="mặc định: BLUEPRINT.md ở gốc dự án, nếu có"
+    )
+    parser.add_argument(
+        "--limit",
+        type=_limit,
+        default=LIMIT,
+        help=f"số kết quả tối đa (mặc định {LIMIT})",
+    )
     parser.add_argument("--json", action="store_true", help="đầu ra JSON")
 
 
 def register(sub: Any, core: Any) -> None:
-    parser = sub.add_parser("find", help="tìm yêu cầu của khung theo chữ, ID, mức, trạng thái")
+    parser = sub.add_parser(
+        "find", help="tìm yêu cầu của khung theo chữ, ID, mức, trạng thái"
+    )
     add_arguments(parser)
     parser.set_defaults(fn=lambda args: run(core, args))
