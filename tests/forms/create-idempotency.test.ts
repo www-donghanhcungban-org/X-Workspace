@@ -143,6 +143,14 @@ describe("ghi quyết định với khoá yêu cầu", () => {
   const rows = () =>
     t.db.select().from(decisions).where(eq(decisions.text, "Chốt giá 200k"));
 
+  it("AUD-CODE-110: khoá rỗng khác với không truyền khoá quyết định", async () => {
+    const decide = await setup();
+    await expect(decide({ requestId: "" })).rejects.toThrow(
+      "Khoá yêu cầu không hợp lệ",
+    );
+    expect(await rows()).toHaveLength(0);
+  });
+
   it("gửi lại cùng khoá → cùng quyết định", async () => {
     const decide = await setup();
     const [a, b] = await Promise.all([

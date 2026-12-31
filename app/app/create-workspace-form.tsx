@@ -45,6 +45,7 @@ export function CreateWorkspaceForm() {
         onSubmit(e);
         if (!e.defaultPrevented) request.stamp(e.currentTarget);
       }}
+      onInput={request.touch}
       onChange={request.touch}
       className="flex flex-col gap-3"
     >

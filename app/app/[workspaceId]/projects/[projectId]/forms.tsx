@@ -161,6 +161,7 @@ export function DecisionForm({
         f.onSubmit(e);
         if (!e.defaultPrevented) stamp(e.currentTarget);
       }}
+      onInput={touch}
       onChange={touch}
       className="flex flex-col gap-2"
     >
