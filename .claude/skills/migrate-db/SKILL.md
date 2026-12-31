@@ -24,6 +24,8 @@ backup `DB-BACKUP-008`. Migration đã áp lên môi trường chung **không s�
 8. Migration chạy tách khỏi khởi động app (`DB-MIG-012`).
 
 ## 3. Kiểm
+
+Với PostgreSQL, rà cả thao tác ghi trong `WITH`, yêu cầu khóa và câu lệnh đổi kiểu. Đối chiếu từng cảnh báo với lần thử trên bản sao và thời gian chờ khóa. Mã thoát thành công của bộ rà cú pháp chưa chứng minh đường lùi.
 9. Chạy toàn bộ migration trên CSDL sạch, rồi lên lần hai (lũy đẳng), rồi down → up (`DB-MIG-002`). Test của code ở cả trạng thái
    trước và sau từng bước expand/contract.
 10. Có dữ liệu mẫu cỡ thật: đo thời gian và khoá (`pg_locks`/`EXPLAIN`) trên bản sao; vượt ngưỡng → chia nhỏ hơn.

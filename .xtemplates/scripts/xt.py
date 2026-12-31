@@ -140,6 +140,7 @@ from typing import (
 )
 
 if TYPE_CHECKING:
+    from xt_checks_rank import CiBuckets
     from xt_merge_intent import RepoTarget
     from xt_rethink import Limit
 
@@ -3567,7 +3568,7 @@ PLACEHOLDER_RE = re.compile(r"<[^<>\s|][^<>|]*>")
 
 LANG_EXT = {
     "python": (".py",),
-    "js/ts": (".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"),
+    "js/ts": (".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".astro"),
     "go": (".go",),
     "rust": (".rs",),
     "java/kotlin": (".java", ".kt", ".kts"),
@@ -3607,7 +3608,12 @@ LOCKFILES = {
     "pubspec.lock",
     "packages.lock.json",
 }
-UI_EXT = (".html", ".tsx", ".jsx", ".vue", ".svelte", ".css", ".scss")
+UI_EXT = (".html", ".tsx", ".jsx", ".vue", ".svelte", ".astro", ".css", ".scss")
+AUDIT_CI = re.compile(
+    r"\.github/(?:workflows|rulesets)/|(?:.*/)?\.gitlab-ci\.yml\Z|"
+    r"framework/templates/packs/[^/]+/(?:starter|managed)/\.github/workflows/[^/]+\.ya?ml\Z|"
+    r"framework/templates/(?:(?:ci|secret-scan|pr-title|xt-field|xt-upgrade)\.yml|ruleset-main\.json)\Z"
+)
 SKIP_DIRS = {
     ".git",
     "node_modules",
@@ -3750,6 +3756,7 @@ def audit_signals(root: Path, files: Optional[List[str]] = None) -> Dict[str, An
         n = sum(1 for f in files if f.endswith(exts))
         if n:
             langs[lang] = n
+    services = {"Dockerfile", "compose.yaml", "docker-compose.yml", "Procfile", "serverless.yml"}
     ui = [f for f in files if f.endswith(UI_EXT)]
     db = [f for f in files if "/migrations/" in f"/{f}" or f.endswith((".sql", "schema.prisma", "alembic.ini"))]
     tests = [
@@ -3765,15 +3772,9 @@ def audit_signals(root: Path, files: Optional[List[str]] = None) -> Dict[str, An
         "lockfiles": sorted({n for n in names if n in LOCKFILES}),
         "ui": len(ui),
         "mobile": any(f.startswith(("android/", "ios/")) for f in files) or "pubspec.yaml" in names,
-        "service": sorted(
-            {
-                n
-                for n in names
-                if n in ("Dockerfile", "compose.yaml", "docker-compose.yml", "Procfile", "serverless.yml")
-            }
-        ),
+        "service": sorted(services.intersection(names)),
         "db": len(db),
-        "ci": sorted(f for f in files if f.startswith(".github/workflows/") or f == ".gitlab-ci.yml"),
+        "ci": sorted(f for f in files if AUDIT_CI.match(f)),
         "tests": len(tests),
         "iac": sum(1 for f in files if f.endswith(".tf")),
         "docs": sum(1 for f in files if f.endswith(".md")),
@@ -3939,7 +3940,7 @@ def blueprint_stale_evidence(root: Path, blueprint: Path, files: List[str]) -> L
 def _path_groups(path: str) -> List[int]:
     name = posixpath.basename(path)
     g: List[int] = []
-    if path.startswith(".github/workflows/") or name == ".gitlab-ci.yml":
+    if AUDIT_CI.match(path):
         g += [8, 2]
     # cùng regex với thẻ "phụ thuộc" của làn merge: manifest nào làm PR vào làn chuẩn cũng có nợ theo nhóm DEP (AUD-SEC-138)
     if name in MANIFESTS or name in LOCKFILES or DEP_PATH_RE.search(path):
@@ -5970,35 +5971,14 @@ def _ci_buckets(
     `required` = [(tên, integration_id|None)] của ruleset (REC-08, T-1504): GitHub tính required check skipped/neutral là đạt
     nên PR "xanh" mà chưa test nào chạy; check bắt buộc SKIPPED/NEUTRAL/CANCELLED/STALE, hoặc chỉ có bản của app khác
     (`appId` ≠ integration_id) hoặc vắng hẳn → `not_run` (không đỏ, không xanh)."""
-    want: Dict[str, List[Optional[int]]] = {}
-    for name, app in required:
-        want.setdefault(name, []).append(app)
-    rollup = _latest_checks(rollup)
-    red: List[str] = []
-    pending: List[str] = []
-    green: List[str] = []
-    seen: Dict[Tuple[str, Optional[int]], bool] = {(name, app): False for name, app in required}
-    for c in rollup:
-        name = str(c.get("name") or c.get("context") or "?")
-        if c.get("__typename") == "StatusContext":
-            st = str(c.get("state", ""))
-        else:
-            st = str(c.get("conclusion") or "") if c.get("status") == "COMPLETED" else "PENDING"
-        if name in want:
-            matches = [
-                app for app in want[name] if app is None or (type(c.get("appId")) is int and c.get("appId") == app)
-            ]
-            if not matches or st in NOT_RUN_STATES or st not in CI_KNOWN:
-                continue  # app khác / bỏ qua / huỷ / trạng thái lạ không thay được check bắt buộc (AUD-HAR-1001)
-            for app in matches:
-                seen[(name, app)] = True
-        if st in CI_RED:
-            red.append(name)
-        elif st in CI_PENDING:
-            pending.append(name)
-        elif st == "SUCCESS":
-            green.append(name)
-    return red, pending, green, list(dict.fromkeys(n for (n, _), ok in seen.items() if not ok))
+    return _ci_details(rollup, required).names()
+
+
+def _ci_details(rollup: List[Dict[str, Any]], required: Sequence[Tuple[str, Optional[int]]]) -> CiBuckets:
+    _sibling_imports()
+    from xt_checks_rank import classify
+
+    return classify(rollup, required, CI_RED, CI_PENDING, NOT_RUN_STATES, CI_KNOWN)
 
 
 def _package_of(path: str) -> str:
@@ -6248,16 +6228,18 @@ NON_CI_CHECKS = set(
 )
 
 
-def _ci_blocker(pr: Dict[str, Any]) -> Optional[Tuple[str, List[str]]]:
-    """CI đỏ → fix; đang chạy → wait; check bắt buộc không chạy thật hoặc không check xanh nào kiểm mã → human."""
+def _pr_ci(pr: Dict[str, Any]) -> CiBuckets:
     required = [
         (str(r["context"]), r.get("appId") if isinstance(r.get("appId"), int) else None)
         for r in pr.get("requiredChecks") or []
         if isinstance(r, dict) and r.get("context")
     ]
-    red, pending, green, not_run = _ci_buckets(
-        [c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)], required
-    )
+    return _ci_details([c for c in pr.get("statusCheckRollup") or [] if isinstance(c, dict)], required)
+
+
+def _ci_blocker(pr: Dict[str, Any]) -> Optional[Tuple[str, List[str]]]:
+    """CI đỏ → fix; đang chạy → wait; check bắt buộc không chạy thật hoặc không check xanh nào kiểm mã → human."""
+    red, pending, green, not_run = _pr_ci(pr).names()
     if red:
         return "fix", [f"CI đỏ: {', '.join(red)}"]
     if pending:
@@ -6774,6 +6756,7 @@ def _plan_grants_changed(f: Dict[str, Any], repo: str, base_sha: str, head_sha: 
     """So danh sách dòng ủy quyền (`_grant_lines`: mọi dòng `- grant:` theo thứ tự, kèm cờ fence) ở đáy (merge-base), đầu
     PR và đầu nhánh đích `tip` (luật so ba điểm, ADR-0138) cho TỪNG đường PLAN.md mà file đụng tới (cả đường cũ khi đổi
     tên/sao chép); đường vắng ở một đầu là rỗng. Không soi dòng diff, không lấy tên file cũ làm đáy (review ADR-0022).
+    So dòng để không mất nhóm trùng hay grant trong fence khi rút về giá trị hiệu lực.
     Đầu PR có grant trong fence hoặc nhóm lặp cũng là đổi (review #105). Không đọc được → đổi; vắng ở CẢ HAI đầu cũng là
     đổi (hai lần 404 = token không đọc được contents — review lần bốn)."""
     paths = [
@@ -6880,9 +6863,9 @@ def _touches_hard_key(
     được) hoặc ủy quyền production của PLAN.md đổi hiệu lực (ADR-0022). `base_sha` là đáy của PR — merge-base; `tip` là
     ref đầu nhánh đích hiện tại (luật so ba điểm cho mọi khoá cứng và grant, ADR-0138)."""
     names = [n for n in (f.get("filename"), f.get("previous_filename")) if isinstance(n, str)]
-    if prefix + "xt.yaml" in names:
-        return _hard_key_changed(repo, base_sha, head_sha, prefix, tip)
-    if _gated_file(f, prefix):
+    if prefix + "xt.yaml" in names and _hard_key_changed(repo, base_sha, head_sha, prefix, tip):
+        return True
+    if any(n.endswith(PLAN_PATH_SUFFIX) for n in names):
         return _plan_grants_changed(f, repo, base_sha, head_sha, tip)
     return False
 
@@ -7165,7 +7148,7 @@ def rest_rollup(
 
 
 def _suite_flows(repo: str, sha: str, runs: List[Dict[str, Any]]) -> Tuple[Dict[int, str], List[Any]]:
-    """({id suite: workflow}, lần chạy) của head khi có tên check ở ≥ 2 suite (#1075) hoặc check đỏ (AUD-HAR-744);
+    """({id suite: workflow}, lần chạy) khi có thể kết luận, kể cả lần nháp xanh (AUD-HAR-813);
     không đọc được (token thiếu `actions: read`) → rỗng (chỉ xếp theo suite)."""
     _sibling_imports()
     from xt_checks_rank import suite_runs, wants_runs
@@ -7232,6 +7215,8 @@ def _pr_rest(
 def _pr_rest_details(
     repo: str, n: str, local_check: bool, pr: Dict[str, Any], intent: Optional[Dict[str, Any]]
 ) -> Dict[str, Any]:
+    from xt_merge_intent import read_evidence
+
     head = pr.get("head")
     if not isinstance(head, dict):
         raise PrInputError(f"JSON của PR #{n} không đọc được: thiếu `head`")
@@ -7240,29 +7225,23 @@ def _pr_rest_details(
     if local_check:  # phiên agent fetch nhánh đích trước mọi bộ đọc chính sách; `_merge_eval` dùng lại (AUD-HAR-861)
         importlib.import_module("xt_merge_actor").refresh_base(sys.modules[__name__], project, base_ref, True)
     merge_state = str(pr.get("mergeable_state") or "unknown").upper()
-    reviews = _gh_items(f"{repo}/pulls/{n}/reviews?per_page=100")
-    runs = [
-        c
-        for page in _gh_api(f"{repo}/commits/{sha}/check-runs?per_page=100", True)
-        if isinstance(page, dict)
-        for c in page.get("check_runs") or []
-        if isinstance(c, dict)
-    ]
-    statuses = [
-        s for s in _gh_one(f"{repo}/commits/{sha}/status?per_page=100").get("statuses") or [] if isinstance(s, dict)
-    ]
-    rollup = rest_rollup(runs, statuses, *_suite_flows(repo, sha, runs))
-    files = _gh_items(f"{repo}/pulls/{n}/files?per_page=100")
-    # Làn derived (ADR-0087): chỉ PR chạm docs/derived/ mới hỏi thêm API; nội dung đọc như dữ liệu, không chạy mã PR.
-    derived = _derived().lane(sys.modules[__name__], repo, pr, files) if DERIVED_MODULE.is_file() else None
-    cfg = review_config(project, _pr_policy_ref(project, base_ref))
-    marks = _published_marks(repo, n, cfg.get("review_identity", ""))
-    mergeable = pr.get("mergeable")  # REST: true · false · null (GitHub đang tính)
     raw_base = pr.get("base")
     base: Dict[str, Any] = raw_base if isinstance(raw_base, dict) else {}
+    cfg = review_config(project, _pr_policy_ref(project, base_ref))
+    reviews, rollup, files, marks, (required, strict_base), chain, scope = read_evidence(
+        sys.modules[__name__],
+        repo,
+        n,
+        sha,
+        str(base.get("sha", "")),
+        str(base_ref or "main"),
+        cfg.get("review_identity", ""),
+    )
+    # Làn derived (ADR-0087): chỉ PR chạm docs/derived/ mới hỏi thêm API; nội dung đọc như dữ liệu, không chạy mã PR.
+    derived = _derived().lane(sys.modules[__name__], repo, pr, files) if DERIVED_MODULE.is_file() else None
+    mergeable = pr.get("mergeable")  # REST: true · false · null (GitHub đang tính)
     # BLOCKED có thể vì ruleset đòi check mà head không có (không workflow nào sinh) — không phải thiếu review.
     seen = {str(c.get("name") or c.get("context")) for c in rollup}
-    required, strict_base = _required_specs(repo, str(base.get("ref") or "main"))
     missing = [r["context"] for r in required or [] if r["context"] not in seen] if merge_state == "BLOCKED" else []
     base_repo: Dict[str, Any] = base["repo"] if isinstance(base.get("repo"), dict) else {}
     # Đáy của phép so khoá/ủy quyền = merge-base (diff ba chấm như danh sách file), chỉ hỏi khi có file cần so.
@@ -7316,13 +7295,9 @@ def _pr_rest_details(
         **({"requiredChecks": required} if required else {}),
         **({"strictBaseRepo": repo} if strict_base else {}),
         # Head là "cập nhật nhánh" sạch của các head này (mới → cũ): review sạch ở chúng mang sang head hiện tại.
-        **({"baseMergeOf": chain} if (chain := _base_merge_chain(repo, str(base.get("sha", "")), sha)) else {}),
+        **({"baseMergeOf": chain} if chain else {}),
         # Scope của head hiện tại, chỉ khi có chuỗi cập nhật (T-4014): dấu review v2 ở head cũ phải khớp mới được mang sang.
-        **(
-            {"headScope": scope}
-            if chain and (scope := scope_digest(_pr_change_set(repo, str(base.get("sha", "")), sha)))
-            else {}
-        ),
+        **({"headScope": scope} if chain and scope else {}),
         "headRefOid": sha,
         "labels": [{"name": lb.get("name", "")} for lb in pr.get("labels") or [] if isinstance(lb, dict)],
         "statusCheckRollup": rollup,
@@ -7965,7 +7940,7 @@ def _harden_sources(base: Path, st: Dict[str, Any], status: str) -> List[Dict[st
         if not due or r.get("Trạng thái") != "mở" or not REQ_ID_RE.fullmatch(ref):
             continue
         gate = re.fullmatch(r"`([^`\n]+)`", r.get("Gate", "").strip())
-        title = _harden_title(f"Sửa {ref} {r['Mức']}: {r.get('Tóm tắt', '')}")
+        title = _harden_title(f"Sửa {ref} {r.get('Mức', 'thiếu mức')}: {r.get('Tóm tắt', '')}")
         out.append({"source": "audit", "ref": ref, "title": title, "gate": gate and gate[1]})
     for ref in _open_must(base, st):
         out.append({"source": "must", "ref": ref, "title": f"Đạt MUST {ref} (blueprint)", "gate": None})
@@ -10952,12 +10927,15 @@ def cmd_merge_check(args: argparse.Namespace) -> int:
         return 2
     d, notes = _merge_eval(pr, local=True)
     _sibling_imports()
+    from xt_checks_rank import watch_decision
     from xt_merge_actor import on_check
     from xt_merge_intent import merge_check_result as render_merge_check
     from xt_merge_queue import gate
 
     d = render_merge_check(pr, derived_steward_only(gate(sys.modules[__name__], pr, d, "")))
     d = on_check(sys.modules[__name__], pr, d)  # ai merge (ADR-0130): sau mọi chốt, chỉ đổi verdict `merge` còn lại
+    if getattr(args, "watch", False):
+        d = watch_decision(d, lambda: _pr_ci(pr))
     if args.json:
         dg = _diagnostics()
         extra = {"diagnostics": dg.merge(d, redact_feedback)} if dg else {}
@@ -14890,6 +14868,7 @@ def _merge_check_json(pr: Optional[str], observe_context: bool = False) -> Tuple
                 pr_json=None,
                 json=True,
                 on_pr_selector=resolved.append,
+                watch=True,
                 on_merge_context=(lambda value: evidence.update(live_merge_context=value)) if observe_context else None,
             )
         )
@@ -14918,6 +14897,7 @@ def cmd_merge_watch(args: argparse.Namespace) -> int:
     from xt_merge_intent import finish_watch, watch_selector
 
     deadline, selector = time.monotonic() + args.max_minutes * 60, args.pr
+    first = True
     errors = 0
     while True:
         rc, d, err = _merge_check_json(selector, args.observe_context)
@@ -14931,7 +14911,10 @@ def cmd_merge_watch(args: argparse.Namespace) -> int:
         else:
             errors = 0
             print(f"[{stamp}] {d['verdict'].upper()} · PR #{d['pr']} — {'; '.join(d['reasons'])}", flush=True)
-            if d["verdict"] != "wait":
+            # AUD-HAR-812: ngay sau ready có thể mới thấy lỗi lần nháp. Chỉ đọc lại một lần.
+            retry = first and d["verdict"] == "fix" and time.monotonic() + args.interval <= deadline
+            first = False
+            if not retry and d["verdict"] != "wait":
                 return finish_watch(sys.modules[__name__], d, selector, args.observe_context)
         if time.monotonic() + args.interval > deadline:
             print(f"[{stamp}] hết {args.max_minutes} phút mà PR vẫn chờ — chạy lại merge-watch", flush=True)
@@ -16313,7 +16296,8 @@ def _steward_one(pr_arg: str, target: RepoTarget, base: Path, apply: bool) -> Di
     # PR từ fork/người ngoài chỉ ở làn này.
     why_not = "" if d["lane"] == "derived" else steward_untrusted(pr)
     d, next_step = _eval_pr_next(pr, d, rec, base, check_base=not why_not)
-    next_step = importlib.import_module("xt_merge_actor").on_next(sys.modules[__name__], pr, d, next_step, True)
+    actor = importlib.import_module("xt_merge_actor")
+    next_step = actor.on_next(sys.modules[__name__], pr, d, next_step, True)
     out = {**next_step, "applied": False}
     if apply and not pr.get("live_intent"):
         return {**out, "action": "error", "why": "chưa xác minh đủ đích và head của PR", "do": ""}
@@ -16334,7 +16318,11 @@ def _steward_one(pr_arg: str, target: RepoTarget, base: Path, apply: bool) -> Di
         str(Path(path).parent) in GO_NO_GO_DIRS and fnmatch.fnmatchcase(Path(path).name, "GO-NO-GO*.md")
         for path in _risky_paths(pr)
     )
-    tag = branch == "main" and (is_release_pr(pr) or signoff) and (base / RELEASE_WORKFLOW_FILE).is_file()
+    tag = (
+        branch == "main"
+        and (is_release_pr(pr) or signoff)
+        and (actor.workflow_root(sys.modules[__name__], base) / RELEASE_WORKFLOW_FILE).is_file()
+    )
     out["_queue_branch"] = branch
     out["_queue_checks_absent"] = not (pr.get("rulesUnknown") or pr.get("requiredChecks"))
     return _steward_apply(out, d, target, cmds if apply else [], branch, tag)
@@ -20620,19 +20608,7 @@ def build_parser() -> argparse.ArgumentParser:
     pp = sub.add_parser("perf", help="đo và so hiệu năng có thống kê, chặn gian lận số đo (LOOP-OPT-*)")
     ppsub = pp.add_subparsers(dest="perf_cmd", required=True)
     if sibling_exists("xt_field.py"):
-        fc = ppsub.add_parser("field-check", help="kiểm số field và ngân sách")
-        fc.add_argument("--file", default="-", help="file FIELD hoặc - để đọc stdin")
-        fc.add_argument("--json", action="store_true")
-        fc.add_argument("--normalize", action="store_true", help="in dữ liệu đã kiểm để lưu")
-        fc.set_defaults(fn=cmd_field_ops)
-        fx = ppsub.add_parser("field-export", help="chạy nguồn field_export đã khai và in FIELD hợp lệ")
-        fx.set_defaults(fn=cmd_field_ops)
-        inc = sub.add_parser("incident", help="kiểm bằng chứng hành động sau sự cố")
-        ic = inc.add_subparsers(dest="incident_cmd", required=True).add_parser("check")
-        ic.add_argument("file")
-        ic.add_argument("--json", action="store_true")
-        ic.add_argument("--introduced-by", type=_positive_int, help="số PR gây lỗi (khai tường minh, vào sổ lát)")
-        ic.set_defaults(fn=cmd_field_ops)
+        _sibling_imports("xt_field").register(sub, ppsub, sys.modules[__name__])
     pc = ppsub.add_parser("compare", help="so hai bộ mẫu: improved/regressed/neutral/insufficient (exit 0 = improved)")
     pc.add_argument("before")
     pc.add_argument("after")

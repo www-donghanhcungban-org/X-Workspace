@@ -116,11 +116,16 @@ def off_target(lines_of: Callable[[str], list[T]], head: list[T], tip: str | Non
     return tip is None or lines_of(tip) != head
 
 
+def workflow_root(runtime: ModuleType, base: Path) -> Path:
+    """Steward và release-tag chỉ chạy tại gốc repo, kể cả khi dự án nằm trong thư mục con."""
+    top = runtime._git(base, "rev-parse", "--show-toplevel", env=runtime._go_git_env())
+    return Path(top.stdout.strip()) if top.returncode == 0 and top.stdout.strip() else base
+
+
 def has_steward(runtime: ModuleType, base: Path) -> bool:
     """Repo có workflow GitHub Actions chạy `pr steward --apply` (đọc lỗi → coi như không có). Tìm ở gốc repo git — nơi
     duy nhất GitHub chạy workflow — chứ không ở thư mục dự án (dự án ở thư mục con, AUD-HAR-707); ngoài git → `base`."""
-    top = runtime._git(base, "rev-parse", "--show-toplevel", env=runtime._go_git_env())
-    root = (Path(top.stdout.strip()) if top.returncode == 0 and top.stdout.strip() else base) / ".github" / "workflows"
+    root = workflow_root(runtime, base) / ".github" / "workflows"
     try:
         files = sorted(p for p in root.iterdir() if p.suffix in (".yml", ".yaml") and p.is_file())
         return any(STEWARD_RE.search(p.read_text(encoding="utf-8", errors="replace")) for p in files)

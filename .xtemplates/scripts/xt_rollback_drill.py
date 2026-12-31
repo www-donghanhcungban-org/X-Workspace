@@ -57,7 +57,7 @@ def _install(step: str, framework: Path, project: Path) -> None:
     )
 
 
-def _check(old: Path, project: Path) -> None:
+def _check(old: Path, project: Path, expected_progress: bytes) -> None:
     version = (old / "VERSION").read_text(encoding="utf-8").strip()
     label = (project / ".xtemplates" / "VERSION").read_text(encoding="utf-8").split()
     if label[:1] != [version]:
@@ -65,10 +65,10 @@ def _check(old: Path, project: Path) -> None:
     for source, installed in RESTORED:
         if not (project / installed).is_file() or (project / installed).read_bytes() != (old / source).read_bytes():
             raise DrillError(f"{installed} không về đúng bản cũ")
-    if MARKER not in (project / "PROGRESS.md").read_text(encoding="utf-8"):
+    if (project / "PROGRESS.md").read_bytes() != expected_progress:
         raise DrillError("PROGRESS.md của dự án bị ghi đè khi lùi bản")
     out = _run("chạy CLI bản cũ", [sys.executable, "-I", RESTORED[0][1], "--version"], project)
-    if version not in out:
+    if out.split()[:2] != ["xt.py", version]:
         raise DrillError(f"CLI sau khi lùi báo {out.strip()!r}, cần {version}")
 
 
@@ -83,9 +83,10 @@ def drill(root: Path, work: Path) -> str:
     _run("tạo repo dự án", ["git", "init", "-q"], project)
     _install("cài bản đang có", root, project)
     progress = project / "PROGRESS.md"
-    progress.write_text(progress.read_text(encoding="utf-8") + f"\n{MARKER}\n", encoding="utf-8")
+    expected_progress = progress.read_bytes() + f"\n{MARKER}\n".encode("utf-8")
+    progress.write_bytes(expected_progress)
     _install(f"cài lại bằng {tag}", old, project)
-    _check(old, project)
+    _check(old, project, expected_progress)
     return tag
 
 

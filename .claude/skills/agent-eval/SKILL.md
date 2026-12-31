@@ -10,6 +10,11 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Khi đo skill, chấm riêng việc chọn đúng nhóm, gọi đúng thao tác và đạt trạng thái đích. So cùng đầu vào với bản cũ, giữ cả ca không khớp và nhãn lạ trong mẫu số. Tập đã xem để chỉnh chỉ dùng hồi quy.
+
+Với agent điều khiển giao diện, thử trên hồ sơ trống, cho người lấy lại quyền khi một lệnh đang chờ rồi kiểm ở đích rằng lệnh cũ không có tác dụng. Ghi riêng lượt từ chối đúng, lượt không chạy được và lượt thực sự hoàn tất. Khi so skill, giữ cùng đầu vào, công cụ, quyền và hạn mức.
+
+
 1. Chốt task, baseline, phiên bản model/prompt/tool, dataset train/dev/holdout, rubric có ví dụ đúng/sai. Không đưa đáp án vào context agent hoặc chấm bằng chính prompt đang tối ưu.
 2. Ưu tiên kiểm tất định (schema, tool args, final state, policy violation); tách judge subjective, calibrate với mẫu human nếu có, ghi disagreement. Không tự biến điểm judge thành gate.
 3. Chạy cùng điều kiện, seed/repetition nếu phù hợp; đo task success, lỗi nguy hiểm, chi phí/token/latency, độ biến thiên và failure taxonomy; xem cả trace hành động không chỉ lời cuối.

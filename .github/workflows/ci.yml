@@ -11,6 +11,11 @@
 # (DAST, Lighthouse…): thêm job và tên nó vào `quality.needs` — không thêm required check.
 # Đổi tên job là required check: sửa ruleset cùng PR (bước protection-guard của `quality` đỏ).
 name: CI
+# ADR-0208. Cho merge-watch nhận ra lỗi của lượt nháp khi API chưa trả lượt chạy đầy đủ.
+run-name: >-
+  ${{ github.event_name == 'pull_request' &&
+      (github.event.pull_request.draft && format('CI draft #{0} @ {1}', github.event.pull_request.number, github.event.pull_request.head.sha)
+       || format('CI #{0} @ {1}', github.event.pull_request.number, github.event.pull_request.head.sha)) || '' }}
 
 on:
   push: { branches: [main] }

@@ -11,6 +11,11 @@ argument-hint: "<chủ đề hoặc danh sách công nghệ cần xác minh>"
 Luật: `<FW>/00-method/evidence-and-sources.md` (13 luật). Không chọn theo trí nhớ. Không xác minh được → ghi **(chưa xác minh)**.
 
 ## Quy trình
+
+Với mô tả dài, xem `find --guide` để nhận diện nhóm. Khi nguồn cung cấp skill, kiểm thêm ca đánh giá, bản ghi lỗi chưa đóng và giới hạn của phép tự kiểm. Đếm riêng tình huống và tiêu chí, giữ lại kết quả lần đầu trước khi chỉnh.
+
+Để xác định đầu ra, có thể tra `python3 .xtemplates/scripts/xt.py find --workflow --limit 3 "việc cụ thể"` (repo khung dùng `scripts/xt.py`). Với hồ sơ catalog, tách ngày đọc lại khỏi ngày tổng hợp, ghi rõ đã đọc tài liệu, đọc mã hay chạy thử. Ưu tiên xác minh lại điểm ảnh hưởng quyết định như quyền thực thi, phần tải thêm và giấy phép.
+
 1. **Đặt câu hỏi đúng:** cần gì (năng lực), ràng buộc (giấy phép, chi phí, đội, hạ tầng, pháp lý), quy mô S/M/L, hồ sơ dự án.
 2. **Đọc khung trước:** hồ sơ (`<FW>/02-profiles/<slug>.md`) đã có stack mặc định + phiên bản + ngày, chỉ là điểm xuất phát: **luôn xác minh lại trước khi dùng và ghi ngày** (`<FW>/00-method/conventions.md` §6); cái hồ sơ chưa có thì tra mới.
 2b. **Truy xuất tuỳ chọn:** nếu `stored-kb` có trên PATH thì tra chủ đề với `min_evidence=3`, `reuse="permissive"` (cách gọi theo `--help` của nó; giao diện chưa xác minh trong khung); không có thì bỏ qua, không báo lỗi. Kết quả chỉ là gợi ý nguồn, không thay xác minh sống ở bước 3: vẫn đọc lại nguồn ghim SHA và ghi ngày; không dùng điểm số của nó làm cổng.

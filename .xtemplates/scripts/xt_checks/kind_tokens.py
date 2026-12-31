@@ -2,7 +2,8 @@
 hard-code màu và không bịa tên chưa định nghĩa. Khai `--opt tokens=<tệp css>` (bắt buộc) và `--opt allow=#fff,…` (màu được phép;
 `transparent`, `currentColor`, `inherit` luôn được phép). Mã: `TOK000` không đọc được tệp khai báo (thiếu opt → lỗi dùng sai, mã thoát 2); `TOK001` `var(--x)`
 chưa định nghĩa (tập tên = mọi `--x:` trong tệp khai báo và trong các tệp được kiểm; có fallback vẫn báo, ghi rõ trong thông
-điệp); `TOK002` màu hard-code (#rgb/#rrggbb/#rrggbbaa, rgb(, rgba(, hsl(, hsla(, oklch(, color() ngoài tệp khai báo.
+điệp); `TOK002` màu hard-code (#rgb/#rgba/#rrggbb/#rrggbbaa, rgb(, rgba(, hsl(, hsla(, hwb(, lab(, lch(, oklab(, oklch(, color()
+ngoài tệp khai báo.
 Heuristic theo dòng, không phân tích cú pháp: dòng bắt đầu bằng `//`, `/*` hay `*` coi là chú thích và bị bỏ qua với TOK002; dòng
 có `xt-allow: TOK002` được bỏ qua; `#abc` trong href hay nhãn HTML có thể báo nhầm — dùng `xt-allow` hoặc `allow`."""
 
@@ -19,7 +20,8 @@ ALWAYS = ("transparent", "currentcolor", "inherit")
 DEFINED = re.compile(r"(?<![\w-])(--[\w-]++)\s*:")  # neo + chiếm hữu: chỉ thử ở đầu mỗi chuỗi, tuyến tính (rà #776)
 USED = re.compile(r"var\(\s*(--[\w-]+)\s*(,?)")
 COLOR = re.compile(
-    r"(?<![\w&])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![\w-])|\b(?:rgba?|hsla?|oklch|color)\("
+    r"(?<![\w&])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])"
+    r"|\b(?ai:rgba?|hsla?|hwb|(?:ok)?(?:lab|lch)|color)\("
 )
 OPTS = ("tokens", "allow")
 COMMENT_STARTS = ("//", "/*", "*")

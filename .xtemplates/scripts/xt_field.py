@@ -13,8 +13,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable, cast
 
-import xt_release_ops as ops
-
 Doc = dict[str, Any]
 MAX = 1024 * 1024
 EXPORT_TIMEOUT = 120  # giây cho lệnh `field_export`; quá → dừng cả nhóm tiến trình
@@ -118,6 +116,8 @@ def from_ops(core: ModuleType, base: Path, data: Doc) -> Doc:
         or not core._deploy_sha256(digest)
     ):
         raise FieldError("env/digest không hợp lệ")
+    import xt_release_ops as ops
+
     deployed = ops.confirmed_after(core, base, env, digest)
     win = ops.field_window(core, data, deployed, 720)
     metrics = ops.field_metrics(data)
@@ -418,3 +418,24 @@ def incident(core: ModuleType, args: argparse.Namespace) -> int:
     except (OSError, ValueError, TypeError):
         print("Không đọc được bảng hành động post-mortem.", file=sys.stderr)
         return 2
+
+
+def register(
+    sub: argparse._SubParsersAction[argparse.ArgumentParser],
+    ppsub: argparse._SubParsersAction[argparse.ArgumentParser],
+    core: ModuleType,
+) -> None:
+    """Đăng ký nhóm lệnh dữ liệu hiện trường và bằng chứng sau sự cố."""
+    fc = ppsub.add_parser("field-check", help="kiểm số field và ngân sách")
+    fc.add_argument("--file", default="-", help="file FIELD hoặc - để đọc stdin")
+    fc.add_argument("--json", action="store_true")
+    fc.add_argument("--normalize", action="store_true", help="in dữ liệu đã kiểm để lưu")
+    fc.set_defaults(fn=core.cmd_field_ops)
+    fx = ppsub.add_parser("field-export", help="chạy nguồn field_export đã khai và in FIELD hợp lệ")
+    fx.set_defaults(fn=core.cmd_field_ops)
+    inc = sub.add_parser("incident", help="kiểm bằng chứng hành động sau sự cố")
+    ic = inc.add_subparsers(dest="incident_cmd", required=True).add_parser("check")
+    ic.add_argument("file")
+    ic.add_argument("--json", action="store_true")
+    ic.add_argument("--introduced-by", type=core._positive_int, help="số PR gây lỗi (khai tường minh, vào sổ lát)")
+    ic.set_defaults(fn=core.cmd_field_ops)

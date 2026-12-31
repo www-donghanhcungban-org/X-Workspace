@@ -1,0 +1,40 @@
+{
+  "runs": 7,
+  "python": "3.13.5",
+  "guard_bytes": 1499578,
+  "guard_sha256": "147f88908506920bc97c59ae9daf5e3b8911b26fcace755ff262bd9d3a5e9824",
+  "compile_ms_median": 988.017,
+  "hook_ms_median": 1609.962,
+  "samples_compile_hook_ms": [
+    [
+      1162.196,
+      1750.826
+    ],
+    [
+      843.402,
+      1161.005
+    ],
+    [
+      942.732,
+      1491.427
+    ],
+    [
+      1098.252,
+      1697.292
+    ],
+    [
+      767.725,
+      1618.051
+    ],
+    [
+      988.017,
+      1609.962
+    ],
+    [
+      1014.54,
+      975.329
+    ]
+  ],
+  "decision": "giữ",
+  "reason": "Giữ nạp nguồn theo AUD-SEC-074. Chưa có vùng cache được cách ly khỏi tác nhân ghi."
+}

@@ -3,7 +3,7 @@ title: Điểm dừng bắt buộc, mức tin cậy T0–T4, leo thang
 kind: module
 prefix: LOOP-STOP
 applies_to: [all]
-updated: 2026-12-24
+updated: 2026-12-29
 ---
 
 # Điểm dừng bắt buộc, mức tin cậy T0–T4, leo thang
@@ -135,6 +135,21 @@ loại để bỏ luật guard, không chép luật của nó vào guard. Khi pa
 | Ký phát hành | Dòng ký §5 của `GO-NO-GO*.md` (đầu vào `promotion: approved` của `release-check`; mẫu GO-NO-GO §5, ADR-0068 §Quyết định 3a) | Mọi Edit/MultiEdit/NotebookEdit lên file đó → **deny** `GO_SIGN` (D-418: sửa bằng Write cả file); Write thêm hay đổi dòng ký (tên + ngày), hay đổi tiêu đề/dòng `subject:` của file đã ký (D-392) → **deny** `GO_SIGN`; Bash ghi file đó (cả liên kết tới nó, diff từ tệp/stdin không đọc được hay chạm nó, lệnh ngoài danh sách trắng nêu tên nó) và MCP ghi file đó có dòng ký → **deny**; agent lập phần máy, để trống ô Tên/Ngày (AUD-SEC-497; giới hạn: `harness-files.md` §Giới hạn). xt.yaml (cây **và** bản đã commit ở nhánh chính) khai `release_signoff: agent` (ADR-0074): agent ký bằng **một lệnh đơn chữ rõ** `xt.py release-sign --note …` — chỉ khi `release-check` không FAIL BLOCKER, việc người còn lại chỉ là chữ ký, quy mô S, không còn `loop defer` và không vòng nào đang bị chặn (cờ `loop block`/`ci-triage`, lỗi lặp, task đỏ quá trần, kết thúc `blocked` — hàng `verify` của `release-check` cũng FAIL; lối ra `loop unblock`, AUD-HAR-377); ô tên ghi `agent`, không ghi tên người; mọi dạng khác của lệnh đó → **deny** `GO_SIGN`. Chữ ký gắn ứng viên khác: người sửa dòng `subject:` rồi ký lại trong cùng tệp, hoặc dời tệp cũ khỏi gốc/`docs`/`docs/ops` rồi lập tệp mới (thêm tệp mới cạnh tệp cũ vẫn chờ ký) | Người ký §5 — hoặc agent khi `release_signoff: agent` |
 | Bế tắc máy | Cùng chữ ký lỗi lần 3, ngân sách/hạn hết | `loop record` tự đặt `blocked`; verdict `budget` | Lỗi lặp: người xem rồi `loop unblock --reason …`; hết ngân sách/hạn: `loop init --plan <đợt kế>` |
 
+**Tự xử lý trước khi hỏi chủ dự án** (D-1016). Khi công việc bị ngưng hoặc gặp vướng mắc,
+phiên chính và subagent phải đọc nguyên nhân, kiểm tra trạng thái thật và tiến trình còn chạy
+để tránh làm trùng. Trong phạm vi nhiệm vụ và quyền đã cấp ở repo, chủ động tìm và thử cách
+khắc phục an toàn, kiểm tra kết quả rồi tiếp tục. Toàn quyền trong repo không mở rộng phạm vi
+nhiệm vụ hoặc thay đổi các điểm dừng bắt buộc.
+
+Nếu công cụ chỉ ra lỗi định dạng và hướng dẫn sửa, sửa đầu vào rồi chạy lại đúng thao tác
+được phép. Ví dụ, khi tiêu đề PR thiếu loại thay đổi, thêm tiền tố phù hợp như `docs(cpu):`
+và kiểm tra bằng `xt.py pr title-check`. Nếu chính hành động bị cấm hoặc bị từ chối,
+áp dụng `LOOP-STOP-025`. Không đổi công cụ, giao lại cho agent khác hay nới quyền để vượt chặn.
+
+Khi hết cách trong quyền được giao, subagent báo phiên chính kèm lỗi, cách đã thử và kết quả.
+Phiên chính xử lý phần thuộc quyền mình, tiếp tục việc độc lập và chỉ hỏi chủ dự án khi
+cần quyền, dữ kiện hoặc quyết định chỉ chủ dự án có. Nêu rõ phần còn vướng và điều cần chủ dự án cung cấp.
+
 **Lệnh ngoài tập con guard (ADR-0063) và cách viết thay.** Guard chỉ cho chạy chữ bash nó đọc chắc; cấu trúc ngoài tập con
 bị **deny** mã `BUDGET` (lý do có "ngoài tập con guard đọc chắc"), kể cả khi lệnh vô hại — chặn thừa được chọn thay vì mô
 phỏng bash sai. Đây không phải điểm dừng: viết lại cùng ý bằng dạng trong tập con (không phải tìm lệnh khác cho hiệu ứng
@@ -214,13 +229,14 @@ trị lạ, không đọc được = `human`. PR đổi chính khoá luôn ngư�
 
 ### Steward theo sự kiện và Routine kích phiên (AUTO-05)
 
-`pr-steward.yml` xét lại PR **ngay khi trạng thái đổi**, lịch 10 phút chỉ là lưới bù:
+`pr-steward.yml` xét lại PR khi nhận sự kiện. Lịch 10 phút chạy bù nếu sự kiện đến muộn.
+Quét danh sách mở bỏ qua nháp trừ khi đã bật auto-merge. Nếu chỉ định `--pr` thì chỉ xét PR đó.
 
 | Trigger | Khi nào | PR được xét |
 |---|---|---|
-| `workflow_run` (`workflows: [CI, Secret scan, Dependency audit, pack-web-api, CodeQL, pr-title]`, `completed`) | Check của GitHub Actions xong ở workflow nào tạo check trên PR — bắt buộc hay không, vì `merge-check` coi check đỏ/chờ nào cũng chặn (job `quality`, `gitleaks`, `dep-audit`, `pr-title`…); workflow thiếu trong danh sách thì job cuối xong sau lượt trước sẽ để PR đứng chờ lịch | `pull_requests` trong payload; trống (push lên nhánh đích, PR từ fork) → mọi PR mở |
+| `workflow_run: completed` | Workflow thuộc danh sách `on.workflow_run.workflows` của `pr-steward.yml` hoàn tất, gồm cả `pr-events` | Khi `merge_review: required` và có PR trong payload thì xét các PR đó. Các trường hợp khác, kể cả mặc định `optional`, quét danh sách mở. |
 | `check_suite: completed` | Check của app ngoài xong (GitHub **không** kích sự kiện này cho check suite do Actions tạo — chống đệ quy) | Như trên |
-| `issue_comment` có dấu `xt-review v1` hoặc `v2` (v2 thêm `base`, `scope` — T-4014) | Review đăng lên PR (ADR-0027) | PR của comment |
+| `issue_comment` có dấu `xt-review v1` hoặc `v2` (v2 thêm `base`, `scope` — T-4014) | Review đăng lên PR (ADR-0027) | Quét danh sách mở |
 | `schedule` / `workflow_dispatch` | Lưới bù / chạy tay | Mọi PR mở hoặc `inputs.pr` |
 
 Steward merge theo đúng cơ chế của phiên (`LOOP-STOP-022`, ADR-0036): merge ghim head khi `merge-check` = `merge` ở đúng

@@ -3,7 +3,7 @@ title: Rủi ro & giả định: sổ rủi ro, spike, kế hoạch B
 kind: module
 prefix: PM-RISK
 applies_to: [all]
-updated: 2026-11-24
+updated: 2026-12-30
 ---
 
 # Rủi ro & giả định: sổ rủi ro, spike, kế hoạch B
@@ -42,7 +42,7 @@ updated: 2026-11-24
 - [ ] `PM-RISK-003` **MUST** Rủi ro xếp đầu (xác suất × ảnh hưởng cao nhất) có spike hoặc biện pháp bắt đầu trong lát dọc đầu tiên. → Kiểm: `PLAN.md` có task tham chiếu `RK-NNN` đứng đầu trong nhóm task đầu.
 - [ ] `PM-RISK-004` **MUST@L** Mỗi spike có: câu hỏi một dòng, hộp thời gian, tiêu chí trả lời, kết quả ghi lại (ADR/spec/`PROGRESS.md`); code spike không merge vào nhánh chính. → Kiểm: issue/ghi chú spike đủ 4 mục; `git log main --grep="spike"` không có commit merge nhánh `spike/`.
 - [ ] `PM-RISK-005` **MUST@L** Rủi ro mức cao có kế hoạch B ghi rõ: trigger cụ thể, hành động, ai quyết, chi phí ước lượng. → Kiểm: cột "Kế hoạch B" không rỗng cho mọi dòng mức cao.
-- [ ] `PM-RISK-006` **MUST** Mỗi phụ thuộc bên thứ ba quan trọng (SaaS, API, thư viện lõi, model AI) có dòng thẩm định: license (OSI hay không), ngày EOL/phiên bản hỗ trợ, telemetry mặc định, cách xuất dữ liệu/thoát; phụ thuộc hosted có thể bị sunset đột ngột (Tambo Cloud: API dừng 2026-10-31, xoá dữ liệu 2026-11-30; repo Flowise lưu trữ 2026-08-13, mốc Flowise Cloud chưa xác minh), nên flow low-code có cột "cách thoát" = file flow trong `flows/` ([`PRF-AGENTIC-022`](../02-profiles/agentic-system.md)). → Kiểm: bảng "Phụ thuộc" trong `docs/RISKS.md`; license tự động ở [`../16-compliance-privacy/licensing-and-ip.md`](../16-compliance-privacy/licensing-and-ip.md); EOL tra `https://endoflife.date/api/<product>.json`. · Nguồn: Tambo README <https://github.com/tambo-ai/tambo> — tra 2026-11-04.
+- [ ] `PM-RISK-006` **MUST** Mỗi phụ thuộc bên thứ ba quan trọng (SaaS, API, thư viện lõi, model AI) có dòng thẩm định giấy phép (OSI hay không), ngày EOL, phiên bản hỗ trợ, telemetry mặc định và cách xuất dữ liệu khi rời dịch vụ. Với low-code ghi đường dẫn tệp trong `flows/` theo [`PRF-AGENTIC-022`](../02-profiles/agentic-system.md). → Kiểm: Đối chiếu bảng "Phụ thuộc" trong `docs/RISKS.md` với [kiểm giấy phép](../16-compliance-privacy/licensing-and-ip.md) và [kiểm EOL](../15-operations/maintenance-and-lifecycle.md). · Nguồn: [Tambo Cloud](https://github.com/tambo-ai/tambo) dừng API ngày 2026-10-31, xoá dữ liệu ngày 2026-11-30. Kho [Flowise](https://github.com/FlowiseAI/Flowise) lưu trữ từ 2026-08-13, mốc Flowise Cloud chưa xác minh. Đã kiểm 2026-12-30.
 - [ ] `PM-RISK-007` **MUST** Danh sách luật áp dụng (số hiệu đầy đủ + ngày hiệu lực + URL + "kiểm tra văn bản sửa đổi") lập ở G2; dự án có dữ liệu cá nhân có DPIA theo [`../templates/DPIA.md`](../templates/DPIA.md). → Kiểm: mục "Khung pháp lý" trong `PROJECT.md`; `docs/DPIA.md` tồn tại khi `PM-REQ-009` = có.
 - [ ] `PM-RISK-008` **MUST@L** Sổ rủi ro được rà tại mỗi cổng G1–G7 (ngày rà cập nhật); rủi ro đã xảy ra chuyển thành sự cố và tạo ≥1 hàng rào mới. → Kiểm: cột "ngày rà" ≥ ngày cổng gần nhất; post-mortem liên kết `RK-NNN`.
 - [ ] `PM-RISK-009` **SHOULD** Rủi ro bảo mật không ghi lặp trong sổ này mà trỏ tới threat model; sổ chỉ giữ dòng tổng "xem THREAT-MODEL #id". → Kiểm: dòng rủi ro bảo mật có link `docs/THREAT-MODEL.md`.
@@ -76,7 +76,7 @@ updated: 2026-11-24
 |---|---|---|---|
 | Sổ rủi ro đủ cột, ngày rà mới | Script đọc bảng `docs/RISKS.md` (cột bắt buộc, ngày rà ≤ 30 ngày khi dự án ≥ M) | CI hằng tuần | Thiếu cột/cũ → cảnh báo; tại cổng → đỏ |
 | License phụ thuộc | `license-checker --onlyAllow "MIT;Apache-2.0;BSD-2-Clause;BSD-3-Clause;ISC"` (npm, MIT) · `pip-licenses` (MIT) · `go-licenses check ./...` (Apache-2.0) · `cargo deny check licenses` (MIT/Apache-2.0) | CI | 0 license ngoài allowlist; ngoại lệ ghi ADR |
-| EOL của runtime/CSDL | `curl -s https://endoflife.date/api/<product>.json` so với phiên bản trong lockfile/Dockerfile | CI hằng tháng | Phiên bản hết hỗ trợ → đỏ |
+| EOL của runtime/CSDL | So phiên bản trong lockfile hoặc Dockerfile với [báo cáo vòng đời](../15-operations/maintenance-and-lifecycle.md) | Rà rủi ro hằng tháng | Phiên bản hết hỗ trợ → đỏ |
 | Repo phụ thuộc còn sống | `gh api repos/<owner>/<repo> --jq '.archived'` cho phụ thuộc vendor | CI hằng tháng | `true` → mở issue |
 | Spike không vào nhánh chính | Ruleset/branch protection: nhánh `spike/*` không được merge; `git log main --merges --grep="spike/"` | CI | 0 merge |
 | Phụ thuộc có lỗ hổng/ghim | Xem [`../12-security/supply-chain.md`](../12-security/supply-chain.md) | CI | Theo module đó |
@@ -87,5 +87,5 @@ updated: 2026-11-24
 - ISO 31000 Risk management — (chưa xác minh: <https://www.iso.org/iso-31000-risk-management.html> trả 403 ngày 2026-10-13); cấu trúc sổ rủi ro ở đây là quy ước của khung, không trích chuẩn.
 - MADR 4.0.0 (ADR có "Pros and Cons of the Options", "Confirmation"): <https://adr.github.io/madr/> — xác minh 2026-10-13.
 - Kanban Guide 2025.5 — SLE là dự báo có xác suất dựa trên cycle time lịch sử: <https://kanbanguides.org/english/> — xác minh 2026-10-13.
-- endoflife.date API: <https://endoflife.date/docs/api> — xác minh qua `research/2026-10-13-stored-catalog-extraction.md` (dùng trong BRIEF §1).
+- [endoflife.date API v1](https://endoflife.date/docs/api/v1/) dùng để kiểm EOL trong bảng phụ thuộc. Đã kiểm 2026-12-30.
 - Khung cũ X-stored `01-process-and-standards.md` GĐ0 "sổ rủi ro: giả định nguy hiểm nhất + cách kiểm chứng", commit `1b80fe4`; `www-donghanhcungban-org/stored` mục 05 (ba câu hỏi trước khi tin "free"), mục 23 §8 (phụ thuộc archive) — đọc 2026-10-13.

@@ -76,7 +76,7 @@ def _csv_has(body: str, name: str) -> bool:
         header = next(csv.reader([first]), [])
     except csv.Error:  # ô vượt field_size_limit: nhận theo chuỗi để `check` tự báo
         return name in first
-    return name in header
+    return name in [field.strip() for field in header]
 
 
 SNIFF = sniff
@@ -244,7 +244,9 @@ def _parse_csv(text: str, cfg: _Config) -> list[_Rec]:
     rows = _csv_rows(text)
     if not rows:
         return []
-    header = rows[0][1]
+    header = [field.strip() for field in rows[0][1]]
+    if len(set(header)) != len(header):
+        raise _Bad(rows[0][0], "trùng tên cột CSV sau khi bỏ khoảng trắng")
     if cfg.variant not in header:
         raise _Bad(rows[0][0], f"thiếu cột {cfg.variant!r} ở tiêu đề")
     return [_record(number, dict(zip(header, row)), cfg) for number, row in rows[1:]]

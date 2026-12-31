@@ -10,6 +10,11 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Khi kiểm luật hoặc danh sách điều kiện, thử một ca cho phép, một ca từ chối và một ca thiếu dữ kiện. Kiểm cả nơi áp dụng. Với phép đo kỹ thuật, chốt đơn vị và mẫu chuẩn, tách độ ổn định khỏi giới hạn chấp nhận.
+
+Với luồng nhiều bước, nối từng bất biến tới chuỗi thao tác và phép đọc trạng thái đích. Lưu seed và phản ví dụ tối giản để chạy lại trên fixture. Nếu dùng kiểm mô hình, ghi giới hạn số tác nhân, số bước và ánh xạ tới test triển khai. Nếu dùng chứng minh, kiểm mệnh đề và các tiên đề phụ thuộc. Tài liệu thiếu trình chạy vẫn là đề xuất.
+
+
 1. Đọc đặc tả và rủi ro; xác định oracle độc lập với implementation, invariant, lớp tương đương, biên và chuyển trạng thái. Chọn unit/integration/contract/E2E theo lỗi cần bắt.
 2. Ưu tiên fixture nhỏ, deterministic; với property-based test nêu generator, precondition, invariant và counterexample, tái hiện seed/trace; không tái tạo thuật toán production trong assertion.
 3. Thử lỗi cố ý/negative fixture để xác nhận test thực sự bắt lỗi; mutation chọn phạm vi có giá trị, phân biệt equivalent mutant và test yếu. Không tối ưu coverage bằng assertion vô nghĩa.

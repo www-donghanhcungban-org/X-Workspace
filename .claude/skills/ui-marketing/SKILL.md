@@ -48,6 +48,9 @@ Thiết kế màn hình vận hành hoặc prototype chức năng dùng `/ui-des
 
 ## 4. Kiểm và bàn giao
 
+Với web công khai, lập bảng URL × bot × mục đích. Kiểm riêng quyền truy cập, robots.txt, noindex, canonical, sitemap, dữ liệu có cấu trúc và nội dung hiển thị. Thử cả trang riêng tư, trang lỗi và URL bị chặn khiến bot không đọc được noindex. Dùng dữ liệu mẫu hoặc báo cáo được phép. Đo SEO, trích dẫn GEO và chuyển đổi riêng, ghi nguồn, thời điểm, tập truy vấn cố định, số có trích dẫn trên tổng số thử và lượt không đo được.
+
+
 9. Dùng `/ui-verify` với ma trận hiện hành: đọc từ đầu đến CTA, kiểm desktop/mobile, liên kết,
    bàn phím, form áp dụng, nội dung dài và lời hứa khớp hình minh chứng. Sửa lỗi quan trọng rồi kiểm lại.
 10. Bàn giao trang, dàn nội dung, nguồn cho claim/asset, CTA đã kiểm, lệnh + exit code và chỗ thiếu.

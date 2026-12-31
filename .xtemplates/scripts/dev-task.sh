@@ -209,11 +209,11 @@ test_jobs() { # số tiến trình pytest-xdist: XT_JOBS nguyên dương (trần
   fi
   free_jobs
 }
-# Ô CPU dùng chung (T-5339, D-791, ADR-0164): lệnh nặng (`test`, `test_fast`, `test-shard`, mọi lớp test của gate-fast)
+# Ô CPU dùng chung (T-5950, D-1014, ADR-0206): lệnh nặng của khung và dự án đích
 # giữ ô của `xt_slots.py` cạnh script này qua tiến trình con `hold` (coproc: ô sống tới khi ống tới nó đóng — xong việc,
 # hoặc bash này chết vì bất kỳ lý do gì) rồi chạy với XT_JOBS = số ô giữ (≥ 1) và XT_SLOTS=0 cho cây con (không gom
-# lồng). Chờ có hạn (`WAIT` của xt_slots, 300 s, dưới trần 1200 s của hook cổng commit): tới hạn chạy với số ô đang giữ.
-# Thiếu Python/mô-đun, bash < 4 (không có coproc), XT_SLOTS=0 hay ô tắt → không đổi gì (chạy như trước, fail-open).
+# lồng). Chờ đủ ô. Nếu tiến trình giữ ô lỗi hoặc bị ngắt khi chờ, dừng lệnh.
+# Thiếu Python/mô-đun, bash < 4 (không có coproc) hay XT_SLOTS=0 → giữ tương thích như ADR-0164.
 SLOTS_PY="$(dirname "$0")/xt_slots.py"
 SLOT_PID="" SLOT_FD="" SLOT_SAVED="" SLOT_SAVED_S=""
 slot_want() { # $1=trần (số việc, tuỳ chọn) → số ô muốn: XT_JOBS nguyên dương do người dùng đặt, không thì 0 (mọi ô)
@@ -222,23 +222,28 @@ slot_want() { # $1=trần (số việc, tuỳ chọn) → số ô muốn: XT_JOB
   if [[ "${1:-}" =~ ^[1-9][0-9]{0,8}$ ]] && { [ "$w" -eq 0 ] || [ "$1" -lt "$w" ]; }; then w="$1"; fi
   printf '%s' "$w"
 }
-slots_take() { # $1=số ô muốn (0 = mọi ô) → giữ ô, export XT_JOBS/XT_SLOTS cho lệnh nặng; không giữ được → không đổi gì
+slots_take() { # $1=số ô muốn (0 = mọi ô) → giữ ô, export XT_JOBS/XT_SLOTS cho lệnh nặng
   local held="" total="" waited="" rd="" want
   [ -z "$SLOT_PID" ] || return 0
   [[ "${XT_SLOTS:-}" =~ ^0+$ ]] && return 0 # tắt, hoặc tổ tiên đã giữ ô cho cả cây này
   [ -f "$SLOTS_PY" ] && [ "${BASH_VERSINFO[0]:-0}" -ge 4 ] && command -v "$FRAMEWORK_PYTHON" >/dev/null 2>&1 || return 0
   # eval: bash 3.2 không có từ khoá coproc — đặt thẳng trong hàm thì cả script lỗi cú pháp
-  eval 'coproc XT_SLOT { exec "$FRAMEWORK_PYTHON" -I "$SLOTS_PY" hold "$1" 2>/dev/null; }'
+  log "chờ đủ ô CPU cho $TASK"
+  eval 'coproc XT_SLOT { exec "$FRAMEWORK_PYTHON" -I "$SLOTS_PY" hold "$1"; }'
   SLOT_PID="${XT_SLOT_PID:-}" rd="${XT_SLOT[0]:-}" SLOT_FD="${XT_SLOT[1]:-}"
-  if [ -n "$rd" ] && read -r held total waited <&"$rd" 2>/dev/null && [[ "$held" =~ ^[0-9]+$ && "$total" =~ ^[1-9][0-9]*$ ]]; then
+  if [ -n "$rd" ] && read -r held total waited <&"$rd" 2>/dev/null &&
+    [[ "$held" =~ ^[1-9][0-9]{0,8}$ && "$total" =~ ^[1-9][0-9]{0,8}$ ]] &&
+    (( held == ($1 == 0 || $1 > total ? total : $1) )); then
     SLOT_SAVED="${XT_JOBS+1}:${XT_JOBS:-}" # biến cũ (có/vắng) để slots_drop trả lại; XT_SLOTS cũ khác 0 hoặc vắng
     SLOT_SAVED_S="${XT_SLOTS+1}:${XT_SLOTS:-}"
-    export XT_JOBS="$((held > 0 ? held : 1))" XT_SLOTS=0
+    export XT_JOBS="$held" XT_SLOTS=0
     want="$1"; [ "$want" = 0 ] && want="mọi"
     log "ô CPU: giữ $held/$total ô (muốn $want), chờ ${waited:-?} s → XT_JOBS=$XT_JOBS"
     return 0
   fi
-  slots_drop # ô tắt (tổng 0), Python cũ/hỏng → nhả tiến trình con, chạy như trước
+  slots_drop
+  log "không nhận được đủ ô CPU, dừng $TASK"
+  return 1
 }
 slot_restore() { # $1=tên biến $2=giá trị lưu `có:giá trị` (có rỗng = vắng)
   if [ "${2%%:*}" = 1 ]; then export "$1=${2#*:}"; else unset "$1"; fi
@@ -463,7 +468,13 @@ run_task() { # $1=task -> chạy; 0 nếu ok hoặc no-op, khác 0 nếu lệnh 
   RAN=$((RAN + 1))
   phase "$1"
   # Lệnh nặng giữ ô CPU (T-5339); lệnh tự dò (pytest -n) phân giải lại với XT_JOBS = số ô giữ
-  case "$1" in test | test_fast) is_noop "$cmd" || { slots_take "$(slot_want)"; [ -z "$SLOT_PID" ] || cmd="$(resolve "$1")"; } ;; esac
+  case "$1" in
+    build | typecheck | lint | test | test_fast | test_floor | critical | e2e_setup | e2e)
+      if ! is_noop "$cmd"; then
+        slots_take "$(slot_want)" || return 1
+        case "$1" in test | test_fast) [ -z "$SLOT_PID" ] || cmd="$(resolve "$1")" ;; esac
+      fi ;;
+  esac
   log "run [$1]: $cmd"
   guard_cached "$cmd" || guard_ok "$cmd" || { slots_drop; return 126; }
   # pipefail cho chính lệnh khai báo: `set -o pipefail` ở trên không truyền vào `bash -c` mới, nên
@@ -513,31 +524,56 @@ gate_report() { # $1=rc $2=tên cổng → log kết quả, exit rc
 
 # --- gate-par: nhóm độc lập của `gate` chạy nền cùng lúc (D-128) ------------------------------------------------------
 gate_par() { # → exit qua gate_report (rc = exit code nhóm đỏ đầu tiên theo thứ tự nhóm); 126 nếu guard cấm lệnh nào
-  local floor="" crit="" d i grc rc=0 ran=0 n; local -a groups=() pids=()
+  local floor="" crit="" d i grc rc=0 ran=0 n budget
+  local -a groups=() pids=() codes=()
   [ -n "$(declared_cmd test_floor)" ] && floor=" test_floor"
   [ -n "$(declared_cmd critical)" ] && crit=" critical"
   # shellcheck disable=SC2086 # $floor/$crit rỗng hoặc một tên task
   guard_turn build typecheck lint test $floor $crit || exit 126
   groups=("typecheck" "lint" "build test$floor$crit")
+  slots_take "$(slot_want)" || exit 1 # giữ chung cho cả ba nhóm, tránh chờ lẫn nhau
+  budget="$(slot_want)" # dùng cả XT_JOBS do tổ tiên đã cấp
   d="$(mktemp -d)" || exit 2
-  trap 'kill "${pids[@]}" 2>/dev/null; rm -rf -- "$d"' INT TERM
+  trap 'kill "${pids[@]}" 2>/dev/null; rm -rf -- "$d"; exit 130' INT
+  trap 'kill "${pids[@]}" 2>/dev/null; rm -rf -- "$d"; exit 143' TERM
   for i in "${!groups[@]}"; do
+    # Hai ô đủ chạy kiểm kiểu và lint cùng lúc. Sau đó build và test dùng cả hai.
+    if (( budget == 2 && i == 2 )); then
+      wait "${pids[0]}"; codes[0]=$?
+      wait "${pids[1]}"; codes[1]=$?
+      unset 'pids[0]' 'pids[1]'
+    fi
     (
+      SLOT_PID="" # cha giữ và nhả ô sau khi mọi nhóm kết thúc
+      if (( budget > 0 )); then
+        export XT_JOBS=1
+        if (( i == 2 && budget > 1 )); then XT_JOBS=$((budget == 2 ? 2 : budget - 2)); fi
+      fi
       RAN=0; grc=0
       for t in ${groups[$i]}; do run_task "$t" || { grc=$?; log "nhóm ĐỎ ở '$t' (exit $grc) → dừng nhóm"; break; }; done
       echo "$RAN" > "$d/$i.ran"
       exit "$grc"
     ) > "$d/$i.log" 2>&1 &
-    pids+=("$!")
+    pids[i]=$!
+    if (( budget == 1 )); then
+      wait "${pids[i]}"; codes[i]=$?
+      unset 'pids[i]'
+    fi
   done
   for i in "${!groups[@]}"; do
-    wait "${pids[$i]}"; grc=$?
+    if [ -n "${codes[i]+x}" ]; then
+      grc="${codes[i]}"
+    else
+      wait "${pids[i]}"; grc=$?
+      unset 'pids[i]'
+    fi
     log "── nhóm [${groups[$i]// / → }] exit $grc ──"
     cat -- "$d/$i.log" >&2
     n="$(cat -- "$d/$i.ran" 2>/dev/null)"; ran=$((ran + ${n:-0}))
     [ "$grc" -ne 0 ] && [ "$rc" -eq 0 ] && rc=$grc
   done
   trap - INT TERM
+  slots_drop
   rm -rf -- "$d"
   RAN=$ran
   [ "$rc" -eq 0 ] || log "GATE-PAR ĐỎ (exit $rc của nhóm đỏ đầu tiên)"
@@ -598,7 +634,7 @@ test_shard() { # $1=I (1..N) $2=N [$3=thư mục dữ liệu coverage]
   fi
   count="$(printf '%s\n' "$pick" | grep -c .)"
   log "test-shard $i/$n: $count/$total id"
-  slots_take "$(slot_want "$count")" # T-5339: không muốn quá số id của shard
+  slots_take "$(slot_want "$count")" || return 1 # không muốn quá số id của shard
   while IFS= read -r id; do printf '%s\0' "$id"; done <<< "$pick" |
     (cd "$ROOT" && run_counted xargs -0 -r -P "$(shard_jobs)" -n 1 bash -o pipefail -c "$unit" _)
   rc=$?
@@ -611,10 +647,12 @@ test_weights() { # đo lại `test_weights` bằng `test_list` + `test_unit` (co
   [ -n "$w" ] || { log "test-weights: chưa khai 'test_weights' (đường dẫn file trọng số) trong xt.yaml"; return 2; }
   list="$(shard_decl test_list)" && unit="$(shard_decl test_unit)" || return 2
   guard_ok "$list" && guard_ok "$unit" || return 126
+  slots_take 1 || return 1 # test-weights đo từng đơn vị tuần tự
   ids="$(cd "$ROOT" && bash -o pipefail -c "$list")" || { log "test-weights: 'test_list' đỏ"; return 1; }
   d="$(mktemp -d)" || return 2
   printf '%s\n' "$ids" | XT_COV_DIR="$d" xt_py test-weights --unit "$unit" --out "$w"
   rc=$?
+  slots_drop
   rm -rf -- "$d"
   return "$rc"
 }
@@ -624,8 +662,12 @@ test_combine() { # $1=thư mục chứa dữ liệu coverage của mọi shard
   c="$(shard_decl test_combine)" || return 2
   cov_dir "$1" || return 2
   guard_ok "$c" || return 126
+  slots_take 1 || return 1
   log "test-combine: $c (XT_COV_DIR=$XT_COV_DIR)"
   (cd "$ROOT" && bash -o pipefail -c "$c")
+  local rc=$?
+  slots_drop
+  return "$rc"
 }
 
 # --- require: CI mẫu đỏ khi cổng bắt buộc rỗng (D-096) — `skip` của run_task không được thành "CI xanh rỗng" ----------

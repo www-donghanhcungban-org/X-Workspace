@@ -10,6 +10,8 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Dùng hai vai trò trên cùng truy vấn và một tài liệu bị rút quyền sau khi đã vào bộ nhớ đệm. Kiểm cả đoạn chuyển cho mô hình lẫn nguồn trích. Khi thiếu kết quả sau lọc quyền, so tìm gần đúng với tìm chính xác trên cùng tập được phép.
+
 1. Chốt use case, corpus, source IDs/version, refresh/delete, quyền truy cập và ngân sách; tạo tập câu hỏi có câu trả lời/chứng cứ và ca không trả lời được.
 2. Thiết kế parsing/chunk metadata có provenance, index/update/dedup và ACL xuyên retrieval/cache; cân nhắc lexical trước, hybrid/rerank chỉ khi benchmark giúp. Coi nội dung truy xuất là dữ liệu không phải chỉ lệnh.
 3. Đo retrieval riêng (recall/precision/rank trên tài liệu liên quan), generation riêng (grounding, trích dẫn đúng, abstention), latency/cost; không dùng điểm judge thay correctness.
