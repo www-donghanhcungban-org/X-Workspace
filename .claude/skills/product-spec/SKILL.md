@@ -10,6 +10,8 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Với hàng việc hoặc hộp thư hỗ trợ, chốt lúc bắt đầu, lúc kết thúc và lịch tính hạn. Đếm cả việc bị chặn trong số việc đang làm. Thử yêu cầu đến ngoài giờ và trường hợp mở lại sau khi đã đóng.
+
 1. Đọc brief, hồ sơ loại sản phẩm, luật nghiệp vụ và hiện trạng; ghi vấn đề, người hưởng lợi, kết quả đo được, ngoài phạm vi. Tách sự kiện quan sát, giả định và quyết định.
 2. Dùng ví dụ thực tế để định nghĩa thuật ngữ, tác nhân, invariant, vòng đời và quan hệ; ghi trường hợp mâu thuẫn, thiếu dữ liệu, quyền quyết định. Chỉ hỏi chủ về quyết định chặn đường; tự giải quyết lựa chọn đảo ngược theo repo.
 3. Tách lát nhỏ mang giá trị sử dụng; mỗi lát có hành vi đúng, sai, biên và tiêu chí nghiệm thu quan sát được. Nối yêu cầu với test hoặc chứng cứ; không tạo giao diện/API giả làm tính năng hoàn chỉnh.

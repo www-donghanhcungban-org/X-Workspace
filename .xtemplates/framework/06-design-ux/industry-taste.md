@@ -1,7 +1,7 @@
 ---
 title: Gu theo ngành
 kind: method
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 # Gu theo ngành
@@ -15,7 +15,10 @@ updated: 2026-12-23
 ## 1. Cách dùng
 
 1. Lấy dòng ngành ở §2 vào [brief](../templates/DESIGN-BRIEF.md) làm gợi ý. Xem thêm ảnh màn cùng loại việc trên bản chạy hoặc
-   tài liệu chính chủ (`/ui-reference`); bảy mẫu cho kết quả tốt hơn một hoặc ba mẫu [2]. Chỉ học, không chép.
+   tài liệu chính chủ (`/ui-reference`). Chọn ảnh theo mức độ liên quan đến tác vụ. Trong thử nghiệm sinh giao diện
+   di động từ mô tả dựa trên bộ Rico [2, RQ3], phương pháp RAGG dùng bảy ví dụ được chấm cao hơn dùng một ví dụ
+   ở mọi tiêu chí. So với ba ví dụ, mức tăng ở tiêu chí độ rộng tính năng chưa có ý nghĩa thống kê.
+   Nghiên cứu này chưa xác định số ảnh cần xem khi thiết kế cho từng ngành. Chỉ học, không chép.
 2. Chọn hướng theo [quy trình thiết kế giao diện](interface-design-workflow.md) §3. Khi cần chọn gu, **hỏi người dùng hoặc
    người đánh giá**, đừng thay bằng lựa chọn của agent.
 3. Chạy `verify-render.mjs` ở 1280, 375 và 320 px. Ở 375 px, nút của việc chính phải thấy ngay ở màn đầu hoặc dính đáy.
@@ -124,7 +127,7 @@ Chuyển động thì viết một câu có động từ của ngành. Không th
 Đọc ngày 2026-12-23. Nội dung viết lại, không nhập mã, ảnh hay bảng màu của nguồn.
 
 1. Google Research, *Users love simple and familiar designs* (đọc đoạn trích): <https://research.google/blog/users-love-simple-and-familiar-designs-why-websites-need-to-make-a-great-first-impression/>
-2. *Zero-Shot Prompting Approaches for LLM-based GUI Generation*, khoảng 100 người chấm: <https://arxiv.org/pdf/2412.11328>
+2. *Zero-Shot Prompting Approaches for LLM-based GUI Generation*, đối chiếu lại RQ3 ngày 2026-12-27 tại <https://arxiv.org/pdf/2412.11328>
 3. *Efficient Personalization of Generative User Interfaces*, 20 nhà thiết kế, giao diện mobile: <https://arxiv.org/html/2604.09876v1>
 4. *DesignPref*: <https://arxiv.org/html/2511.20513>
 5. evondevKit, MIT, © 2026 Tuấn Trần, `5a892ce`, `industry-patterns.md` và `brand-tokens.md`: <https://github.com/evondev/evondevKit/tree/5a892ceac93d1bb286391663eb01cbd011706886/skills/ui-ux/references>

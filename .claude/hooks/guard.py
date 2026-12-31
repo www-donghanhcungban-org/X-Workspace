@@ -127,40 +127,20 @@ GATE_PATTERNS = (
     # AUD-SEC-989: tệp nối guard cho host khác do `install.py --harness` cài (ADR-0064 lát B); `.gemini/settings.json` ở
     # CAPABILITY_PATTERNS (Edit hỏi như nhau ở `strict`)
     *(".cursor/hooks.json", ".github/hooks/xt.json", ".grok/hooks/xt.json", ".opencode/plugins/xt.ts"),
-    ".xtemplates/*",
-    "eslint.config.*",
-    ".eslintrc*",
-    "biome.json*",
-    ".oxlintrc*",
-    "tsconfig*.json",
-    "jsconfig*.json",
-    "vitest.config.*",
-    "jest.config.*",
-    "playwright.config.*",
-    "lighthouserc*",
-    ".lighthouserc*",
-    "pyproject.toml",
-    "setup.cfg",
-    "mypy.ini",
-    "pyrightconfig.json",
-    "ruff.toml",
-    ".coveragerc",
-    "codecov.yml",
-    ".codecov.yml",
-    ".pre-commit-config.yaml",
-    ".husky/*",
-    "lefthook.yml",
-    ".lintstagedrc*",
-    "commitlint.config.*",
-    "xt.yaml",
-    "dev-task.sh",
-    "Makefile",
-    "justfile",
-    ".gitleaks.toml",
-    ".gitleaksignore",
-    ".semgrep*",
-    "sonar-project.properties",
-    "requirements-dev.txt",
+    *(
+        ".xtemplates/*",
+        "eslint.config.*",
+        ".eslintrc*",
+        "biome.json*",
+        ".oxlintrc*",
+        "tsconfig*.json",
+        "jsconfig*.json",
+    ),
+    *("vitest.config.*", "jest.config.*", "playwright.config.*", "lighthouserc*", ".lighthouserc*", "pyproject.toml"),
+    *("setup.cfg", "mypy.ini", "pyrightconfig.json", "ruff.toml", ".coveragerc", "codecov.yml", ".codecov.yml"),
+    *(".pre-commit-config.yaml", ".husky/*", "lefthook.yml", ".lintstagedrc*", "commitlint.config.*", "xt.yaml"),
+    *("dev-task.sh", "Makefile", "justfile", ".gitleaks.toml", ".gitleaksignore", ".semgrep*"),
+    *("sonar-project.properties", "requirements-dev.txt"),
     # AUD-HAR-027: cấu hình test/lint phổ biến khác (vite.config chứa cấu hình vitest; conftest.py bỏ/đổi test được)
     *("pytest.ini", "tox.ini", "noxfile.py", "conftest.py", "vite.config.*", ".flake8", ".golangci.y*ml"),
     *(".nycrc*", ".c8rc*", "phpunit.xml*", "karma.conf.*", ".mocharc*"),
@@ -186,20 +166,8 @@ MIGRATION_RE = re.compile(r"(^|/)(migrations?|migrate)/|(^|/)db/schema\.|(^|/)pr
 # File test (đa ngôn ngữ). Sửa test ĐÃ CÓ theo hướng làm yếu bài kiểm = nới cổng (LOOP-CI-001): agent đang sửa lỗi
 # không được làm yếu chính bài kiểm đoạn code nó sửa (Anthropic AI-native SDLC playbook 2026-08-21, stage Test).
 TEST_PATTERNS = (
-    "test_*.py",
-    "*_test.py",
-    "*_test.go",
-    "*.test.*",
-    "*.spec.*",
-    "*_spec.rb",
-    "*Test.java",
-    "*Tests.java",
-    "*Test.kt",
-    "*Tests.cs",
-    "tests/*",
-    "test/*",
-    "__tests__/*",
-    "spec/*",
+    *("test_*.py", "*_test.py", "*_test.go", "*.test.*", "*.spec.*", "*_spec.rb", "*Test.java", "*Tests.java"),
+    *("*Test.kt", "*Tests.cs", "tests/*", "test/*", "__tests__/*", "spec/*"),
 )
 # Dấu bỏ qua / chỉ chạy một phần / chấp nhận đỏ / flaky: thêm mới = bớt phần được kiểm.
 TEST_SKIP_RE = re.compile(
@@ -497,22 +465,12 @@ def _bypass_edit(path: str, tool_input: Optional[Dict[str, object]]) -> str:
 # Git hook và cấu hình git của repo: không nằm trong commit (không có dấu vết PR) — sửa = tắt/bỏ qua hook của dự án.
 # AUD-SEC-429: cả `config.worktree` (git đọc khi `extensions.worktreeConfig` bật — `core.hooksPath` lấy từ đó, git 2.43)
 GIT_HOOK_PATTERNS = (
-    ".git/hooks",
-    ".git/hooks/*",
-    ".git/config",
-    ".git/config.worktree",
-    ".git/worktrees/*/config.worktree",
+    *(".git/hooks", ".git/hooks/*", ".git/config", ".git/config.worktree", ".git/worktrees/*/config.worktree"),
     # D-366 (AUD-SEC-523): ref theo dõi remote — `perf trial` ngoại tuyến đọc `refs/remotes/origin/HEAD` làm gốc vòng
-    ".git/packed-refs",
-    ".git/refs/remotes",
-    ".git/refs/remotes/*",
+    *(".git/packed-refs", ".git/refs/remotes", ".git/refs/remotes/*"),
     # T-3947 (AUD-SEC-905): ghi đè trạng thái git (`mv`/`truncate`/`>`/`cp`/`tee`/`sed -i`/`ln -sf`/`install` vào
     # `.git/HEAD`, `.git/index`) cả của repo con — hỏng nhánh/chỉ mục; `*.lock` không thuộc mẫu
-    ".git/HEAD",
-    ".git/index",
-    "*/.git/HEAD",
-    "*/.git/index",
-    "*/.git/config",
+    *(".git/HEAD", ".git/index", "*/.git/HEAD", "*/.git/index", "*/.git/config"),
 )
 GIT_HOOK_WHY = (
     "ghi {} — git hook/cấu hình git/ref theo dõi remote/trạng thái git (HEAD, index) không vào commit, sửa là bỏ qua hook"
@@ -532,6 +490,86 @@ GIT_CONFIG_NULL = "/dev/null"  # AUD-SEC-426: chỉ đúng `/dev/null` (rỗng) 
 
 def _global_git_config(path: str) -> bool:
     return bool(path) and bool(GLOBAL_GIT_CONFIG_RE.search(_norm_path(path)))
+
+
+def _link_path(word: str, root: str, cwd: Optional[str]) -> str:
+    """Giữ .. tới sau khi theo liên kết. Các dạng $PWD và ~ dùng cùng cách hiểu với đích ghi."""
+    here = cwd or root
+    word = PROJECT_REF_RE.sub(lambda _: root, PWD_REF_RE.sub(lambda _: here, word, count=1), count=1)
+    return posixpath.join(here, _home_abs(word) or word)
+
+
+def _made_links(n: List[str], root: str, cwd: Optional[str]) -> List[Tuple[str, str]]:
+    """AUD-SEC-1051. Nguồn có thể tính từ cwd (liên kết cứng, -r) hoặc từ nơi đặt liên kết."""
+    if not n or n[0] not in ("ln", "link", "cp"):
+        return []
+    dirs, pos, keys = _copy_opts("cp" if n[0] == "cp" else "ln", _no_redirects(n[1:]))
+    if n[0] == "cp" and not keys & {"s", "symbolic-link", "l", "link"}:
+        return []
+    srcs = pos if dirs or len(pos) < 2 else pos[:-1]
+    into = dirs or pos[1:][-1:] or ["."]
+    pairs = []
+    for src in srcs:
+        name = posixpath.basename(src.rstrip("/"))
+        spots = [posixpath.join(d, name) for d in into]
+        if not dirs and len(pos) == 2 and not pos[-1].endswith("/"):
+            spots.append(pos[-1])
+        for spot in spots:
+            _tick()
+            at = posixpath.normpath(_link_path(spot, root, cwd))
+            for base in (cwd, posixpath.dirname(at)):
+                pairs.append((at, _link_path(src, root, base)))
+    return pairs
+
+
+def _link_matches(prefix: str, links: Dict[str, Set[str]]) -> List[str]:
+    if not GLOB_RE.search(prefix):
+        return sorted(links.get(prefix, set()))
+    parts = prefix.split("/")
+    matches: Set[str] = set()
+    for at, sources in links.items():
+        _tick()
+        names = at.split("/")
+        if len(names) == len(parts) and all(fnmatch.fnmatchcase(a, p) for a, p in zip(names, parts)):
+            matches.update(sources)
+    return sorted(matches)
+
+
+def _linked_paths(path: str, links: Dict[str, Set[str]]) -> List[str]:
+    """Thử từng tiền tố trước khi gộp .., theo cả chuỗi liên kết. Chặn khi số cách giải vượt trần."""
+    todo = [path]
+    for current in todo:
+        parts, prefix = current.split("/"), "/"
+        for index, part in enumerate(parts):
+            _tick()
+            prefix = posixpath.normpath(posixpath.join(prefix, part))
+            for src in _link_matches(prefix, links):
+                real = "/".join([src, *parts[index + 1 :]])
+                if real not in todo:
+                    if len(todo) >= 64:
+                        raise ScanTooComplex("quá nhiều đích qua liên kết trong cùng lệnh")
+                    todo.append(real)
+    return todo[1:]
+
+
+def _linked_write_asks(commands: List[Tuple[List[str], Optional[str]]], root: str) -> List[str]:
+    """Xét đích ghi qua liên kết như đích trực tiếp, kể cả khi lệnh tạo và ghi ở hai tầng shell."""
+    links: Dict[str, Set[str]] = {}
+    for argv, cwd in commands:
+        if any(posixpath.basename(w) in ("ln", "link", "cp") for w in argv):
+            for at, src in _made_links(normalize(argv), root, cwd):
+                links.setdefault(at, set()).add(src)
+    if not links:
+        return []
+    asks = []
+    for argv, cwd in commands:
+        n = normalize(argv)
+        own = {at for at, _ in _made_links(n, root, cwd)}
+        for word in write_targets(n, argv):
+            path = _link_path(word, root, cwd)
+            if posixpath.normpath(path) not in own:
+                asks += _target_asks(_linked_paths(path, links), root, cwd, set())
+    return asks
 
 
 def _git_config_env_asks(tokens: List[str], commands: List[Tuple[List[str], Optional[str]]], root: str) -> List[str]:
@@ -5491,21 +5529,10 @@ XARGS_FENCE_SCAN_DIRS = ".claude .claude/hooks .autopilot .autopilot/evidence .g
 XARGS_ADAPTER_DIRS = (".cursor", ".github/hooks", ".grok", ".opencode", ".gemini")
 XARGS_DIR_HEADS = frozenset({"find", "ls", "git", "echo", "xargs"})  # lệnh mà thư mục chạy quyết định tệp được liệt kê
 XARGS_FENCE_FILES = (
-    ".claude/settings.json",
-    ".claude/settings.local.json",
-    ".claude/hooks/guard.py",
-    ".claude/hooks/_lib.sh",
-    ".claude/hooks/pre-bash-guard.sh",
-    ".codex/hooks.json",
-    ".autopilot/state.json",
-    ".autopilot/evidence/T-001.json",
-    *EVIDENCE_LEDGERS,
-    ".git/config",
-    ".git/config.worktree",
-    ".git/packed-refs",
-    ".git/hooks/pre-commit",
-    ".git/hooks/pre-push",
-    ".git/hooks/commit-msg",
+    *(".claude/settings.json", ".claude/settings.local.json", ".claude/hooks/guard.py", ".claude/hooks/_lib.sh"),
+    *(".claude/hooks/pre-bash-guard.sh", ".codex/hooks.json", ".autopilot/state.json"),
+    *(".autopilot/evidence/T-001.json", *EVIDENCE_LEDGERS, ".git/config", ".git/config.worktree", ".git/packed-refs"),
+    *(".git/hooks/pre-commit", ".git/hooks/pre-push", ".git/hooks/commit-msg"),
     *(".git/HEAD", ".git/index", ".git/ORIG_HEAD", ".git/FETCH_HEAD", ".git/description", ".git/info/exclude"),
     *(".git/objects/pack/pack-0.pack", ".git/objects/pack/pack-0.idx", ".git/objects/pack/pack-0.rev"),
     *(".git/objects/00/00", ".git/objects/info/packs", ".git/refs/heads/main", ".git/refs/tags/v1", ".git/logs/HEAD"),
@@ -11571,7 +11598,8 @@ def _wipes_root(target: str, root: str, cwd: Optional[str]) -> bool:
 
 GLOB_RE = re.compile(r"[*?\[]")
 HOME_REF_RE = re.compile(r"^(\$HOME|\$\{HOME\})(?=/|$)")
-WORKTREE_NEW_RE = re.compile(r"\bworktree\s+(?:add|move)\b|\balias\.")  # đích chưa là worktree lúc guard xét
+# Đích chưa là worktree lúc guard xét. commondir có thể nối nó với kho đang dùng trong chính lệnh này.
+WORKTREE_NEW_RE = re.compile(r"\bworktree\s+(?:add|move)\b|\balias\.|(?i:\bcommondir\b)")
 WORKTREE_READ = frozenset({"", "list", "prune", "lock", "unlock", "remove"})  # việc `git worktree` không dựng gốc mới
 # T-5324 (D-611): lệnh không dời/chép cây, hoặc có luật riêng ở `_tree_maker` (git, mv/cp/rsync/ln, cd) — ĐÓNG
 TREE_NAMES = "echo printf cat tee true false test [ [[ : mkdir touch ls pwd rm rmdir grep head tail wc date sleep"
@@ -11854,6 +11882,7 @@ FINDER_UNSOLVED = "$xt-chưa-giải -delete"  # đích không xác định + hà
 FIND_WRITE_RE = re.compile(r"(?<![\w-])-(?:delete|fprint0?|fprintf|fls)(?![\w-])")
 FIND_EXEC_CMD_RE = re.compile(r"(?<![\w-])-(?:exec|execdir|ok|okdir)(?![\w-])(?:[ \t]+(\S+))?")
 FIND_OUT_RE = re.compile(r"(?<![\w-])-(?:fprint0?|fprintf|fls)[ \t]+(\S+)")
+FINDER_READ_WORD_RE = re.compile(r"[A-Za-z0-9_./]+")
 FIND_ROOT_RO_EXEC = frozenset(
     # không `rg` (`--pre <lệnh>` chạy lệnh tuỳ ý), không `file` (`file -C` ghi magic.mgc)
     "cat grep egrep fgrep ls head tail wc stat du sha256sum sha1sum md5sum basename dirname realpath echo "
@@ -11932,6 +11961,10 @@ def find_root_scan(cmd: str, root: str, cwd: Optional[str]) -> str:
     """D-153: quét chuỗi gốc để chặn find thay đổi gốc dự án, `.git` hoặc đích không xác định."""
     raw = join_continuations(_data_heredoc_head(cmd))
     norm, quoted = re.sub(r"[\"'\\]", "", raw), bool(re.search(r"[\"'\\]", raw))
+    # AUD-HAR-852: chỉ từ trần và hai primary này không sinh hành động khi viết lại.
+    # Gặp dạng khác thì giữ nguyên phép quét từng hậu tố.
+    if FIND_WORD_RE.search(norm) and all(w in ("-name", "-o") or FINDER_READ_WORD_RE.fullmatch(w) for w in raw.split()):
+        return ""
     kin = {m[1] for m in FIND_WORD_RE.finditer(norm)} - {"find"}  # T-5295: tên mới không chặn chữ của lệnh in (`echo`)
     inert = bool(kin) and _print_only(cmd, [a for a in _nested_argvs(cmd, 0) if a])
     last_act = max((a.start() for a in FINDER_ACT_RE.finditer(norm)), default=-1) if kin else -1  # một lượt quét
@@ -14900,20 +14933,7 @@ REMOTE_VALUE_FLAGS = ("-e", "-i", "-P", "-p", "-F", "-o", "-J", "-l", "--rsh", "
 # Cờ ăn giá trị chỉ của ssh/sftp (`-L`/`-R`/`-D` của rsync là cờ boolean) — thiếu thì giá trị loopback bị lấy làm máy đích.
 SSH_VALUE_FLAGS = (
     *REMOTE_VALUE_FLAGS,
-    "-L",
-    "-R",
-    "-D",
-    "-b",
-    "-B",
-    "-c",
-    "-E",
-    "-I",
-    "-m",
-    "-O",
-    "-Q",
-    "-S",
-    "-W",
-    "-w",
+    *("-L", "-R", "-D", "-b", "-B", "-c", "-E", "-I", "-m", "-O", "-Q", "-S", "-W", "-w"),
 )
 # `-o` của ssh chạy lệnh cục bộ hoặc đi qua máy khác dù đích là loopback.
 SSH_INDIRECT_OPTS: Tuple[str, ...] = ("proxycommand", "proxyjump", "localcommand", "permitlocalcommand")
@@ -14947,14 +14967,7 @@ CURL_VALUE_FLAGS: Tuple[str, ...] = (
 WGET_SEND = ("--post-data", "--post-file", "--body-data", "--body-file")
 WGET_VALUE_FLAGS: Tuple[str, ...] = (
     *WGET_SEND,
-    "-O",
-    "-o",
-    "-a",
-    "-P",
-    "-U",
-    "--header",
-    "--method",
-    "--output-document",
+    *("-O", "-o", "-a", "-P", "-U", "--header", "--method", "--output-document"),
 )
 WGET_VALUE_FLAGS += ("--output-file", "--append-output", "--directory-prefix", "--user-agent", "--user", "--password")
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -19551,6 +19564,7 @@ class ScanBudget:
         # tạo trong cùng lệnh (đi vào shell lồng: `git init --bare X && sh -c 'printf x > X/config'`)
         self.dirs: Set[str] = set()
         self.pending_bare: Optional[FrozenSet[str]] = None
+        self.link_commands: List[Tuple[List[str], Optional[str]]] = []
         # AUD-SEC-481: alias git đặt trong cùng lệnh (`git config alias.u …`) — shell lồng/`eval` gọi nó dùng chung bảng
         self.aliases: List[Tuple[str, Optional[str]]] = []
         # Đọc bảng alias: ngân sách TỔNG của quyết định gốc — lệnh con của `find -exec` được quét bằng quyết định mới
@@ -21704,6 +21718,9 @@ def _unmodelled_runner(words: List[str]) -> bool:
     nhánh luật theo tên. Chỉ tên dạng tên chương trình: dấu/số đứng đầu (`:::` của `parallel`, `5` sau `timeout $X`) là
     dữ liệu hay từ guard đã xử lý ở luật khác."""
     name = posixpath.basename(_dequote(words[0])) if words else ""
+    # AUD-SEC-985: git là lệnh con của trình quét. Chỉ nhận đúng dạng quét lịch sử đã ghim.
+    if words == ["gitleaks", "git", "--redact", "--no-banner", "--log-opts=--all --diff-merges=first-parent HEAD"]:
+        return False
     if name in PKG_WRAPPERS or name in GATE_RUNNERS or name in ("bfs", "gfind", "fd", "fdfind"):  # T-2812: như cũ
         return True
     ruled = name in _GATE_BRANCHED or name in BASH_BUILTINS or bool(INTERP_RE.fullmatch(name))
@@ -22852,37 +22869,48 @@ def _named_script_whys(path: str) -> List[str]:
 
 
 def _script_literals(script: str, families: Optional[FrozenSet[str]] = None) -> List[str]:
-    """Chuỗi nguyên văn không khoảng trắng trong script (ứng viên đường dẫn): cả chuỗi lồng trong chuỗi (f-string
-    `f'{open(".env","w")}'`, nội suy Ruby `"#{File.delete('.env')}"`) — một tầng; chuỗi giữa hai nháy bất kỳ (chồng
-    lấn: f-string cùng nháy `f"{open(".env","w")}"` của 3.12+ cả khi guard chạy 3.11). Script là Python (cách xác định
-    như `_read_only_script`) và `ast.parse` qua → thêm mọi hằng str/bytes của AST, gồm phần hằng của f-string, escape
-    đã giải (`'\\x2eenv'` → `.env`) — review #186 lần 3. Lấy hợp, không thay thế."""
+    """Hợp các ứng viên đường dẫn không khoảng trắng (kể cả nháy chồng và nội suy lồng một tầng)
+    với hằng str/bytes đã giải escape của AST Python, gồm cả phần hằng của f-string (#186)."""
     out = dict.fromkeys(STR_LITERAL_RE.findall(script))
     out.update(dict.fromkeys(STR_OVERLAP_RE.findall(script)))
     for m in LITERAL_RE.finditer(script):
         v = m.group(m.lastindex or 0)
-        for x in [v, *(n.group(n.lastindex or 0) for n in LITERAL_RE.finditer(v))]:
+        prefix = script[max(0, m.start() - 96) : m.start()]
+        python_text = families == frozenset({"python"}) and " " in v
+        prose = python_text and re.search(r"\.write_text\( *(?:\w+\[:\w+\] *\+ *)?\Z", prefix)
+        for n in [m, *LITERAL_RE.finditer(v)]:
+            x = n.group(n.lastindex or 0)
+            if prose and n is not m and n.lastindex == 5 and x == "dev-task.sh":
+                continue
             if len(x) >= 2 and not any(ch.isspace() for ch in x):
                 out[x] = None
     if not families or families == frozenset({"python"}):
-        out.update(dict.fromkeys(_ast_literals(script)))
+        out.update(dict.fromkeys(_ast_literals(script, bool(families))))
     return list(out)
 
 
 STR_OVERLAP_RE = re.compile(r"""(?<=['"])([^'"\s]{2,})(?=['"])""")  # mỗi vị trí thử một lần: tuyến tính theo nhánh
 
 
-def _ast_literals(script: str) -> List[str]:
-    """Hằng str/bytes (giải escape) trong AST của script Python; không phải Python hợp lệ → []."""
+def _ast_literals(script: str, python_only: bool = False) -> List[str]:
     import ast
 
     try:
         tree = ast.parse(script)
     except Exception:  # SyntaxError, ValueError (NUL), RecursionError…: không phải Python — regex vẫn chạy
         return []
+    # Đánh dấu nút văn bản Markdown để tránh glob giả, giữ chuỗi trùng ở đích ghi và lời gọi lồng.
+    data: Set[ast.AST] = set()
     out: List[str] = []
     for node in ast.walk(tree):
+        if python_only and isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr == "write_text" and node.args:
+                data.add(node.args[0])
+        if node in data and isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            data.update((node.left, node.right))
         v = getattr(node, "value", None) if isinstance(node, ast.Constant) else None
+        if node in data and isinstance(v, str) and v.startswith("`") and " " in v and "](" in v:
+            continue
         if isinstance(v, bytes):
             v = os.fsdecode(v)
         if isinstance(v, str) and v:
@@ -23642,44 +23670,12 @@ _GATE_BRANCHED: FrozenSet[str] = frozenset(
     HEREDOC_RUN_SAFE - {""},  # `:`, `tr` (`_heredoc_runner`)
     CD_MOVE_HEADS,  # `popd` (`_cd_step`)
     IFS_TAINT_HEADS,  # `select` (`_argv_tainted`)
-    SHELLS,
-    WRAPPERS,
-    INTERPRETERS,
-    FETCHERS,
-    DB_CLIENTS,
-    DECLARE_CMDS,
-    PERM_CMDS,
-    GO_DELETERS,
-    REUSE_DELETERS,
-    REUSE_O_NOT_FILE,
-    ASK_CMDS,
-    AWK_NAMES,
-    SED_NAMES,
-    TAR_NAMES,
-    SEVEN_ZIP,
-    UNPACK_HEADS,
-    DECOMPRESSORS,
-    DECOMPRESS_FLAGS,
-    DECODE_FLAGS,
-    BASH_ENV_DATA_CMDS,
-    CLOUD_COPIERS,
-    COPY_OPT_TABLES,
-    COPY_VALUE_OPTS,
-    REMOTE_COPY,
-    REMOTE_SHELLS,
-    STREAM_SENDERS,
-    GIT_DIR_COPIERS,
-    FEED_SAFE,
-    NO_FILE_READ,
-    NO_STDIN_READ,
-    STDIN_READERS,
-    STDIN_FEEDERS,
-    SCRIPT_FIRST,
-    RECURSIVE_READERS,
-    RECURSIVE_FLAG_READERS,
-    RUN_F_FLAG_HEADS,
-    FIND_READONLY_EXEC,
-    GH_READERS,
+    *(SHELLS, WRAPPERS, INTERPRETERS, FETCHERS, DB_CLIENTS, DECLARE_CMDS, PERM_CMDS, GO_DELETERS, REUSE_DELETERS),
+    *(REUSE_O_NOT_FILE, ASK_CMDS, AWK_NAMES, SED_NAMES, TAR_NAMES, SEVEN_ZIP, UNPACK_HEADS, DECOMPRESSORS),
+    *(DECOMPRESS_FLAGS, DECODE_FLAGS, BASH_ENV_DATA_CMDS, CLOUD_COPIERS, COPY_OPT_TABLES, COPY_VALUE_OPTS),
+    *(REMOTE_COPY, REMOTE_SHELLS, STREAM_SENDERS, GIT_DIR_COPIERS, FEED_SAFE, NO_FILE_READ, NO_STDIN_READ),
+    *(STDIN_READERS, STDIN_FEEDERS, SCRIPT_FIRST, RECURSIVE_READERS, RECURSIVE_FLAG_READERS, RUN_F_FLAG_HEADS),
+    *(FIND_READONLY_EXEC, GH_READERS),
     READER_EXEC_OPTS,  # AUD-SEC-727: `rg --pre`, `ugrep --filter`, `bat --pager`…
     SESSION_RUNNERS,  # AUD-SEC-608: `tmux`/`screen` chạy lệnh trong phiên khác
     GH_LITERALS,
@@ -25801,6 +25797,8 @@ def _budget_track(
 ) -> Optional[FrozenSet[str]]:
     """Ghi vào ngân sách của quyết định (dùng chung với shell lồng) thư mục đã biết (AUD-SEC-449) và repo trần tạo trong
     chuỗi — kể cả ở tầng ngoài (`git init --bare X && sh -c 'printf x > X/config'`); trả repo trần đang chờ của lệnh."""
+    if not REMOTE_SCAN.get():
+        budget.link_commands.extend(commands)
     budget.dirs.update({root, *(here for _, here in commands if here), *([cwd] if cwd else [])})
     # AUD-SEC-453/454: cả lệnh đơn (`sh -c 'git init --bare X'` lồng chỉ có một lệnh; `tee d/HEAD d/config`) — repo trần
     # tạo ở tầng trong được ghi vào ngân sách để tầng ngoài xét lại sau khi quét lồng (`_late_pending_asks`)
@@ -25958,6 +25956,8 @@ def _bash_decision(
     # `allow` bỏ hỏi cho CẢ lệnh Bash → chỉ khi merge đứng một mình và trơn (không gì shell còn mở rộng/chạy thêm).
     if allow and (len(commands) > 1 or not PLAIN_MERGE_RE.fullmatch(cmd.strip())):
         asks.append(f"{EXTERNAL_ASK} — tự merge chỉ khi lệnh đứng một mình")
+    # Sau _argv_shell_check để giữ nguyên deny BUDGET của tập con chuẩn ở strict.
+    asks += _linked_write_asks(budget.link_commands, root) if whole else []
     if asks:
         reason = _copy_reason_code(ASK_PREFIX + "; ".join(dict.fromkeys(asks)), *asks)
         res.update(_reason_result("ask", reason))

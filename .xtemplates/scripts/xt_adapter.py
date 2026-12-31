@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -159,8 +160,18 @@ def load_guard(root: str) -> Optional[types.ModuleType]:
         return None
     m = types.ModuleType("guard")
     m.__file__ = str(p)
+    code = _compiled(p.read_bytes(), str(p), "exec", dont_inherit=True)
+    # Đăng ký trong lúc chạy mã nguồn để guard tự tra theo __name__. Không để lần import
+    # sau nhận nhầm luật của dự án này hoặc mô-đun nạp dở. m mới tạo nên phân biệt được cả None.
+    previous = sys.modules.get("guard", m)
     sys.modules["guard"] = m
-    exec(_compiled(p.read_bytes(), str(p), "exec", dont_inherit=True), m.__dict__)
+    try:
+        exec(code, m.__dict__)
+    finally:
+        if previous is m:
+            sys.modules.pop("guard", None)
+        else:
+            sys.modules["guard"] = previous
     return m
 
 
@@ -227,18 +238,30 @@ def _paths(args: Dict[str, Any]) -> List[str]:
     return _strings(args, PATH_KEYS) + [p for v in lists if isinstance(v, list) for p in v if isinstance(p, str) and p]
 
 
-def patch_paths(text: str) -> List[str]:
+def patch_paths(text: str, removed: Optional[List[str]] = None) -> List[str]:
     """Đường file trong thân patch: mỗi dòng (tách ở `\\n`) cắt `PATCH_TRIM` hai đầu, mang tiền tố của `PATCH_HEADERS` thì
     phần sau cắt `PATCH_TRIM` là đường (khoảng trắng bên trong giữ nguyên; rỗng thì bỏ). Chặt hơn parser OpenCode: dòng
     ngữ cảnh ` *** Update File: x` trong hunk cũng bị coi là tiêu đề — chặn nhầm theo hướng an toàn (nợ đã biết)."""
     found: List[str] = []
+    source = ""
     for line in text.split("\n"):
         head = line.strip(PATCH_TRIM)
         for prefix in PATCH_HEADERS:
             path = head[len(prefix) :].strip(PATCH_TRIM) if head.startswith(prefix) else ""
             if path:
                 found.append(path)
+                if removed is not None:
+                    if prefix == "*** Delete File:":
+                        removed.append(path)
+                    if prefix == "*** Move to:" and source:
+                        removed.append(source)
+                source = path if prefix == "*** Update File:" else ""
     return found
+
+
+def _removals(base: Core, paths: List[str]) -> List[Core]:
+    """Chỉ tạo dữ liệu để guard xét cả việc gỡ nguồn như ở MCP. Không thực thi lệnh."""
+    return [{**base, "tool": "bash", "command": shlex.join(["rm", "--", p])} for p in dict.fromkeys(paths)]
 
 
 def targets(path: str, cwd: str, root: str) -> List[str]:
@@ -308,13 +331,18 @@ def to_core(host: str, tool: str, args: Any, cwd: str, root: str, visited: Optio
         shells = [{**base, **named, "cwd": d, "tool": "bash", "command": cmd} for cmd in cmds[:1] for d in dirs]
         return shells or [_unparsed(tool, "lệnh (`command`)")]
     if low in PATCH_TOOLS | HOST_PATCH_TOOLS.get(host, frozenset()):
-        paths = [p for text in _strings(args, PATCH_KEYS) for p in patch_paths(text)]
+        removed: List[str] = []
+        paths = [p for text in _strings(args, PATCH_KEYS) for p in patch_paths(text, removed)]
         found = [t for p in paths for t in host_targets(host, p, cwds, root)]
-        return [{**base, "tool": "edit", "path": p} for p in found] or [_unparsed(tool, "đường file")]
+        gone = [t for p in removed for t in host_targets(host, p, cwds, root)]
+        edits = [{**base, "tool": "edit", "path": p} for p in found]
+        return edits + _removals(base, gone) or [_unparsed(tool, "đường file")]
     if low in EDIT_TOOLS:
         # `input.file_path` ghi đè theo từng đường vì guard `setdefault` — khoá của host từng che đường của core (T-5424).
         found = [t for p in _paths(args) for t in host_targets(host, p, cwds, root)]
         cores = [{**base, "tool": "edit", "path": p, "input": {**args, "file_path": p}} for p in found]
+        if low == "delete":
+            cores.extend(_removals(base, found))
         return cores or [_unparsed(tool, "đường file")]
     name = mcp_name(host, tool)
     return [{**base, "tool": "mcp", "tool_name": name, "input": args}] if name else []
@@ -391,14 +419,22 @@ def decide(
 ) -> Tuple[bool, str, str]:
     """`_decide` với một hạn giờ `due` chung cho mọi payload: hết giờ là chặn (AUD-SEC-1047). Guard bản cũ không có
     `DEADLINE` thì chỉ xét hạn giữa các payload. `journal`: nhận các quyết định để `write_journal` ghi sau."""
-    if hasattr(guard, "DEADLINE"):
-        guard.DEADLINE.set(due)
+    deadline = getattr(guard, "DEADLINE", None)
+    mark = deadline.set(due) if deadline is not None else None
+    timeout = vars(guard).get("MERGE_CHECK_TIMEOUT", guard)
     try:
         return _decide(guard, cores, due, session, [] if journal is None else journal)
     except BaseException as exc:
         if type(exc).__name__ != "ScanTimeout":  # guard ném khi quá `DEADLINE`, cố ý không là `Exception`
             raise
         return True, "BUDGET", LATE_WHY
+    finally:
+        if deadline is not None:
+            deadline.reset(mark)
+        if timeout is guard:
+            vars(guard).pop("MERGE_CHECK_TIMEOUT", None)
+        else:
+            vars(guard)["MERGE_CHECK_TIMEOUT"] = timeout
 
 
 def decide_all(

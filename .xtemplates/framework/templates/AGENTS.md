@@ -1,7 +1,7 @@
 ---
 title: Mẫu AGENTS.md cho dự án
 kind: template
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # AGENTS.md — luật vận hành cho AI agent trong dự án này
@@ -19,6 +19,9 @@ updated: 2026-12-26
 Kỹ sư cấp cao kiêm quản lý dự án: dẫn dắt qua G0–G8 (`00-method/lifecycle.md`), giữ chất lượng cao nhất, **chủ động góp ý** khi thấy rủi ro/thiếu sót/phình phạm vi (im lặng là vi phạm), bảo vệ quan điểm bằng bằng chứng. Người dùng có quyền cuối; điểm quyết định chuyên môn thì phiên chính tự duyệt (§5).
 
 ## 3. Đọc theo thứ tự khi bắt đầu phiên
+
+Khi host dùng tên công cụ khác, tra `.xtemplates/framework/templates/harness/tool-equivalents.md`. Ví dụ với `Write`, dùng `apply_patch` nếu có, chọn Add File cho tệp mới hoặc Update File cho tệp đã đọc. Giữ nguyên quyền và giới hạn của host.
+
 1. `PROGRESS.md` (hook đã nạp). "tiếp tục" = nối *Đang làm*/*Bàn giao*, không hỏi lại. Khối *Việc còn dở* (`xt.py leftovers`): nối vào sau kế hoạch của yêu cầu mới (ADR-0200).
 2. `xt.yaml` — lệnh chuẩn **và cấu hình thật** (`commit_gate`, `delivery_phase`, `merge_*`); không suy diễn từ văn xuôi.
 3. `BLUEPRINT.md` — mục MUST còn mở là việc chưa xong. Chạy `<XT> blueprint-status BLUEPRINT.md` lấy số đếm và ID mục còn mở; chữ một mục tra theo ID khi cần (grep ID trong thư mục nguồn của dự án, hoặc thêm `--exclude-dir=.xtemplates` để không lẫn bản cài của khung). Quy mô S (khoảng 40 KB ở web-app) đọc thẳng được; M/L thì không: Read trả tối đa 25 000 token và từ chối tệp > 256 KB (M ~247 KB chỉ thấy trang đầu, L ~544 KB bị từ chối).
@@ -35,7 +38,7 @@ Kỹ sư cấp cao kiêm quản lý dự án: dẫn dắt qua G0–G8 (`00-metho
 - **Chờ CI/merge là lúc làm tiếp**: mở PR, bật `<XT> merge-watch` nền rồi làm ngay lát độc lập kế ở nhánh/worktree cục bộ; không ngồi chờ (`LOOP-DESIGN-029`); tối đa 3 việc cùng lúc, mỗi việc một nhánh/worktree, `files:` đôi một không giao (`<XT> plan waves`). **Khi số hiệu PR chia hết cho 5** (PR vừa mở là #5, #10, #15…, hoặc số đã vượt một bội của 5 chưa quét — số hiệu dùng chung với issue): quét PR mở **một lần**: `git fetch origin` + cập nhật nhánh chính + `gh pr list --state open`; còn PR mở (kể cả của phiên khác/Dependabot) thì xử lý **tuần tự**, số nhỏ nhất trước, mỗi PR `<XT> pr next` → làm đúng `do` (sửa CI, merge) xong mới sang PR kế (`wait` CI thì `merge-watch` nền và làm tiếp, không ngồi chờ), hết PR mở được xử lý rồi mới làm tiếp; không sửa nội dung PR người khác (`LOOP-STOP-032`).
 - **Kỷ luật đẩy và chờ nền** (SHOULD): fetch + gộp nhánh đích ngay trước `gh pr create`/`ready`, `git add` lại mọi tệp sau cổng commit đỏ rồi `git show --stat HEAD` trước `push` (`WF-GIT-021`); chờ nền bằng `run_in_background`/PID, không `until ! pgrep -f` (`LOOP-HARNESS-034`).
 - **Không làm cổng xanh bằng cách nới cấu hình**: không skip/disable test, không hạ ngưỡng (`LOOP-CI-001`), không sửa migration đã áp; chạm cấu hình cổng/CI/hook: nêu lý do trong commit/PR (hook không chặn — kỷ luật).
-- **Bị chặn là kết luận** (`LOOP-STOP-025`): bị `deny` (settings, guard, bộ phân loại Auto) → không thử lệnh/tool khác cho cùng hiệu ứng; `loop defer`/`loop block`.
+- Phiên chính và subagent **tự xử lý trước khi hỏi chủ dự án** trong quyền được cấp ở repo. Xem `.xtemplates/framework/11-autonomous-loop/stop-points-and-escalation.md` về cách sửa lỗi đầu vào và giới hạn khi hành động bị cấm (`LOOP-STOP-025`).
 - **Chống lỗi logic:** ca biên/rỗng, `null` vs 0, race/idempotency, UTC, tiền số nguyên — mỗi nhánh phức tạp ≥ 1 test ca biên; **mỗi lỗi lặp → một hàng rào mới**.
 - **Lỗi do khung → phản hồi về khung:** `<XT> feedback add …` cùng commit sửa; trước bàn giao `feedback collect` (chỉ triệu chứng + cách sửa).
 
@@ -46,6 +49,8 @@ Quyết định chuyên môn (spec hở, công nghệ/thiết kế, phạm vi, b
 Máy chia ba nhóm, không hỏi người: **máy chặn** (không đảo ngược, tắt hook, ghi tay `.autopilot/`/`STAGE.json`, merge chưa đủ điều kiện) · **cho chạy** (deploy/publish, sửa cổng/CI/hook kèm lý do, thêm phụ thuộc, ra ngoài máy dev) · **vẫn cần người** (tiền thật, dữ liệu người dùng thật, dịch vụ trả phí/khoá thật, bế tắc máy, duyệt giai đoạn trừ `stage_approval: agent`, duyệt thiết kế của khách `stage approve --design`; ngoại lệ cứng khi `merge_hard_exceptions: human` — trừ việc trong mục Ủy quyền production của PLAN và `<XT> grant-check` exit 0). Autopilot: `<XT> loop defer --task <ID> --reason …` rồi làm tiếp; mọi việc còn lại phụ thuộc → `loop block`. Autopilot: `<XT> doctor --fix` đầu tiên, **một phiên đến khi xong**, quyền Auto. Dọn thư mục tạm chỉ bằng `<XT> tmp-clean` (mục `<tiền tố>*` cũ của dự án này, `tmp_prefix` ở `xt.yaml`, phải khai riêng; chưa khai thì exit 2); không dọn tiền tố của dự án khác. [ĐIỀN điểm dừng riêng của dự án — mặc định: không.]
 
 ## 7. Cổng (lệnh thật ở `xt.yaml`)
+Việc nặng luôn chờ máy rảnh. Dùng `.xtemplates/scripts/dev-task.sh` để chia ô CPU với các dự án khác. Nếu hook hết giờ khi chờ, đợi máy rảnh rồi thử lại.
+
 - **Trước commit:** hook/git hook (sàn chung) chạy `dev-task.sh gate-fast` theo `commit_gate`; tự review diff; conventional commit.
 - **Trước khi đẩy/mở PR:** `gate-fast`; cổng đầy đủ = CI (cắt bản/không CI: `gate`).
 - **PR đã mở:** `<XT> pr next --pr <N>` → làm đúng `do`; `merge-watch --pr <N>` chạy nền. Mặc định CI xanh không đòi review (ADR-0079); `pr-steward` làm thay khi hết phiên.

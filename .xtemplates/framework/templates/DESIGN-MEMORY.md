@@ -1,7 +1,7 @@
 ---
 title: Mẫu DESIGN-MEMORY (ghi nhớ thiết kế theo dự án)
 kind: template
-updated: 2026-12-17
+updated: 2026-12-27
 ---
 
 # Mẫu DESIGN-MEMORY.md
@@ -17,11 +17,18 @@ updated: 2026-12-17
 - Hàng lỗi thời: ghi "Ngừng dùng <ngày>: <lý do>" vào cột ghi chú, không xoá.
 - Lỗi tái diễn chỉ ghi từ lần xuất hiện thứ hai.
 
+### Gu của chủ dự án qua chỉnh sửa
+
+Khi chủ dự án sửa một chi tiết và duyệt kết quả, ghi cả cách cũ và cách mới vào cùng hàng **Pattern đã duyệt** bên dưới.
+Giới hạn gợi ý trong màn và điều kiện đã quan sát. Nếu chủ chưa nói lý do, ghi “chưa rõ” thay vì đoán.
+Chỉ ghi cách cũ vào **Pattern đã bác** khi có nhận xét bác bỏ riêng. Khi làm màn tương tự, đối chiếu nguồn và
+bỏ qua gợi ý đã ngừng dùng hoặc trái với yêu cầu hiện tại.
+
 ## Pattern đã duyệt
 
 | Pattern | Dùng ở | Vì sao hợp | Nguồn |
 |---|---|---|---|
-| _ví dụ: bảng danh sách có bộ lọc chip và đếm theo nhóm_ | _màn Việc cần làm_ | _đọc nhanh, vừa màn hẹp_ | _SHA baseline `abc1234`_ |
+| _ví dụ: chủ đổi bộ lọc từ dãy chip sang nút “Lọc” kèm số tiêu chí_ | _Việc cần làm, màn hẹp khi có nhiều tiêu chí_ | _chủ muốn thấy việc đầu tiên mà không phải cuộn_ | _SHA baseline `abc1234`_ |
 
 ## Pattern đã bác
 

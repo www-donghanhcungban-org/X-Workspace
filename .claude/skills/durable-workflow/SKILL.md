@@ -10,6 +10,8 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Khi ghép nhiều nguồn, tráo thứ tự hai lô và bỏ một bản ghi. Đối chiếu theo khóa nghiệp vụ, giữ nguyên hậu tố mã. Ngắt sau khi đích đã nhận nhưng trước khi lưu mốc rồi kiểm cả số lần lẫn nội dung đã ghi.
+
 1. Vẽ trạng thái bền vững, thứ tự sự kiện, side effect, checkpoint và boundary giao dịch. Ghi delivery semantics thực tế; không suy ra exactly-once từ broker.
 2. Định nghĩa idempotency theo nghiệp vụ và scope/expiry, chống race bằng constraint hoặc transaction; phân biệt lỗi retryable, permanent, timeout; đặt backoff/jitter, giới hạn retry, DLQ và xử lý thủ công.
 3. Giữ side effect ngoài đường replay không an toàn; phối hợp commit trạng thái và phát event bằng cơ chế phù hợp (vd transactional outbox); compensation phải có precondition và quan sát được.

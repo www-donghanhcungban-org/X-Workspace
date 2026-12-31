@@ -1,10 +1,12 @@
 ---
 title: Adapter hook cho công cụ agent khác
 kind: index
-updated: 2026-12-02
+updated: 2026-12-30
 ---
 
 # Adapter hook cho công cụ agent khác Claude Code (ADR-0064 lát B)
+
+[Tra công cụ tương đương](tool-equivalents.md) khi chỉ dẫn dùng tên của Claude Code, kể cả `Write`, hoặc khi cần kiểm quyền trước khi chọn công cụ.
 
 > Mỗi file là cấu hình hook của một công cụ, gọi cùng một adapter `.xtemplates/scripts/xt_adapter.py <host>`: adapter đổi
 > payload của host sang schema trung lập của `guard.py core` rồi trả quyết định theo giao thức chặn của host. Luật chỉ

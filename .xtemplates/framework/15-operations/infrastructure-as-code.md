@@ -3,7 +3,7 @@ title: IaC: Terraform/Pulumi/compose, drift, review, policy-as-code
 kind: module
 prefix: OPS-IAC
 applies_to: [web-app, api-service, ai-agent, agentic-system, data-ml, monorepo, blockchain, static-site]
-updated: 2026-11-02
+updated: 2026-12-30
 ---
 
 # IaC: Terraform/Pulumi/compose, drift, review, policy-as-code
@@ -53,7 +53,7 @@ updated: 2026-11-02
 - [ ] `OPS-IAC-015` **SHOULD** Module tái dùng có test (terratest/`terraform test`/pulumi unit test) và ví dụ; thay đổi module qua semver. → Kiểm: thư mục `tests/` của module; CI chạy. · Nguồn: Terraform docs `test` (chưa xác minh phiên bản tính năng)
 - [ ] `OPS-IAC-016` **SHOULD** Compose/K8s manifest cho dev giống production về cấu trúc (cùng image, cùng biến) khác về kích thước; `docker compose config` hợp lệ trong CI. → Kiểm: job `compose config --quiet`; image tag giống pipeline. · Nguồn: P5
 - [ ] `OPS-IAC-017` **SHOULD** Thay đổi hạ tầng có cửa sổ và kế hoạch rollback (apply ngược plan cũ/`state` version trước) ghi trong PR; thay đổi đổi mạng/DB lên lịch ngoài giờ cao điểm. → Kiểm: template PR hạ tầng có mục Rollback. · Nguồn: P8; [`deployment-strategies.md`](deployment-strategies.md)
-- [ ] `OPS-IAC-018` **SHOULD** Ghim phiên bản IaC tool theo endoflife.date và nâng trong vòng hỗ trợ (ví dụ Terraform 1.13 EOL 2026-04-29, 1.14 EOL 2026-08-26; OpenTofu 1.11 EOL 2026-08-19). → Kiểm: `required_version` không thuộc cycle đã EOL (script đọc API endoflife). · Nguồn: endoflife.date (xác minh 2026-10-13)
+- [ ] `OPS-IAC-018` **SHOULD** Ghim phiên bản công cụ IaC và nâng trong vòng hỗ trợ. → Kiểm: Đối chiếu phiên bản thực tế với `required_version` và kiểm nhánh đó theo [quy trình EOL](maintenance-and-lifecycle.md). · Nguồn: endoflife.date, xác minh 2026-12-30
 - [ ] `OPS-IAC-019` **MAY** GitOps cho K8s (Argo CD/Flux) với auto-sync chỉ ở dev/staging, production sync thủ công/có cổng. → Kiểm: `syncPolicy` theo môi trường. · Nguồn: Argo CD/Flux docs (chưa xác minh phiên bản)
 - [ ] `OPS-IAC-020` **MAY** Sơ đồ hạ tầng sinh từ IaC (`terraform graph`/Pulumi/inframap) commit cùng code để tài liệu không trôi. → Kiểm: job sinh sơ đồ; diff = 0 sau sinh. · Nguồn: P5
 
@@ -83,7 +83,7 @@ updated: 2026-11-02
 | Drift | lịch hàng ngày | `tofu plan -detailed-exitcode` | CI `schedule` | exit 2 = cảnh báo |
 | Bí mật | gitleaks + checkov secrets | `gitleaks detect -s infra` | CI | finding = đỏ |
 | Chi phí | Infracost (Apache-2.0) | `infracost diff --path infra` → comment PR | CI PR | tăng > ngưỡng = cần duyệt |
-| EOL tool | script đọc `https://endoflife.date/api/terraform.json` / `opentofu.json` | — | CI lịch tuần | cycle EOL = cảnh báo |
+| EOL công cụ | [Kiểm vòng đời](maintenance-and-lifecycle.md) theo đúng sản phẩm Terraform hoặc OpenTofu | So nhánh đang dùng | CI hằng tuần | Áp dụng ngưỡng của `OPS-MAINT-003` |
 
 ## Nguồn
 
@@ -91,7 +91,7 @@ updated: 2026-11-02
 - Terraform license Business Source License 1.1: <https://github.com/hashicorp/terraform/blob/main/LICENSE> — xác minh 2026-10-13; Terraform state locking & `force-unlock`: <https://developer.hashicorp.com/terraform/language/state/locking> — xác minh 2026-10-13.
 - Pulumi Apache-2.0: <https://github.com/pulumi/pulumi/blob/master/LICENSE> — xác minh 2026-10-13.
 - checkov 3.4.8 (Apache-2.0): <https://pypi.org/pypi/checkov/json>; conftest v0.71.1: <https://github.com/open-policy-agent/conftest/releases/latest> — xác minh 2026-10-13 (trang GitHub không hiện năm; checkov xác minh lại 2026-11-24).
-- endoflife.date: Terraform 1.13 EOL 2026-04-29, 1.14 EOL 2026-08-26; OpenTofu 1.10 EOL 2026-09-30, 1.11 EOL 2026-08-19, 1.12 EOL 2027-02-01, 1.13 EOL 2027-08-01: <https://endoflife.date/api/terraform.json>, <https://endoflife.date/api/opentofu.json> — xác minh 2026-10-13.
+- [Terraform](https://endoflife.date/api/v1/products/terraform/) 1.13 hết hỗ trợ ngày 2026-04-29 và 1.14 ngày 2026-08-26. [OpenTofu](https://endoflife.date/api/v1/products/opentofu/) 1.10 và 1.11 đã EOL. Lịch EOL của 1.12 là 2027-02-01 và 1.13 là 2027-08-01. Đã kiểm 2026-12-30.
 - CIS Benchmarks (cloud): <https://www.cisecurity.org/cis-benchmarks> — xác minh 2026-10-13.
 - GitHub Actions security hardening (OIDC, environment): <https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions> — xác minh 2026-10-13.
 - (chưa xác minh 2026-10-13) Infracost, tflint, Argo CD/Flux, Terratest phiên bản; Terraform license FAQ chi tiết — xác minh trước khi dùng.

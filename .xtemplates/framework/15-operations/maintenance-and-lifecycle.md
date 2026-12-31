@@ -3,7 +3,7 @@ title: Bảo trì: cập nhật phụ thuộc, EOL, nâng cấp major, nợ kỹ
 kind: module
 prefix: OPS-MAINT
 applies_to: [all]
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # Bảo trì: cập nhật phụ thuộc, EOL, nâng cấp major, nợ kỹ thuật
@@ -27,7 +27,7 @@ updated: 2026-12-26
 |---|---|---|
 | Bot cập nhật | **Dependabot** gom nhóm (`groups`: minor+patch theo hệ sinh thái), `open-pull-requests-limit` theo WIP cap (vd 3), lịch tuần, bỏ qua major (`ignore: update-types: version-update:semver-major`) | **Renovate** (AGPL-3.0, chạy như dịch vụ/app — không ảnh hưởng license sản phẩm) khi đa nền tảng, cần `lockFileMaintenance`, automerge có điều kiện, regex manager |
 | Automerge | Patch của dependency có test tốt và CI xanh → automerge; minor cần người; major không automerge | Thư viện/SDK phát hành cho người khác → không automerge gì |
-| Theo dõi EOL | Script tuần đọc `https://endoflife.date/api/<product>.json` cho runtime, framework, CSDL, OS, tool IaC | Sản phẩm không có trên endoflife.date → ghi ngày EOL từ trang vendor kèm ngày xác minh |
+| Theo dõi EOL | Script tuần đọc `https://endoflife.date/api/v1/products/<product>/` cho runtime, framework, CSDL, OS, công cụ IaC | Thiếu sản phẩm, nhánh hoặc dữ liệu thì ghi chưa xác minh và tra trang nhà cung cấp kèm ngày |
 | Nâng major | Một PR/nhánh riêng, đọc changelog/migration guide, codemod chính thức, chạy toàn bộ test + E2E, canary; ADR nếu đổi cách dùng | Major phá vỡ lớn (framework) → spike có hạn trước, kế hoạch nhiều PR nhỏ sau flag |
 | Nợ kỹ thuật | `docs/TECH-DEBT.md` (hoặc issue label `tech-debt`) với chủ/lý do/hạn/chi phí trì hoãn; review tháng | Nợ lớn → ADR + roadmap |
 | Dependency không bảo trì | Thay thế khi: archive, không release > 18 tháng, CVE không vá > 90 ngày; vendor có lock nếu buộc giữ | Fork nội bộ chỉ khi có người bảo trì và ghi ADR |
@@ -37,7 +37,7 @@ updated: 2026-12-26
 
 - [ ] `OPS-MAINT-001` **MUST** Bot cập nhật phụ thuộc bật cho mọi hệ sinh thái trong repo (ngôn ngữ, Docker, GitHub Actions, Terraform…), lịch tuần, gom nhóm minor+patch, giới hạn PR mở. → Kiểm: `dependabot.yml`/`renovate.json` có đủ `package-ecosystem` ứng với manifest tồn tại (script so); `groups` + `open-pull-requests-limit` đặt. · Nguồn: GitHub Dependabot options reference; catalog stored 23 §2.5 (gom nhóm + WIP cap)
 - [ ] `OPS-MAINT-002` **MUST@L** PR cập nhật được xử lý trong ≤ 14 ngày (merge/đóng có lý do); không để PR bot chất đống. → Kiểm: script đếm PR bot mở > 14 ngày = 0 (CI lịch tuần cảnh báo). · Nguồn: WIP cap (catalog 23 §2.5); P8
-- [ ] `OPS-MAINT-003` **MUST** Theo dõi EOL bằng máy cho runtime, framework, CSDL, OS/image nền, tool IaC: job tuần đọc endoflife.date, cảnh báo khi còn < 6 tháng, đỏ khi đã EOL. → Kiểm: `scripts/eol-check` (dự án tự viết) với danh sách sản phẩm ↔ phiên bản đang dùng (đọc từ `package.json`/`pyproject`/Dockerfile/`required_version`); không có phiên bản đã EOL ở production. · Nguồn: endoflife.date (ví dụ xác minh 2026-10-13: Python 3.10 EOL 2026-10-01, Node 20 EOL 2026-04-30, Node 22 EOL 2027-04-30, Node 26 EOL 2029-04-30; PostgreSQL 14 đã EOL 2026-11-12; Kubernetes: 1.37 hiện hành (1.37.2, EOL 2027-10-28), 1.34 đã EOL 2026-10-27 — không dùng ≤ 1.34, chính sách 3 minor gần nhất)
+- [ ] `OPS-MAINT-003` **MUST** Theo dõi EOL bằng máy cho runtime, framework, CSDL, OS/image nền và công cụ IaC. Job tuần đọc endoflife.date, cảnh báo khi còn dưới 6 tháng, đỏ khi đã EOL. → Kiểm: `scripts/eol-check` (dự án tự viết) đối chiếu sản phẩm và phiên bản đang dùng từ `package.json`, `pyproject`, Dockerfile hay `required_version`. Không có phiên bản đã EOL ở production. · Nguồn: endoflife.date API v1, xác minh 2026-12-30.
 - [ ] `OPS-MAINT-004` **MUST** Quét lỗ hổng theo lịch tuần (dependency + image + SBOM) với SLA xử lý theo mức (critical/high/medium) ghi thành chính sách; vi phạm SLA hiện trong review tháng. → Kiểm: workflow `schedule`; `docs/ops/VULN-SLA.md`; báo cáo tháng số finding quá SLA = 0. · Nguồn: [`../12-security/supply-chain.md`](../12-security/supply-chain.md) `SEC-SUPPLY-006`; NIST SSDF RV.1 · Mẫu: [`../templates/VULN-SLA.md`](../templates/VULN-SLA.md)
 - [ ] `OPS-MAINT-005` **MUST** Nâng major có kế hoạch: PR riêng, changelog/migration guide đọc và tóm tắt trong PR, codemod chính thức nếu có, toàn bộ test + E2E xanh, deploy qua canary/flag, đường lùi ghi rõ. → Kiểm: template PR `major-upgrade` với các mục bắt buộc; label `major`; không gộp major với tính năng. · Nguồn: P8; [`deployment-strategies.md`](deployment-strategies.md)
 - [ ] `OPS-MAINT-006` **MUST@L** Nợ kỹ thuật ghi ở một nơi với chủ sở hữu, lý do, hạn/điều kiện trả, chi phí trì hoãn; `PROGRESS.md` mục "Nợ kỹ thuật" không ghi "(không có)" khi còn việc treo. → Kiểm: `docs/TECH-DEBT.md` hoặc issue label; script so "Nợ kỹ thuật: (không có)" với số issue `tech-debt` mở > 0 = đỏ. · Nguồn: research khung cũ §3b (PROGRESS ghi "không có" trong khi còn nợ); P1
@@ -75,7 +75,7 @@ updated: 2026-12-26
 |---|---|---|---|---|
 | Bot cập nhật | Dependabot (GitHub) / Renovate 44.x (AGPL-3.0) | `groups`, `open-pull-requests-limit: 3`, lịch tuần, bỏ major | repo | cấu hình thiếu hệ sinh thái = đỏ (script) |
 | PR bot quá hạn | script `gh pr list --author app/dependabot --json createdAt` | > 14 ngày | CI lịch tuần | > 0 = cảnh báo |
-| EOL | script đọc `https://endoflife.date/api/<product>.json` | so phiên bản dùng với `eol` | CI lịch tuần | < 6 tháng = cảnh báo; đã EOL = đỏ |
+| EOL | Chọn đúng nhánh theo `name` trong `result.releases` của API v1 | Kiểm `isEol` và ngày `eolFrom` khi có | CI hằng tuần | Theo `OPS-MAINT-003`, không suy EOL từ `isMaintained` |
 | Lỗ hổng tuần | OSV-Scanner v2.7.0 / pip-audit 2.10.1 / `npm audit` | `schedule` tuần | CI | quá SLA = báo cáo đỏ |
 | Dependency bỏ rơi | Scorecard `Maintained` / script release date | > 18 tháng | CI lịch tháng | liệt kê + ticket |
 | Nợ kỹ thuật | script so `PROGRESS.md` với issue `tech-debt` | — | CI | "(không có)" mà còn issue = đỏ |
@@ -90,7 +90,8 @@ Diễn tập trên bản sao cần kiểm người dùng API cũ, thông báo, �
 
 - Tín hiệu bảo trì đọc sai (`pushed_at` ≠ commit mã cuối, đổi org, archive không báo): (chưa xác minh — theo stored 16 §2g, 19 §3c, 22 §9f).
 - GitHub Docs — Dependabot options reference (`groups`, `open-pull-requests-limit` mặc định 5, `ignore`/`update-types`): <https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference> — xác minh 2026-10-13.
-- endoflife.date API (Terraform/OpenTofu/PostgreSQL/Kubernetes cycles; ngày hết hỗ trợ của từng nhánh ở [`runtime-versions.json`](../runtime-versions.json)): <https://endoflife.date/api/python.json>, <https://endoflife.date/api/nodejs.json> — xác minh 2026-10-13.
+- [API v1](https://endoflife.date/docs/api/v1/) và [bảng của khung](../runtime-versions.json). Ví dụ [Node 20](https://endoflife.date/api/v1/products/nodejs/releases/20/) đã EOL ngày 2026-04-30 dù có bảo trì mở rộng. [Python 3.10](https://endoflife.date/api/v1/products/python/releases/3.10/) và [PostgreSQL 14](https://endoflife.date/api/v1/products/postgresql/releases/14/) đều đã EOL. Đã kiểm 2026-12-30.
+- [Kubernetes](https://kubernetes.io/releases/) có ba nhánh mới nhất là 1.38, 1.37 và 1.36. [Nhánh 1.35](https://kubernetes.io/releases/patch-releases/) chuyển sang bảo trì giới hạn ngày 2026-12-28, EOL ngày 2027-02-28. Đã kiểm 2026-12-30.
 - Renovate AGPL-3.0: <https://github.com/renovatebot/renovate/blob/main/license> — xác minh 2026-10-13; phiên bản 44.151.5 theo catalog `www-donghanhcungban-org/stored` 13 §4c (2026-10-12).
 - OpenSSF Scorecard (check Maintained, Vulnerabilities, Dependency-Update-Tool): <https://scorecard.dev/> — xác minh 2026-10-13.
 - NIST SP 800-218 SSDF v1.1 — RV.1 (phát hiện và xác nhận lỗ hổng liên tục): <https://csrc.nist.gov/pubs/sp/800/218/final> — xác minh 2026-10-13.

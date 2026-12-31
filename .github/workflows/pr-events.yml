@@ -1,0 +1,30 @@
+name: pr-events
+
+# ADR-0202. Chỉ báo cho pr-steward qua workflow_run. Không nhận dữ liệu hay mã từ PR.
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+      - converted_to_draft
+      - edited
+      - labeled
+      - unlabeled
+      - auto_merge_enabled
+      - auto_merge_disabled
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  check_run:
+    types: [completed]
+  status:
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "PR event"

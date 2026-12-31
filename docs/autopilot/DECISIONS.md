@@ -1119,3 +1119,24 @@
 - Chọn: Dùng chung biến môi trường của job
 - Lý do (tiêu chí chất lượng cuối): AUD-CI-006 cần cùng giá trị khi kiểm và tạo tag, tránh nội suy vào shell.
 - Đường lùi: Chuyển SHA về env riêng của từng bước.
+
+### D-221 · 2026-12-30T05:23:31+00:00 · Cách ngăn gắn tin ngoài workspace khi nhập bằng chứng?
+
+- Phương án: (1) Cấm liên kết tin khi nhập tay, kiểm tra và khóa hàng tin trong giao dịch hệ thống · (2) Chỉ kiểm ở biểu mẫu
+- Chọn: Cấm liên kết tin khi nhập tay, kiểm tra và khóa hàng tin trong giao dịch hệ thống
+- Lý do (tiêu chí chất lượng cuối): AUD-DATA-004 tái hiện được khi gọi trực tiếp dịch vụ. Chặn trước khi ghi blob.
+- Đường lùi: Hoàn tác thay đổi dịch vụ và giữ ca kiểm thử để đánh giá lại.
+
+### D-222 · 2026-12-30T06:09:17+00:00 · Làm sao tránh sót tệp khi nhập song song với xóa workspace?
+
+- Phương án: (1) Khóa workspace khi nhập, nâng khóa riêng workspace sắp xóa trước lúc gom hash · (2) Quét định kỳ toàn bộ kho ngoài DB
+- Chọn: Khóa workspace khi nhập, nâng khóa riêng workspace sắp xóa trước lúc gom hash
+- Lý do (tiêu chí chất lượng cuối): Tái hiện trên PostgreSQL 16 còn một tệp sau xóa. Đồng bộ trước khi đọc hash tránh cửa sổ bỏ sót và bảo toàn tệp dùng chung.
+- Đường lùi: Hoàn tác thay đổi hai dịch vụ nếu có hồi quy khóa, giữ kiểm thử đồng thời.
+
+### D-223 · 2026-12-31T05:28:50+00:00 · Phạm vi đồng bộ X-Templates v3.53.0 (xw-8)?
+
+- Phương án: (1) Ghép ba phía phần đang dùng, giữ vá riêng · (2) Chạy install.py đè toàn bộ
+- Chọn: Ghép ba phía phần đang dùng, giữ vá riêng
+- Lý do (tiêu chí chất lượng cuối): ADR-0003 cấm đè; ghép ba phía giữ guard, cổng và chính sách review của dự án
+- Đường lùi: revert PR xw-8

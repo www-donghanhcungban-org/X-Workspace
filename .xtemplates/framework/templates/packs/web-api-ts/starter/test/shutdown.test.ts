@@ -42,11 +42,15 @@ async function start(host: string, url = fresh.url) {
 function refused(port: number, host: string): Promise<boolean> {
   return new Promise((done) => {
     const probe = connect(port, host);
-    probe.once("connect", () => {
+    // Một lần bắt tay TCP trùng lúc đóng cổng có thể chờ lâu hơn cả expect.poll.
+    // Hết hạn chỉ cho phép thử tiếp, không chứng minh cổng đã đóng.
+    const retry = () => {
       probe.destroy();
       done(false);
-    });
-    probe.once("error", () => done(true));
+    };
+    probe.setTimeout(150, retry);
+    probe.once("connect", retry);
+    probe.once("error", (error: NodeJS.ErrnoException) => done(error.code === "ECONNREFUSED"));
   });
 }
 

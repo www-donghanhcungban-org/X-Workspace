@@ -395,6 +395,14 @@ export function createAccountRightsService({
           });
 
         if (solo.length > 0) {
+          // Chờ các lần nhập đang giữ KEY SHARE. Lấy danh sách hash ở câu
+          // lệnh tiếp theo để thấy các giao dịch đã commit trong lúc chờ.
+          await tx
+            .select({ id: workspaces.id })
+            .from(workspaces)
+            .where(inArray(workspaces.id, solo))
+            .orderBy(workspaces.id)
+            .for("update");
           // Khoá ngoại theo tầng xoá luôn dòng blob của workspace: ghi lại hash để dọn tệp sau giao dịch.
           const gone = await tx
             .select({ sha: evidenceBlobs.sha256 })

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NotFoundError } from "@/src/auth/errors";
 import {
   conversations,
   evidenceBlobs,
@@ -88,6 +89,30 @@ afterEach(async () => {
 });
 
 describe("backfillMessages", () => {
+  it("AUD-DATA-004: từ chối tin khác workspace trước khi ghi blob, vẫn bù được tin gốc", async () => {
+    const m = await addMessage("m1", "Tin riêng");
+    const [other] = await t.db
+      .insert(workspaces)
+      .values({ name: "B" })
+      .returning();
+    await expect(
+      svc().ingestAsSystem({
+        workspaceId: other!.id,
+        source: "message",
+        messageId: m.id,
+        externalId: "foreign",
+        content: "Tin riêng",
+        contentType: "text/plain",
+        observedAt: NOW,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(store.size).toBe(0);
+    expect(await t.db.select().from(evidenceItems)).toHaveLength(0);
+    expect(await svc().backfillMessages({ workspaceId: ws })).toMatchObject({
+      ingested: 1,
+    });
+  });
+
   it("mỗi tin có chữ nhận đúng một bằng chứng nguồn message, trỏ về tin; chạy lại không nhân đôi", async () => {
     const m = await addMessage("m1", "Còn hàng không?");
     expect(await svc().backfillMessages({ workspaceId: ws })).toEqual({

@@ -1,7 +1,7 @@
 ---
 title: Mẫu tài liệu
 kind: index
-updated: 2026-12-19
+updated: 2026-12-27
 ---
 
 # Mẫu tài liệu
@@ -11,7 +11,7 @@ updated: 2026-12-19
 > Không có gì để điền thì ghi "không áp dụng — lý do", không xoá mục. Bốn file `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `xt.yaml` là
 > mẫu harness do `scripts/install.py` copy vào dự án đích (copy-if-absent), có chỗ `[ĐIỀN]` thay vì `<...>`; `PULL-REQUEST.md`,
 > `dependabot.yml`, `ci.yml`, `secret-scan.yml`, `pr-title.yml`, `ruleset-main.json`, `xt-upgrade.yml`, `xt-field.yml` là mẫu `.github/` do `install.py --with-github` copy.
-> `--with-github` cài 13 tệp, gồm 5 tệp không có hàng riêng ở bảng dưới ngoài mục này: `.github/rulesets/tags.json` (chặn sửa/xoá tag, không bypass), `.github/rulesets/tags-create.json` (tạo tag, cần App ID phát hành riêng) và `.github/workflows/release-tag.yml` (lấy từ `.github/` của khung), `xt-field.yml`, `xt-upgrade.yml`.
+> `--with-github` cài 14 tệp, gồm 6 tệp không có hàng riêng ở bảng dưới ngoài mục này: `.github/rulesets/tags.json` (chặn sửa/xoá tag, không bypass), `.github/rulesets/tags-create.json` (tạo tag, cần App ID phát hành riêng) và `.github/workflows/release-tag.yml` (lấy từ `.github/` của khung), `xt-field.yml`, `xt-upgrade.yml`, `pr-events.yml`.
 > PR do workflow mở theo quy ước riêng của workflow (chưa nháp), chưa theo `LOOP-STOP-031`. Điều kiện chạy: `xt-upgrade.yml` cần secret `XT_STEWARD_TOKEN` để tự mở PR (thiếu thì lượt chạy vẫn xanh, job summary báo bản mới kèm lệnh nâng và `doctor` nói kênh đang tắt; nâng thất bại hay lỗi API vẫn đỏ); `xt-field.yml` cần environment `xt-field-read`, secret `XT_FIELD_READ_TOKEN` và — khi mở PR báo cáo — secret `XT_STEWARD_TOKEN` ([`optimization-loop.md`](../11-autonomous-loop/optimization-loop.md)). Khoá `upgrade_wave`, `upgrade_soak_days` của `xt.yaml` chọn đợt và số ngày chờ khi nâng khung (mặc định ghi chú trong [`xt.yaml`](xt.yaml)); token steward: `RUNBOOK-PR-STEWARD.md` (`docs/ops/` của repo khung).
 > Workflow `.github/` của khung dùng nháy kép (YAML mặc định) và không theo cấu hình Prettier của dự án đích: dự án có `singleQuote: true` hay `prettier --check .` quét `.github/workflows` sẽ đỏ ở các tệp khung cài (đo ở dhcb, 4 tệp, chỉ khác `"…"` ↔ `'…'`, AUD-HAR-1063). Sau `--with-github` chạy `prettier --write` trên các tệp đó, hoặc thêm chúng vào `.prettierignore` kèm lý do.
 > `.xtemplates-new` nằm cạnh tệp gốc, kể cả trong thư mục skill (`.claude/skills/<x>/SKILL.md.xtemplates-new`): test của dự án đích đếm mọi tệp trong thư mục (vd gương `.agents/skills` trùng từng byte) sẽ đỏ tới khi người gộp rồi xoá tệp đó; `doctor` báo ✗ cùng lúc (đo ở dhcb, 5 skill, AUD-HAR-1064, D-901). Gộp trước khi merge PR nâng bản, hoặc loại `*.xtemplates-new` khỏi phép đếm.

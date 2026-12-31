@@ -25,6 +25,11 @@ Yêu cầu thử MVP trước thì dừng ở bản dev. Nhận `--hours` (mặc
 
 ## Chọn đường trước khi build
 
+Khi yêu cầu còn ở dạng triệu chứng, thử `<XT> find --guide --limit 3 "mô tả đã bỏ dữ liệu riêng"`. Đọc dấu hiệu khớp, chọn theo đầu ra và chuyển sang tra việc cụ thể. Không mở nhiều skill chỉ vì cùng khớp.
+
+Khi có nhiều hướng triển khai, dùng `<XT> find --workflow --limit 3 "việc cụ thể"`. Chọn theo đầu ra và quyền hiện có, xem `.xtemplates/framework/workflows/README.md`. Nối bằng chứng ở bản thử với chỉ số của cùng luồng khi vận hành. Không tự gọi thêm skill nếu chỉ cần một bước.
+
+
 Khi có blueprint, đọc đúng mục liên quan trước khi viết mã. Ví dụ tại dự án đích:
 `python3 .xtemplates/framework/templates/task-context.py BLUEPRINT.md save retry` cho tạo dữ liệu trong web app.
 Chọn `site`, `mobile`, `desktop`, `retry` cho API, hoặc ID cụ thể. Thiếu ID thì đối chiếu hồ sơ và tệp gốc.
