@@ -37,6 +37,10 @@ export const LOST =
 const NEW_VERSION =
   "Ứng dụng vừa có bản mới nên thao tác chưa chạy. Chép lại chữ chưa lưu nếu có, rồi tải lại trang.";
 
+/** Cho form có khoá yêu cầu (FE-FORM-007): gửi lại nguyên nội dung là an toàn. */
+const RETRY_LOST =
+  "Mất kết nối tới máy chủ nên chưa rõ đã lưu hay chưa. Gửi lại nguyên nội dung sẽ không tạo bản thứ hai.";
+
 const never = () => () => {};
 /** `false` ở HTML của server và tới khi trang chạy xong mã. */
 export const useHydrated = () =>
@@ -59,4 +63,27 @@ export function useOnlineForm(serverAction: FormAction, lost = LOST) {
     initial,
   );
   return { state, action, pending, disabled: !hydrated || pending };
+}
+
+/**
+ * FE-FORM-007: giữ form (và khoá yêu cầu trong đó) khi mất phản hồi, thay vì để biên lỗi gỡ form. Trước khi trang
+ * chạy xong mã thì trả nguyên server action để React vẫn gửi được bằng POST thường (D-194).
+ */
+export function useKeepFormOnLost<S>(
+  serverAction: (prev: S, data: FormData) => Promise<S>,
+  failed: (prev: S, message: string) => S,
+) {
+  const hydrated = useHydrated();
+  if (!hydrated) return serverAction;
+  return async (prev: S, data: FormData): Promise<S> => {
+    try {
+      return await serverAction(prev, data);
+    } catch (e) {
+      if (e instanceof Error && "digest" in e) throw e;
+      return failed(
+        prev,
+        unstable_isUnrecognizedActionError(e) ? NEW_VERSION : RETRY_LOST,
+      );
+    }
+  };
 }

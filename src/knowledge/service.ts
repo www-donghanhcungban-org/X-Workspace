@@ -634,6 +634,9 @@ export function createKnowledgeService({
             input.projectId,
           )
         : undefined;
+      // ID suy được từ phía máy khách: chặn lệnh thay chính quyết định sắp ghi.
+      if (id && input.supersedesId?.toLowerCase() === id)
+        throw new NotFoundError();
       return db.transaction(async (tx) => {
         // Chèn trước khi xét quyết định bị thay: lần gửi lại phải nhận kết quả cũ; lỗi phía sau hoàn tác dòng này.
         const [row] = await tx
@@ -665,6 +668,7 @@ export function createKnowledgeService({
                 eq(decisions.workspaceId, input.workspaceId),
               ),
             );
+          // `decidedAt` chỉ so khi lần gửi lại có nêu: vắng nghĩa là lấy theo bằng chứng.
           if (
             done?.text !== text ||
             done.sourceEvidenceItemId !== source.id ||
