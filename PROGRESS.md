@@ -2,6 +2,7 @@
 
 ## Đang làm
 
+- 2026-12-31 · Đã đồng bộ X-Templates v3.53.0 (xw-8, #303), vá `minimatch` (#304), đóng AUD-DATA-016 và AUD-CODE-100 (#305), ghép lại blueprint theo xw-8. Còn 83 MUST, gồm 5 mục đổi yêu cầu cần kiểm lại: BASE-DEP-003, BASE-SEC-010, ARC-ADR-004, OPS-MAINT-003, PM-RISK-006. Cổng cục bộ dễ quá hạn khi máy có phiên khác chạy cổng, chờ máy rảnh rồi chạy.
 - 2026-12-30 · Bàn giao theo yêu cầu sau T-720. [#295](docs/autopilot/PLAN-harden-2026-12-30-draft-revocation.md) bỏ căn cứ đã rút. [#296](docs/autopilot/PLAN-harden-2026-12-30-draft-evidence.md) bỏ số tiền cũ, xử lý tin trùng thời điểm và nguồn bị cắt. [#297](docs/autopilot/PLAN-harden-2026-12-30-draft-amount-conflict.md) chặn số tiền và thời hạn mâu thuẫn, giữ thông tin bổ sung. Kiểm 154 ca với dữ liệu giả. Không thay đổi quyền gửi.
 - [Companion Windows](docs/autopilot/PLAN-harden-2026-12-30-windows-instance.md) và [thứ tự cửa sổ](docs/autopilot/PLAN-harden-2026-12-30-window-restore.md) đã xử lý qua #292–294. Đo thứ tự trên Debian 12, Openbox và Chrome 161. Chưa xác minh trên hai tài khoản Windows hoặc màn hình Windows thật.
 - Chưa đủ điều kiện phát hành. [Kế hoạch hoàn thiện](docs/work/2026-12-29-completion-review/working.md) và [sổ audit](docs/ops/AUDIT-STATUS.md) là nơi đối chiếu các mục còn mở. Không áp migration 0040 lên dữ liệu thật trong phiên này.
@@ -26,14 +27,14 @@
 - `python3 .xtemplates/scripts/xt.py loop status` trả inactive tại worktree bàn giao. Thư mục gốc vẫn ở nhánh kế hoạch cũ, vòng một phiên trả continue và chờ T-661. Chưa thay đổi tệp làm dở của người dùng. Không lấy số liệu blueprint ở nhánh cũ làm kết quả trên main.
 - `python3 .xtemplates/scripts/xt.py audit check docs/ops/AUDIT-STATUS.md --strict` còn AUD-HAR-014 và AUD-SEC-015. Blueprint còn 78 MUST. Chưa cần quyết định thiết kế mới. Cần môi trường cách ly và ủy quyền trước khi xử lý dữ liệu thật.
 
-| PR merge trong 7 ngày (từ 2026-12-23) | Giá trị |
-|---|---|
-| PR đã merge | 86 |
-| Lead time mở → merge (trung vị · P95) | 0.32 giờ · 7.61 giờ |
-| Run CI `pull_request` mỗi PR (trung vị · P95 · tổng) | 3 · 4 · 231 |
-| Run `failure` · `cancelled` (tỉ lệ) | 6 · 94 (43%) |
-| PR làn chuẩn (`xt-standard-lane`) | 45 |
-| PR revert | 0 |
-| Push (head SHA riêng biệt) mỗi PR (trung vị · P95 · tổng) | 2 · 3 · 152 |
-| PR xanh ngay lần push đầu | 13/86 (15%) |
-| Run `cancelled` cùng SHA với run khác | 93 |
+| PR merge trong 7 ngày (từ 2026-12-23)                     | Giá trị             |
+| --------------------------------------------------------- | ------------------- |
+| PR đã merge                                               | 86                  |
+| Lead time mở → merge (trung vị · P95)                     | 0.32 giờ · 7.61 giờ |
+| Run CI `pull_request` mỗi PR (trung vị · P95 · tổng)      | 3 · 4 · 231         |
+| Run `failure` · `cancelled` (tỉ lệ)                       | 6 · 94 (43%)        |
+| PR làn chuẩn (`xt-standard-lane`)                         | 45                  |
+| PR revert                                                 | 0                   |
+| Push (head SHA riêng biệt) mỗi PR (trung vị · P95 · tổng) | 2 · 3 · 152         |
+| PR xanh ngay lần push đầu                                 | 13/86 (15%)         |
+| Run `cancelled` cùng SHA với run khác                     | 93                  |
