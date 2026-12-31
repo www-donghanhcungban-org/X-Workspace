@@ -51,4 +51,10 @@ describe("quét phụ thuộc và hạn runtime trong CI (BASE-DEP-003/004)", ()
     expect(wf).toMatch(/actions\/checkout@[0-9a-f]{40}/);
     expect(wf).not.toContain("continue-on-error");
   });
+
+  it("runtime-eol: cả bốn job cảnh báo khi còn dưới 6 tháng (OPS-MAINT-003)", () => {
+    const wf = read(".github/workflows/runtime-eol.yml");
+    expect(wf.match(/date -u -d '\+180 days'/g)).toHaveLength(4);
+    expect(wf.match(/::warning::/g)).toHaveLength(4);
+  });
 });
