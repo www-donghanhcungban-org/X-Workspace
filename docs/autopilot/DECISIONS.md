@@ -1147,3 +1147,10 @@
 - Chọn: Server suy ID bản ghi từ người gửi và khoá, không đổi lược đồ
 - Lý do (tiêu chí chất lượng cuối): Không migration, lùi được bằng revert; máy khách không chọn được ID nên không tái dùng được ID workspace đã xoá
 - Đường lùi: revert PR; dữ liệu đã tạo vẫn là UUID hợp lệ
+
+### D-225 · 2026-12-31T10:30:23+00:00 · PR #308 hết lượt rà mà bản sửa hai phát hiện chưa được rà ở head: đổi chiến lược thế nào?
+
+- Phương án: (1) Mở một lượt sửa và rà (pr rethink): giữ form khi mất phản hồi thay vì chỉ giữ khoá trong form · (2) Gỡ bản sửa, ghi nợ, sửa ở PR sau
+- Chọn: Mở một lượt sửa và rà (pr rethink): giữ form khi mất phản hồi thay vì chỉ giữ khoá trong form
+- Lý do (tiêu chí chất lượng cuối): Mã vùng nhạy cảm cần rà độc lập ở đúng head (AGENTS §7); không merge bản đã biết lỗi
+- Đường lùi: revert PR
