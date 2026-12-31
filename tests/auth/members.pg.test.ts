@@ -51,6 +51,47 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
     await dropTestDatabase(ADMIN_URL, dbName);
   });
 
+  it("AUD-CODE-101: chỉ một khoá nhận suất cuối, gửi lại không tốn suất", async () => {
+    const actorId = "limit-race";
+    await db.insert(user).values({
+      id: actorId,
+      name: actorId,
+      email: "limit@example.test",
+      emailVerified: false,
+    });
+    const service = createWorkspaceService({ db });
+    const first = { actorId, name: "first", requestId: crypto.randomUUID() };
+    const simultaneous = await Promise.all(
+      Array.from({ length: 8 }, () => service.create(first)),
+    );
+    expect(new Set(simultaneous.map((row) => row.id)).size).toBe(1);
+    for (let i = 1; i < 19; i++)
+      await service.create({ actorId, name: "seed" });
+    const inputs = Array.from({ length: 8 }, () => ({
+      actorId,
+      name: "last-slot",
+      requestId: crypto.randomUUID(),
+    }));
+    const results = await Promise.allSettled(
+      inputs.map((input) => service.create(input)),
+    );
+    const winners = results.filter((r) => r.status === "fulfilled");
+    expect(winners).toHaveLength(1);
+    for (const r of results)
+      if (r.status === "rejected")
+        expect(r.reason).toMatchObject({ reason: "workspace_limit" });
+    const winner = inputs[results.indexOf(winners[0]!)]!;
+    const repeats = await Promise.all(inputs.map(() => service.create(winner)));
+    for (const result of repeats) expect(result).toEqual(winners[0]!.value);
+    expect(await service.listForUser(actorId)).toHaveLength(20);
+    expect(
+      await db
+        .select()
+        .from(workspaces)
+        .where(eq(workspaces.name, "last-slot")),
+    ).toHaveLength(1);
+  });
+
   async function freshWorkspace() {
     await db
       .insert(user)

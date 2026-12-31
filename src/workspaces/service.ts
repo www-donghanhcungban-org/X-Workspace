@@ -8,6 +8,7 @@ import {
   MAX_RETENTION_DAYS,
   consents,
   members,
+  user,
   workspaces,
   type Role,
 } from "../db/schema";
@@ -91,6 +92,13 @@ export function createWorkspaceService({
             );
           return { id: mine.id, name: mine.name, role: "owner" as const };
         }
+        // AUD-CODE-101: tuần tự hoá các lượt tạo của cùng người. Đếm bằng
+        // câu lệnh riêng để READ COMMITTED thấy giao dịch vừa nhả khoá.
+        await tx
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, input.actorId))
+          .for("no key update");
         const [{ n } = { n: 0 }] = await tx
           .select({ n: count() })
           .from(members)

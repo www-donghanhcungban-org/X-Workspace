@@ -1154,3 +1154,10 @@
 - Chọn: Server suy ID bản ghi từ người gửi và khoá, không đổi lược đồ
 - Lý do (tiêu chí chất lượng cuối): Không migration, lùi được bằng revert; máy khách không chọn được ID nên không tái dùng được ID workspace đã xoá
 - Đường lùi: revert PR; dữ liệu đã tạo vẫn là UUID hợp lệ
+
+### D-228 · 2026-12-31T16:33:12+00:00 · Giữ trần tạo workspace khi nhiều giao dịch cùng đọc số thành viên thế nào?
+
+- Phương án: (1) Khoá hàng người tạo trước khi đếm · (2) Dùng SERIALIZABLE và thử lại toàn bộ giao dịch
+- Chọn: Khoá hàng người tạo trước khi đếm
+- Lý do (tiêu chí chất lượng cuối): AUD-CODE-101 tái hiện khi đã có 19 workspace. Khoá theo người tạo tuần tự hoá bước đếm và ghi, giữ đường đọc lại theo khoá.
+- Đường lùi: Gỡ bước khoá trong giao dịch, không cần đổi schema.
