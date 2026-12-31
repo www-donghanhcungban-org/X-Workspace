@@ -1147,3 +1147,10 @@
 - Chọn: Đóng #308, chia thành các PR nhỏ, mỗi PR rà đủ từ đầu
 - Lý do (tiêu chí chất lượng cuối): Không merge mã chưa rà và không merge lỗi đã biết; PR đầu giới hạn worker test theo RAM vì cổng làm hết bộ nhớ
 - Đường lùi: mở lại #308 (nhánh feat/send-approval-must còn nguyên)
+
+### D-227 · 2026-12-31T11:10:07+00:00 · Khoá yêu cầu cho thao tác tạo mới không có ràng buộc duy nhất (FE-FORM-007)?
+
+- Phương án: (1) Server suy ID bản ghi từ người gửi và khoá, không đổi lược đồ · (2) Thêm cột idempotency_key và migration · (3) Dùng thẳng UUID của máy khách làm ID
+- Chọn: Server suy ID bản ghi từ người gửi và khoá, không đổi lược đồ
+- Lý do (tiêu chí chất lượng cuối): Không migration, lùi được bằng revert; máy khách không chọn được ID nên không tái dùng được ID workspace đã xoá
+- Đường lùi: revert PR; dữ liệu đã tạo vẫn là UUID hợp lệ

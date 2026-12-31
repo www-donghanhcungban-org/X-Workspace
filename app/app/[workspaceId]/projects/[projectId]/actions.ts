@@ -8,6 +8,7 @@ import {
   type FormActionState,
 } from "@/app/_components/action-state";
 import { formFields, parseForm } from "@/app/_components/form-schema";
+import { requestIdOf } from "@/app/_components/request-id";
 import {
   ALIAS_FORM_KEYS,
   aliasFormSchema,
@@ -92,6 +93,7 @@ export async function recordDecisionAction(
       text,
       sourceEvidenceItemId: source,
       ...(supersedes !== "" ? { supersedesId: supersedes } : {}),
+      ...requestIdOf(formData),
     });
     refresh(workspaceId, projectId);
     return { message: "Đã ghi quyết định.", error: false, runs };

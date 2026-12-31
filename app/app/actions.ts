@@ -8,6 +8,7 @@ import {
   parseForm,
   type FieldErrors,
 } from "@/app/_components/form-schema";
+import { requestIdOf } from "@/app/_components/request-id";
 import { ConflictError } from "@/src/auth/errors";
 import { ValidationError } from "@/src/providers/types";
 import { getContainer, requireUser } from "@/src/server/runtime";
@@ -37,6 +38,7 @@ export async function createWorkspaceAction(
     const ws = await getContainer().services.workspaces.create({
       actorId: user.id,
       name: parsed.data.name,
+      ...requestIdOf(formData),
     });
     id = ws.id;
   } catch (e) {

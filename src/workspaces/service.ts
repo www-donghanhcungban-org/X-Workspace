@@ -1,4 +1,4 @@
-import { asc, count, desc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 
 import { recordAudit } from "../audit/record";
 import { requireAction } from "../auth/access";
@@ -11,6 +11,7 @@ import {
   workspaces,
   type Role,
 } from "../db/schema";
+import { requestRowId } from "../db/request-id";
 import { ValidationError } from "../providers/types";
 import { DEFAULT_INBOX_DAYS } from "../retention/service";
 import { currentConsent, recordGrant, recordWithdrawal } from "./consent";
@@ -52,13 +53,43 @@ export function createWorkspaceService({
     async create(input: {
       actorId: string;
       name: string;
+      /** FE-FORM-007: cùng khoá của cùng người → trả workspace đã tạo, không tạo thêm. */
+      requestId?: string;
     }): Promise<WorkspaceView> {
       if (input.actorId.trim() === "")
         throw new ValidationError("Thiếu người dùng");
       const name = input.name.normalize("NFC").trim();
       if (name === "" || name.length > MAX_NAME)
         throw new ValidationError(`Tên phải dài 1-${MAX_NAME} ký tự`);
+      const id = input.requestId
+        ? requestRowId("workspace", input.requestId, input.actorId)
+        : undefined;
       return db.transaction(async (tx) => {
+        // Chèn trước khi đếm trần: lần gửi lại phải nhận kết quả cũ, và lỗi trần hoàn tác cả dòng vừa chèn.
+        const [ws] = await tx
+          .insert(workspaces)
+          .values({ id, name })
+          .onConflictDoNothing({ target: workspaces.id })
+          .returning();
+        if (!ws) {
+          const [mine] = await tx
+            .select({ id: workspaces.id, name: workspaces.name })
+            .from(workspaces)
+            .innerJoin(members, eq(members.workspaceId, workspaces.id))
+            .where(
+              and(
+                eq(workspaces.id, id!),
+                eq(members.userId, input.actorId),
+                eq(members.role, "owner"),
+              ),
+            );
+          if (mine?.name !== name)
+            throw new ConflictError(
+              "idempotency_conflict",
+              "Yêu cầu này đã được dùng. Tải lại trang rồi thử lại.",
+            );
+          return { id: mine.id, name: mine.name, role: "owner" as const };
+        }
         const [{ n } = { n: 0 }] = await tx
           .select({ n: count() })
           .from(members)
@@ -68,7 +99,6 @@ export function createWorkspaceService({
             "workspace_limit",
             `Mỗi người tối đa ${MAX_WORKSPACES_PER_USER} workspace`,
           );
-        const [ws] = await tx.insert(workspaces).values({ name }).returning();
         await tx.insert(members).values({
           workspaceId: ws!.id,
           userId: input.actorId,

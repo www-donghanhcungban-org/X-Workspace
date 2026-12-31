@@ -9,7 +9,9 @@ import { hashPassword, verifyPassword } from "@/src/auth/password";
 // scope endpoint + bearer key ngẫu nhiên + runtime ID; service băm nonce 32 byte
 // ngẫu nhiên/nội dung task; Telegram băm payload và hai vế so secret cùng độ dài.
 // Ghim từng file và số lời gọi để thêm điểm tạo hash mới vẫn buộc được rà riêng.
+// D-227: request-id.ts băm khoá yêu cầu và ID phạm vi (không phải mật khẩu hay bí mật) thành ID bản ghi.
 const TASK_DIGEST_CALLS = {
+  "src/db/request-id.ts": 1,
   "src/tasks/hermes.ts": 1,
   "src/tasks/service.ts": 1,
   "src/tasks/telegram.ts": 3,
@@ -60,7 +62,7 @@ describe("không băm mật khẩu bằng hàm băm nhanh (BE-AUTH-001)", () => 
     ).toHaveLength(1);
   });
 
-  it("ngoại lệ giao việc chỉ có năm điểm tạo SHA-256 đã rà", () => {
+  it("ngoại lệ giao việc chỉ có sáu điểm tạo SHA-256 đã rà", () => {
     for (const [file, count] of Object.entries(TASK_DIGEST_CALLS)) {
       const code = readFileSync(file, "utf-8");
       const algorithms = [
