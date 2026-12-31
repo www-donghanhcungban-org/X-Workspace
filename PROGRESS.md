@@ -2,6 +2,7 @@
 
 ## Đang làm
 
+- 2026-12-31 · Nhóm gửi và duyệt: tạo workspace, ghi quyết định nhận khoá yêu cầu (D-224). FE-FORM-007 còn mở: các thao tác tạo khác chưa trả lại kết quả cũ khi gửi lại. UX-AI-004, BE-INT-007, AI-AGENTIC-003/008, AI-AGENT-004 cần nghiệm thu runtime Hermes thật.
 - 2026-12-31 · Đã đồng bộ X-Templates v3.53.0 (xw-8, #303), vá `minimatch` (#304), đóng AUD-DATA-016 và AUD-CODE-100 (#305), ghép lại blueprint theo xw-8. Còn 79 MUST. Trong các mục đổi yêu cầu, PM-RISK-006 còn mở: thiếu ngày hết hỗ trợ và điều khoản SocialAPI trong docs/RISKS.md. Cổng cục bộ dễ quá hạn khi máy có phiên khác chạy cổng, chờ máy rảnh rồi chạy.
 - 2026-12-30 · Bàn giao theo yêu cầu sau T-720. [#295](docs/autopilot/PLAN-harden-2026-12-30-draft-revocation.md) bỏ căn cứ đã rút. [#296](docs/autopilot/PLAN-harden-2026-12-30-draft-evidence.md) bỏ số tiền cũ, xử lý tin trùng thời điểm và nguồn bị cắt. [#297](docs/autopilot/PLAN-harden-2026-12-30-draft-amount-conflict.md) chặn số tiền và thời hạn mâu thuẫn, giữ thông tin bổ sung. Kiểm 154 ca với dữ liệu giả. Không thay đổi quyền gửi.
 - [Companion Windows](docs/autopilot/PLAN-harden-2026-12-30-windows-instance.md) và [thứ tự cửa sổ](docs/autopilot/PLAN-harden-2026-12-30-window-restore.md) đã xử lý qua #292–294. Đo thứ tự trên Debian 12, Openbox và Chrome 161. Chưa xác minh trên hai tài khoản Windows hoặc màn hình Windows thật.

@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import { shownFormErrors } from "@/app/_components/form-schema";
+import { useRequestId } from "@/app/_components/use-request-id";
 import { useValidatedForm } from "@/app/_components/use-validated-form";
 
 import { createWorkspaceAction, type FormState } from "./actions";
@@ -33,8 +34,17 @@ export function CreateWorkspaceForm() {
     pending,
     displayKeys: WORKSPACE_FORM_KEYS,
   });
+  const request = useRequestId();
   return (
-    <form action={action} onSubmit={onSubmit} className="flex flex-col gap-3">
+    <form
+      action={action}
+      onSubmit={(e) => {
+        request.stamp(e.currentTarget);
+        onSubmit(e);
+      }}
+      className="flex flex-col gap-3"
+    >
+      <input type="hidden" name="requestId" />
       <label className="block">
         Tên workspace (ví dụ: tên cửa hàng hoặc thương hiệu)
         <input

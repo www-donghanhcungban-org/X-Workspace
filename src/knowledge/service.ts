@@ -28,6 +28,7 @@ import {
   type EvidenceSource,
   type ProjectLinkTarget,
 } from "../db/schema";
+import { requestRowId } from "../db/request-id";
 import type { EvidenceService } from "../evidence/service";
 import { ValidationError } from "../providers/types";
 import {
@@ -592,6 +593,8 @@ export function createKnowledgeService({
       sourceEvidenceItemId: string;
       decidedAt?: Date;
       supersedesId?: string;
+      /** FE-FORM-007: cùng khoá trong cùng dự án → trả quyết định đã ghi, không ghi thêm. */
+      requestId?: string;
     }): Promise<DecisionView> {
       await requireAction(
         db,
@@ -620,9 +623,54 @@ export function createKnowledgeService({
           ),
         );
       if (!source) throw new NotFoundError();
+      if (input.supersedesId !== undefined && !UUID.test(input.supersedesId))
+        throw new NotFoundError();
+      const id = input.requestId
+        ? requestRowId(
+            "decision",
+            input.requestId,
+            input.actorId,
+            input.workspaceId,
+            input.projectId,
+          )
+        : undefined;
       return db.transaction(async (tx) => {
+        // Chèn trước khi xét quyết định bị thay: lần gửi lại phải nhận kết quả cũ; lỗi phía sau hoàn tác dòng này.
+        const [row] = await tx
+          .insert(decisions)
+          .values({
+            id,
+            workspaceId: input.workspaceId,
+            projectId: input.projectId,
+            text,
+            decidedAt: input.decidedAt ?? source.observedAt,
+            sourceEvidenceItemId: source.id,
+            sourceLabel: source.externalId,
+            createdBy: input.actorId,
+          })
+          .onConflictDoNothing({ target: decisions.id })
+          .returning();
+        if (!row) {
+          const [done] = await tx
+            .select()
+            .from(decisions)
+            .where(eq(decisions.id, id!));
+          const [replaced] = await tx
+            .select({ id: decisions.id })
+            .from(decisions)
+            .where(eq(decisions.supersededById, id!));
+          if (
+            done?.text !== text ||
+            done.sourceEvidenceItemId !== source.id ||
+            replaced?.id !== input.supersedesId?.toLowerCase()
+          )
+            throw new ConflictError(
+              "idempotency_conflict",
+              "Yêu cầu này đã được dùng. Tải lại trang rồi thử lại.",
+            );
+          return decisionView(done);
+        }
         if (input.supersedesId !== undefined) {
-          if (!UUID.test(input.supersedesId)) throw new NotFoundError();
           const [old] = await tx
             .select({ id: decisions.id, status: decisions.status })
             .from(decisions)
@@ -639,24 +687,10 @@ export function createKnowledgeService({
               "decision_not_active",
               "Quyết định này đã bị thay thế",
             );
-        }
-        const [row] = await tx
-          .insert(decisions)
-          .values({
-            workspaceId: input.workspaceId,
-            projectId: input.projectId,
-            text,
-            decidedAt: input.decidedAt ?? source.observedAt,
-            sourceEvidenceItemId: source.id,
-            sourceLabel: source.externalId,
-            createdBy: input.actorId,
-          })
-          .returning();
-        if (input.supersedesId !== undefined) {
           // Điều kiện status = active: hai người thay cùng lúc thì chỉ một người thắng, người kia nhận xung đột.
           const upd = await tx
             .update(decisions)
-            .set({ status: "superseded", supersededById: row!.id })
+            .set({ status: "superseded", supersededById: row.id })
             .where(
               and(
                 eq(decisions.id, input.supersedesId),
@@ -670,7 +704,7 @@ export function createKnowledgeService({
               "Quyết định này đã bị thay thế",
             );
         }
-        return decisionView(row!);
+        return decisionView(row);
       });
     },
 

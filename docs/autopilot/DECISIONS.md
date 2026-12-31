@@ -1140,3 +1140,10 @@
 - Chọn: Ghép ba phía phần đang dùng, giữ vá riêng
 - Lý do (tiêu chí chất lượng cuối): ADR-0003 cấm đè; ghép ba phía giữ guard, cổng và chính sách review của dự án
 - Đường lùi: revert PR xw-8
+
+### D-224 · 2026-12-31T09:25:33+00:00 · Khoá yêu cầu cho thao tác tạo mới không có ràng buộc duy nhất (FE-FORM-007)?
+
+- Phương án: (1) Server suy ID bản ghi từ người gửi và khoá, không đổi lược đồ · (2) Thêm cột idempotency_key và migration · (3) Dùng thẳng UUID của máy khách làm ID
+- Chọn: Server suy ID bản ghi từ người gửi và khoá, không đổi lược đồ
+- Lý do (tiêu chí chất lượng cuối): Không migration, lùi được bằng revert; máy khách không chọn được ID nên không tái dùng được ID workspace đã xoá
+- Đường lùi: revert PR; dữ liệu đã tạo vẫn là UUID hợp lệ
