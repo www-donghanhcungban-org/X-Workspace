@@ -625,15 +625,16 @@ export function createKnowledgeService({
       if (!source) throw new NotFoundError();
       if (input.supersedesId !== undefined && !UUID.test(input.supersedesId))
         throw new NotFoundError();
-      const id = input.requestId
-        ? requestRowId(
-            "decision",
-            input.requestId,
-            input.actorId,
-            input.workspaceId,
-            input.projectId,
-          )
-        : undefined;
+      const id =
+        input.requestId !== undefined
+          ? requestRowId(
+              "decision",
+              input.requestId,
+              input.actorId,
+              input.workspaceId,
+              input.projectId,
+            )
+          : undefined;
       // ID suy được từ phía máy khách: chặn lệnh thay chính quyết định sắp ghi.
       if (id && input.supersedesId?.toLowerCase() === id)
         throw new NotFoundError();

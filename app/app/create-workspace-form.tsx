@@ -42,9 +42,10 @@ export function CreateWorkspaceForm() {
     <form
       action={action}
       onSubmit={(e) => {
-        request.stamp(e.currentTarget);
         onSubmit(e);
+        if (!e.defaultPrevented) request.stamp(e.currentTarget);
       }}
+      onChange={request.touch}
       className="flex flex-col gap-3"
     >
       <input type="hidden" name="requestId" />

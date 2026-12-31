@@ -149,7 +149,7 @@ export function DecisionForm({
     pending,
   );
   const fallback = f.general ? f.statusId : undefined;
-  const { stamp, reset } = useRequestId();
+  const { stamp, touch, reset } = useRequestId();
   // Ghi xong: lần gửi sau là quyết định mới, kể cả khi trùng nội dung.
   useEffect(() => {
     if (state.runs > 0 && !state.error) reset();
@@ -158,9 +158,10 @@ export function DecisionForm({
     <form
       action={action}
       onSubmit={(e) => {
-        stamp(e.currentTarget);
         f.onSubmit(e);
+        if (!e.defaultPrevented) stamp(e.currentTarget);
       }}
+      onChange={touch}
       className="flex flex-col gap-2"
     >
       <input type="hidden" name="requestId" />
