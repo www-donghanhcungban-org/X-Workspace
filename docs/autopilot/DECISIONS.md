@@ -1140,3 +1140,10 @@
 - Chọn: Ghép ba phía phần đang dùng, giữ vá riêng
 - Lý do (tiêu chí chất lượng cuối): ADR-0003 cấm đè; ghép ba phía giữ guard, cổng và chính sách review của dự án
 - Đường lùi: revert PR xw-8
+
+### D-226 · 2026-12-31T11:02:34+00:00 · PR #308: tách hay đóng? (bản sửa sau lượt rà không ghi nợ được, rethink không mở thêm lượt rà)
+
+- Phương án: (1) Đóng #308, chia thành các PR nhỏ, mỗi PR rà đủ từ đầu · (2) Gỡ bản sửa khỏi #308, merge bản còn lỗi đã biết rồi sửa sau
+- Chọn: Đóng #308, chia thành các PR nhỏ, mỗi PR rà đủ từ đầu
+- Lý do (tiêu chí chất lượng cuối): Không merge mã chưa rà và không merge lỗi đã biết; PR đầu giới hạn worker test theo RAM vì cổng làm hết bộ nhớ
+- Đường lùi: mở lại #308 (nhánh feat/send-approval-must còn nguyên)
