@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useKeepFormOnLost } from "@/app/_components/use-online-form";
 
 // FE-FORM-007: form tạo mới gửi khoá yêu cầu cùng dữ liệu; gửi lại cùng nội dung giữ nguyên khoá.
 const action = vi.hoisted(() => vi.fn());
@@ -92,5 +101,74 @@ describe("khoá yêu cầu của form quyết định", () => {
     expect(await submit(field(), "Chốt giá", spy, 2)).toBe(first);
     await screen.findByText("Đã ghi");
     expect(await submit(field(), "Chốt giá", spy, 3)).not.toBe(first);
+  });
+
+  const form = (active: { id: string; label: string }[]) => (
+    <DecisionForm
+      submitAction={spy}
+      sources={[{ id: "e1", label: "Bằng chứng 1" }]}
+      active={active}
+    />
+  );
+  const resend = async (call: number) => {
+    fireEvent.submit(field().form!);
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(call));
+    return (spy.mock.calls[call - 1]!.at(-1) as FormData).get("requestId");
+  };
+
+  // AUD-CODE-103: trang làm mới đổi danh sách quyết định, người dùng không sửa gì.
+  it("trang làm mới thêm hoặc bớt ô chọn không đổi khoá", async () => {
+    spy.mockRejectedValue(new TypeError("Failed to fetch"));
+    const view = render(form([]));
+    const first = await submit(field(), "Chốt giá", spy, 1);
+    await screen.findByText(/Gửi lại/);
+    view.rerender(form([{ id: "d1", label: "Cũ" }]));
+    expect(await resend(2)).toBe(first);
+
+    fireEvent.change(screen.getByLabelText(/Thay quyết định/), {
+      target: { value: "d1" },
+    });
+    const replacing = await resend(3);
+    expect(replacing).not.toBe(first);
+    await screen.findByText(/Gửi lại/);
+    view.rerender(form([]));
+    expect(await resend(4)).toBe(replacing);
+  });
+
+  // AUD-CODE-104: lần gửi bị client từ chối không được đè khoá.
+  it("gõ sai rồi gõ lại nội dung cũ vẫn giữ khoá", async () => {
+    spy.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(form([]));
+    const first = await submit(field(), "Chốt giá", spy, 1);
+    await screen.findByText(/Gửi lại/);
+    fireEvent.change(field(), { target: { value: "   " } });
+    fireEvent.submit(field().form!);
+    expect(await submit(field(), "Chốt giá", spy, 2)).toBe(first);
+  });
+});
+
+// AUD-CODE-105: hai nhánh giữ D-194 của useKeepFormOnLost.
+describe("useKeepFormOnLost", () => {
+  const server = async (prev: string) => prev;
+  const failed = (_prev: string, message: string) => message;
+
+  it("trước khi trang chạy xong mã trả nguyên server action", () => {
+    let used: unknown;
+    const Probe = () => {
+      used = useKeepFormOnLost(server, failed);
+      return null;
+    };
+    renderToString(<Probe />);
+    expect(used).toBe(server);
+  });
+
+  it("lỗi có digest (chuyển trang, lỗi server) đi tiếp đến Next.js", async () => {
+    const redirect = Object.assign(new Error("NEXT_REDIRECT"), {
+      digest: "NEXT_REDIRECT",
+    });
+    const { result } = renderHook(() =>
+      useKeepFormOnLost<string>(() => Promise.reject(redirect), failed),
+    );
+    await expect(result.current("", new FormData())).rejects.toBe(redirect);
   });
 });
