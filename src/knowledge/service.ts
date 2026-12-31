@@ -658,10 +658,18 @@ export function createKnowledgeService({
           const [replaced] = await tx
             .select({ id: decisions.id })
             .from(decisions)
-            .where(eq(decisions.supersededById, id!));
+            .where(
+              and(
+                eq(decisions.supersededById, id!),
+                eq(decisions.projectId, input.projectId),
+                eq(decisions.workspaceId, input.workspaceId),
+              ),
+            );
           if (
             done?.text !== text ||
             done.sourceEvidenceItemId !== source.id ||
+            (input.decidedAt &&
+              done.decidedAt.getTime() !== input.decidedAt.getTime()) ||
             replaced?.id !== input.supersedesId?.toLowerCase()
           )
             throw new ConflictError(

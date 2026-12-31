@@ -62,7 +62,7 @@ describe("không băm mật khẩu bằng hàm băm nhanh (BE-AUTH-001)", () => 
     ).toHaveLength(1);
   });
 
-  it("ngoại lệ giao việc chỉ có năm điểm tạo SHA-256 đã rà", () => {
+  it("ngoại lệ giao việc chỉ có sáu điểm tạo SHA-256 đã rà", () => {
     for (const [file, count] of Object.entries(TASK_DIGEST_CALLS)) {
       const code = readFileSync(file, "utf-8");
       const algorithms = [

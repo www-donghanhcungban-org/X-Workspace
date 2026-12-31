@@ -26,10 +26,10 @@ features: [auth, pii]
 > File này chỉ chứa MUST ở quy mô M; SHOULD/MAY ở [`BLUEPRINT-BACKLOG.md`](BLUEPRINT-BACKLOG.md) — không chặn verdict, `blueprint-status` đọc cả hai, ghép lại thì mục chuyển file theo ID (ADR-0012).
 > Feature: auth, pii — mục thiết yếu của các fact này là MUST ở quy mô M dù ghi `MUST@L`; ghép lại bằng `compose --refresh` để giữ (ADR-0030).
 
-| Mức    | Số mục |
-| ------ | ------ |
-| MUST   | 511    |
-| SHOULD | 1586   |
+| Mức | Số mục |
+|---|---|
+| MUST | 511 |
+| SHOULD | 1586 |
 
 ### Cấu hình, biến môi trường và bí mật
 
@@ -213,7 +213,7 @@ Nguồn khung: [`05-architecture/decision-records.md`](.xtemplates/framework/05-
 - [x] `ARC-ADR-001` **MUST** Repo có thư mục `docs/adr/` với mẫu và ≥ 1 ADR chọn stack (G2) trước khi dựng nền (G5). → Kiểm: `ls docs/adr/0001-*.md`; ADR có heading "Phương án đã cân nhắc"/"Considered Options" với ≥ 2 mục. · Nguồn: [`../00-method/lifecycle.md`](.xtemplates/framework/00-method/lifecycle.md) G2 · MADR 4.0.0 — Kiểm: `npx vitest run tests/config/architecture.test.ts`
 - [x] `ARC-ADR-002` **MUST** ADR đánh số tăng dần 4 chữ số, không trùng, không tái sử dụng số; tên file `NNNN-<slug-kebab>.md`. → Kiểm: script liệt kê số và báo trùng/khoảng trống bất thường; regex tên file trong CI. · Nguồn: khung cũ `.claude/commands/adr.md` (`git show 1b80fe4:.claude/commands/adr.md`) — Kiểm: `npx vitest run tests/config/architecture.test.ts`
 - [x] `ARC-ADR-003` **MUST** Mỗi ADR có đủ: Status · Date · Context and Problem Statement · Considered Options (≥ 2) · Decision Outcome · Consequences. → Kiểm: script lint heading (grep) chạy trong CI; 0 file thiếu. · Nguồn: MADR 4.0.0 (required: Context, Considered Options, Decision Outcome) — Kiểm: `npx vitest run tests/config/architecture.test.ts`
-- [x] `ARC-ADR-004` **MUST** ADR đã _accepted_ không bị sửa nội dung; thay đổi chỉ được ở dòng Status/liên kết "superseded by". → Kiểm: CI so diff file `docs/adr/*.md` đã accepted ở nhánh gốc — chỉ cho phép thay đổi dòng Status/links; hook `ask` khi sửa file ADR có `status: accepted`. · Nguồn: khung cũ ADR template ("KHÔNG sửa ADR cũ") · evidence-and-sources luật 12 — Kiểm: `npx vitest run tests/config/architecture.test.ts`
+- [x] `ARC-ADR-004` **MUST** ADR đã *accepted* không bị sửa nội dung; thay đổi chỉ được ở dòng Status/liên kết "superseded by". → Kiểm: CI so diff file `docs/adr/*.md` đã accepted ở nhánh gốc — chỉ cho phép thay đổi dòng Status/links; hook `ask` khi sửa file ADR có `status: accepted`. · Nguồn: khung cũ ADR template ("KHÔNG sửa ADR cũ") · evidence-and-sources luật 12 — Kiểm: `npx vitest run tests/config/architecture.test.ts`
 
 ### Tích hợp: đồng bộ/bất đồng bộ, idempotency, outbox, saga, webhook
 
@@ -1066,9 +1066,9 @@ Nguồn khung: [`13-ai-engineering/data-and-fine-tuning.md`](.xtemplates/framewo
 
 Nguồn khung: [`13-ai-engineering/evaluation.md`](.xtemplates/framework/13-ai-engineering/evaluation.md)
 
-- [x] `AI-EVAL-001` **MUST** Mỗi tính năng LLM có bộ regression eval (pass rate mục tiêu ~100%) chạy trong CI trên PR đổi prompt/model/pipeline; giảm quá ngưỡng → đỏ. → Kiểm: job CI tồn tại; so với baseline lưu trong repo. · Nguồn: Anthropic _Demystifying evals_ — Kiểm: `npx vitest run tests/eval/qa.test.ts` (50 câu, recall@5 ≥ 0,9; trong npm test nên chạy ở CI mỗi PR)
+- [x] `AI-EVAL-001` **MUST** Mỗi tính năng LLM có bộ regression eval (pass rate mục tiêu ~100%) chạy trong CI trên PR đổi prompt/model/pipeline; giảm quá ngưỡng → đỏ. → Kiểm: job CI tồn tại; so với baseline lưu trong repo. · Nguồn: Anthropic *Demystifying evals* — Kiểm: `npx vitest run tests/eval/qa.test.ts` (50 câu, recall@5 ≥ 0,9; trong npm test nên chạy ở CI mỗi PR)
 - [x] `AI-EVAL-002` **MUST** CI trên PR không gọi model thật: dùng record/replay fixture có phiên bản; gọi thật chỉ ở job đêm có ngân sách. → Kiểm: job PR không có API key của nhà cung cấp; fixture trong repo/kho có hash. · Nguồn: stored 07 — Kiểm: `npx vitest run tests/eval/governance.test.ts` (workflow CI không có AI_API_KEY/AI_BASE_URL; adapter trong test luôn nhận fetch giả; chưa có job đêm gọi thật)
-- [x] `AI-EVAL-004` **MUST** Grader ưu tiên tất định; model judge chỉ khi có rubric và hiệu chuẩn với ≥ 50 mẫu người chấm, báo cáo agreement. → Kiểm: file rubric; báo cáo agreement (vd Cohen's κ) trong repo; trường do judge sinh (nhất là mức nghiêm trọng) **không làm cổng chặn**, chỉ trường tất định do mã tính mới được chặn; agreement của việc phát hiện và của mức nghiêm trọng báo riêng, mỗi mục chạy ≥ 3 lần trên bộ ca có lỗi gieo sẵn kèm ca sạch để đo báo động giả; mức nghiêm trọng đổi giữa hai lần chạy không được làm đổi kết quả cổng (tham khảo, chưa đọc toàn văn: arXiv:2512.04262 đo GPT-4o trên 30 website, kappa phát hiện ≈ 0,50, mức nghiêm trọng khớp chính xác 56%). · Nguồn: Anthropic _Demystifying evals_ — Kiểm: `npx vitest run tests/eval/governance.test.ts` (tests/eval không import cổng AI; grader tất định so id tài liệu; chưa dùng model judge — D-028)
+- [x] `AI-EVAL-004` **MUST** Grader ưu tiên tất định; model judge chỉ khi có rubric và hiệu chuẩn với ≥ 50 mẫu người chấm, báo cáo agreement. → Kiểm: file rubric; báo cáo agreement (vd Cohen's κ) trong repo; trường do judge sinh (nhất là mức nghiêm trọng) **không làm cổng chặn**, chỉ trường tất định do mã tính mới được chặn; agreement của việc phát hiện và của mức nghiêm trọng báo riêng, mỗi mục chạy ≥ 3 lần trên bộ ca có lỗi gieo sẵn kèm ca sạch để đo báo động giả; mức nghiêm trọng đổi giữa hai lần chạy không được làm đổi kết quả cổng (tham khảo, chưa đọc toàn văn: arXiv:2512.04262 đo GPT-4o trên 30 website, kappa phát hiện ≈ 0,50, mức nghiêm trọng khớp chính xác 56%). · Nguồn: Anthropic *Demystifying evals* — Kiểm: `npx vitest run tests/eval/governance.test.ts` (tests/eval không import cổng AI; grader tất định so id tài liệu; chưa dùng model judge — D-028)
 - [x] `AI-EVAL-008` **MUST** Dataset eval có phiên bản, nguồn, giấy phép, và không chứa PII thật chưa che; tách khỏi dữ liệu huấn luyện/few-shot. → Kiểm: metadata dataset; scan PII. · Nguồn: [`data-and-fine-tuning.md`](.xtemplates/framework/13-ai-engineering/data-and-fine-tuning.md) — Kiểm: `npx vitest run tests/eval/governance.test.ts` (docs/eval/DATASHEET.md: phiên bản, nguồn, MIT, sha256 khớp qa-v1.lock; quét PII = 0 trừ địa chỉ cửa hàng giả h5)
 
 ### Guardrail runtime, chính sách nội dung, fallback, an toàn người dùng

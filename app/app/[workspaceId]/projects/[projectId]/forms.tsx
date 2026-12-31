@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
+import { useKeepFormOnLost } from "@/app/_components/use-online-form";
 import { useRequestId } from "@/app/_components/use-request-id";
 import {
   outcomeOfRuns as outcomeOf,
@@ -133,7 +134,14 @@ export function DecisionForm({
   sources: SourceOption[];
   active: SourceOption[];
 }) {
-  const [state, action, pending] = useActionState(submitAction, initial);
+  const [state, action, pending] = useActionState(
+    useKeepFormOnLost<ProjectState>(submitAction, (prev, message) => ({
+      message,
+      error: true,
+      runs: prev.runs + 1,
+    })),
+    initial,
+  );
   const f = useActionForm(
     decisionFormSchema,
     DECISION_FORM_KEYS,

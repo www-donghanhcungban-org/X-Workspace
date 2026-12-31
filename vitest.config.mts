@@ -1,3 +1,4 @@
+import { availableParallelism, totalmem } from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
@@ -28,6 +29,15 @@ export default defineConfig({
     // thời gian cho beforeEach/beforeAll dựng PGlite khi máy bận, không đổi gì về assertion/ngưỡng.
     hookTimeout: 30000,
     testTimeout: 15000,
+    // Mỗi worker dựng PGlite chiếm khoảng 1 GB: giới hạn theo RAM để máy nhiều nhân, ít bộ nhớ không bị
+    // kernel hết bộ nhớ (17 worker trên 15 GB đã làm WSL khởi động lại). Máy CI 4 nhân không đổi.
+    maxWorkers: Math.max(
+      1,
+      Math.min(
+        availableParallelism() - 1,
+        Math.floor(totalmem() / (1.5 * 1024 ** 3)),
+      ),
+    ),
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
