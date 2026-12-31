@@ -1161,3 +1161,10 @@
 - Chọn: Khoá hàng người tạo trước khi đếm
 - Lý do (tiêu chí chất lượng cuối): AUD-CODE-101 tái hiện khi đã có 19 workspace. Khoá theo người tạo tuần tự hoá bước đếm và ghi, giữ đường đọc lại theo khoá.
 - Đường lùi: Gỡ bước khoá trong giao dịch, không cần đổi schema.
+
+### D-229 · 2026-12-31T16:51:06+00:00 · Khi trang thêm ô chọn sau khi mất phản hồi, xác định thay đổi do người dùng thế nào?
+
+- Phương án: (1) So mọi ô mỗi khi form nhận change · (2) Ghi tên từng ô qua input và change, so giá trị với lần gửi bằng khoá cũ
+- Chọn: Ghi tên từng ô qua input và change, so giá trị với lần gửi bằng khoá cũ
+- Lý do (tiêu chí chất lượng cuối): AUD-CODE-108 và 109 cho thấy thay đổi cấu trúc form làm đổi khoá sai, còn thao tác dán có thể chỉ phát input. Hai form hiện có mỗi tên một giá trị.
+- Đường lùi: Hoàn tác hook và hai chỗ nối sự kiện. Không thay dữ liệu lưu.

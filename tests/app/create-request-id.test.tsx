@@ -65,6 +65,15 @@ describe("khoá yêu cầu của form tạo workspace", () => {
     expect(await submit(field(), "Cửa hàng", action, 2)).toBe(first);
   });
 
+  it("AUD-CODE-110: dữ liệu sai không cấp khoá workspace", () => {
+    render(<CreateWorkspaceForm />);
+    fireEvent.change(field(), { target: { value: "   " } });
+    const form = field().form!;
+    fireEvent.submit(form);
+    expect(action).not.toHaveBeenCalled();
+    expect(new FormData(form).get("requestId")).toBe("");
+  });
+
   it("trang HTTP không có randomUUID vẫn có khoá", async () => {
     const real = globalThis.crypto;
     vi.stubGlobal("crypto", {
@@ -133,6 +142,29 @@ describe("khoá yêu cầu của form quyết định", () => {
     await screen.findByText(/Gửi lại/);
     view.rerender(form([]));
     expect(await resend(4)).toBe(replacing);
+  });
+
+  it("AUD-CODE-108: thêm ô rồi sửa và hoàn nguyên nội dung không đổi khoá", async () => {
+    spy.mockRejectedValue(new TypeError("Failed to fetch"));
+    const view = render(form([]));
+    const first = await submit(field(), "Chốt giá", spy, 1);
+    await screen.findByText(/Gửi lại/);
+    view.rerender(form([{ id: "d1", label: "Cũ" }]));
+    fireEvent.change(field(), { target: { value: "Đang sửa" } });
+    expect(await submit(field(), "Chốt giá", spy, 2)).toBe(first);
+  });
+
+  it("AUD-CODE-109: dán nội dung mới chỉ phát input vẫn đổi khoá", async () => {
+    spy.mockRejectedValue(new TypeError("Failed to fetch"));
+    show();
+    const first = await submit(field(), "Chốt giá", spy, 1);
+    await screen.findByText(/Gửi lại/);
+    // Gán qua setter React theo dõi để sự kiện input không phát thêm onChange.
+    field().value = "Giá mới";
+    fireEvent.input(field());
+    const next = await resend(2);
+    expect(next).toMatch(UUID);
+    expect(next).not.toBe(first);
   });
 
   // AUD-CODE-104: lần gửi bị client từ chối không được đè khoá.
