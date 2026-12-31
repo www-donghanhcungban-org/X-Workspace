@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
+import pg from "pg";
+
+import { waitHydrated } from "./helpers/hydration";
 
 test.skip(!process.env.E2E_DATABASE_URL, "cần E2E_DATABASE_URL");
 
@@ -221,3 +224,79 @@ test("AUD-CODE-033: mất mạng khi nhập tài liệu vẫn giữ chữ, có t
   ).toBeVisible();
   await expect(content).toHaveValue("");
 });
+
+for (const percent of [50, 90]) {
+  test(`AUD-CODE-107: còn ${percent}% phản hồi, gửi lại quyết định không trùng`, async ({
+    page,
+  }) => {
+    await setup(page);
+    const workspaceId = page.url().split("/").at(-1)!;
+    await page.getByRole("link", { name: "Tài liệu", exact: true }).click();
+    await page.getByLabel("Tiêu đề").fill("Họp");
+    await page.getByLabel("Nội dung").fill("Biên bản thử");
+    await page.getByRole("button", { name: "Nhập tài liệu" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Đã nhập tài liệu" }),
+    ).toBeVisible();
+
+    const projectId = randomUUID();
+    const client = new pg.Client({
+      connectionString: process.env.E2E_DATABASE_URL,
+    });
+    await client.connect();
+    try {
+      await client.query(
+        "insert into projects (id,workspace_id,name,name_key) values ($1,$2,'Shop','shop')",
+        [projectId, workspaceId],
+      );
+      await client.query(
+        `insert into project_links(workspace_id,project_id,target_type,evidence_item_id,created_by)
+        select e.workspace_id,$1,'evidence',e.id,m.user_id from evidence_items e join members m using(workspace_id) where e.workspace_id=$2`,
+        [projectId, workspaceId],
+      );
+      await page.goto(`/app/${workspaceId}/projects/${projectId}`);
+      const field = page.getByLabel("Nội dung quyết định");
+      await waitHydrated(field);
+      const text = "Chốt giá hôm nay";
+      await field.fill(text);
+      let writes = 0;
+      await page.route("**/projects/**", async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        if (++writes > 1) return route.continue();
+        const response = await route.fetch();
+        expect(response.ok()).toBe(true);
+        const body = await response.body();
+        await route.fulfill({
+          response,
+          body: body.subarray(0, Math.floor((body.length * percent) / 100)),
+        });
+      });
+      const save = page.getByRole("button", { name: "Ghi quyết định" });
+      await save.click();
+      await expect(page.getByText(/Gửi lại nguyên nội dung/)).toBeVisible();
+      await expect(field).toHaveValue(text);
+      expect(writes).toBe(1);
+      const saved = async () =>
+        (
+          await client.query(
+            "select id, text from decisions where project_id=$1",
+            [projectId],
+          )
+        ).rows;
+      const beforeRetry = await saved();
+      expect(beforeRetry).toEqual([{ id: expect.any(String), text }]);
+      await save.click();
+      const records = page
+        .getByRole("list", { name: "Danh sách quyết định" })
+        .getByRole("listitem");
+      await expect(records).toHaveCount(1);
+      await expect(records).toContainText(text);
+      await page.reload();
+      await expect(records).toHaveCount(1);
+      expect(writes).toBe(2);
+      expect(await saved()).toEqual(beforeRetry);
+    } finally {
+      await client.end();
+    }
+  });
+}

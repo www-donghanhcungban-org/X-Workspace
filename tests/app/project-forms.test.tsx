@@ -7,6 +7,12 @@ import {
   DecisionForm,
 } from "@/app/app/[workspaceId]/projects/[projectId]/forms";
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => router,
+}));
+
 // FE-FORM-001 + FE-FORM-002 cho hai form ở trang dự án: schema dùng chung chặn ở client, lỗi theo từng ô,
 // giữ giá trị đã gõ (kể cả <select>) khi server từ chối (D-149).
 const addAlias = vi.fn();

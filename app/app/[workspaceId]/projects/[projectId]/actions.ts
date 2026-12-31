@@ -86,6 +86,7 @@ export async function recordDecisionAction(
   if (!parsed.ok) return invalidActionState(runs, parsed);
   try {
     const { text, source, supersedes } = parsed.data;
+    const request = requestIdOf(formData);
     await getContainer().services.knowledge.recordDecision({
       actorId: user.id,
       workspaceId,
@@ -93,9 +94,11 @@ export async function recordDecisionAction(
       text,
       sourceEvidenceItemId: source,
       ...(supersedes !== "" ? { supersedesId: supersedes } : {}),
-      ...requestIdOf(formData),
+      ...request,
     });
-    refresh(workspaceId, projectId);
+    // AUD-CODE-107: gửi kèm cây trang bị cắt sẽ gỡ cả form và khoá.
+    // Có khoá thì client tự làm mới sau xác nhận. POST thường vẫn cần trang mới.
+    if (!request.requestId) refresh(workspaceId, projectId);
     return { message: "Đã ghi quyết định.", error: false, runs };
   } catch (e) {
     return failedActionState(runs, e, { decision_not_active: "supersedes" });

@@ -11,6 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useKeepFormOnLost } from "@/app/_components/use-online-form";
 
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => router,
+}));
+
 // FE-FORM-007: form tạo mới gửi khoá yêu cầu cùng dữ liệu; gửi lại cùng nội dung giữ nguyên khoá.
 const action = vi.hoisted(() => vi.fn());
 vi.mock("@/app/app/actions", () => ({ createWorkspaceAction: action }));
@@ -98,6 +104,7 @@ describe("khoá yêu cầu của form quyết định", () => {
     );
 
   beforeEach(() => {
+    router.refresh.mockClear();
     spy.mockReset();
     spy.mockResolvedValue({ message: "Đã ghi", error: false, runs: 1 });
   });
@@ -107,8 +114,10 @@ describe("khoá yêu cầu của form quyết định", () => {
     show();
     const first = await submit(field(), "Chốt giá", spy, 1);
     await screen.findByText(/Gửi lại/);
+    expect(router.refresh).not.toHaveBeenCalled();
     expect(await submit(field(), "Chốt giá", spy, 2)).toBe(first);
     await screen.findByText("Đã ghi");
+    expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(await submit(field(), "Chốt giá", spy, 3)).not.toBe(first);
   });
 

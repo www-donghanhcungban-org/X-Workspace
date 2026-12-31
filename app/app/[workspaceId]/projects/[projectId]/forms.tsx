@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
@@ -149,11 +150,15 @@ export function DecisionForm({
     pending,
   );
   const fallback = f.general ? f.statusId : undefined;
+  const router = useRouter();
   const { stamp, touch, reset } = useRequestId();
   // Ghi xong: lần gửi sau là quyết định mới, kể cả khi trùng nội dung.
   useEffect(() => {
-    if (state.runs > 0 && !state.error) reset();
-  }, [state, reset]);
+    if (state.runs > 0 && !state.error) {
+      reset();
+      router.refresh();
+    }
+  }, [state, reset, router]);
   return (
     <form
       action={action}
