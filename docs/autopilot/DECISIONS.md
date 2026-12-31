@@ -1168,3 +1168,10 @@
 - Chọn: Ghi tên từng ô qua input và change, so giá trị với lần gửi bằng khoá cũ
 - Lý do (tiêu chí chất lượng cuối): AUD-CODE-108 và 109 cho thấy thay đổi cấu trúc form làm đổi khoá sai, còn thao tác dán có thể chỉ phát input. Hai form hiện có mỗi tên một giá trị.
 - Đường lùi: Hoàn tác hook và hai chỗ nối sự kiện. Không thay dữ liệu lưu.
+
+### D-230 · 2026-12-31T17:42:47+00:00 · Khi ô chọn mất giá trị đã gửi sau làm mới, so lựa chọn nào để tránh ghi trùng?
+
+- Phương án: (1) Giữ lại lựa chọn đã mất bằng cách thêm vào danh sách · (2) So với giá trị mặc định khi lựa chọn cũ không còn
+- Chọn: So với giá trị mặc định khi lựa chọn cũ không còn
+- Lý do (tiêu chí chất lượng cuối): AUD-CODE-111 cho thấy quay về mặc định có thể tạo bản thứ hai. Hai ô chọn đơn đang dùng đều mặc định về mục đầu khi mất lựa chọn. Giữ khoá để server trả kết quả cũ hoặc báo xung đột, không hiển thị lại mục đã mất quyền.
+- Đường lùi: Hoàn tác bước đối chiếu lựa chọn, không đổi schema.

@@ -11,6 +11,24 @@ const newId = () =>
     .join("")
     .replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 
+// AUD-CODE-111: hai select đơn của form quyết định rơi về mục đầu
+// khi trang làm mới gỡ lựa chọn đã gửi. Quay về đó sau khi thử mục
+// khác vẫn là gửi lại. Server sẽ đối chiếu nội dung theo khoá cũ.
+function comparisonValue(
+  form: HTMLFormElement,
+  name: string,
+  previous: FormData,
+) {
+  const value = previous.get(name) ?? "";
+  const field = form.elements.namedItem(name);
+  if (
+    field instanceof HTMLSelectElement &&
+    !Array.from(field.options).some((option) => option.value === value)
+  )
+    return field.options[0]?.value ?? "";
+  return value;
+}
+
 /**
  * FE-FORM-007: khoá yêu cầu của một form tạo mới, ghi vào ô ẩn `requestId`.
  * - `touch` gắn vào `onInput` và `onChange` của form; `stamp` gọi trong `onSubmit` SAU bước kiểm ở client.
@@ -44,7 +62,7 @@ export function useRequestId() {
       Array.from(edited.current).some(
         (name) =>
           content.has(name) &&
-          content.get(name) !== (previous.content.get(name) ?? ""),
+          content.get(name) !== comparisonValue(form, name, previous.content),
       )
     )
       last.current = { content, id: newId() };

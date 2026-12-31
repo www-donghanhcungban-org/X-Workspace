@@ -144,6 +144,40 @@ describe("khoá yêu cầu của form quyết định", () => {
     expect(await resend(4)).toBe(replacing);
   });
 
+  it.each([
+    { stillAvailable: false, final: "", same: true },
+    { stillAvailable: true, final: "", same: false },
+    { stillAvailable: false, final: "b", same: false },
+  ])(
+    "AUD-CODE-111: còn A=$stillAvailable, chọn '$final' sau làm mới",
+    async ({ stillAvailable, final, same }) => {
+      spy.mockRejectedValue(new TypeError("Failed to fetch"));
+      const a = { id: "a", label: "A" };
+      const b = { id: "b", label: "B" };
+      const view = render(form([a, b]));
+      const choose = (value: string) =>
+        fireEvent.change(screen.getByLabelText(/Thay quyết định/), {
+          target: { value },
+        });
+      choose("a");
+      const first = await submit(field(), "Chốt giá", spy, 1);
+      expect(first).toMatch(UUID);
+      expect((spy.mock.calls[0]!.at(-1) as FormData).get("supersedes")).toBe(
+        "a",
+      );
+      await screen.findByText(/Gửi lại/);
+      view.rerender(form(stillAvailable ? [a, b] : [b]));
+      choose("b");
+      if (final !== "b") choose(final);
+      const next = await resend(2);
+      expect(next).toMatch(UUID);
+      expect((spy.mock.calls[1]!.at(-1) as FormData).get("supersedes")).toBe(
+        final,
+      );
+      expect(next === first).toBe(same);
+    },
+  );
+
   it("AUD-CODE-108: thêm ô rồi sửa và hoàn nguyên nội dung không đổi khoá", async () => {
     spy.mockRejectedValue(new TypeError("Failed to fetch"));
     const view = render(form([]));
