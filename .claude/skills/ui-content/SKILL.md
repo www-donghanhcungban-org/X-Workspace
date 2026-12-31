@@ -13,6 +13,8 @@ Trang thuyết phục mua/đăng ký dùng `/ui-marketing` khi cần cả cấu 
 
 ## 1. Hiểu trạng thái và người đọc
 
+Khi dịch chuỗi có biến, so tên, kiểu, nhánh số nhiều và lựa chọn lồng nhau. Thử số 0, chuỗi dài và đổi ngôn ngữ lúc đang nhập bằng bộ gõ tiếng Việt. Đối chiếu cả giá trị gửi đi.
+
 1. Đọc task, màn/route, component, string catalog và GLOSSARY của sản phẩm.
    Xác định người đọc cần biết gì trước hành động, kết quả thật sau hành động và điều họ có thể sửa.
    Tái dùng tone/thuật ngữ hiện có; không đổi giọng toàn app vì một câu chưa hay.

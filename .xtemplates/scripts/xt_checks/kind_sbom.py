@@ -139,7 +139,10 @@ def _bom(shape: JsonShape, data: dict[str, Any], need_hashes: bool, ratio: float
         count += 1
         _component_fields(shape, field, comp)
         shape.findings.extend(_component(shape.path, comp, need_hashes))
-        with_license += bool(comp.get("licenses"))
+        choices = comp.get("licenses")
+        with_license += isinstance(choices, list) and any(
+            isinstance(choice, dict) and bool(choice.get("license") or choice.get("expression")) for choice in choices
+        )
     if count and with_license / count < ratio:
         shape.findings.append(
             Finding(shape.path, 0, "SBM005", f"chỉ {with_license}/{count} thành phần có licenses (cần ≥ {ratio})")

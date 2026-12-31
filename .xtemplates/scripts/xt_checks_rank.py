@@ -10,7 +10,7 @@ và id (bản `skipped` của lần nháp bắt đầu muộn hơn từng che b�
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence, Set as AbstractSet
+from collections.abc import Callable, Sequence, Set as AbstractSet
 from typing import Any, NamedTuple
 
 RUN_RE = re.compile(r"/actions/runs/(\d+)(?:/|$)")
@@ -148,6 +148,10 @@ def rest_checks(
     chưa tạo check-run nào (AUD-HAR-744: sau `gh pr ready` lần đủ đã xếp hàng, bản đỏ của lần nháp không được ra `fix`)."""
     done = {s.sid for s in suites if s.done}
     entries = [rest_entry(c, flows, done) for c in runs]
+    drafts = _latest_drafts(suites)
+    for entry in entries:
+        if number := drafts.get(run_order(entry)):
+            entry["draftPR"] = number
     seen = {e.get("checkSuiteId") for e in entries}
     for s in suites:
         older = [e for e in entries if e.get("workflowName") == s.flow and int(e.get("checkSuiteId") or 0) < s.sid]
@@ -161,10 +165,13 @@ def rest_checks(
 
 
 def wants_runs(runs: list[dict[str, Any]]) -> bool:
-    """Cần hỏi `actions/runs` của head: có tên check ở ≥ 2 suite, hoặc có check-run đỏ (có thể là lần nháp đã bị lần
-    mới thay mà lần mới chưa tạo check-run nào)."""
-    red = any(_state(rest_entry(c, {})) not in SUPERSEDED_QUIET | {"SUCCESS", "PENDING"} for c in runs)
-    return red or shared_suites(runs)
+    """Check chờ từ app khác có thể bị ruleset loại, nên vẫn phải tìm suite mới."""
+    entries = [rest_entry(c, {}) for c in runs]
+    states = {_state(entry) for entry in entries}
+    if len({entry.get("appId") for entry in entries}) > 1:
+        return True
+    red = states - SUPERSEDED_QUIET - {"SUCCESS", "PENDING"}
+    return bool(red) or (bool(states) and "PENDING" not in states) or shared_suites(runs)
 
 
 def shared_suites(runs: list[dict[str, Any]]) -> bool:
@@ -189,6 +196,103 @@ class Suite(NamedTuple):
     flow: str
     done: bool
     name: str
+    draft_pr: str = ""
+
+
+def _draft_pr(run: dict[str, Any], sha: str) -> str:
+    """ADR-0208. Dấu trong tên lượt nháp chỉ dùng để đợi, không phải bằng chứng CI đạt."""
+    if run.get("event") != "pull_request" or run.get("path") != ".github/workflows/ci.yml":
+        return ""
+    match = re.fullmatch(r"CI draft #([1-9][0-9]*) @ ([a-f0-9]{40})", str(run.get("display_title")))
+    return match[1] if match and match[2] == sha == run.get("head_sha") else ""
+
+
+def _latest_drafts(suites: Sequence[Suite]) -> dict[int, str]:
+    """Lượt mới cùng workflow đã xuất hiện thì dấu nháp cũ hết hiệu lực, kể cả khi chưa có check mới."""
+    latest: dict[str, int] = {}
+    for s in suites:
+        latest[s.flow] = max(s.sid, latest.get(s.flow, -1))
+    return {s.sid: s.draft_pr for s in suites if s.draft_pr and s.sid == latest[s.flow]}
+
+
+class Observation(NamedTuple):
+    name: str
+    state: str
+    draft_pr: str
+
+
+class CiBuckets(NamedTuple):
+    red: list[Observation]
+    pending: list[str]
+    green: list[str]
+    missing: dict[tuple[str, int | None], list[Observation]]
+
+    def names(self) -> tuple[list[str], list[str], list[str], list[str]]:
+        return [c.name for c in self.red], self.pending, self.green, list(dict.fromkeys(n for n, _ in self.missing))
+
+
+def _record_required(
+    buckets: CiBuckets, check: Observation, app_id: Any, want: Sequence[int | None], no_proof: bool
+) -> bool:
+    matches = [(check.name, app) for app in want if app is None or (type(app_id) is int and app_id == app)]
+    for key in matches:
+        if no_proof:
+            if key in buckets.missing:
+                buckets.missing[key].append(check)
+        else:
+            buckets.missing.pop(key, None)
+    return bool(matches) and not no_proof
+
+
+def classify(
+    rollup: list[dict[str, Any]],
+    required: Sequence[tuple[str, int | None]],
+    red: AbstractSet[str],
+    pending: AbstractSet[str],
+    not_run: AbstractSet[str],
+    known: AbstractSet[str],
+) -> CiBuckets:
+    """Một cách phân loại chung cho cổng CI và merge-watch, giữ cả nguồn check khi cần phân biệt lượt nháp."""
+    want: dict[str, list[int | None]] = {}
+    for name, app in required:
+        want.setdefault(name, []).append(app)
+    result = CiBuckets([], [], [], {key: [] for key in required})
+    for c in latest(rollup):
+        name = str(c.get("name") or c.get("context") or "?")
+        state = str(c.get("state", "")) if c.get("__typename") == "StatusContext" else _state(c)
+        check = Observation(name, state, str(c.get("draftPR") or ""))
+        if name in want and not _record_required(
+            result, check, c.get("appId"), want[name], state in not_run or state not in known
+        ):
+            continue
+        if state in red:
+            result.red.append(check)
+        elif state in pending:
+            result.pending.append(name)
+        elif state == "SUCCESS":
+            result.green.append(name)
+    return result
+
+
+def watch_decision(decision: dict[str, Any], checks: Callable[[], CiBuckets]) -> dict[str, Any]:
+    """Chỉ đợi khi lượt nháp giải thích mọi lỗi và mọi check bắt buộc đang thiếu bằng chứng."""
+    verdict = decision["verdict"]
+    if not (
+        (verdict == "fix" and decision["reasons"][0].startswith("CI đỏ: "))
+        or (verdict == "human" and decision["reasons"][0].startswith("check bắt buộc không chạy thật "))
+    ):
+        return decision
+    buckets = checks()
+    pr = str(decision["pr"])
+    draft_errors = {("quality", "FAILURE"), ("quality", "CANCELLED"), ("protection-guard", "CANCELLED")}
+    if any(c.draft_pr != pr or (c.name, c.state) not in draft_errors for c in buckets.red):
+        return decision
+    if any(
+        not candidates or any(c.draft_pr != pr or c.state not in {"CANCELLED", "SKIPPED"} for c in candidates)
+        for candidates in buckets.missing.values()
+    ):
+        return decision
+    return {**decision, "verdict": "wait", "reasons": ["CI nháp đã dừng, chờ lượt đầy đủ"], "next": ""}
 
 
 def suite_runs(pages: list[Any], sha: str) -> list[Suite]:
@@ -205,5 +309,9 @@ def suite_runs(pages: list[Any], sha: str) -> list[Suite]:
                 # Cùng workflow nhưng khác sự kiện (push + pull_request trên một head) là hai dòng chạy độc lập.
                 flow = f"workflow:{run['workflow_id']}" + (f":{event}" if isinstance(event, str) else "")
                 done = run.get("status") == "completed"
-                out.append(Suite(run["check_suite_id"], flow, done, name if isinstance(name, str) else flow))
+                out.append(
+                    Suite(
+                        run["check_suite_id"], flow, done, name if isinstance(name, str) else flow, _draft_pr(run, sha)
+                    )
+                )
     return out

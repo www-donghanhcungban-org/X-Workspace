@@ -58,6 +58,7 @@ on:
         Readme smoke,
         Runtime EOL,
         Excel paths (Windows),
+        pr-events,
       ]
     types: [completed]
   workflow_dispatch:

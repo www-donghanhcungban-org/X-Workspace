@@ -80,3 +80,16 @@ Ghép ba phía từ v3.51.0 đến [v3.52.0](https://github.com/www-donghanhcung
 - Đặt `cleanup_after_merge: off` để chỉ dọn nhánh và worktree theo yêu cầu. Giữ phạm vi xw-6, tách việc làm mới blueprint sang PR riêng.
 
 Để quay về xw-6, revert toàn bộ PR này.
+
+## Đồng bộ xw-8 (2026-12-31)
+
+Ghép ba phía từ v3.52.0 đến [v3.53.0](https://github.com/www-donghanhcungban-org/X-Templates/commit/0114cb11def6557f93c0b5107b3d201669c5db69).
+Đã xác minh nguồn bằng `python3 .xtemplates/scripts/xt.py release-verify --tag v3.53.0 --repo www-donghanhcungban-org/X-Templates`.
+
+- Đã nhận: `scripts/`, `framework/` (thêm `workflows/`), `research/`, guard và pin trong `_lib.sh`, skill đang dùng,
+  3 bài kiểm Python mới (kèm `tests/nonet.py`, chỉnh đường dẫn cho bố cục dự án; không lấy
+  `test_workflow_catalog.py` vì cần `install.py` và `.agents/` của repo khung), workflow `pr-events.yml` (ADR-0202) và `run-name` của CI (ADR-0208).
+- Giữ của dự án: danh sách workflow của `pr-steward.yml` (thêm `pr-events`), nguyên `release-tag.yml`.
+- Chưa nhận: `install.py`, `xt_eng/`, bộ kiểm của repo khung mà dự án không có, `.agents/`.
+
+Để quay về xw-7, revert toàn bộ PR này.

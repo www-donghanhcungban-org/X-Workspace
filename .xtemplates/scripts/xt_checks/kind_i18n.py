@@ -2,7 +2,7 @@
 tệp còn lại là locale đích. Báo: `LOC000` không đọc được/không phải JSON object, `LOC001` thiếu khoá so với nguồn, `LOC002`
 khoá thừa, `LOC003` cú pháp ICU hỏng (ngoặc `{}` không cân, dấu `'` chưa đóng; ở nguồn thì báo một lần trên tệp nguồn,
 AUD-CODE-072), `LOC004` tập tham số khác nguồn, `LOC005` giá
-trị có thẻ script/trình xử lý sự kiện/URI script mà nguồn không có, `LOC006` mức đầy đủ dưới `--opt min=<0-100>` (mặc định
+trị có thẻ script, trình xử lý sự kiện, URI script hoặc iframe srcdoc mà nguồn không có, `LOC006` mức đầy đủ dưới `--opt min=<0-100>` (mặc định
 100), `LOC007` lá không phải chuỗi. Khoá lồng làm phẳng bằng dấu chấm; mọi bước lặp tường minh (không đệ quy)."""
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from html import unescape
 from pathlib import Path
 
 from . import CheckError, Finding, read_text
@@ -25,8 +26,14 @@ ELLIPSIS = chr(0x2026)
 Flat = dict[str, object]
 NAME_RE = re.compile(r"[^,{}]*+")
 BRANCH_RE = re.compile(r",\s*+(?:plural|selectordinal|select)\s*+,")
+JS_SCHEME = r"[\t\r\n]*+".join("javascript:")
+LONG_DECIMAL_REF = re.compile(r"&#([0-9]{8,}+);?")
 RISKY_RE = re.compile(
-    r"(?P<script><script)|(?P<handler>(?<![\w-])on[a-z]{2,30}\s{0,5}=)|(?P<jsuri>javascript:)",
+    r"(?P<script><script)|(?P<handler>(?<![\w-])on[a-z]{2,30}\s*+=)",
+    re.IGNORECASE,
+)
+SRCDOC_RE = re.compile(
+    r"""<iframe(?=[\s/>])(?:[^<>"']|"[^"]*+"|'[^']*+')*(?<!\s)\s++srcdoc\s*+=""",
     re.IGNORECASE,
 )
 
@@ -147,9 +154,24 @@ def scan_icu(text: str) -> tuple[str, frozenset[str]]:
     return "", frozenset(names)
 
 
+def _bounded_decimal_ref(match: re.Match[str]) -> str:
+    # html.unescape gọi int() trên toàn bộ chữ số, có thể vượt giới hạn của Python.
+    digits = match[1].lstrip("0")
+    if len(digits) > 7:
+        return "\ufffd"
+    return "&#" + (digits or "0") + ";"
+
+
 def _risky(text: str) -> frozenset[str]:
-    """Loại dấu hiệu nguy hiểm trong giá trị: script, handler (`onclick=`), uri script."""
-    return frozenset(m.lastgroup or "" for m in RISKY_RE.finditer(text))
+    """So dấu hiệu sau giải mã thực thể HTML. URI có thể chứa tab hoặc dấu xuống dòng."""
+    decoded = unescape(LONG_DECIMAL_REF.sub(_bounded_decimal_ref, text))
+    risks = {m.lastgroup or "" for m in RISKY_RE.finditer(text)}
+    if re.search(JS_SCHEME, decoded, re.IGNORECASE):
+        risks.add("jsuri")
+    # Thực thể &quot; trong giá trị không đóng dấu nháy của thuộc tính.
+    if SRCDOC_RE.search(text):
+        risks.add("srcdoc")
+    return frozenset(risks)
 
 
 def _show(key: str) -> str:

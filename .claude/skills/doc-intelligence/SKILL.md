@@ -10,6 +10,8 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Với PDF trộn trang quét và trang có chữ, chọn đường đọc riêng từng trang. Kiểm một bảng vượt trang có tiêu đề lặp và một trường bỏ trống. Nếu che nội dung, thử trích chữ lại từ tệp xuất trên mẫu giả.
+
 1. Xác định format, dữ liệu cần lấy, quyền, ngôn ngữ, layout và chất lượng; kiểm text layer trước OCR. Dùng parser/sandbox hiện có, giới hạn file/page/time, không thực thi macro/script.
 2. Giữ page, vị trí, source ID/version, text thô và cấu trúc table/row/cell; tách OCR confidence khỏi đúng nghiệp vụ. Không tự điền ô thiếu, chữ mờ hoặc số tiền không chắc.
 3. Chuẩn hóa có quy tắc ngày/đơn vị/locale, validate totals/constraints, đối chiếu hình trang cho bảng khó; ghi vùng không đọc, uncertainty và hàng cần kiểm thủ công.

@@ -877,8 +877,6 @@ def _committed(target: Path, plan: dict[str, Any]) -> str | None:
 
 
 def _check_target(installer: ModuleType, target: Path, plan: dict[str, Any]) -> None:
-    if plan["target"]["root"] != str(target):
-        raise Stop("STALE_PLAN", f"kế hoạch lập cho {plan['target']['root']}", ["."])
     if [*git_state(installer, target)] != [plan["target"]["git_state"], plan["target"]["head"]]:
         raise Stop("STALE_PLAN", "HEAD của dự án đã đổi từ lúc lập kế hoạch", ["HEAD"])
     moved = [op["path"] for op in plan["operations"] if look(target / op["path"]) != op["before"]]
@@ -898,6 +896,8 @@ def _check_derived(plan: dict[str, Any], fresh: dict[str, Any]) -> None:
 def apply(installer: ModuleType, target: Path, plan: dict[str, Any]) -> dict[str, Any]:
     if pending(target):
         raise Stop("RECOVERY_REQUIRED", "còn một giao dịch dở; chạy --recover trước")
+    if plan["target"]["root"] != str(target):
+        raise Stop("STALE_PLAN", f"kế hoạch lập cho {plan['target']['root']}", ["."])
     done = _committed(target, plan)
     if done:
         return {"state": "committed", "transaction_id": done}

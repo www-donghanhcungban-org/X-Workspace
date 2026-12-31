@@ -582,12 +582,17 @@ def event_data(group: Group, prices: Prices, declared: str | None, plan: str | N
     return data
 
 
+def plan_files(directory: Path) -> list[Path]:
+    """Giữ thứ tự PLAN có tên, rồi tra cả PLAN mặc định sau khi đổi vòng."""
+    return [*sorted(directory.glob("PLAN-*.md")), *directory.glob("PLAN.md")]
+
+
 def plan_index(base: Path) -> dict[str, Path]:
-    """Task → PLAN chứa nó: PLAN của vòng đang chạy trước, rồi `docs/autopilot/PLAN-*.md`."""
+    """Task → PLAN chứa nó, ưu tiên PLAN của vòng đang chạy."""
     state = xt.read_state(base) or {}
     first = [base / state["plan"]] if isinstance(state.get("plan"), str) and state["plan"] else []
     index: dict[str, Path] = {}
-    for plan in [*first, *sorted((base / "docs" / "autopilot").glob("PLAN-*.md"))]:
+    for plan in [*first, *plan_files(base / "docs" / "autopilot")]:
         try:
             lines = plan.read_text(encoding="utf-8").splitlines()
         except (OSError, ValueError):

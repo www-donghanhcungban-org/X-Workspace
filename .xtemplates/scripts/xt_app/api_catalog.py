@@ -1,7 +1,7 @@
 """Màn Thư viện yêu cầu: `GET /api/catalog` và `GET /api/catalog/module` (SPEC-app §3, T-1922).
 
 Nguồn sự thật là `xt.load_docs` (cùng parser với `validate`/`compose`); tách chữ/`→ Kiểm:`/`· Nguồn:` bằng
-`xt.NORM_TAIL_RE`. Nạp một lần mỗi đường khung, nạp lại khi mtime lớn nhất hoặc số file `*.md` đổi.
+`xt.NORM_TAIL_RE`. Nạp lại khi đường dẫn, thời điểm sửa hoặc kích thước của từng tệp Markdown thay đổi.
 """
 
 from __future__ import annotations
@@ -17,21 +17,21 @@ MAX_HITS = 200
 ROOT_DIR = "."
 
 Reply = Tuple[int, Dict[str, Any]]
-Stamp = Tuple[int, int]
+Stamp = Dict[Path, Tuple[int, int] | None]
 
 _LOCK = threading.Lock()
 _CACHE: Dict[str, Tuple[Stamp, List[Any]]] = {}
 
 
 def _stamp(framework: Path) -> Stamp:
-    newest, count = 0, 0
+    stamp: Stamp = {}
     for path in framework.rglob("*.md"):
-        count += 1
         try:
-            newest = max(newest, path.stat().st_mtime_ns)
+            stat = path.stat()
+            stamp[path] = (stat.st_mtime_ns, stat.st_size)
         except OSError:
-            continue
-    return newest, count
+            stamp[path] = None
+    return stamp
 
 
 def _docs(ctx: Ctx) -> List[Any]:

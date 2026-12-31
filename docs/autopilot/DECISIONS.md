@@ -1133,3 +1133,10 @@
 - Chọn: Khóa workspace khi nhập, nâng khóa riêng workspace sắp xóa trước lúc gom hash
 - Lý do (tiêu chí chất lượng cuối): Tái hiện trên PostgreSQL 16 còn một tệp sau xóa. Đồng bộ trước khi đọc hash tránh cửa sổ bỏ sót và bảo toàn tệp dùng chung.
 - Đường lùi: Hoàn tác thay đổi hai dịch vụ nếu có hồi quy khóa, giữ kiểm thử đồng thời.
+
+### D-223 · 2026-12-31T05:28:50+00:00 · Phạm vi đồng bộ X-Templates v3.53.0 (xw-8)?
+
+- Phương án: (1) Ghép ba phía phần đang dùng, giữ vá riêng · (2) Chạy install.py đè toàn bộ
+- Chọn: Ghép ba phía phần đang dùng, giữ vá riêng
+- Lý do (tiêu chí chất lượng cuối): ADR-0003 cấm đè; ghép ba phía giữ guard, cổng và chính sách review của dự án
+- Đường lùi: revert PR xw-8

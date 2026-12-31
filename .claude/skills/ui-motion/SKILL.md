@@ -43,6 +43,9 @@ Yêu cầu và ngưỡng giữ ở module gốc, blueprint và cổng hiện hà
 
 ## 4. Kiểm lúc đang chuyển, cùng luồng thật
 
+Nếu dựng bằng mã, cố định mốc thời gian và dữ liệu, đối chiếu cùng khung ở hai lần dựng. Kiểm tràn chữ, phụ đề và khung đứng ngoài dự kiến ở các khổ xuất. Với cuộn tùy biến, thử đảo chiều, bàn phím và giảm chuyển động trên cùng nhiệm vụ.
+
+
 10. Dùng `/ui-verify` cho ma trận hiện hành; thêm ca liên quan đến thay đổi như bấm nhanh,
     đảo chiều, đóng rồi mở lại, hủy kéo hoặc rời trang lúc đang chạy. Kiểm ý định cuối và tương tác còn dùng được.
     Kiểm chế độ bình thường và giảm chuyển động; giữ ngữ nghĩa, focus và kết quả ở cả hai.

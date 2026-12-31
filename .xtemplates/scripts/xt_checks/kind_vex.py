@@ -68,7 +68,8 @@ def _targets(shape: JsonShape, field: str, stmt: dict[str, Any]) -> None:
     vuln = shape.mapping(f"{field}.vulnerability", stmt.get("vulnerability", {}))
     shape.entries(f"{field}.vulnerability.aliases", vuln.get("aliases", []), str)
     products = stmt.get("products", [])
-    if not (vuln.get("name") or vuln.get("@id")) or products == []:
+    empty_products = isinstance(products, list) and not any(products)
+    if not (vuln.get("name") or vuln.get("@id")) or empty_products:
         shape.findings.append(Finding(shape.path, 0, "VEX002", f"{field} thiếu vulnerability (name/@id) hoặc products"))
     for where, product in shape.entries(f"{field}.products", products, dict):
         _product_fields(shape, where, product)

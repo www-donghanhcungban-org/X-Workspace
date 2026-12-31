@@ -10,6 +10,9 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Với plugin hoặc skill, lần từ manifest sang hook, MCP, tệp đồng bộ, gói tải lúc chạy và đích gửi dữ liệu. Đối chiếu quyền công bố với cấu hình thực. Tách giấy phép mã, trình biên tập, tài nguyên và trọng số. Ghi rõ liên kết quảng bá và phần chưa kiểm trước khi đề xuất.
+
+
 1. Kiểm kê lockfile, transitive deps, image, actions, script cài và artifact; đọc provenance, publisher, license theo thành phần và dữ liệu tải ra. Không thực thi mã ngoại lai chưa kiểm.
 2. Chọn scanner/SBOM/signature hiện có; ghim theo digest/SHA khi phù hợp, cập nhật có kiểm soát. Xác minh chữ ký gắn identity, issuer và digest; SBOM không chứng minh không có CVE.
 3. Phân loại finding theo version bị ảnh hưởng, reachability, exploitability, fix và exception có hạn/owner; không bỏ qua chỉ vì điểm thấp. Không in secrets; nếu lộ, ưu tiên revoke/rotate theo quy trình.

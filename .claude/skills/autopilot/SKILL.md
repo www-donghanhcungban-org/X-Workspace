@@ -17,6 +17,10 @@ Giao thức đầy đủ: `<FW>/11-autonomous-loop/README.md`; file này là che
 
 ## Pha 1 — kế hoạch gọn (G0–G4 mức S, `lifecycle.md` quy tắc 6), không code
 
+Thêm `--guide` vào lệnh tra việc để lấy cả điều kiện dừng và dữ liệu bàn giao. Trước khi chia việc song song, đối chiếu từng phụ thuộc đã khai với thứ tự máy đọc và tệp thực ghi. Nếu lệch, sửa kế hoạch trước khi phân việc.
+
+Nếu chưa rõ skill hay cách kiểm, tra `<XT> find --workflow --limit 3 "việc cụ thể"` theo `<FW>/workflows/README.md`. Chuyển ca biên phù hợp thành Given/When/Then, chọn Gate chạy được ở repo và ghi chỉ số cần đối chiếu sau triển khai. Gợi ý không cấp quyền và không thay yêu cầu blueprint.
+
 Đọc repo (stack/CI/test từ file thật) → `<XT> compose … --out BLUEPRINT.md` (không tick; quy mô: ADR-0081) → `docs/autopilot/PLAN.md` (đợt sau: `PLAN-<đợt>.md`) theo mẫu `<FW>/templates/PLAN.md`: 4 dòng Khung đầu PLAN (vấn đề · người dùng · 1 chỉ số · không làm) khi chưa có `PROJECT.md`; task ≤ 1 ngày, mỗi task một Gate máy kiểm + Given/When/Then và ca biên ngắn trong dòng task, `(sau: …; files: …)`, `exec: deep` cho việc khó; `topo: parallel` chỉ khi độc lập file, việc khó xuyên module là `topo: review`; T-001 dựng nền (xt.yaml lệnh thật, CI, MUST sàn bảo mật/cấu hình/dữ liệu); Ủy quyền production nếu cần. `researcher` + ADR chỉ khi **thêm** phụ thuộc/dịch vụ/luật ngành; SPEC riêng chỉ cho nghiệp vụ không tầm thường (tiền, quyền, trạng thái); thiết kế chỉ phần code cần (ADR-0041). **Tự duyệt PLAN**: tóm tắt ≤ 30 dòng đầu PLAN, `<XT> loop decide --question "Duyệt PLAN …" …`, làm tiếp không chờ.
 Điểm quyết định: tự duyệt (AGENTS.md §4), `<XT> loop decide …` → D-NNN; mặc định tự host. Có sổ giai đoạn: PLAN khai `Giai đoạn sản phẩm: N (C-NNN)` (`<XT> stage status`, ADR-0058).
 

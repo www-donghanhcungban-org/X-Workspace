@@ -84,9 +84,8 @@ def _key(cells: list[str]) -> str:
     return _at(cells, 0).removeprefix("./")
 
 
-def _hits(path: Path, key: str) -> bool:
-    posix = path.as_posix()
-    return posix == key or posix.endswith("/" + key)
+def _hits(path: str, key: str) -> bool:
+    return path == key or path.endswith("/" + key)
 
 
 def _common_root(files: list[Path]) -> Path:
@@ -104,8 +103,23 @@ def _is_missing(key: str, credits: Path, root: Path) -> bool:
     return not present and any(s.is_relative_to(root) for s in spots)
 
 
+def _unique_media(files: list[Path]) -> dict[str, list[Path]]:
+    unique: dict[str, list[Path]] = {}
+    for path in files:
+        if path.suffix.lower() in SUFFIXES:
+            # WindowsPath so tên theo chữ thường ngay cả trên hệ tệp phân biệt hoa thường.
+            # Lấy tên thật của tệp thường, giữ tên riêng của symlink ở thành phần cuối.
+            resolved = path.parent.resolve() / path.name if path.is_symlink() else path.resolve()
+            unique.setdefault(resolved.as_posix(), []).append(path)
+    return unique
+
+
+def _matches(media: dict[str, list[Path]], key: str) -> list[str]:
+    return [p for p, names in media.items() if _hits(p, key) or any(_hits(name.as_posix(), key) for name in names)]
+
+
 def check(files: list[Path], opts: dict[str, str]) -> list[Finding]:
-    media = [p for p in files if p.suffix.lower() in SUFFIXES]
+    media = _unique_media(files)
     if not media:
         return []
     credits = Path(opts.get("credits", "assets/CREDITS.md"))
@@ -115,10 +129,11 @@ def check(files: list[Path], opts: dict[str, str]) -> list[Finding]:
     allow = {s.strip().lower() for s in opts.get("allow", ALLOW).split(",") if s.strip()}
     rows = [r for r in _rows(text) if Path(_key(r[1])).suffix.lower() in SUFFIXES]
     found: list[Finding] = []
-    keys = [_key(r[1]) for r in rows]
+    matches = {key: _matches(media, key) for key in {_key(r[1]) for r in rows}}
+    covered = {paths[0] for paths in matches.values() if len(paths) == 1}
     for path in media:
-        if not any(_hits(path, k) for k in keys):
-            found.append(Finding(str(path), 0, "CRD001", "tệp media chưa có dòng trong bảng credits"))
+        if path not in covered:
+            found.append(Finding(str(media[path][0]), 0, "CRD001", "tệp media chưa có dòng trong bảng credits"))
     root: Path | None = None
     for number, cells, src, lic in rows:
         name = str(credits)
@@ -126,8 +141,8 @@ def check(files: list[Path], opts: dict[str, str]) -> list[Finding]:
             found.append(Finding(name, number, "CRD002", f"{_key(cells)}: thiếu nguồn (URL hoặc tác giả)"))
         if _at(cells, lic).lower() not in allow:
             found.append(Finding(name, number, "CRD003", f"{_key(cells)}: license không thuộc danh sách cho phép"))
-        if not any(_hits(p, _key(cells)) for p in media):
-            root = root or _common_root(media)
+        if not matches[_key(cells)]:
+            root = root or _common_root([Path(path) for path in media])
             if _is_missing(_key(cells), credits, root):
                 found.append(Finding(name, number, "CRD004", f"{_key(cells)}: tệp không còn tồn tại"))
     return found

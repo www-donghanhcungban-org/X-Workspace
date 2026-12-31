@@ -10,6 +10,8 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Cho tài khoản thử xin quyền với một tài nguyên, chuyển vai trò hoặc rút quyền lúc thao tác đang đợi. Kiểm lại tại điểm thực thi, trên bản sao lưu đệm và sau khi mở lại phiên. Không dùng tài khoản chủ dữ liệu thay vai trò ứng dụng.
+
 1. Liệt kê chủ thể, tài nguyên, hành động, tenant, ranh giới tin cậy; phân biệt xác thực và phân quyền. Chọn cơ chế theo hệ thống hiện hữu; không tự xây giao thức mã hóa hoặc token.
 2. Đặt authorization phía server cho từng hành động/đối tượng, mặc định từ chối khi thiếu ngữ cảnh; tenant từ danh tính đã xác minh, không tin ID client. Kiểm cả job, export, search và cache.
 3. Nếu dùng OIDC/OAuth, xác minh issuer/audience/redirect URI, state/nonce/PKCE theo flow thực tế, expiry và revoke; giới hạn scope, không ghi token vào log.

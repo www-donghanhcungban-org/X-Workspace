@@ -10,6 +10,8 @@ Dùng cho nhiệm vụ khớp mô tả. Đọc AGENTS.md và yêu cầu blueprin
 
 ## Làm việc
 
+Với tên tiếng Việt, thử hai dạng Unicode tương đương và hai tên khác nhau sau khi bỏ dấu. Giữ nguyên giá trị gốc. Với mã ngoài hệ thống, kiểm vòng nhập xuất có số 0 đầu, mã dài và hậu tố. Từ chối việc cắt ngầm để vừa độ rộng.
+
 1. Xác định invariant ở cấp nghiệp vụ và DB; mô hình write/read, concurrency, dữ liệu rỗng/âm, precision, timezone, đơn vị và danh tính. Tìm constraint nào đã cưỡng chế.
 2. Chọn transaction/lock/unique/check/FK/optimistic version phù hợp isolation thực tế; thiết kế retry cho serialization/deadlock và đảm bảo side effect idempotent. Không dựa vào precheck ngoài transaction.
 3. Viết test bằng nhiều session/worker với barrier, xung đột, rollback, lỗi giữa chừng và retry; kiểm dữ liệu sau commit, không chỉ status thành công. Dùng /migrate-db nếu đổi schema.

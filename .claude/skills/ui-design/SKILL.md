@@ -28,6 +28,9 @@ Prototype chức năng vẫn thuộc `/ui-design`; không nạp cả catalog met
 
 ## 2. Chọn hướng trước khi mở rộng mã
 
+Khi cân nhắc mẫu bên ngoài, giữ cùng nội dung và nhiệm vụ để so hai hướng ở cả trạng thái thiếu dữ liệu và màn hẹp. Ghi lỗi thao tác quan sát được. Xác minh quyền dùng trước khi đưa hình, phông hoặc mã mẫu vào sản phẩm.
+
+
 4. Với UI mới hoặc thay định hướng: phác **2–3 phương án nhẹ** theo
    `<FW>/templates/DESIGN-OPTIONS.md`, dùng cùng tác vụ, nội dung và trạng thái.
    So sánh cấu trúc thông tin/bố cục/cách thao tác; không dựng nhiều app hoàn chỉnh chỉ để chọn màu.
