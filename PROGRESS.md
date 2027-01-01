@@ -2,7 +2,7 @@
 
 ## Đang làm
 
-- #326–327 sửa sổ audit và kiểm tra Docker. T-764 (D-245) dùng Geist cục bộ. AUD-HAR-014 còn mở.
+- #326–328 đã merge. T-767 (D-247) lưu VND. AUD-HAR-014 còn mở.
 - #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.
 - #321–322 sửa gửi trước hydration và giữ ID ở trần 200. FE-FORM-007 còn mở.
 

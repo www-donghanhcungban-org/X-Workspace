@@ -206,3 +206,49 @@ describe("lưu trữ nhập CSV", () => {
     expect(await t.db.select().from(retailStores)).toHaveLength(1);
   });
 });
+
+it("DB-MODEL-002: doanh số luôn là VND, lùi rồi nâng lại giữ số tiền", async () => {
+  await t.db.insert(retailSalesDaily).values(sale({ revenueVnd: -100 }));
+  const read = () =>
+    t.client.query(
+      "select revenue_vnd::text as amount, currency from retail_sales_daily",
+    );
+  const expected = [{ amount: "-100", currency: "VND" }];
+  expect((await read()).rows).toEqual(expected);
+  for (const code of [null, "USD", "vnd", ""]) {
+    await expect(
+      t.client.query("update retail_sales_daily set currency = $1", [code]),
+    ).rejects.toThrow();
+  }
+  await t.client.exec(readDownSql("0041_retail_currency"));
+  expect(
+    (
+      await t.client.query(
+        "select revenue_vnd::text as amount from retail_sales_daily",
+      )
+    ).rows,
+  ).toEqual([{ amount: "-100" }]);
+  await migrate(t.db, { migrationsFolder: MIGRATIONS });
+  await migrate(t.db, { migrationsFolder: MIGRATIONS });
+  expect((await read()).rows).toEqual(expected);
+});
+
+it("0041: psql tiếp tục sau lỗi DROP vẫn giữ sổ và cột cùng nhau", async () => {
+  const before = await journalWhens(t.client);
+  await t.client.exec(
+    "CREATE VIEW retail_sales_export AS SELECT currency FROM retail_sales_daily",
+  );
+  // psql đọc stdin theo từng lệnh và mặc định tiếp tục nếu một lệnh lỗi.
+  const errors: string[] = [];
+  const sql = readDownSql("0041_retail_currency").replace(/^--.*$/gm, "");
+  for (const statement of sql.split(";").filter((s) => s.trim())) {
+    try {
+      await t.client.exec(statement);
+    } catch (error) {
+      errors.push((error as { code: string }).code);
+    }
+  }
+  expect(errors[0]).toBe("2BP01");
+  expect(await journalWhens(t.client)).toEqual(before);
+  await t.client.exec("SELECT currency FROM retail_sales_daily");
+});

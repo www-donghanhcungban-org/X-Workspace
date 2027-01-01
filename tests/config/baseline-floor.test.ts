@@ -107,7 +107,14 @@ describe("sàn blueprint quét trên mã đã commit", () => {
         `"${name}"`,
       ]);
     }
-    expect(unsupportedMoney.test(sql)).toBe(false);
+    // Chỉ cho phép khai báo và ràng buộc VND. Cột tiền mới vẫn phải bị phát hiện.
+    const declaration = `ALTER TABLE "retail_sales_daily" ADD COLUMN IF NOT EXISTS "currency" char(3) DEFAULT 'VND' NOT NULL;`;
+    const constraint = `CHECK ("currency" = 'VND') NOT VALID;`;
+    expect(sql).toContain(declaration);
+    expect(sql).toContain(constraint);
+    const rest = sql.replace(declaration, "").replace(constraint, "");
+    expect(unsupportedMoney.test(rest)).toBe(false);
+    expect(unsupportedMoney.test(rest + declaration)).toBe(true);
   });
 
   it("BASE-DOC-003: có ADR chọn stack; mỗi ADR đủ bối cảnh, phương án, quyết định, hệ quả", () => {
@@ -232,8 +239,13 @@ describe("điều kiện Không áp dụng của MUST ở BLUEPRINT.md (T-510)",
       ),
     ).toEqual([]);
     expect(
-      hits(code, /\bcurrency\b|amount_minor|\bcheckout\b|\bprice\b/i),
-    ).toEqual([]);
+      hits(code, /\bcurrency\b|amount_minor|\bcheckout\b|\bprice\b/i).map(
+        (line) => line.replace(/:\d+:/, ":"),
+      ),
+    ).toEqual([
+      'src/db/schema.ts: currency: char("currency", { length: 3 }).notNull().default("VND"),',
+      "src/db/schema.ts: check(\"retail_sales_daily_currency_check\", sql`${t.currency} = 'VND'`),",
+    ]);
   });
 
   it("ARC-STYLE-006: một khối triển khai duy nhất (không workspaces, một Dockerfile)", () => {

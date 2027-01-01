@@ -1274,3 +1274,17 @@
 - Chọn: Dùng đúng các tệp Geist đã có trong build trước, kèm giấy phép
 - Lý do (tiêu chí chất lượng cuối): Giữ nguyên byte và dải ký tự của phông hiện hành. Không đổi chính sách phụ thuộc. Nguồn và giấy phép trong docs/assets/CREDITS.md.
 - Đường lùi: Quay lại next/font/google.
+
+### D-246 · 2027-01-01T11:36:38+00:00 · Duyệt T-765–766 về kiểm tệp F-009 và quyền xuất dữ liệu?
+
+- Phương án: (1) Tên chỉ một đuôi CSV và kiểm cấu trúc UTF-8 theo loại, kiểm quyền theo phiên · (2) Chỉ dựa vào trình phân tích CSV
+- Chọn: Tên chỉ một đuôi CSV và kiểm cấu trúc UTF-8 theo loại, kiểm quyền theo phiên
+- Lý do (tiêu chí chất lượng cuối): F-009 chỉ nhận CSV, không có chữ ký nhị phân cố định. Kiểm tên trước khi đọc rồi đối chiếu tiêu đề và từng dòng. Không tin MIME.
+- Đường lùi: Hoàn tác kiểm tên, giữ kiểm nội dung và quyền.
+
+### D-247 · 2027-01-01T11:36:53+00:00 · Duyệt T-767 mã tiền tệ cho doanh số?
+
+- Phương án: (1) Thêm currency char(3) mặc định VND, ràng buộc chỉ VND · (2) Chỉ ghi đơn vị trong tên cột
+- Chọn: Thêm currency char(3) mặc định VND, ràng buộc chỉ VND
+- Lý do (tiêu chí chất lượng cuối): DB-MODEL-002 cần mã riêng. F-009 chỉ nhận đồng nguyên. Mặc định hằng giữ lệnh ghi cũ và không đổi số tiền.
+- Đường lùi: Lùi ứng dụng rồi bỏ cột hằng bằng down, giữ revenue_vnd.

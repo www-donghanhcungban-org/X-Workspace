@@ -71,7 +71,7 @@ Cho phép chủ workspace/quản trị nhập tệp CSV doanh số và tồn kho
 
 ## 3. Lưu trữ
 
-`retail_import_batches` (workspace, loại, `file_sha256`, kích thước, số dòng, người nhập, lúc nhập; duy nhất theo workspace+loại+băm), `retail_sales_daily` (khoá chính workspace+cửa hàng+ngày+sku; `quantity` integer, `revenue` bigint đồng), `retail_stock_daily` (cùng khoá; `on_hand` integer). Khoá ngoại ghép (workspace, cửa hàng/lô) nên không ghi chéo workspace; xoá cửa hàng, lô hoặc workspace thì dữ liệu gắn với nó xoá theo (cascade; không có `restrict` vì xoá workspace phải dọn được mà thứ tự xoá giữa các bảng con không cố định). Hiện không có đường xoá cửa hàng hay lô qua giao diện: cửa hàng chỉ ngừng hoạt động (F-007 AC-07).
+`retail_import_batches` (workspace, loại, `file_sha256`, kích thước, số dòng, người nhập, lúc nhập; duy nhất theo workspace+loại+băm), `retail_sales_daily` (khoá chính workspace+cửa hàng+ngày+sku; `quantity` integer, `revenue_vnd` bigint đồng, `currency` char(3) mặc định VND và chỉ chấp nhận VND), `retail_stock_daily` (cùng khoá; `on_hand` integer). Khoá ngoại ghép (workspace, cửa hàng/lô) nên không ghi chéo workspace; xoá cửa hàng, lô hoặc workspace thì dữ liệu gắn với nó xoá theo (cascade; không có `restrict` vì xoá workspace phải dọn được mà thứ tự xoá giữa các bảng con không cố định). Hiện không có đường xoá cửa hàng hay lô qua giao diện: cửa hàng chỉ ngừng hoạt động (F-007 AC-07).
 
 ## 3. Ca biên
 

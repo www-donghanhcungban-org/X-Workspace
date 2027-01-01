@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  char,
   check,
   date,
   foreignKey,
@@ -362,6 +363,7 @@ export const retailSalesDaily = pgTable(
     sku: text("sku").notNull(),
     quantity: integer("quantity").notNull(),
     revenueVnd: bigint("revenue_vnd", { mode: "number" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull().default("VND"),
     batchId: uuid("batch_id").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -379,6 +381,7 @@ export const retailSalesDaily = pgTable(
       name: "retail_sales_daily_store_fk",
     }).onDelete("cascade"),
     index("retail_sales_daily_batch_idx").on(t.workspaceId, t.batchId),
+    check("retail_sales_daily_currency_check", sql`${t.currency} = 'VND'`),
     foreignKey({
       columns: [t.workspaceId, t.batchId],
       foreignColumns: [retailImportBatches.workspaceId, retailImportBatches.id],

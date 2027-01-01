@@ -131,7 +131,7 @@ Lùi migration (MẤT dữ liệu của bảng bị lùi, backup trước): đ�
 Ví dụ dưới đây chỉ hợp lệ khi `0004_login_throttle` đang là migration mới nhất còn áp dụng; nếu có migration mới hơn thì phải lùi chúng trước:
 
 ```bash
-docker compose exec -T db psql -U social -d social < drizzle/0004_login_throttle.down.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U social -d social < drizzle/0004_login_throttle.down.sql
 ```
 
 ### Backup và khôi phục theo lịch (DB-BACKUP-002/003, OPS-DR-008)
