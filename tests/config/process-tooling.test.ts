@@ -105,6 +105,7 @@ with tempfile.TemporaryDirectory() as folder:
       "scripts/db-roles.sql",
       "scripts/excel-long-paths.mjs",
       "scripts/excel-long-paths.ps1",
+      "scripts/isolated-check.sh",
       "scripts/migrate.mjs",
       "scripts/next-gate.sh",
       "scripts/reindex.ts",

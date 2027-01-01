@@ -1232,3 +1232,10 @@
 - Chọn: Đọc dự án trước và kiểm nhật ký xoá trước khi dùng kết quả
 - Lý do (tiêu chí chất lượng cuối): Giao dịch xoá ghi dấu cùng lúc với xoá hàng. Nếu đã mất hàng thì câu lệnh kế tiếp thấy dấu xoá. Nếu còn hàng thì không đi vào nhánh tạo.
 - Đường lùi: Hoàn tác thay đổi thứ tự đọc, giữ ca hồi quy
+
+### D-240 · 2027-01-01T05:02:06+00:00 · Duyệt PLAN-harden cô lập lệnh kiểm tra?
+
+- Phương án: (1) Dùng Docker không mạng trên worktree riêng · (2) Chờ đổi môi trường toàn phiên
+- Chọn: Dùng Docker không mạng trên worktree riêng
+- Lý do (tiêu chí chất lượng cuối): Doctor trên host báo lỗi sandbox. Docker đã chạy được doctor và npm, giới hạn ghi vào worktree và thư mục tạm.
+- Đường lùi: Gỡ lệnh, giữ kiểm tra sandbox.
