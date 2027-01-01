@@ -11,4 +11,4 @@ Mọi tệp ảnh trong `public/` và `docs/assets/` phải có đúng một hà
 | `public/vercel.svg`                         | Logo Vercel trong mẫu `create-next-app`    | Nhãn hiệu của Vercel (chưa xác minh điều khoản)                         | Chưa dùng trong giao diện; đề xuất gỡ                                               |
 | `public/window.svg`                         | Mẫu `create-next-app` (Next.js, Vercel)    | MIT (Next.js)                                                           | Chưa dùng trong giao diện; đề xuất gỡ                                               |
 
-Font: Geist và Geist Mono (Vercel) qua `next/font/google`, giấy phép SIL Open Font License 1.1; Next tải về lúc build và phục vụ từ chính máy chủ này (không gọi Google lúc chạy).
+Geist và Geist Mono © 2024 The Geist Project Authors. Các bản WOFF2 trong `public/fonts/` được giữ nguyên từ bản build Next.js của dự án qua Google Fonts ngày 2027-01-01. Các dải Unicode trong `app/globals.css` đi kèm đúng từng tệp. Xem [Geist](https://github.com/google/fonts/tree/main/ofl/geist), [Geist Mono](https://github.com/google/fonts/tree/main/ofl/geistmono) và [giấy phép SIL OFL 1.1](../../public/fonts/OFL.txt).
