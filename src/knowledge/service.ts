@@ -14,7 +14,7 @@ import {
 
 import { requireAction, UUID } from "../auth/access";
 import { ConflictError, NotFoundError } from "../auth/errors";
-import type { Db } from "../auth/members";
+import { withWorkspaceLock, type Db } from "../auth/members";
 import {
   conversations,
   decisions,
@@ -184,9 +184,13 @@ export function createKnowledgeService({
     )!;
   }
 
-  async function requireProject(workspaceId: string, projectId: string) {
+  async function requireProject(
+    workspaceId: string,
+    projectId: string,
+    reader = db,
+  ) {
     if (!UUID.test(projectId)) throw new NotFoundError();
-    const [row] = await db
+    const [row] = await reader
       .select()
       .from(projects)
       .where(
@@ -255,14 +259,14 @@ export function createKnowledgeService({
       workspaceId: string;
       name: string;
     }): Promise<{ id: string; name: string }> {
-      await requireAction(
-        db,
-        input.actorId,
-        input.workspaceId,
-        "projects.write",
-      );
-      const { text, key } = cleanName(input.name, "Tên dự án");
-      return db.transaction(async (tx) => {
+      return withWorkspaceLock(db, input.workspaceId, async (tx) => {
+        await requireAction(
+          tx,
+          input.actorId,
+          input.workspaceId,
+          "projects.write",
+        );
+        const { text, key } = cleanName(input.name, "Tên dự án");
         const existing = await tx
           .select({ id: projects.id })
           .from(projects)
@@ -342,15 +346,15 @@ export function createKnowledgeService({
       projectId: string;
       alias: string;
     }): Promise<{ id: string; alias: string }> {
-      await requireAction(
-        db,
-        input.actorId,
-        input.workspaceId,
-        "projects.write",
-      );
-      const { text, key } = cleanName(input.alias, "Bí danh");
-      await requireProject(input.workspaceId, input.projectId);
-      return db.transaction(async (tx) => {
+      return withWorkspaceLock(db, input.workspaceId, async (tx) => {
+        await requireAction(
+          tx,
+          input.actorId,
+          input.workspaceId,
+          "projects.write",
+        );
+        const { text, key } = cleanName(input.alias, "Bí danh");
+        await requireProject(input.workspaceId, input.projectId, tx);
         const mine = await tx
           .select({ id: projectAliases.id })
           .from(projectAliases)

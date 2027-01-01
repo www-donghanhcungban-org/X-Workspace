@@ -1183,3 +1183,10 @@
 - Lý do (tiêu chí chất lượng cuối): PostgreSQL đã có quyết định nhưng Chromium không hiện được thông báo gửi lại khi POST trả thiếu dữ liệu trang. Với JS, chỉ gửi trạng thái nhỏ. POST không có khoá vẫn cập nhật trang như cũ.
 - Đường lùi: Hoàn tác riêng hai nhánh cập nhật trang. Không đổi dữ liệu.
 - Cập nhật sau review #318 (AUD-CODE-112). Lượt đọc nền sau xác nhận có thể làm mất nội dung tiếp theo khi chỉ nhận một phần trang. Chọn cập nhật sổ và danh sách thay thế từ biên nhận, bỏ lượt đọc tự động. Khi tải lại trang, lấy danh sách mới nhất từ máy chủ. Xếp mức đỏ do đã tái hiện mất nội dung người dùng gõ sau xác nhận.
+
+### D-232 · 2026-12-31T23:28:02+00:00 · Đồng bộ dự án và bí danh khi nhiều người cùng ghi bằng cách nào?
+
+- Phương án: (1) Khoá hàng workspace đã dùng cho thay đổi thành viên và kiểm lại quyền trong giao dịch · (2) Tạo bảng tên dùng chung và bộ đếm có điều kiện kèm migration
+- Chọn: Khoá hàng workspace đã dùng cho thay đổi thành viên và kiểm lại quyền trong giao dịch
+- Lý do (tiêu chí chất lượng cuối): Ba ca PostgreSQL 16 trước sửa đều cho hai lượt thành công. Hai đường ghi phải cùng khoá trước khi đếm và kiểm trùng chéo. Dùng lại khoá hiện có, mỗi workspace độc lập, không thay schema.
+- Đường lùi: Hoàn tác hai đường ghi và phần xuất hàm dùng chung. Không có migration.
