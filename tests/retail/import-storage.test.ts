@@ -73,7 +73,7 @@ const sale = (over = {}) => ({
   day: "2026-12-13",
   sku: "S",
   quantity: 1,
-  revenueVnd: 100,
+  revenueVnd: BigInt(100),
   batchId: batchA,
   ...over,
 });
@@ -208,7 +208,9 @@ describe("lưu trữ nhập CSV", () => {
 });
 
 it("DB-MODEL-002: doanh số luôn là VND, lùi rồi nâng lại giữ số tiền", async () => {
-  await t.db.insert(retailSalesDaily).values(sale({ revenueVnd: -100 }));
+  await t.db
+    .insert(retailSalesDaily)
+    .values(sale({ revenueVnd: BigInt(-100) }));
   const read = () =>
     t.client.query(
       "select revenue_vnd::text as amount, currency from retail_sales_daily",
