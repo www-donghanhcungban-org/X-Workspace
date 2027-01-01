@@ -250,6 +250,23 @@ describe("xoá bằng chứng đơn lẻ", () => {
 });
 
 describe("xoá dự án", () => {
+  it("AUD-CODE-115 gửi lại không phục hồi ID đã bị xoá", async () => {
+    const input = { ...owner, name: "Đã xoá", requestId: crypto.randomUUID() };
+    const first = await knowledge.createProject(input);
+    await erasure().eraseProject({
+      ...owner,
+      projectId: first.id.toUpperCase(),
+    });
+    await expect(knowledge.createProject(input)).rejects.toMatchObject({
+      reason: "idempotency_conflict",
+    });
+    expect(await knowledge.list(owner)).toEqual([]);
+    const next = await knowledge.createProject({
+      ...input,
+      requestId: crypto.randomUUID(),
+    });
+    expect(next.id).not.toBe(first.id);
+  });
   it("mặc định chỉ xoá dự án, bí danh, liên kết; nguồn giữ nguyên", async () => {
     const c1 = await conversation("c1", ["tin"]);
     const d = await doc("d", "tài liệu");

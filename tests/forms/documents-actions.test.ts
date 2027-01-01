@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // FE-FORM-001: ba server action ở trang Tài liệu tự kiểm lại bằng CÙNG schema với client, trước khi chạm dịch vụ.
 const ingest = vi.fn();
 const createProject = vi.fn();
+const list = vi.fn();
 const addAlias = vi.fn();
 const removeAlias = vi.fn();
 const requireWorkspace = vi.hoisted(() => vi.fn());
@@ -13,7 +14,7 @@ vi.mock("@/src/server/runtime", () => ({
   getContainer: () => ({
     services: {
       evidence: { ingest },
-      knowledge: { createProject, addAlias, removeAlias },
+      knowledge: { list, createProject, addAlias, removeAlias },
     },
   }),
 }));
@@ -126,6 +127,8 @@ describe("createProjectAction", () => {
     const project = { id: "p1", name: "Shop" };
     const requestId = crypto.randomUUID();
     createProject.mockResolvedValue(project);
+    const projects = [{ ...project, aliases: [] }];
+    list.mockResolvedValue(projects);
     const result = await createProjectAction(
       "ws-1",
       initial,
@@ -134,7 +137,7 @@ describe("createProjectAction", () => {
     expect(createProject).toHaveBeenCalledWith(
       expect.objectContaining({ requestId }),
     );
-    expect(result.project).toEqual(project);
+    expect(result.projects).toEqual(projects);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
   it("tên rỗng → lỗi ô name, không chạm dịch vụ", async () => {

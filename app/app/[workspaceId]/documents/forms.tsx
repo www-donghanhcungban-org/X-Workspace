@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProjectView } from "@/src/knowledge/service";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import {
   outcomeOfRuns as outcomeOf,
@@ -193,7 +194,7 @@ export function ProjectForm({
   onCreated,
 }: {
   workspaceId: string;
-  onCreated?(project: { id: string; name: string }): void;
+  onCreated?(projects: ProjectView[]): void;
 }) {
   const { stamp, touch, reset } = useRequestId();
   const { state, action, pending, disabled } = useOnlineForm(
@@ -201,9 +202,10 @@ export function ProjectForm({
       const result = await createProjectAction(workspaceId, prev, data);
       if (!result.error) {
         reset();
-        if (result.project) onCreated?.(result.project);
+        if (result.projects) onCreated?.(result.projects);
       }
-      return result;
+      // Không gửi lại cả danh sách trong trạng thái lần gửi kế tiếp.
+      return { ...result, projects: undefined };
     },
     RETRY_LOST,
   );

@@ -16,6 +16,7 @@ import { requireAction, UUID } from "../auth/access";
 import { ConflictError, NotFoundError } from "../auth/errors";
 import { withWorkspaceLock, type Db } from "../auth/members";
 import {
+  auditEvents,
   conversations,
   decisions,
   evidenceItems,
@@ -296,6 +297,27 @@ export function createKnowledgeService({
               "Khoá yêu cầu đã dùng cho tên dự án khác.",
             );
           return previous;
+        }
+        // ID tái lập từ khoá không được dùng lại sau khi chủ workspace xoá dự án.
+        if (id) {
+          const [erased] = await tx
+            .select({ id: auditEvents.id })
+            .from(auditEvents)
+            .where(
+              and(
+                eq(auditEvents.workspaceId, input.workspaceId),
+                eq(auditEvents.action, "data.erased"),
+                eq(auditEvents.outcome, "success"),
+                eq(auditEvents.targetType, "project"),
+                eq(sql`lower(${auditEvents.targetId})`, id),
+              ),
+            )
+            .limit(1);
+          if (erased)
+            throw new ConflictError(
+              "idempotency_conflict",
+              "Dự án của yêu cầu này đã bị xoá.",
+            );
         }
         if (existing.length >= MAX_PROJECTS_PER_WORKSPACE)
           throw new ConflictError(

@@ -1211,3 +1211,10 @@
 - Chọn: Khoá theo người và workspace, trả biên nhận cũ trước khi kiểm trần
 - Lý do (tiêu chí chất lượng cuối): Tên trùng có thể là thao tác mới. Biên nhận riêng tránh thay cây biểu mẫu khi phản hồi bị cắt như #318.
 - Đường lùi: Ngừng cấp khoá trên biểu mẫu, giữ các ID đã lưu.
+
+### D-236 · 2027-01-01T02:34:38+00:00 · Khôi phục danh sách sau điều hướng và tránh phục hồi dự án đã xoá thế nào?
+
+- Phương án: (1) Lưu danh sách theo workspace trong bộ nhớ trình duyệt · (2) Gắn kết quả đã sắp xếp của server với đúng bản danh sách React khôi phục, kiểm nhật ký xoá trước khi ghi
+- Chọn: Gắn kết quả đã sắp xếp của server với đúng bản danh sách React khôi phục, kiểm nhật ký xoá trước khi ghi
+- Lý do (tiêu chí chất lượng cuối): Không giữ dữ liệu giữa các phiên hay giữa hai lần đọc khác quyền. Dữ liệu từ PostgreSQL quyết định thứ tự. Sự kiện xoá đã lưu ID dự án.
+- Đường lùi: Gỡ phần lưu biên nhận, giữ hàng rào chống phục hồi ID.
