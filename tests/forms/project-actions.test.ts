@@ -138,12 +138,26 @@ describe("recordDecisionAction", () => {
 
   it("AUD-CODE-107: có khoá chỉ trả biên nhận, không gửi lại cây trang", async () => {
     const requestId = "be05673b-fc07-437e-8036-39049c88b871";
+    const entry = {
+      id: "d1",
+      text: "Giữ giá",
+      status: "active",
+      decidedAt: new Date(0),
+      sourceLabel: "Họp",
+      sourceMissing: false,
+    };
+    recordDecision.mockResolvedValue({
+      ...entry,
+      sourceItemId: "s1",
+      supersededById: null,
+    });
     const result = await recordDecisionAction(
       "ws-1",
       "p1",
       initial,
       fd({ text: "Giữ giá", source: "s1", requestId }),
     );
+    expect(result.saved).toEqual({ entry, replaces: "" });
     expect(result.error).toBe(false);
     expect(recordDecision).toHaveBeenCalledWith(
       expect.objectContaining({ requestId }),

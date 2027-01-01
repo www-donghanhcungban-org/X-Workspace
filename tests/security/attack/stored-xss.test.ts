@@ -27,11 +27,6 @@ const live = vi.hoisted(() => ({
 }));
 vi.mock("next/headers", () => ({ headers: async () => live.headers }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-// renderToStaticMarkup chạy ngoài App Router. Giữ nguyên trang và các phép kiểm HTML.
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh: vi.fn() }),
-}));
 vi.mock("@/src/server/container", () => ({
   createContainer: () => live.world.container,
 }));

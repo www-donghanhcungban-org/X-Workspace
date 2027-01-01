@@ -260,7 +260,13 @@ for (const percent of [50, 90]) {
       const text = "Chốt giá hôm nay";
       await field.fill(text);
       let writes = 0;
+      let reads = 0;
       await page.route("**/projects/**", async (route) => {
+        // AUD-CODE-112: sau xác nhận, đọc lại RSC lỗi có thể làm mất bản đang gõ.
+        if (writes && route.request().method() === "GET") {
+          reads++;
+          return route.abort();
+        }
         if (route.request().method() !== "POST") return route.fallback();
         if (++writes > 1) return route.continue();
         const response = await route.fetch();
@@ -291,6 +297,12 @@ for (const percent of [50, 90]) {
         .getByRole("listitem");
       await expect(records).toHaveCount(1);
       await expect(records).toContainText(text);
+      await field.fill("Quyết định kế tiếp chưa gửi");
+      const replace = page.getByLabel(/Thay quyết định/);
+      await expect(replace).toContainText(text);
+      await expect(field).toHaveValue("Quyết định kế tiếp chưa gửi");
+      expect(reads).toBe(0);
+      await page.unroute("**/projects/**");
       await page.reload();
       await expect(records).toHaveCount(1);
       expect(writes).toBe(2);

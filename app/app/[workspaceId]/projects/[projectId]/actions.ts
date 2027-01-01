@@ -15,9 +15,10 @@ import {
 } from "@/app/app/[workspaceId]/documents/document-schema";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
+import { decisionEntry, type SavedDecision } from "./decision-entry";
 import { DECISION_FORM_KEYS, decisionFormSchema } from "./decision-schema";
 
-export type ProjectState = FormActionState;
+export type ProjectState = FormActionState & { saved?: SavedDecision };
 
 const refresh = (workspaceId: string, projectId: string) =>
   revalidatePath(`/app/${workspaceId}/projects/${projectId}`);
@@ -87,7 +88,7 @@ export async function recordDecisionAction(
   try {
     const { text, source, supersedes } = parsed.data;
     const request = requestIdOf(formData);
-    await getContainer().services.knowledge.recordDecision({
+    const decision = await getContainer().services.knowledge.recordDecision({
       actorId: user.id,
       workspaceId,
       projectId,
@@ -97,9 +98,19 @@ export async function recordDecisionAction(
       ...request,
     });
     // AUD-CODE-107: gửi kèm cây trang bị cắt sẽ gỡ cả form và khoá.
-    // Có khoá thì client tự làm mới sau xác nhận. POST thường vẫn cần trang mới.
+    // Có khoá thì trả biên nhận để cập nhật tại chỗ. POST thường vẫn cần trang mới.
     if (!request.requestId) refresh(workspaceId, projectId);
-    return { message: "Đã ghi quyết định.", error: false, runs };
+    return {
+      message: "Đã ghi quyết định.",
+      error: false,
+      runs,
+      ...(request.requestId && {
+        saved: {
+          entry: decisionEntry(decision),
+          replaces: supersedes.toLowerCase(),
+        },
+      }),
+    };
   } catch (e) {
     return failedActionState(runs, e, { decision_not_active: "supersedes" });
   }

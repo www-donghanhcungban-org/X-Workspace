@@ -1182,3 +1182,4 @@
 - Chọn: Tách biên nhận có khoá khỏi làm mới trang, chỉ tải danh sách sau xác nhận
 - Lý do (tiêu chí chất lượng cuối): PostgreSQL đã có quyết định nhưng Chromium không hiện được thông báo gửi lại khi POST trả thiếu dữ liệu trang. Với JS, chỉ gửi trạng thái nhỏ. POST không có khoá vẫn cập nhật trang như cũ.
 - Đường lùi: Hoàn tác riêng hai nhánh cập nhật trang. Không đổi dữ liệu.
+- Cập nhật sau review #318 (AUD-CODE-112). Lượt đọc nền sau xác nhận có thể làm mất nội dung tiếp theo khi chỉ nhận một phần trang. Chọn cập nhật sổ và danh sách thay thế từ biên nhận, bỏ lượt đọc tự động. Khi tải lại trang, lấy danh sách mới nhất từ máy chủ. Xếp mức đỏ do đã tái hiện mất nội dung người dùng gõ sau xác nhận.
