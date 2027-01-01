@@ -312,3 +312,61 @@ for (const percent of [50, 90]) {
     }
   });
 }
+
+test("FE-FORM-007 tạo dự án chỉ ghi một lần khi nhấp đúp và mất nửa phản hồi", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Tài liệu", exact: true }).click();
+  await expect(page).toHaveURL(/\/documents$/);
+  const field = page.getByLabel("Tên dự án");
+  const save = page.locator("form", { has: field }).getByRole("button");
+  await expect(save).toBeEnabled();
+  const name = "Dự án " + randomUUID();
+  await field.fill(name);
+  let writes = 0;
+  const release = Promise.withResolvers<void>();
+  await page.route("**/documents**", async (route) => {
+    if (route.request().method() !== "POST" || ++writes !== 1)
+      return route.continue();
+    const response = await route.fetch();
+    const body = await response.body();
+    await release.promise;
+    await route.fulfill({
+      response,
+      body: body.subarray(0, Math.floor(body.length / 2)),
+    });
+  });
+  try {
+    await save.dblclick();
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveText("Đang tạo…");
+    await expect(field).toHaveAttribute("readonly", "");
+  } finally {
+    release.resolve();
+  }
+  await expect(page.getByText(/Gửi lại nguyên nội dung/)).toBeVisible();
+  await expect(field).toHaveValue(name);
+  expect(writes).toBe(1);
+  const client = new pg.Client({
+    connectionString: process.env.E2E_DATABASE_URL,
+  });
+  await client.connect();
+  try {
+    const saved = async () =>
+      (await client.query("select id from projects where name=$1", [name]))
+        .rows;
+    const before = await saved();
+    expect(before).toEqual([{ id: expect.any(String) }]);
+    await save.click();
+    const link = page.getByRole("link", { name, exact: true });
+    await expect(link).toHaveCount(1);
+    await expect(field).toHaveValue("");
+    await page.reload();
+    await expect(link).toHaveCount(1);
+    expect(writes).toBe(2);
+    expect(await saved()).toEqual(before);
+  } finally {
+    await client.end();
+  }
+});

@@ -1204,3 +1204,10 @@
 - Chọn: Đặt POST và khoá nút gửi, đổi chế độ tới khi React sẵn sàng
 - Lý do (tiêu chí chất lượng cuối): Companion trên e5b1b970 đã gửi GET chứa thông tin đăng nhập. POST tránh đưa thông tin lên URL, khoá nút tránh gửi đến trang không xử lý POST.
 - Đường lùi: Thay bằng action đăng nhập phía server khi hỗ trợ không JavaScript.
+
+### D-235 · 2027-01-01T02:13:54+00:00 · Tạo dự án đã ghi nhưng mất phản hồi thì nhận diện yêu cầu cũ thế nào?
+
+- Phương án: (1) Dựa trên tên trùng · (2) Khoá theo người và workspace, trả biên nhận cũ trước khi kiểm trần
+- Chọn: Khoá theo người và workspace, trả biên nhận cũ trước khi kiểm trần
+- Lý do (tiêu chí chất lượng cuối): Tên trùng có thể là thao tác mới. Biên nhận riêng tránh thay cây biểu mẫu khi phản hồi bị cắt như #318.
+- Đường lùi: Ngừng cấp khoá trên biểu mẫu, giữ các ID đã lưu.

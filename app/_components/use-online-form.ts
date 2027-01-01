@@ -38,7 +38,7 @@ const NEW_VERSION =
   "Ứng dụng vừa có bản mới nên thao tác chưa chạy. Chép lại chữ chưa lưu nếu có, rồi tải lại trang.";
 
 /** Cho form có khoá yêu cầu (FE-FORM-007): gửi lại nguyên nội dung là an toàn. */
-const RETRY_LOST =
+export const RETRY_LOST =
   "Mất kết nối tới máy chủ nên chưa rõ đã lưu hay chưa. Gửi lại nguyên nội dung sẽ không tạo bản thứ hai.";
 
 const never = () => () => {};

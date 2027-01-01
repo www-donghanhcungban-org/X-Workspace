@@ -168,6 +168,26 @@ describe("ImportForm", () => {
 });
 
 describe("ProjectForm", () => {
+  it("giữ khoá khi mất phản hồi và đổi sau thành công", async () => {
+    createProject
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValue({ ...OK, runs: 2 });
+    render(<ProjectForm workspaceId="ws-1" />);
+    const name = screen.getByLabelText("Tên dự án");
+    const key = (i: number) => createProject.mock.calls[i]![2].get("requestId");
+    type(name, "Shop");
+    submit(name);
+    await screen.findByText(/Gửi lại nguyên nội dung/);
+    expect(key(0)).toBeTruthy();
+    submit(name);
+    await screen.findByText(OK.message);
+    expect(key(1)).toBe(key(0));
+    type(name, "Shop");
+    submit(name);
+    await waitFor(() => expect(createProject).toHaveBeenCalledTimes(3));
+    expect(key(2)).not.toBe(key(0));
+  });
+
   it("tên chỉ có khoảng trắng: báo ngay ở ô, KHÔNG gọi action", async () => {
     render(<ProjectForm workspaceId="ws-1" />);
     const name = screen.getByLabelText("Tên dự án");

@@ -144,6 +144,17 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
     }
   }
 
+  it("FE-FORM-007 tám lần tạo dự án đồng thời cùng khoá trả một dự án", async () => {
+    const workspaceId = await freshWorkspace();
+    const svc = createKnowledgeService({ db });
+    const actor = { workspaceId, actorId: "o1" };
+    const input = { ...actor, name: "Gốc", requestId: crypto.randomUUID() };
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => svc.createProject(input)),
+    );
+    expect(results).toEqual(Array(8).fill(results[0]));
+    expect(await svc.list(actor)).toEqual([{ ...results[0], aliases: [] }]);
+  });
   it.each(["project_limit", "alias_limit", "name_taken"] as const)(
     "AUD-CODE-007: hai người ghi song song, chỉ một người thành công (%s)",
     async (reason) => {

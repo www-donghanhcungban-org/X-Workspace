@@ -1,0 +1,3 @@
+# Tạo dự án an toàn khi mất phản hồi
+
+- [x] `T-747` Trả đúng dự án khi gửi lại cùng khoá, giữ tên nếu mất phản hồi, kiểm gửi nhanh và xung đột. (nguồn: FE-FORM-007; files: app/_components/use-online-form.ts, src/knowledge/service.ts, app/app/[workspaceId]/documents/actions.ts, app/app/[workspaceId]/documents/forms.tsx, app/app/[workspaceId]/documents/page.tsx, app/app/[workspaceId]/documents/projects.tsx, tests/knowledge/service.test.ts, tests/auth/members.pg.test.ts, tests/forms/documents-actions.test.ts, tests/app/document-forms.test.tsx, e2e/documents.spec.ts, docs/autopilot/DECISIONS.md, PROGRESS.md) — Gate: `npm run e2e -- e2e/documents.spec.ts -g FE-FORM-007 --workers=2`
