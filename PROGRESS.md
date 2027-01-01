@@ -3,7 +3,7 @@
 ## Đang làm
 
 - T-761 (D-241) bổ sung bằng chứng AUD-CODE-114–120.
-- T-760 (D-240) · `bash tests/isolated-check.sh` cô lập lệnh Linux trong Docker. AUD-HAR-014 còn mở cho toàn phiên.
+- T-762–763 (D-242–243) · Docker kiểm TLS và coverage riêng. AUD-HAR-014 còn mở.
 - #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.
 - #321–322 sửa gửi trước hydration và giữ ID ở trần 200. FE-FORM-007 còn mở.
 

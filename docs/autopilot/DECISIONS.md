@@ -1246,3 +1246,17 @@
 - Chọn: Ghi PR sửa và kết quả kiểm thử, giữ PR phát hiện
 - Lý do (tiêu chí chất lượng cuối): Giữ nguồn phát hiện và phân biệt lệnh kiểm với kết quả.
 - Đường lùi: Hoàn tác commit tài liệu
+
+### D-242 · 2027-01-01T10:24:05+00:00 · Duyệt PLAN-harden T-762 về OpenSSL trong Docker?
+
+- Phương án: (1) Gắn chỉ đọc tệp cấu hình OpenSSL hệ thống · (2) Gắn cả thư mục SSL
+- Chọn: Gắn chỉ đọc tệp cấu hình OpenSSL hệ thống
+- Lý do (tiêu chí chất lượng cuối): Liên kết từ /usr bị đứt. Chỉ cần cấu hình công khai, tránh lộ khoá riêng.
+- Đường lùi: Hoàn tác thay đổi mount và kiểm thử.
+
+### D-243 · 2027-01-01T10:35:25+00:00 · Chạy coverage khi /tmp cấm thực thi thế nào?
+
+- Phương án: (1) Dùng TMPDIR riêng trong worktree cho coverage · (2) Cho phép thực thi toàn bộ /tmp
+- Chọn: Dùng TMPDIR riêng trong worktree cho coverage
+- Lý do (tiêu chí chất lượng cuối): 23 lỗi thực thi trong /tmp. Cả 30 ca thuộc ba nhóm đạt khi dùng thư mục tạm trong worktree.
+- Đường lùi: Gỡ lệnh coverage riêng.
