@@ -103,6 +103,39 @@ afterEach(async () => {
 });
 
 describe("dự án", () => {
+  it("gửi lại theo người, workspace và tên đã chuẩn hoá", async () => {
+    const input = {
+      ...as("admin"),
+      requestId: crypto.randomUUID(),
+      name: "Việt Nam",
+    };
+    const first = await svc().createProject(input);
+    await expect(
+      svc().createProject({
+        ...input,
+        name: "  Việt    Nam ".normalize("NFD"),
+      }),
+    ).resolves.toEqual(first);
+    await expect(
+      svc().createProject({ ...input, name: "Khác" }),
+    ).rejects.toMatchObject({ reason: "idempotency_conflict" });
+    await expect(
+      svc().createProject({ ...input, requestId: crypto.randomUUID() }),
+    ).rejects.toMatchObject({ reason: "name_taken" });
+    await expect(
+      svc().createProject({ ...input, requestId: "bad" }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      svc().createProject({ ...input, ...as("member") }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    expect(
+      (await svc().createProject({ ...input, ...as("owner"), name: "Khác" }))
+        .id,
+    ).not.toBe(first.id);
+    expect(
+      (await svc().createProject({ ...input, ...as("other", wsB) })).id,
+    ).not.toBe(first.id);
+  });
   it("admin tạo, member chỉ đọc, người ngoài không thấy", async () => {
     const p = await mk("Cửa hàng Hoa");
     expect(p.name).toBe("Cửa hàng Hoa");
@@ -135,13 +168,20 @@ describe("dự án", () => {
   });
 
   it("trần số dự án mỗi workspace", async () => {
+    const input = {
+      ...as("admin"),
+      requestId: crypto.randomUUID(),
+      name: "Gốc",
+    };
+    const first = await svc().createProject(input);
     await t.db.insert(projects).values(
-      Array.from({ length: MAX_PROJECTS_PER_WORKSPACE }, (_, i) => ({
+      Array.from({ length: MAX_PROJECTS_PER_WORKSPACE - 1 }, (_, i) => ({
         workspaceId: wsA,
         name: `P${i}`,
         nameKey: `p${i}`,
       })),
     );
+    await expect(svc().createProject(input)).resolves.toEqual(first);
     await expect(mk("thêm")).rejects.toMatchObject({
       reason: "project_limit",
     });

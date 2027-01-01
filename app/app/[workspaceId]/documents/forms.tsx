@@ -5,7 +5,8 @@ import {
   outcomeOfRuns as outcomeOf,
   useActionForm,
 } from "@/app/_components/use-action-form";
-import { useOnlineForm } from "@/app/_components/use-online-form";
+import { useRequestId } from "@/app/_components/use-request-id";
+import { RETRY_LOST, useOnlineForm } from "@/app/_components/use-online-form";
 
 import {
   addAliasAction,
@@ -187,9 +188,24 @@ export function ImportForm({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-export function ProjectForm({ workspaceId }: { workspaceId: string }) {
+export function ProjectForm({
+  workspaceId,
+  onCreated,
+}: {
+  workspaceId: string;
+  onCreated?(project: { id: string; name: string }): void;
+}) {
+  const { stamp, touch, reset } = useRequestId();
   const { state, action, pending, disabled } = useOnlineForm(
-    createProjectAction.bind(null, workspaceId),
+    async (prev, data) => {
+      const result = await createProjectAction(workspaceId, prev, data);
+      if (!result.error) {
+        reset();
+        if (result.project) onCreated?.(result.project);
+      }
+      return result;
+    },
+    RETRY_LOST,
   );
   const f = useActionForm(
     projectFormSchema,
@@ -200,9 +216,15 @@ export function ProjectForm({ workspaceId }: { workspaceId: string }) {
   return (
     <form
       action={action}
-      onSubmit={f.onSubmit}
+      onInput={touch}
+      onChange={touch}
+      onSubmit={(event) => {
+        f.onSubmit(event);
+        if (!event.defaultPrevented) stamp(event.currentTarget);
+      }}
       className="flex flex-wrap items-end gap-3"
     >
+      <input type="hidden" name="requestId" />
       <div className="flex flex-col gap-1">
         <label htmlFor="project-name">Tên dự án</label>
         <input
@@ -226,7 +248,7 @@ export function ProjectForm({ workspaceId }: { workspaceId: string }) {
         disabled={disabled}
         className="rounded border border-border px-3 py-1 disabled:opacity-60"
       >
-        Tạo dự án
+        {pending ? "Đang tạo…" : "Tạo dự án"}
       </button>
       <Status
         id={f.statusId}

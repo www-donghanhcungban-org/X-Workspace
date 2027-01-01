@@ -1,9 +1,8 @@
-import Link from "next/link";
-
 import { can } from "@/src/auth/permissions";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
-import { AliasForm, ImportForm, ProjectForm, RemoveAliasForm } from "./forms";
+import { ImportForm } from "./forms";
+import { Projects } from "./projects";
 
 export const metadata = { title: "Tài liệu và dự án — X-Workspace" };
 
@@ -38,55 +37,12 @@ export default async function DocumentsPage({
         )}
       </section>
 
-      <section aria-labelledby="projects-title" className="flex flex-col gap-3">
-        <h2 id="projects-title" className="text-lg font-medium">
-          Dự án
-        </h2>
-        {projects.length === 0 ? (
-          <p className="text-muted-foreground">Chưa có dự án nào.</p>
-        ) : (
-          <ul className="flex flex-col gap-2" aria-label="Danh sách dự án">
-            {projects.map((p) => (
-              <li key={p.id} className="rounded border border-border p-3">
-                <Link
-                  href={`/app/${workspaceId}/projects/${p.id}`}
-                  className="font-medium text-primary underline"
-                >
-                  {p.name}
-                </Link>
-                {p.aliases.length > 0 && (
-                  <ul
-                    className="mt-2 flex flex-wrap gap-3 text-sm text-muted-foreground"
-                    aria-label={`Bí danh của ${p.name}`}
-                  >
-                    {p.aliases.map((a) => (
-                      <li key={a.id}>
-                        {canProject ? (
-                          <RemoveAliasForm
-                            workspaceId={workspaceId}
-                            aliasId={a.id}
-                            alias={a.alias}
-                          />
-                        ) : (
-                          a.alias
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {canProject && (
-                  <AliasForm
-                    workspaceId={workspaceId}
-                    projectId={p.id}
-                    projectName={p.name}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {canProject && <ProjectForm workspaceId={workspaceId} />}
-      </section>
+      <Projects
+        key={workspaceId}
+        workspaceId={workspaceId}
+        initial={projects}
+        canProject={canProject}
+      />
     </main>
   );
 }

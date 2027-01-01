@@ -8,6 +8,7 @@ import {
   type FormActionState,
 } from "@/app/_components/action-state";
 import { formFields, parseForm } from "@/app/_components/form-schema";
+import { requestIdOf } from "@/app/_components/request-id";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
 import {
@@ -19,7 +20,9 @@ import {
   projectFormSchema,
 } from "./document-schema";
 
-export type DocState = FormActionState;
+export type DocState = FormActionState & {
+  project?: { id: string; name: string };
+};
 
 /** Nhập một tài liệu văn bản: lũy đẳng theo (tiêu đề, nội dung); cùng tiêu đề khác nội dung là phiên bản mới. */
 export async function importDocumentAction(
@@ -70,13 +73,21 @@ export async function createProjectAction(
   );
   if (!parsed.ok) return invalidDocState(runs, parsed);
   try {
-    await getContainer().services.knowledge.createProject({
+    const request = requestIdOf(formData);
+    const project = await getContainer().services.knowledge.createProject({
+      ...request,
       actorId: user.id,
       workspaceId,
       name: parsed.data.name,
     });
-    revalidatePath(`/app/${workspaceId}/documents`);
-    return { message: "Đã tạo dự án.", error: false, runs };
+    // Khi có khoá, trả biên nhận riêng để phản hồi đứt giữa chừng không thay cây biểu mẫu.
+    if (!request.requestId) revalidatePath(`/app/${workspaceId}/documents`);
+    return {
+      message: "Đã tạo dự án.",
+      error: false,
+      runs,
+      ...(request.requestId && { project }),
+    };
   } catch (e) {
     return failedDocState(runs, e, { name_taken: "name" });
   }

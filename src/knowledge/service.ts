@@ -268,16 +268,35 @@ export function createKnowledgeService({
 
   return {
     async createProject(input: {
+      requestId?: string;
       actorId: string;
       workspaceId: string;
       name: string;
     }): Promise<{ id: string; name: string }> {
       return withProjectWrite(input, async (tx) => {
         const { text, key } = cleanName(input.name, "Tên dự án");
+        const id =
+          input.requestId === undefined
+            ? undefined
+            : requestRowId(
+                "project",
+                input.requestId,
+                input.actorId,
+                input.workspaceId.toLowerCase(),
+              );
         const existing = await tx
-          .select({ id: projects.id })
+          .select({ id: projects.id, name: projects.name })
           .from(projects)
           .where(eq(projects.workspaceId, input.workspaceId));
+        const previous = existing.find((row) => row.id === id);
+        if (previous) {
+          if (previous.name !== text)
+            throw new ConflictError(
+              "idempotency_conflict",
+              "Khoá yêu cầu đã dùng cho tên dự án khác.",
+            );
+          return previous;
+        }
         if (existing.length >= MAX_PROJECTS_PER_WORKSPACE)
           throw new ConflictError(
             "project_limit",
@@ -301,6 +320,7 @@ export function createKnowledgeService({
         const [row] = await tx
           .insert(projects)
           .values({
+            id,
             workspaceId: input.workspaceId,
             name: text,
             nameKey: key,

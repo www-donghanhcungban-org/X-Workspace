@@ -6,7 +6,8 @@ const createProject = vi.fn();
 const addAlias = vi.fn();
 const removeAlias = vi.fn();
 const requireWorkspace = vi.hoisted(() => vi.fn());
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+const revalidatePath = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/src/server/runtime", () => ({
   requireWorkspace,
   getContainer: () => ({
@@ -120,6 +121,22 @@ describe("importDocumentAction", () => {
 });
 
 describe("createProjectAction", () => {
+  it("trả biên nhận cho lần gửi có khoá, giữ nguyên cây biểu mẫu", async () => {
+    revalidatePath.mockClear();
+    const project = { id: "p1", name: "Shop" };
+    const requestId = crypto.randomUUID();
+    createProject.mockResolvedValue(project);
+    const result = await createProjectAction(
+      "ws-1",
+      initial,
+      fd({ name: project.name, requestId }),
+    );
+    expect(createProject).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId }),
+    );
+    expect(result.project).toEqual(project);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
   it("tên rỗng → lỗi ô name, không chạm dịch vụ", async () => {
     const r = await createProjectAction("ws-1", initial, fd({ name: "  " }));
     expect(r.fieldErrors).toEqual({ name: "Tên dự án phải dài 1-100 ký tự" });

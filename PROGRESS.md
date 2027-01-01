@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- 2027-01-01 · T-747 (D-235) · Tạo dự án giữ khoá khi mất phản hồi, nhận lại cùng ID kể cả ở trần 200. FE-FORM-007 còn mở cho các luồng khác. Kiểm bằng `npm run e2e -- e2e/documents.spec.ts --workers=2` và Vitest với PostgreSQL thử.
+
 - 2027-01-01 · T-748 (D-234) · Trang đăng nhập chặn gửi trước khi React sẵn sàng và đặt POST để tránh lộ mật khẩu qua URL. Kiểm bằng `npm run e2e -- e2e/auth-flow.spec.ts -g T-748 --workers=2` với DB thử.
 
 - 2027-01-01 · #318 sửa AUD-CODE-107 và AUD-CODE-112. Sổ quyết định cập nhật từ biên nhận, không đọc lại trang sau khi ghi có khoá. Khi muốn xem thay đổi từ người khác, tải lại trang sau khi lưu nội dung đang soạn.
