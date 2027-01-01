@@ -2,7 +2,7 @@
 
 ## Đang làm
 
-- #326–329 đã merge. T-765–766 (D-246) kiểm CSV và quyền xuất. BE-FILE-001 và AUD-HAR-014 còn mở.
+- #328–330 đã merge. T-768 (D-248) kiểm vòng trong Docker. BE-FILE-001 và AUD-HAR-014 còn mở.
 - #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.
 - #321–322 sửa gửi trước hydration và giữ ID ở trần 200. FE-FORM-007 còn mở.
 
@@ -35,7 +35,7 @@
 - 2026-12-30 · Commit cuối trên main trước bàn giao là `af09bb29c5b8068edbe95d4a063ad1b12664ecad` (#297, [CI đạt](https://github.com/www-donghanhcungban-org/X-Workspace/actions/runs/52658897237)). Nhánh bàn giao `chore/handover-2026-12-30-720`.
 - Lệnh kiểm `bash .xtemplates/scripts/dev-task.sh gate-fast` qua hook trên mã #297, 3.206 ca đạt, một ca thất bại dự kiến, 52 ca bỏ qua. Lượt cũ với 18 tiến trình gặp timeout F-005/AC-02. F-005 chạy riêng đạt 36 ca, toàn cổng đạt với 6 tiến trình và ngưỡng cũ.
 - `python3 .xtemplates/scripts/xt.py loop status` trả inactive tại worktree bàn giao. Thư mục gốc vẫn ở nhánh kế hoạch cũ, vòng một phiên trả continue và chờ T-661. Chưa thay đổi tệp làm dở của người dùng. Không lấy số liệu blueprint ở nhánh cũ làm kết quả trên main.
-- `python3 .xtemplates/scripts/xt.py audit check docs/ops/AUDIT-STATUS.md --strict` còn AUD-HAR-014 và AUD-SEC-015. Blueprint còn 78 MUST. Chưa cần quyết định thiết kế mới. Cần môi trường cách ly và ủy quyền trước khi xử lý dữ liệu thật.
+- `python3 .xtemplates/scripts/xt.py audit check docs/ops/AUDIT-STATUS.md --strict` còn AUD-HAR-014 và AUD-SEC-015. Blueprint còn 77 MUST. Chưa cần quyết định thiết kế mới. Cần môi trường cách ly và ủy quyền trước khi xử lý dữ liệu thật.
 
 | PR merge trong 7 ngày (từ 2026-12-23)                     | Giá trị             |
 | --------------------------------------------------------- | ------------------- |
