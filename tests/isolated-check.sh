@@ -7,6 +7,7 @@ bash scripts/isolated-check.sh bash -euc '
   test ! -S /var/run/docker.sock
   test -w .
   test -w /tmp
+  bash tests/isolated-tls.sh
   npm --version
   python3 .xtemplates/scripts/xt.py doctor
 '

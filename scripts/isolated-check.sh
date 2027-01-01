@@ -17,6 +17,7 @@ exec docker run --rm --entrypoint "" --network none --read-only \
   --tmpfs /tmp:rw,nosuid,nodev --env HOME=/tmp \
   --env PATH=/python/bin:/node/bin:/usr/bin:/bin \
   --mount type=bind,src=/usr,dst=/usr,readonly \
+  --mount type=bind,src=/etc/ssl/openssl.cnf,dst=/etc/ssl/openssl.cnf,readonly \
   --mount "type=bind,src=$python_root,dst=/python,readonly" \
   --mount "type=bind,src=$node_root,dst=/node,readonly" \
   --mount "type=bind,src=$common,dst=$common,readonly" \
