@@ -2,6 +2,7 @@
 
 ## Đang làm
 
+- T-767 (D-247) thêm mã VND cho doanh thu bán lẻ. Lùi mã ứng dụng trước khi chạy 0041_retail_currency.down.sql.
 - T-761 (D-241) bổ sung bằng chứng AUD-CODE-114–120.
 - T-762–763 (D-242–243) · Docker kiểm TLS và coverage riêng. AUD-HAR-014 còn mở.
 - #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.
