@@ -1288,3 +1288,10 @@
 - Chọn: Thêm currency char(3) mặc định VND, ràng buộc chỉ VND
 - Lý do (tiêu chí chất lượng cuối): DB-MODEL-002 cần mã riêng. F-009 chỉ nhận đồng nguyên. Mặc định hằng giữ lệnh ghi cũ và không đổi số tiền.
 - Đường lùi: Lùi ứng dụng rồi bỏ cột hằng bằng down, giữ revenue_vnd.
+
+### D-248 · 2027-01-01T13:45:50+00:00 · Duyệt T-768 chạy vòng kiểm tra cô lập cho AUD-HAR-014?
+
+- Phương án: (1) Chạy toàn bộ vòng kiểm tra T-768 trong Docker ngắt mạng, kiểm quyền và lưu bằng chứng · (2) Chỉ kiểm tra doctor ngoài vòng
+- Chọn: Chạy toàn bộ vòng kiểm tra T-768 trong Docker ngắt mạng, kiểm quyền và lưu bằng chứng
+- Lý do (tiêu chí chất lượng cuối): Bằng chứng phải thuộc vòng một phiên thật. Máy chủ chưa được cách ly nên vẫn giữ AUD-HAR-014 mở.
+- Đường lùi: Dừng dùng worktree thử, giữ cổng và cấu hình máy chủ.
