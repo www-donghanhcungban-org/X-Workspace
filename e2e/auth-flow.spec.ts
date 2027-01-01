@@ -101,3 +101,21 @@ test("đăng ký trùng email không lộ tài khoản đã có và không đổ
   );
   await expect(second).toHaveURL(/\/login$/);
 });
+
+test.describe("T-748 đăng nhập khi thiếu JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("không gửi thông tin đăng nhập trên URL", async ({ page }) => {
+    await page.goto("/login");
+    const form = page.locator("form", { has: page.getByLabel("Mật khẩu") });
+    await expect(form).toHaveAttribute("method", "post");
+    await expect(
+      form.getByRole("button", { name: "Đăng nhập", exact: true }),
+    ).toBeDisabled();
+    await expect(form.getByRole("button", { name: /Tạo mới/ })).toBeDisabled();
+    await page.getByLabel("Email").fill("offline@example.com");
+    const password = page.getByLabel("Mật khẩu");
+    await password.fill(PASSWORD);
+    await password.press("Enter");
+    await expect(page).toHaveURL(/\/login$/);
+  });
+});

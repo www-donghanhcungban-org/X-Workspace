@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { useHydrated } from "@/app/_components/use-online-form";
 import { authClient } from "@/src/auth/client";
 
 type Mode = "signin" | "signup";
@@ -10,6 +11,7 @@ type Mode = "signin" | "signup";
 const MIN_PASSWORD = 12;
 
 export function AuthForm() {
+  const hydrated = useHydrated();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +72,13 @@ export function AuthForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    // Trước khi React xử lý submit, trình duyệt mặc định gửi GET kèm mật khẩu trên URL.
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      className="flex flex-col gap-4"
+      noValidate
+    >
       <h2 className="text-lg font-medium">
         {mode === "signin" ? "Đăng nhập" : "Tạo tài khoản"}
       </h2>
@@ -128,7 +136,7 @@ export function AuthForm() {
       </p>
       <button
         type="submit"
-        disabled={busy}
+        disabled={!hydrated || busy}
         className="rounded bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
       >
         {busy
@@ -139,6 +147,7 @@ export function AuthForm() {
       </button>
       <button
         type="button"
+        disabled={!hydrated || busy}
         onClick={() => {
           setMode(mode === "signin" ? "signup" : "signin");
           setError(null);
