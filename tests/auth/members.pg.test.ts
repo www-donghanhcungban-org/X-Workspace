@@ -17,6 +17,11 @@ import { account, members, user, workspaces } from "@/src/db/schema";
 import { hashPassword } from "@/src/auth/password";
 import { createLoginThrottle } from "@/src/auth/throttle";
 import { createAccountRightsService } from "@/src/retention/account";
+import {
+  createKnowledgeService,
+  MAX_ALIASES_PER_PROJECT,
+  MAX_PROJECTS_PER_WORKSPACE,
+} from "@/src/knowledge/service";
 import { createWorkspaceService } from "@/src/workspaces/service";
 
 import { MIGRATIONS } from "../db/helpers";
@@ -111,6 +116,88 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
     ]);
     return ws!.id;
   }
+
+  // AUD-CODE-007: chặn INSERT sau bước đọc. Trước sửa cả hai đã đọc
+  // cùng trạng thái. Sau sửa lượt thứ hai phải chờ khoá workspace.
+  async function raceWrites(
+    first: () => Promise<unknown>,
+    second: () => Promise<unknown>,
+  ) {
+    const blocker = await pool.connect();
+    try {
+      await blocker.query("begin");
+      await blocker.query("lock table projects, project_aliases in share mode");
+      const results = Promise.allSettled([first(), second()]);
+      await vi.waitFor(
+        async () => {
+          const { rows } =
+            await pool.query(`select count(*)::int as waiting from pg_stat_activity
+          where datname=current_database() and wait_event_type='Lock'`);
+          expect(rows[0].waiting).toBe(2);
+        },
+        { timeout: 5000, interval: 20 },
+      );
+      await blocker.query("commit");
+      return await results;
+    } finally {
+      blocker.release(true);
+    }
+  }
+
+  it.each(["project_limit", "alias_limit", "name_taken"] as const)(
+    "AUD-CODE-007: hai người ghi song song, chỉ một người thành công (%s)",
+    async (reason) => {
+      const workspaceId = await freshWorkspace();
+      const svc = createKnowledgeService({ db });
+      const base = { workspaceId, actorId: "o1" };
+      const { id: projectId } = await svc.createProject({
+        ...base,
+        name: "Gốc",
+      });
+      if (reason === "project_limit") {
+        await db.insert(schema.projects).values(
+          Array.from({ length: MAX_PROJECTS_PER_WORKSPACE - 2 }, (_, i) => ({
+            workspaceId,
+            name: "p" + i,
+            nameKey: "p" + i,
+          })),
+        );
+      }
+      if (reason === "alias_limit") {
+        await db.insert(schema.projectAliases).values(
+          Array.from({ length: MAX_ALIASES_PER_PROJECT - 1 }, (_, i) => ({
+            workspaceId,
+            projectId,
+            alias: "a" + i,
+            aliasKey: "a" + i,
+          })),
+        );
+      }
+      const other = { workspaceId, actorId: "o2" };
+      const results = await raceWrites(
+        () =>
+          reason === "alias_limit"
+            ? svc.addAlias({ ...base, projectId, alias: "Một" })
+            : svc.createProject({ ...base, name: "Một" }),
+        () =>
+          reason === "project_limit"
+            ? svc.createProject({ ...other, name: "Hai" })
+            : svc.addAlias({
+                ...other,
+                projectId,
+                alias: reason === "alias_limit" ? "Hai" : "MỘT",
+              }),
+      );
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      const failed = results.find((r) => r.status === "rejected");
+      expect(failed?.reason).toMatchObject({
+        reason:
+          reason === "name_taken"
+            ? expect.stringMatching(/^(alias|name)_taken$/)
+            : reason,
+      });
+    },
+  );
 
   const ownerCount = async (ws: string) =>
     (

@@ -24,10 +24,10 @@ export async function getRole(
 }
 
 /**
- * Mọi thay đổi thành viên chạy tuần tự theo workspace (khoá dòng workspace trong transaction), để hai
- * thao tác đồng thời không cùng vượt kiểm tra "còn owner khác" rồi để workspace không còn owner.
+ * Khoá hàng workspace trước khi kiểm tra và ghi trong cùng giao dịch. Các thao tác
+ * đổi thành viên bảo vệ owner cuối, tạo dự án và bí danh bảo vệ giới hạn và tên chung.
  */
-function withWorkspaceLock<T>(
+export function withWorkspaceLock<T>(
   db: Db,
   workspaceId: string,
   fn: (tx: Db) => Promise<T>,
