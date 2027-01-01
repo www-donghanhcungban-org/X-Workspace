@@ -1,0 +1,4 @@
+# Giới hạn tệp CSV và xuất dữ liệu cá nhân
+
+- [x] `T-765` Kiểm tên và định dạng CSV ở cả máy khách và máy chủ. (nguồn: BE-FILE-001; files: src/retail/limits.ts, tests/retail/limits.test.ts, tests/forms/retail-import-actions.test.ts, tests/retail/csv-parse.test.ts, docs/specs/F-009-retail-csv-import.md, docs/autopilot/DECISIONS.md, PROGRESS.md, BLUEPRINT.md) — Gate: `npx vitest run tests/retail/limits.test.ts tests/forms/retail-import-actions.test.ts tests/retail/csv-parse.test.ts tests/security/web-security.test.ts`
+- [x] `T-766` Xác minh đường tải lên và xuất dữ liệu chỉ theo phiên. (nguồn: BE-FILE-005; files: tests/retention/export-route.test.ts, BLUEPRINT.md) — Gate: `npx vitest run tests/retention/export-route.test.ts tests/retention/rights.test.ts tests/security/attack/bola-server-action.test.ts tests/security/web-security.test.ts`

@@ -16,20 +16,24 @@ export const KIND_MESSAGE = "Chọn loại dữ liệu cần nhập.";
 export const FILE_EMPTY_MESSAGE = "Chọn một tệp CSV có nội dung.";
 export const FILE_TOO_LARGE_MESSAGE = "Tệp quá lớn (tối đa 5 MB).";
 
-/**
- * Kiểm hình dạng ô tệp theo cỡ khai báo (có tệp, không rỗng, không quá cỡ): thông điệp lỗi hoặc `null`. Không đọc
- * nội dung và không dùng tên tệp. Server vẫn chặn lại trên byte thật ở dịch vụ.
- */
+/** Một đuôi ASCII duy nhất. Chấp nhận cả chữ có dấu tách rời trên macOS. */
+const CSV_NAME = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} _()-]*\.[cC][sS][vV]$/u;
+
+/** Kiểm tên và cỡ trước khi đọc. Dịch vụ kiểm byte thật và cấu trúc, không tin MIME. */
 export function checkCsvFile(file: unknown): string | null {
-  // Chỉ nhìn `size` (đối tượng giống tệp), không kiểm kiểu lớp tệp: hàng rào BE-FILE-001 giữ mọi chỗ nhận tệp ở đúng
-  // hai tệp của đường tải lên (form + action). Action vẫn tự kiểm kiểu tệp thật trước khi đọc byte.
-  const size =
-    typeof file === "object" && file !== null && "size" in file
-      ? (file as { size: unknown }).size
-      : undefined;
+  if (typeof file !== "object" || file === null || !("size" in file))
+    return FILE_EMPTY_MESSAGE;
+  const size = file.size;
   // Cỡ hợp lệ là số nguyên dương: NaN, âm, số lẻ, vô cực không bao giờ là cỡ tệp thật nên coi như không có tệp.
   if (typeof size !== "number" || !Number.isSafeInteger(size) || size <= 0)
     return FILE_EMPTY_MESSAGE;
   if (size > CSV_MAX_BYTES) return FILE_TOO_LARGE_MESSAGE;
+  if (
+    !("name" in file) ||
+    typeof file.name !== "string" ||
+    !CSV_NAME.test(file.name) ||
+    file.name.slice(0, -4).endsWith(" ")
+  )
+    return "Tên tệp cần bắt đầu bằng chữ hoặc số. Chỉ dùng chữ, số, khoảng trắng, gạch ngang, gạch dưới hoặc ngoặc tròn và một đuôi .csv liền tên.";
   return null;
 }
