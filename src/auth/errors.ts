@@ -34,6 +34,7 @@ export class ConflictError extends Error {
       | "memberships_changed"
       | "already_member"
       | "duplicate_label"
+      | "project_erased"
       | "idempotency_conflict"
       | "workspace_limit"
       | "duplicate_account"

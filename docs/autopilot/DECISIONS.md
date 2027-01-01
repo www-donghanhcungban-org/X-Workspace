@@ -1218,3 +1218,17 @@
 - Chọn: Gắn kết quả đã sắp xếp của server với đúng bản danh sách React khôi phục, kiểm nhật ký xoá trước khi ghi
 - Lý do (tiêu chí chất lượng cuối): Không giữ dữ liệu giữa các phiên hay giữa hai lần đọc khác quyền. Dữ liệu từ PostgreSQL quyết định thứ tự. Sự kiện xoá đã lưu ID dự án.
 - Đường lùi: Gỡ phần lưu biên nhận, giữ hàng rào chống phục hồi ID.
+
+### D-237 · 2027-01-01T03:11:06+00:00 · Xác nhận tạo dự án khi không tải được danh sách thế nào?
+
+- Phương án: (1) Đọc trong giao dịch ghi và huỷ ghi nếu lỗi đọc · (2) Giữ kết quả ghi, báo cần tải lại khi lỗi đọc và ưu tiên dấu xoá trước biên nhận
+- Chọn: Giữ kết quả ghi, báo cần tải lại khi lỗi đọc và ưu tiên dấu xoá trước biên nhận
+- Lý do (tiêu chí chất lượng cuối): Lỗi đọc sau commit không đảo ngược việc tạo. Không trả dữ liệu nếu lượt đọc thiếu quyền. Dấu xoá thắng cả khi bản cũ phục hồi hàng.
+- Đường lùi: Hoàn tác thay đổi ứng dụng, giữ nguyên dữ liệu
+
+### D-238 · 2027-01-01T03:57:07+00:00 · Giữ dấu xoá khi gửi lại đồng thời thế nào?
+
+- Phương án: (1) Khoá cả thao tác xoá trong workspace · (2) Đọc dự án trước và kiểm nhật ký xoá trước khi dùng kết quả
+- Chọn: Đọc dự án trước và kiểm nhật ký xoá trước khi dùng kết quả
+- Lý do (tiêu chí chất lượng cuối): Giao dịch xoá ghi dấu cùng lúc với xoá hàng. Nếu đã mất hàng thì câu lệnh kế tiếp thấy dấu xoá. Nếu còn hàng thì không đi vào nhánh tạo.
+- Đường lùi: Hoàn tác thay đổi thứ tự đọc, giữ ca hồi quy

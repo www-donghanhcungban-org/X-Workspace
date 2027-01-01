@@ -285,19 +285,12 @@ export function createKnowledgeService({
                 input.actorId,
                 input.workspaceId.toLowerCase(),
               );
+        // Đọc dự án trước dấu xoá. Nếu giao dịch xoá đã lấy mất hàng,
+        // lượt đọc kế tiếp thấy dấu xoá được ghi cùng giao dịch đó.
         const existing = await tx
           .select({ id: projects.id, name: projects.name })
           .from(projects)
           .where(eq(projects.workspaceId, input.workspaceId));
-        const previous = existing.find((row) => row.id === id);
-        if (previous) {
-          if (previous.name !== text)
-            throw new ConflictError(
-              "idempotency_conflict",
-              "Khoá yêu cầu đã dùng cho tên dự án khác.",
-            );
-          return previous;
-        }
         // ID tái lập từ khoá không được dùng lại sau khi chủ workspace xoá dự án.
         if (id) {
           const [erased] = await tx
@@ -315,9 +308,18 @@ export function createKnowledgeService({
             .limit(1);
           if (erased)
             throw new ConflictError(
-              "idempotency_conflict",
+              "project_erased",
               "Dự án của yêu cầu này đã bị xoá.",
             );
+        }
+        const previous = existing.find((row) => row.id === id);
+        if (previous) {
+          if (previous.name !== text)
+            throw new ConflictError(
+              "idempotency_conflict",
+              "Khoá yêu cầu đã dùng cho tên dự án khác.",
+            );
+          return previous;
         }
         if (existing.length >= MAX_PROJECTS_PER_WORKSPACE)
           throw new ConflictError(

@@ -10,6 +10,7 @@ import {
 } from "@/app/_components/action-state";
 import { formFields, parseForm } from "@/app/_components/form-schema";
 import { requestIdOf } from "@/app/_components/request-id";
+import { defaultLogger } from "@/src/log/process";
 import { getContainer, requireWorkspace } from "@/src/server/runtime";
 
 import {
@@ -83,15 +84,22 @@ export async function createProjectAction(
       name: parsed.data.name,
     });
     // Khi có khoá, trả biên nhận riêng để phản hồi đứt giữa chừng không thay cây biểu mẫu.
-    if (!request.requestId) revalidatePath(`/app/${workspaceId}/documents`);
-    return {
-      message: "Đã tạo dự án.",
-      error: false,
-      runs,
-      ...(request.requestId && {
-        projects: await knowledge.list({ actorId: user.id, workspaceId }),
-      }),
-    };
+    const receipt = { message: "Đã tạo dự án.", error: false, runs };
+    if (!request.requestId) {
+      revalidatePath(`/app/${workspaceId}/documents`);
+      return receipt;
+    }
+    try {
+      const projects = await knowledge.list({ actorId: user.id, workspaceId });
+      return { ...receipt, projects };
+    } catch {
+      // Giao dịch đã hoàn tất. Không gửi lại dữ liệu khi lượt đọc bị từ chối.
+      defaultLogger().warn("Không tải được danh sách sau khi tạo dự án");
+      return {
+        ...receipt,
+        message: "Đã tạo dự án. Tải lại trang để cập nhật danh sách.",
+      };
+    }
   } catch (e) {
     return failedDocState(runs, e, { name_taken: "name" });
   }

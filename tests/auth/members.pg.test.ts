@@ -12,6 +12,7 @@ import {
   removeMember,
   type Db,
 } from "@/src/auth/members";
+import { recordAudit } from "@/src/audit/record";
 import * as schema from "@/src/db/schema";
 import { account, members, user, workspaces } from "@/src/db/schema";
 import { hashPassword } from "@/src/auth/password";
@@ -143,6 +144,50 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
       blocker.release(true);
     }
   }
+
+  it("AUD-CODE-120 gửi lại không tái tạo ID khi xoá vừa hoàn tất", async () => {
+    const workspaceId = await freshWorkspace();
+    const svc = createKnowledgeService({ db });
+    const actor = { workspaceId, actorId: "o1" };
+    const input = { ...actor, name: "Gốc", requestId: crypto.randomUUID() };
+    const project = await svc.createProject(input);
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      // Chặn chính lượt đọc projects cho tới khi cả xoá và dấu xoá đã commit.
+      await client.query("lock table projects in access exclusive mode");
+      const tx = drizzle(client, { schema }) as unknown as Db;
+      await tx
+        .delete(schema.projects)
+        .where(eq(schema.projects.id, project.id));
+      await recordAudit(tx, {
+        ...actor,
+        action: "data.erased",
+        targetType: "project",
+        targetId: project.id,
+      });
+      const retry = Promise.allSettled([svc.createProject(input)]);
+      await vi.waitFor(
+        async () => {
+          const { rows } =
+            await pool.query(`select 1 from pg_locks where relation='projects'::regclass
+          and database=(select oid from pg_database where datname=current_database())
+          and mode='AccessShareLock' and not granted`);
+          expect(rows).toHaveLength(1);
+        },
+        { timeout: 5000, interval: 20 },
+      );
+      await client.query("commit");
+      const [result] = await retry;
+      expect(await svc.list(actor)).toEqual([]);
+      expect(result).toMatchObject({
+        status: "rejected",
+        reason: { reason: "project_erased" },
+      });
+    } finally {
+      client.release(true);
+    }
+  });
 
   it("FE-FORM-007 tám lần tạo dự án đồng thời cùng khoá trả một dự án", async () => {
     const workspaceId = await freshWorkspace();

@@ -82,6 +82,7 @@ describe("describeActionError", () => {
       "draft_send_pending",
       "action_not_cancellable",
       "action_not_unknown",
+      "project_erased",
       "idempotency_conflict",
     ] as const) {
       const label = describeActionError(new ConflictError(reason, "x"));
