@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   AliasForm,
+  DecisionBook,
   DecisionForm,
 } from "@/app/app/[workspaceId]/projects/[projectId]/forms";
 
@@ -119,6 +120,52 @@ describe("DecisionForm", () => {
     screen.getByRole("combobox", { name: "Bằng chứng nguồn" });
   const supersedes = () =>
     screen.getByRole("combobox", { name: /Thay quyết định/ });
+
+  it("AUD-CODE-112: nhận quyết định thay thế tại chỗ và không thêm trùng khi nhận lại", async () => {
+    const original = {
+      id: "d1",
+      text: "Bản cũ",
+      status: "active" as const,
+      sourceLabel: "Họp",
+      sourceMissing: false,
+      decidedAt: new Date(0),
+    };
+    const entry = {
+      ...original,
+      id: "d2",
+      text: "Bản mới",
+      decidedAt: new Date(1000),
+    };
+    const submitAction = vi
+      .fn()
+      .mockImplementation(async (previous: { runs: number }) => ({
+        message: "Đã ghi",
+        error: false,
+        runs: previous.runs + 1,
+        saved: { entry, replaces: "d1" },
+      }));
+    render(
+      <DecisionBook
+        entries={[original]}
+        sources={sources}
+        submitAction={submitAction}
+      />,
+    );
+    type(supersedes(), "d1");
+    type(text(), entry.text);
+    submit(text());
+    await screen.findByText(/đã được thay thế/);
+    expect(supersedes()).not.toHaveTextContent(original.text);
+    expect(supersedes()).toHaveTextContent(entry.text);
+    type(text(), entry.text);
+    submit(text());
+    await waitFor(() => expect(submitAction).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(text()).toHaveValue(""));
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent(entry.text);
+    expect(items[1]).toHaveTextContent(original.text);
+  });
 
   it("chưa có lỗi: các ô không có aria-invalid / aria-describedby", () => {
     renderForm();

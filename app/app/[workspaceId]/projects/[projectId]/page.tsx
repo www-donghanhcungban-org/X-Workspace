@@ -11,7 +11,8 @@ import {
   recordDecisionAction,
   removeAliasAction,
 } from "./actions";
-import { AliasForm, DecisionForm, RemoveAliasButton } from "./forms";
+import { decisionEntry } from "./decision-entry";
+import { AliasForm, DecisionBook, RemoveAliasButton } from "./forms";
 
 export const metadata = { title: "Dự án — X-Workspace" };
 
@@ -46,10 +47,6 @@ export default async function ProjectPage({
     id: i.id,
     label: `${shorten(i.externalId)} (${utc(i.observedAt)})`,
   }));
-  const active = decisions
-    .filter((d) => d.status === "active")
-    .map((d) => ({ id: d.id, label: shorten(d.text) }));
-
   return (
     <main className="flex flex-col gap-8">
       <div>
@@ -106,38 +103,16 @@ export default async function ProjectPage({
         <h2 id="decision-title" className="text-lg font-medium">
           Sổ quyết định
         </h2>
-        {decisions.length === 0 ? (
-          <p className="text-muted-foreground">Chưa có quyết định nào.</p>
-        ) : (
-          <ul className="flex flex-col gap-2" aria-label="Danh sách quyết định">
-            {decisions.map((d) => (
-              <li key={d.id} className="rounded border border-border p-3">
-                <p>{d.text}</p>
-                <p className="text-sm text-muted-foreground">
-                  {utc(d.decidedAt)} · nguồn: {d.sourceLabel}
-                  {d.sourceMissing ? " (nguồn đã bị xoá)" : ""}
-                  {d.status === "active" ? "" : " · đã được thay thế"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-        {canWrite &&
-          (sources.length === 0 ? (
-            <p className="text-muted-foreground">
-              Cần ít nhất một bằng chứng thuộc dự án để ghi quyết định.
-            </p>
-          ) : (
-            <DecisionForm
-              submitAction={recordDecisionAction.bind(
-                null,
-                workspaceId,
-                projectId,
-              )}
-              sources={sources}
-              active={active}
-            />
-          ))}
+        <DecisionBook
+          key={projectId}
+          entries={decisions.map(decisionEntry)}
+          sources={canWrite ? sources : []}
+          submitAction={
+            canWrite
+              ? recordDecisionAction.bind(null, workspaceId, projectId)
+              : undefined
+          }
+        />
       </section>
 
       <section aria-labelledby="timeline-title" className="flex flex-col gap-3">

@@ -1,7 +1,9 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useCallback, useState } from "react";
 
+import { formatDateTime as utc } from "@/src/format/intl";
+import type { DecisionEntry, SavedDecision } from "./decision-entry";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import { useKeepFormOnLost } from "@/app/_components/use-online-form";
 import { useRequestId } from "@/app/_components/use-request-id";
@@ -123,14 +125,85 @@ export interface SourceOption {
   label: string;
 }
 
+// AUD-CODE-112: nhận kết quả tại chỗ. Đọc lại trang trong nền có thể làm mất bản đang gõ.
+export function DecisionBook({
+  entries,
+  sources,
+  submitAction,
+}: {
+  entries: DecisionEntry[];
+  sources: SourceOption[];
+  submitAction?: BoundFormAction<ProjectState>;
+}) {
+  const [book, setBook] = useState({ base: entries, rows: entries });
+  // Một lần tải trang mới có thể cập nhật trạng thái từ người khác.
+  if (book.base !== entries) setBook({ base: entries, rows: entries });
+  const saved = useCallback(({ entry, replaces }: SavedDecision) => {
+    setBook((current) => {
+      const rows = current.rows
+        .filter((d) => d.id !== entry.id)
+        .map((d) =>
+          d.id === replaces ? { ...d, status: "superseded" as const } : d,
+        );
+      rows.push(entry);
+      rows.sort(
+        (a, b) =>
+          b.decidedAt.getTime() - a.decidedAt.getTime() ||
+          b.id.localeCompare(a.id),
+      );
+      return { ...current, rows };
+    });
+  }, []);
+  const decisions = book.rows;
+  const active = decisions
+    .filter((d) => d.status === "active")
+    .map((d) => ({
+      id: d.id,
+      label: d.text.length > 60 ? d.text.slice(0, 60) + "…" : d.text,
+    }));
+  return (
+    <>
+      {decisions.length === 0 ? (
+        <p className="text-muted-foreground">Chưa có quyết định nào.</p>
+      ) : (
+        <ul className="flex flex-col gap-2" aria-label="Danh sách quyết định">
+          {decisions.map((d) => (
+            <li key={d.id} className="rounded border border-border p-3">
+              <p>{d.text}</p>
+              <p className="text-sm text-muted-foreground">
+                {utc(d.decidedAt)} · nguồn: {d.sourceLabel}
+                {d.sourceMissing ? " (nguồn đã bị xoá)" : ""}
+                {d.status === "active" ? "" : " · đã được thay thế"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {submitAction &&
+        (sources.length === 0 ? (
+          <p className="text-muted-foreground">
+            Cần ít nhất một bằng chứng thuộc dự án để ghi quyết định.
+          </p>
+        ) : (
+          <DecisionForm
+            submitAction={submitAction}
+            sources={sources}
+            active={active}
+            onSaved={saved}
+          />
+        ))}
+    </>
+  );
+}
+
 export function DecisionForm({
   submitAction,
-
+  onSaved,
   sources,
   active,
 }: {
   submitAction: BoundFormAction<ProjectState>;
-
+  onSaved?(saved: SavedDecision): void;
   sources: SourceOption[];
   active: SourceOption[];
 }) {
@@ -152,8 +225,11 @@ export function DecisionForm({
   const { stamp, touch, reset } = useRequestId();
   // Ghi xong: lần gửi sau là quyết định mới, kể cả khi trùng nội dung.
   useEffect(() => {
-    if (state.runs > 0 && !state.error) reset();
-  }, [state, reset]);
+    if (state.runs > 0 && !state.error) {
+      reset();
+      if (state.saved) onSaved?.(state.saved);
+    }
+  }, [state, reset, onSaved]);
   return (
     <form
       action={action}

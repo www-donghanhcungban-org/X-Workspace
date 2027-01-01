@@ -5,7 +5,8 @@ const addAlias = vi.fn();
 const removeAlias = vi.fn();
 const recordDecision = vi.fn();
 const requireWorkspace = vi.hoisted(() => vi.fn());
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+const revalidatePath = vi.hoisted(() => vi.fn());
+vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/src/server/runtime", () => ({
   requireWorkspace,
   getContainer: () => ({
@@ -25,6 +26,7 @@ function fd(entries: Record<string, string>): FormData {
 }
 
 beforeEach(() => {
+  revalidatePath.mockClear();
   for (const m of [addAlias, removeAlias, recordDecision]) m.mockReset();
   requireWorkspace.mockReset().mockResolvedValue({
     user: { id: "u1", email: "a@example.com", name: "A" },
@@ -124,6 +126,7 @@ describe("recordDecisionAction", () => {
       fd({ text: "  Giữ giá  ", source: "s1" }),
     );
     expect(r).toEqual({ message: "Đã ghi quyết định.", error: false, runs: 1 });
+    expect(revalidatePath).toHaveBeenCalledWith("/app/ws-1/projects/p1");
     expect(recordDecision).toHaveBeenCalledWith({
       actorId: "u1",
       workspaceId: "ws-1",
@@ -131,6 +134,35 @@ describe("recordDecisionAction", () => {
       text: "Giữ giá",
       sourceEvidenceItemId: "s1",
     });
+  });
+
+  it("AUD-CODE-107: có khoá chỉ trả biên nhận, không gửi lại cây trang", async () => {
+    const requestId = "be05673b-fc07-437e-8036-39049c88b871";
+    const entry = {
+      id: "d1",
+      text: "Giữ giá",
+      status: "active",
+      decidedAt: new Date(0),
+      sourceLabel: "Họp",
+      sourceMissing: false,
+    };
+    recordDecision.mockResolvedValue({
+      ...entry,
+      sourceItemId: "s1",
+      supersededById: null,
+    });
+    const result = await recordDecisionAction(
+      "ws-1",
+      "p1",
+      initial,
+      fd({ text: "Giữ giá", source: "s1", requestId }),
+    );
+    expect(result.saved).toEqual({ entry, replaces: "" });
+    expect(result.error).toBe(false);
+    expect(recordDecision).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId }),
+    );
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("có supersedes → dịch vụ nhận supersedesId", async () => {
