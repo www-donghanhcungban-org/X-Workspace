@@ -154,16 +154,31 @@ describe("hình ảnh, chuyển động, hover (UX-VISUAL-001/002/006/007, UX-RE
 });
 
 describe("font tiếng Việt (UX-DS-006)", () => {
-  it("layout khai subset vietnamese cho cả hai họ font", () => {
-    const layout = read("app/layout.tsx");
-    const subsets = [...layout.matchAll(/subsets:\s*\[([^\]]*)\]/g)].map(
-      (m) => m[1]!,
-    );
-    expect(subsets.length).toBe(2);
-    for (const s of subsets) expect(s).toContain('"vietnamese"');
-    // fallback stack hiển thị đủ dấu
-    expect(read("app/globals.css")).toMatch(/system-ui/);
-  });
+  it.each(["geist", "geist-mono"])(
+    "đóng gói %s với đủ dấu khi build ngoại tuyến",
+    (family) => {
+      const layout = read("app/layout.tsx");
+      expect(layout).not.toContain("next/font/google");
+      expect(layout).toContain("./globals.css");
+      const css = read("app/globals.css");
+      for (const subset of ["latin", "latin-ext", "vietnamese"]) {
+        const file = `${family}-${subset}.woff2`;
+        expect(css).toContain(`/fonts/${file}`);
+        expect(
+          readFileSync(`public/fonts/${file}`).toString("ascii", 0, 4),
+        ).toBe("wOF2");
+      }
+      const viFace = css
+        .split("}")
+        .find((face) => face.includes(`/${family}-vietnamese.woff2`));
+      expect(viFace).toMatch(/U[+]1EA0-1EF9/i);
+      expect(read("public/fonts/OFL.txt")).toContain(
+        "The Geist Project Authors",
+      );
+      // fallback stack hiển thị đủ dấu
+      expect(read("app/globals.css")).toMatch(/system-ui/);
+    },
+  );
 });
 
 describe("nhãn ô nhập (UX-A11Y-011, FE-FORM-002)", () => {
