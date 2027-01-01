@@ -1197,3 +1197,10 @@
 - Chọn: Kiểm trước khi lấy khoá và kiểm lại trong giao dịch sau khi lấy khoá
 - Lý do (tiêu chí chất lượng cuối): Review #319 tái hiện member gặp lỗi thời gian chờ. Kiểm sớm từ chối được ngay, kiểm lần hai bảo vệ khi vai trò vừa bị thu hồi.
 - Đường lùi: Hoàn tác phần kiểm sớm, vẫn giữ kiểm trong giao dịch và khoá workspace.
+
+### D-234 · 2027-01-01T01:59:21+00:00 · Ngăn gửi mật khẩu qua URL khi React chưa nhận sự kiện thế nào?
+
+- Phương án: (1) Chỉ dùng method POST · (2) Đặt POST và khoá nút gửi, đổi chế độ tới khi React sẵn sàng
+- Chọn: Đặt POST và khoá nút gửi, đổi chế độ tới khi React sẵn sàng
+- Lý do (tiêu chí chất lượng cuối): Companion trên e5b1b970 đã gửi GET chứa thông tin đăng nhập. POST tránh đưa thông tin lên URL, khoá nút tránh gửi đến trang không xử lý POST.
+- Đường lùi: Thay bằng action đăng nhập phía server khi hỗ trợ không JavaScript.
