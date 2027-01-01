@@ -2,9 +2,8 @@
 
 ## Đang làm
 
-- 2027-01-01 · T-747 (D-235) · Tạo dự án giữ khoá khi mất phản hồi, nhận lại cùng ID kể cả ở trần 200. FE-FORM-007 còn mở cho các luồng khác. Kiểm bằng `npm run e2e -- e2e/documents.spec.ts --workers=2` và Vitest với PostgreSQL thử.
-
-- 2027-01-01 · T-748 (D-234) · Trang đăng nhập chặn gửi trước khi React sẵn sàng và đặt POST để tránh lộ mật khẩu qua URL. Kiểm bằng `npm run e2e -- e2e/auth-flow.spec.ts -g T-748 --workers=2` với DB thử.
+- T-749 (D-236) · AUD-CODE-114–116 giữ danh sách và thứ tự khi Quay lại, chặn ID có nhật ký xoá. Đạt 20 E2E tài liệu và 25 Vitest.
+- #322 T-747 (D-235) gửi lại giữ ID cả ở trần 200. FE-FORM-007 còn mở. #321 T-748 (D-234) chặn gửi trước hydration, dùng POST đăng nhập.
 
 - 2027-01-01 · #318 sửa AUD-CODE-107 và AUD-CODE-112. Sổ quyết định cập nhật từ biên nhận, không đọc lại trang sau khi ghi có khoá. Khi muốn xem thay đổi từ người khác, tải lại trang sau khi lưu nội dung đang soạn.
 - #319, T-745 (D-232, daae72aa) sửa AUD-CODE-007. PostgreSQL 16 xác nhận chỉ một trong hai yêu cầu lấy suất dự án cuối, lấy suất bí danh cuối hoặc dùng chung một tên. Chạy `npx vitest run tests/auth/members.pg.test.ts tests/knowledge/service.test.ts` với TEST_DATABASE_URL thử. T-746 (D-233, 293a32df) sửa AUD-CODE-113. Kiểm quyền trước khi chờ khoá và kiểm lại trong giao dịch. Audit nghiêm ngặt còn vướng AUD-HAR-014 và AUD-SEC-015.

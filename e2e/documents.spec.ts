@@ -370,3 +370,25 @@ test("FE-FORM-007 tạo dự án chỉ ghi một lần khi nhấp đúp và mấ
     await client.end();
   }
 });
+
+test("AUD-CODE-114 và AUD-CODE-116 giữ danh sách và thứ tự khi Quay lại và tải lại", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("link", { name: "Tài liệu", exact: true }).click();
+  const list = page.getByRole("list", { name: "Danh sách dự án" });
+  for (const name of ["Đ", "Du"]) {
+    await page.getByLabel("Tên dự án").fill(name);
+    await page.getByRole("button", { name: "Tạo dự án" }).click();
+    await expect(list.getByRole("link", { name, exact: true })).toBeVisible();
+  }
+  const links = list.getByRole("link");
+  const names = await links.allTextContents();
+  expect(names).toHaveLength(2);
+  await links.first().click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+$/);
+  await page.goBack();
+  await expect(links).toHaveText(names);
+  await page.reload();
+  await expect(links).toHaveText(names);
+});

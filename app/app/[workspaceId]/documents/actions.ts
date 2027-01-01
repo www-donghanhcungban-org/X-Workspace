@@ -1,5 +1,6 @@
 "use server";
 
+import type { ProjectView } from "@/src/knowledge/service";
 import { revalidatePath } from "next/cache";
 
 import {
@@ -21,7 +22,7 @@ import {
 } from "./document-schema";
 
 export type DocState = FormActionState & {
-  project?: { id: string; name: string };
+  projects?: ProjectView[];
 };
 
 /** Nhập một tài liệu văn bản: lũy đẳng theo (tiêu đề, nội dung); cùng tiêu đề khác nội dung là phiên bản mới. */
@@ -74,7 +75,8 @@ export async function createProjectAction(
   if (!parsed.ok) return invalidDocState(runs, parsed);
   try {
     const request = requestIdOf(formData);
-    const project = await getContainer().services.knowledge.createProject({
+    const knowledge = getContainer().services.knowledge;
+    await knowledge.createProject({
       ...request,
       actorId: user.id,
       workspaceId,
@@ -86,7 +88,9 @@ export async function createProjectAction(
       message: "Đã tạo dự án.",
       error: false,
       runs,
-      ...(request.requestId && { project }),
+      ...(request.requestId && {
+        projects: await knowledge.list({ actorId: user.id, workspaceId }),
+      }),
     };
   } catch (e) {
     return failedDocState(runs, e, { name_taken: "name" });
