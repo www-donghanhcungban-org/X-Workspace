@@ -266,3 +266,13 @@ describe("kiểm tệp tồn kho", () => {
       ).toEqual(["2:on_hand"]);
   });
 });
+
+it.each([
+  new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+  enc("<?php ?>"),
+  enc("PK\x03\x04"),
+  enc("a,b\n1,2"),
+])("BE-FILE-001: đổi đuôi không biến nội dung thành CSV bán lẻ", (bytes) => {
+  for (const kind of ["sales", "stock"] as const)
+    expect(parseRetailCsv(kind, bytes, NOW).ok).toBe(false);
+});

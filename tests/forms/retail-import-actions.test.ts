@@ -205,3 +205,16 @@ describe("importRetailCsvAction", () => {
     ).rejects.toThrow("boom");
   });
 });
+
+it("BE-FILE-001: tên đuôi kép không được đọc hoặc chuyển tới dịch vụ", async () => {
+  const f = csv("a,b", "a.php.csv");
+  const read = vi.spyOn(f, "arrayBuffer");
+  const result = await importRetailCsvAction(
+    "ws-1",
+    initial,
+    fd({ kind: "sales", file: f }),
+  );
+  expect(result.fieldErrors?.file).toContain(".csv");
+  expect(read).not.toHaveBeenCalled();
+  expect(importCsv).not.toHaveBeenCalled();
+});

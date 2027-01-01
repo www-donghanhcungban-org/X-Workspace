@@ -50,9 +50,35 @@ describe("retail/limits", () => {
     expect(FILE_TOO_LARGE_MESSAGE).toBe("Tệp quá lớn (tối đa 5 MB).");
   });
 
-  it("không phụ thuộc tên hay kiểu MIME của tệp", () => {
+  it.each([
+    "bat-ky.bin",
+    "a.jpg.exe",
+    "a.php.csv",
+    "data.csv.exe",
+    ".csv",
+    "a..csv",
+    "../a.csv",
+    "a\\b.csv",
+    "a\u202ecsv.csv",
+    "a.csv\n",
+    "a.csv ",
+    "a .csv",
+    "a．php.csv",
+    "a\0.csv",
+    "a:c.csv",
+  ])("từ chối tên %j dù MIME là CSV", (name) => {
     expect(
-      checkCsvFile(new File(["a"], "bat-ky.bin", { type: "x/y" })),
-    ).toBeNull();
+      checkCsvFile(new File(["a"], name, { type: "text/csv" })),
+    ).toBeTruthy();
+  });
+  it.each(["Kho Hà Nội (1).CSV", "tồn-kho_2027.csv", "店01.CsV"])(
+    "nhận %s không phụ thuộc MIME",
+    (name) => {
+      expect(checkCsvFile(new File(["a"], name, { type: "x/y" }))).toBeNull();
+    },
+  );
+  it("không có tên hợp lệ", () => {
+    expect(checkCsvFile({ size: 1 })).toBeTruthy();
+    expect(checkCsvFile({ size: 1, name: 42 })).toBeTruthy();
   });
 });

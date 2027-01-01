@@ -14,6 +14,8 @@ Cho phép chủ workspace/quản trị nhập tệp CSV doanh số và tồn kho
 
 ## 1. Định dạng tệp
 
+- Tên bắt đầu bằng chữ hoặc số, tiếp theo có thể có chữ, dấu kết hợp, số, khoảng trắng, dấu gạch ngang, gạch dưới và ngoặc tròn. Chỉ một đuôi `.csv` không phân biệt hoa thường, không cách ngay trước dấu chấm. Không dựa vào MIME. CSV không có chữ ký nhị phân cố định nên máy chủ kiểm UTF-8, tiêu đề và cấu trúc từng dòng.
+
 - UTF-8 (chấp nhận BOM), phân cách dấu phẩy, ngoặc kép theo RFC 4180, dòng đầu là tiêu đề, kết thúc dòng `\n` hoặc `\r\n`. Tối đa 5 MB và 20.000 dòng dữ liệu; tệp rỗng hoặc chỉ có tiêu đề bị từ chối.
 - Loại `sales`: cột `store_code,date,sku,quantity,revenue`. Loại `stock`: cột `store_code,date,sku,on_hand`. Tiêu đề phải đúng tên và đủ cột (thứ tự tuỳ ý, không cột thừa, không trùng); khác đi thì từ chối cả tệp kèm lý do.
 - `store_code`: mã cửa hàng (F-007), phải có và đang hoạt động trong workspace. `date`: `YYYY-MM-DD` là ngày hợp lệ, không quá 1 ngày sau ngày UTC hiện tại và không trước 2000-01-01. `sku`: 1–64 ký tự sau khi cắt khoảng trắng hai đầu, không ký tự điều khiển. `quantity`: số nguyên từ −1.000.000 đến 1.000.000 (âm = hàng trả). `revenue`: số nguyên đồng từ −100.000.000.000 đến 100.000.000.000, không dấu thập phân hay phân cách hàng nghìn. `on_hand`: số nguyên từ 0 đến 10.000.000.
