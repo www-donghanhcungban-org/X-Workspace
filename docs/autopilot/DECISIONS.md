@@ -1260,3 +1260,17 @@
 - Chọn: Dùng TMPDIR riêng trong worktree cho coverage
 - Lý do (tiêu chí chất lượng cuối): 23 lỗi thực thi trong /tmp. Cả 30 ca thuộc ba nhóm đạt khi dùng thư mục tạm trong worktree.
 - Đường lùi: Gỡ lệnh coverage riêng.
+
+### D-244 · 2027-01-01T11:22:28+00:00 · Duyệt T-764 cung cấp Geist khi build ngoại tuyến?
+
+- Phương án: (1) Ghim Fontsource Variable cho hai họ Geist · (2) Chép tệp từ cache build
+- Chọn: Ghim Fontsource Variable cho hai họ Geist
+- Lý do (tiêu chí chất lượng cuối): Build ngắt mạng không tải được font. npm ghi nguồn, phiên bản và giấy phép OFL-1.1 cho hai gói 6.0.2 ngày 2027-01-01.
+- Đường lùi: Hoàn tác commit gồm lockfile và layout.
+
+### D-245 · 2027-01-01T11:34:22+00:00 · Thay D-244 sau khi cổng phụ thuộc báo lỗi?
+
+- Phương án: (1) Dùng đúng các tệp Geist đã có trong build trước, kèm giấy phép · (2) Duyệt thêm ngoại lệ cho gói npm
+- Chọn: Dùng đúng các tệp Geist đã có trong build trước, kèm giấy phép
+- Lý do (tiêu chí chất lượng cuối): Giữ nguyên byte và dải ký tự của phông hiện hành. Không đổi chính sách phụ thuộc. Nguồn và giấy phép trong docs/assets/CREDITS.md.
+- Đường lùi: Quay lại next/font/google.

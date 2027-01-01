@@ -2,8 +2,7 @@
 
 ## Đang làm
 
-- T-761 (D-241) bổ sung bằng chứng AUD-CODE-114–120.
-- T-762–763 (D-242–243) · Docker kiểm TLS và coverage riêng. AUD-HAR-014 còn mở.
+- #326–327 sửa sổ audit và kiểm tra Docker. T-764 (D-245) dùng Geist cục bộ. AUD-HAR-014 còn mở.
 - #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.
 - #321–322 sửa gửi trước hydration và giữ ID ở trần 200. FE-FORM-007 còn mở.
 
