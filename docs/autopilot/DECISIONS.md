@@ -1295,3 +1295,10 @@
 - Chọn: Chạy toàn bộ vòng kiểm tra T-768 trong Docker ngắt mạng, kiểm quyền và lưu bằng chứng
 - Lý do (tiêu chí chất lượng cuối): Bằng chứng phải thuộc vòng một phiên thật. Máy chủ chưa được cách ly nên vẫn giữ AUD-HAR-014 mở.
 - Đường lùi: Dừng dùng worktree thử, giữ cổng và cấu hình máy chủ.
+
+### D-249 · 2027-01-01T15:17:27+00:00 · Duyệt T-769 cho BASE-DATA-005, QA-UNIT-004 và XC-UNITS-005?
+
+- Phương án: (1) Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ · (2) Dùng number kèm kiểm tra khoảng an toàn
+- Chọn: Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ
+- Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
+- Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.

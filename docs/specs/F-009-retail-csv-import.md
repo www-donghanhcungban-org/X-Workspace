@@ -14,6 +14,8 @@ Cho phép chủ workspace/quản trị nhập tệp CSV doanh số và tồn kho
 
 ## 1. Định dạng tệp
 
+Doanh thu chỉ có một đơn vị là đồng Việt Nam (VND, 0 chữ số lẻ). Bộ đọc CSV chuyển chuỗi số nguyên trực tiếp sang `bigint`. Drizzle đọc và ghi `bigint`, cột `currency` luôn là VND kể cả khi ghi đè. API chỉ trả kết quả nhập, không đưa tiền vào JSON. Không nhân, chia hoặc phân bổ tiền ở đây. Từ chối mọi phần lẻ thay vì làm tròn, kể cả khi giá trị sau làm tròn có thể nằm trong giới hạn. Số lượng và tồn kho là số nguyên có giới hạn riêng.
+
 - Tên bắt đầu bằng chữ hoặc số, tiếp theo có thể có chữ, dấu kết hợp, số, khoảng trắng, dấu gạch ngang, gạch dưới và ngoặc tròn. Chỉ một đuôi `.csv` không phân biệt hoa thường, không cách ngay trước dấu chấm. Không dựa vào MIME. CSV không có chữ ký nhị phân cố định nên máy chủ kiểm UTF-8, tiêu đề và cấu trúc từng dòng.
 
 - UTF-8 (chấp nhận BOM), phân cách dấu phẩy, ngoặc kép theo RFC 4180, dòng đầu là tiêu đề, kết thúc dòng `\n` hoặc `\r\n`. Tối đa 5 MB và 20.000 dòng dữ liệu; tệp rỗng hoặc chỉ có tiêu đề bị từ chối.

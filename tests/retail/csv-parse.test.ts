@@ -61,7 +61,7 @@ describe("kiểm tệp doanh số", () => {
         day: "2026-12-13",
         sku: "SKU-1",
         quantity: 3,
-        revenue: 150000,
+        revenue: BigInt(150000),
       },
       {
         line: 3,
@@ -69,7 +69,7 @@ describe("kiểm tệp doanh số", () => {
         day: "2026-12-14",
         sku: "SKU-2",
         quantity: -1,
-        revenue: -50000,
+        revenue: BigInt(-50000),
       },
     ]);
   });
@@ -80,7 +80,7 @@ describe("kiểm tệp doanh số", () => {
     );
     expect(r).toMatchObject({
       ok: true,
-      rows: [{ quantity: 0, revenue: 0 }],
+      rows: [{ quantity: 0, revenue: BigInt(0) }],
     });
   });
 
@@ -276,3 +276,22 @@ it.each([
   for (const kind of ["sales", "stock"] as const)
     expect(parseRetailCsv(kind, bytes, NOW).ok).toBe(false);
 });
+
+it("QA-UNIT-004: cộng ba phần mười của 10 đồng bằng đơn vị nhỏ nhất", () => {
+  const result = sales(
+    H + ["A", "B", "C"].map((sku) => `a,2026-12-01,${sku},1,1`).join("\n"),
+  );
+  if (!result.ok) throw new Error("Tệp doanh thu bị từ chối");
+  const sum = result.rows.reduce((total, row) => {
+    if (!("revenue" in row)) throw new Error("Thiếu doanh thu");
+    return total + row.revenue;
+  }, BigInt(0));
+  expect(sum).toBe(BigInt(3));
+});
+
+it.each(["0.01", "-0.01", "1e3", "0xFF", "2.665", "-2.665", "1".repeat(1000)])(
+  "không làm tròn hay đổi cơ số doanh thu %s",
+  (value) => {
+    expect(errs(sales(H + `a,2026-12-01,S,1,${value}`))).toEqual(["2:revenue"]);
+  },
+);

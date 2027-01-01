@@ -362,7 +362,7 @@ export const retailSalesDaily = pgTable(
     day: date("day", { mode: "string" }).notNull(),
     sku: text("sku").notNull(),
     quantity: integer("quantity").notNull(),
-    revenueVnd: bigint("revenue_vnd", { mode: "number" }).notNull(),
+    revenueVnd: bigint("revenue_vnd", { mode: "bigint" }).notNull(),
     currency: char("currency", { length: 3 }).notNull().default("VND"),
     batchId: uuid("batch_id").notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

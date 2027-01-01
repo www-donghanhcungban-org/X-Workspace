@@ -96,7 +96,9 @@ describe("nhập CSV doanh số và tồn kho", () => {
         is_nullable: "NO",
       },
     ]);
-    const values = [-100_000_000_000, -1, 0, 1, 100_000_000_000];
+    const values = ["-100000000000", "-1", "0", "1", "100000000000"].map(
+      BigInt,
+    );
     const csv = values
       .map((value, i) => `shop-a,2026-12-13,S${i},1,${value}`)
       .join("\n");
@@ -106,6 +108,7 @@ describe("nhập CSV doanh số và tồn kho", () => {
     });
     const stored = (await sales()).sort((a, b) => a.sku.localeCompare(b.sku));
     expect(stored.map((row) => row.revenueVnd)).toEqual(values);
+    expect(stored.every((row) => row.currency === "VND")).toBe(true);
   });
 
   it("[F-009/AC-01] tệp hợp lệ lưu trong một lô, ghi audit không chứa nội dung", async () => {
@@ -118,8 +121,8 @@ describe("nhập CSV doanh số và tồn kho", () => {
         .map((x) => [x.sku, x.quantity, x.revenueVnd, x.day, x.storeId])
         .sort(),
     ).toEqual([
-      ["SKU-1", 3, 150000, "2026-12-13", storeA],
-      ["SKU-2", -1, -50000, "2026-12-13", storeA],
+      ["SKU-1", 3, BigInt(150000), "2026-12-13", storeA],
+      ["SKU-2", -1, BigInt(-50000), "2026-12-13", storeA],
     ]);
     const [batch] = await batches();
     expect(batch).toMatchObject({
@@ -252,10 +255,10 @@ describe("nhập CSV doanh số và tồn kho", () => {
     const rows = Object.fromEntries((await sales()).map((x) => [x.sku, x]));
     expect(rows.S1).toMatchObject({
       quantity: 9,
-      revenueVnd: 900,
+      revenueVnd: BigInt(900),
       batchId: (second as { batchId: string }).batchId,
     });
-    expect(rows.S2).toMatchObject({ quantity: 2, revenueVnd: 200 });
+    expect(rows.S2).toMatchObject({ quantity: 2, revenueVnd: BigInt(200) });
     expect(await batches()).toHaveLength(2);
   });
 

@@ -22,7 +22,7 @@ export interface SalesRow {
   day: string;
   sku: string;
   quantity: number;
-  revenue: number;
+  revenue: bigint;
 }
 export interface StockRow {
   line: number;
@@ -144,13 +144,23 @@ const INT = /^-?\d{1,15}$/;
 const FORMULA_START = /^[=+\-@\t\r]/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
+const integerText = z
+  .string()
+  .trim()
+  .regex(INT, "phải là số nguyên (không dấu thập phân hay phân cách nghìn)");
+
 const intIn = (min: number, max: number) =>
-  z
-    .string()
-    .trim()
-    .regex(INT, "phải là số nguyên (không dấu thập phân hay phân cách nghìn)")
-    .transform((s) => Number(s) + 0) // `+ 0` đổi -0 thành 0
+  integerText
+    .transform((s) => parseInt(s, 10) + 0) // Chuẩn hoá -0 cho số lượng và tồn kho.
     .refine((n) => n >= min && n <= max, `phải từ ${min} đến ${max}`);
+
+const MAX_VND = BigInt("100000000000");
+const revenueVnd = integerText
+  .transform((s) => BigInt(s))
+  .refine(
+    (n) => n >= -MAX_VND && n <= MAX_VND,
+    `phải từ -${MAX_VND} đến ${MAX_VND}`,
+  );
 
 const storeCode = z
   .string()
@@ -195,7 +205,7 @@ function schemaFor(kind: RetailImportKind, maxDay: string) {
     ? z.object({
         ...base,
         quantity: intIn(-1_000_000, 1_000_000),
-        revenue: intIn(-100_000_000_000, 100_000_000_000),
+        revenue: revenueVnd,
       })
     : z.object({ ...base, on_hand: intIn(0, 10_000_000) });
 }
@@ -318,7 +328,7 @@ export function parseRetailCsv(
       }
       continue;
     }
-    const v = parsed.data as Record<string, string | number>;
+    const v = parsed.data as Record<string, string | number | bigint>;
     const key = `${v.store_code}|${v.date}|${v.sku}`;
     const first = seen.get(key);
     if (first !== undefined) {
@@ -338,7 +348,7 @@ export function parseRetailCsv(
             day: v.date as string,
             sku: v.sku as string,
             quantity: v.quantity as number,
-            revenue: v.revenue as number,
+            revenue: v.revenue as bigint,
           }
         : {
             line: rec.line,
