@@ -1239,3 +1239,10 @@
 - Chọn: Dùng Docker không mạng trên worktree riêng
 - Lý do (tiêu chí chất lượng cuối): Doctor trên host báo lỗi sandbox. Docker đã chạy được doctor và npm, giới hạn ghi vào worktree và thư mục tạm.
 - Đường lùi: Gỡ lệnh, giữ kiểm tra sandbox.
+
+### D-241 · 2027-01-01T10:06:38+00:00 · Duyệt PLAN-harden T-761 về bằng chứng audit?
+
+- Phương án: (1) Ghi PR sửa và kết quả kiểm thử, giữ PR phát hiện · (2) Chỉ ghi PR sửa
+- Chọn: Ghi PR sửa và kết quả kiểm thử, giữ PR phát hiện
+- Lý do (tiêu chí chất lượng cuối): Giữ nguồn phát hiện và phân biệt lệnh kiểm với kết quả.
+- Đường lùi: Hoàn tác commit tài liệu
