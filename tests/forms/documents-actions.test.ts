@@ -122,6 +122,34 @@ describe("importDocumentAction", () => {
 });
 
 describe("createProjectAction", () => {
+  it("AUD-CODE-118 giữ xác nhận khi đọc danh sách lỗi sau ghi", async () => {
+    createProject.mockResolvedValueOnce({ id: "p", name: "Shop" });
+    list.mockRejectedValueOnce(new Error("statement timeout"));
+    const result = await createProjectAction(
+      "ws-1",
+      initial,
+      fd({ name: "Shop", requestId: crypto.randomUUID() }),
+    );
+    expect(result).toMatchObject({
+      error: false,
+      runs: 1,
+      message: expect.stringMatching(/Đã tạo dự án.*Tải lại/),
+    });
+    expect(result.projects).toBeUndefined();
+    expect(createProject).toHaveBeenCalledTimes(1);
+  });
+  it("AUD-CODE-119 phân biệt khoá của dự án đã xoá", async () => {
+    createProject.mockRejectedValueOnce(
+      new ConflictError("project_erased", "internal"),
+    );
+    const result = await createProjectAction(
+      "ws-1",
+      initial,
+      fd({ name: "Shop", requestId: crypto.randomUUID() }),
+    );
+    expect(result.error).toBe(true);
+    expect(result.message).toContain("đã bị xoá");
+  });
   it("trả biên nhận cho lần gửi có khoá, giữ nguyên cây biểu mẫu", async () => {
     revalidatePath.mockClear();
     const project = { id: "p1", name: "Shop" };

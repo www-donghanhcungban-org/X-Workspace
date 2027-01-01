@@ -97,6 +97,8 @@ const CONFLICT_LABEL: Partial<Record<ConflictError["reason"], string>> = {
     "Hội thoại có yêu cầu gửi đang xử lý hoặc chưa rõ kết quả. Hãy kiểm tra trước khi gửi tiếp.",
   action_not_cancellable: "Hành động này không còn huỷ được.",
   action_not_unknown: "Hành động này không ở trạng thái chưa rõ.",
+  project_erased:
+    "Dự án của yêu cầu này đã bị xoá. Tải lại trang trước khi tạo dự án mới.",
   idempotency_conflict:
     "Khoá yêu cầu đã dùng cho nội dung khác. Tải lại trang.",
 };

@@ -250,6 +250,20 @@ describe("xoá bằng chứng đơn lẻ", () => {
 });
 
 describe("xoá dự án", () => {
+  it("AUD-CODE-117 dấu xoá thắng biên nhận đã phục hồi trước nâng cấp", async () => {
+    const input = { ...owner, name: "Cũ", requestId: crypto.randomUUID() };
+    const project = await knowledge.createProject(input);
+    const [row] = await t.db
+      .select()
+      .from(projects)
+      .where(eq(projects.id, project.id));
+    await erasure().eraseProject({ ...owner, projectId: project.id });
+    await t.db.insert(projects).values(row!);
+    await expect(knowledge.createProject(input)).rejects.toMatchObject({
+      reason: "project_erased",
+    });
+    expect(await count(projects)).toBe(1);
+  });
   it("AUD-CODE-115 gửi lại không phục hồi ID đã bị xoá", async () => {
     const input = { ...owner, name: "Đã xoá", requestId: crypto.randomUUID() };
     const first = await knowledge.createProject(input);
@@ -258,7 +272,7 @@ describe("xoá dự án", () => {
       projectId: first.id.toUpperCase(),
     });
     await expect(knowledge.createProject(input)).rejects.toMatchObject({
-      reason: "idempotency_conflict",
+      reason: "project_erased",
     });
     expect(await knowledge.list(owner)).toEqual([]);
     const next = await knowledge.createProject({

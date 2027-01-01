@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- T-750 (D-237) · AUD-CODE-117–119 ưu tiên dấu xoá, giữ xác nhận khi lỗi đọc và báo đúng lý do. Vitest 38/38.
+
 - T-749 (D-236) · AUD-CODE-114–116 giữ danh sách và thứ tự khi Quay lại, chặn ID có nhật ký xoá. Đạt 20 E2E tài liệu và 25 Vitest.
 - #322 T-747 (D-235) gửi lại giữ ID cả ở trần 200. FE-FORM-007 còn mở. #321 T-748 (D-234) chặn gửi trước hydration, dùng POST đăng nhập.
 
