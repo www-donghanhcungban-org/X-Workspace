@@ -3,7 +3,7 @@
 ## Đang làm
 
 - 2027-01-01 · #318 sửa AUD-CODE-107 và AUD-CODE-112. Sổ quyết định cập nhật từ biên nhận, không đọc lại trang sau khi ghi có khoá. Khi muốn xem thay đổi từ người khác, tải lại trang sau khi lưu nội dung đang soạn.
-- T-745 (D-232, daae72aa) sửa AUD-CODE-007. PostgreSQL 16 xác nhận chỉ một trong hai yêu cầu lấy suất dự án cuối, lấy suất bí danh cuối hoặc dùng chung một tên. Chạy `npx vitest run tests/auth/members.pg.test.ts tests/knowledge/service.test.ts` với TEST_DATABASE_URL thử. Audit nghiêm ngặt còn vướng AUD-HAR-014 và AUD-SEC-015.
+- #319, T-745 (D-232, daae72aa) sửa AUD-CODE-007. PostgreSQL 16 xác nhận chỉ một trong hai yêu cầu lấy suất dự án cuối, lấy suất bí danh cuối hoặc dùng chung một tên. Chạy `npx vitest run tests/auth/members.pg.test.ts tests/knowledge/service.test.ts` với TEST_DATABASE_URL thử. T-746 (D-233, 293a32df) sửa AUD-CODE-113. Kiểm quyền trước khi chờ khoá và kiểm lại trong giao dịch. Audit nghiêm ngặt còn vướng AUD-HAR-014 và AUD-SEC-015.
 
 - 2027-01-01 · #314 (D-228) giữ trần 20 workspace khi tạo đồng thời. #315 (D-229) sửa nhận diện ô đã chỉnh khi gửi lại. Đã xử lý AUD-CODE-101, 102 và 108–110. T-743 (D-230) giữ khoá khi mất lựa chọn sau làm mới (AUD-CODE-111). T-744 (D-231) sửa AUD-CODE-107. Chromium desktop và mobile giữ nội dung khi chỉ nhận 50% hoặc 90% phản hồi ghi quyết định. Gửi lại giữ nguyên ID trong PostgreSQL thử. FE-FORM-007 còn mở. Chưa ký phát hành. Blueprint còn 79 MUST, doctor chưa xác nhận sandbox của vòng một phiên (AUD-HAR-014).
 

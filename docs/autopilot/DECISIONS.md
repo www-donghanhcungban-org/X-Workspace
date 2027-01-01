@@ -1190,3 +1190,10 @@
 - Chọn: Khoá hàng workspace đã dùng cho thay đổi thành viên và kiểm lại quyền trong giao dịch
 - Lý do (tiêu chí chất lượng cuối): Ba ca PostgreSQL 16 trước sửa đều cho hai lượt thành công. Hai đường ghi phải cùng khoá trước khi đếm và kiểm trùng chéo. Dùng lại khoá hiện có, mỗi workspace độc lập, không thay schema.
 - Đường lùi: Hoàn tác hai đường ghi và phần xuất hàm dùng chung. Không có migration.
+
+### D-233 · 2027-01-01T00:47:56+00:00 · Khi workspace đang bị khoá, kiểm quyền ghi dự án và bí danh lúc nào?
+
+- Phương án: (1) Chỉ kiểm trước khi lấy khoá · (2) Kiểm trước khi lấy khoá và kiểm lại trong giao dịch sau khi lấy khoá
+- Chọn: Kiểm trước khi lấy khoá và kiểm lại trong giao dịch sau khi lấy khoá
+- Lý do (tiêu chí chất lượng cuối): Review #319 tái hiện member gặp lỗi thời gian chờ. Kiểm sớm từ chối được ngay, kiểm lần hai bảo vệ khi vai trò vừa bị thu hồi.
+- Đường lùi: Hoàn tác phần kiểm sớm, vẫn giữ kiểm trong giao dịch và khoá workspace.

@@ -199,6 +199,64 @@ d("khoá workspace trên Postgres thật (invariant: luôn còn ≥ 1 owner)", (
     },
   );
 
+  it.each(["project", "alias"] as const)(
+    "AUD-CODE-113: từ chối trước khi chờ và sau khi bị hạ quyền (%s)",
+    async (kind) => {
+      const workspaceId = await freshWorkspace();
+      const writer = await pool.connect();
+      const blocker = await pool.connect();
+      try {
+        const svc = createKnowledgeService({
+          db: drizzle(writer, { schema }) as unknown as Db,
+        });
+        const base = { workspaceId, actorId: "o2" };
+        const { id: projectId } = await svc.createProject({
+          ...base,
+          name: "Gốc",
+        });
+        const write = () =>
+          kind === "project"
+            ? svc.createProject({ ...base, name: "Mới" })
+            : svc.addAlias({ ...base, projectId, alias: "Mới" });
+        const lock = async () => {
+          await blocker.query("begin");
+          await blocker.query(
+            "select id from workspaces where id=$1 for no key update",
+            [workspaceId],
+          );
+        };
+        await lock();
+        await blocker.query(
+          "update members set role='member' where workspace_id=$1 and user_id='o2'",
+          [workspaceId],
+        );
+        // Giao dịch hạ quyền chưa commit. Lượt ghi thấy quyền cũ rồi phải chờ.
+        const result = Promise.allSettled([write()]);
+        await vi.waitFor(
+          async () => {
+            const { rows } =
+              await pool.query(`select count(*)::int as waiting from pg_stat_activity
+            where datname=current_database() and wait_event_type='Lock'`);
+            expect(rows[0].waiting).toBe(1);
+          },
+          { timeout: 5000, interval: 20 },
+        );
+        await blocker.query("commit");
+        expect(await result).toMatchObject([
+          { status: "rejected", reason: { code: "forbidden" } },
+        ]);
+
+        // Đã là member: không được chạm khoá dù workspace đang bận.
+        await lock();
+        await writer.query("set lock_timeout='500ms'");
+        await expect(write()).rejects.toMatchObject({ code: "forbidden" });
+      } finally {
+        blocker.release(true);
+        writer.release(true);
+      }
+    },
+  );
+
   const ownerCount = async (ws: string) =>
     (
       await db
