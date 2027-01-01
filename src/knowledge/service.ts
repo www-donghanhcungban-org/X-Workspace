@@ -253,19 +253,26 @@ export function createKnowledgeService({
     };
   }
 
+  // AUD-CODE-113: từ chối trước khi chờ khoá. Trong lúc chờ, người ghi
+  // có thể bị hạ quyền nên phải kiểm lại sau khi nhận khoá.
+  async function withProjectWrite<T>(
+    { actorId, workspaceId }: { actorId: string; workspaceId: string },
+    write: (tx: Db) => Promise<T>,
+  ) {
+    await requireAction(db, actorId, workspaceId, "projects.write");
+    return withWorkspaceLock(db, workspaceId, async (tx) => {
+      await requireAction(tx, actorId, workspaceId, "projects.write");
+      return write(tx);
+    });
+  }
+
   return {
     async createProject(input: {
       actorId: string;
       workspaceId: string;
       name: string;
     }): Promise<{ id: string; name: string }> {
-      return withWorkspaceLock(db, input.workspaceId, async (tx) => {
-        await requireAction(
-          tx,
-          input.actorId,
-          input.workspaceId,
-          "projects.write",
-        );
+      return withProjectWrite(input, async (tx) => {
         const { text, key } = cleanName(input.name, "Tên dự án");
         const existing = await tx
           .select({ id: projects.id })
@@ -346,13 +353,7 @@ export function createKnowledgeService({
       projectId: string;
       alias: string;
     }): Promise<{ id: string; alias: string }> {
-      return withWorkspaceLock(db, input.workspaceId, async (tx) => {
-        await requireAction(
-          tx,
-          input.actorId,
-          input.workspaceId,
-          "projects.write",
-        );
+      return withProjectWrite(input, async (tx) => {
         const { text, key } = cleanName(input.alias, "Bí danh");
         await requireProject(input.workspaceId, input.projectId, tx);
         const mine = await tx
