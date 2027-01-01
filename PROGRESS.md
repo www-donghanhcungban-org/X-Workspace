@@ -2,9 +2,9 @@
 
 ## Đang làm
 
-- #324 T-751 (D-238) · AUD-CODE-120 đọc dự án trước dấu xoá khi gửi lại đồng thời. T-750 (D-237) sửa AUD-CODE-117–119 về biên nhận và lỗi đọc.
-- #323 T-749 (D-236) · AUD-CODE-114–116 giữ danh sách khi Quay lại, kiểm dấu xoá.
-- #322 T-747 (D-235) gửi lại giữ ID cả ở trần 200. FE-FORM-007 còn mở. #321 T-748 (D-234) chặn gửi trước hydration, dùng POST đăng nhập.
+- T-760 (D-240) · `bash tests/isolated-check.sh` cô lập lệnh Linux trong Docker. AUD-HAR-014 còn mở cho toàn phiên.
+- #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.
+- #321–322 sửa gửi trước hydration và giữ ID ở trần 200. FE-FORM-007 còn mở.
 
 - 2027-01-01 · #318 sửa AUD-CODE-107 và AUD-CODE-112. Sổ quyết định cập nhật từ biên nhận, không đọc lại trang sau khi ghi có khoá. Khi muốn xem thay đổi từ người khác, tải lại trang sau khi lưu nội dung đang soạn.
 - #319, T-745 (D-232, daae72aa) sửa AUD-CODE-007. PostgreSQL 16 xác nhận chỉ một trong hai yêu cầu lấy suất dự án cuối, lấy suất bí danh cuối hoặc dùng chung một tên. Chạy `npx vitest run tests/auth/members.pg.test.ts tests/knowledge/service.test.ts` với TEST_DATABASE_URL thử. T-746 (D-233, 293a32df) sửa AUD-CODE-113. Kiểm quyền trước khi chờ khoá và kiểm lại trong giao dịch. Audit nghiêm ngặt còn vướng AUD-HAR-014 và AUD-SEC-015.
