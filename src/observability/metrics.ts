@@ -60,9 +60,9 @@ export function createMetrics() {
       seconds: number;
     }) {
       const labels = {
-        "http.request.method": input.method.toUpperCase().slice(0, 10),
-        "http.route": input.route.slice(0, 120),
-        "http.response.status_code": String(input.status),
+        method: input.method.toUpperCase().slice(0, 10),
+        route: input.route.slice(0, 120),
+        status: String(input.status),
       };
       const s = slot(hist, labels, (l) => ({
         labels: l,
@@ -99,9 +99,11 @@ export function createMetrics() {
 
     render(): string {
       const out: string[] = [
+        "# HELP http_server_request_duration_seconds HTTP request duration in seconds.",
         "# TYPE http_server_request_duration_seconds histogram",
       ];
       for (const s of hist.values()) {
+        // Định dạng Prometheus 0.0.4 không cho dấu chấm trong tên nhãn.
         const base = fmt(s.labels);
         BUCKETS.forEach((b, i) =>
           out.push(
@@ -114,6 +116,9 @@ export function createMetrics() {
           `http_server_request_duration_seconds_count{${base}} ${s.n}`,
         );
       }
+      out.push(
+        "# HELP llm_tokens_total Tokens processed by the language model.",
+      );
       out.push("# TYPE llm_tokens_total counter");
       for (const s of counters.values())
         out.push(`llm_tokens_total{${fmt(s.labels)}} ${s.value}`);

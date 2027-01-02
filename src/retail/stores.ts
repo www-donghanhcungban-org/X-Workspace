@@ -12,6 +12,7 @@ import {
   retailStoreGrants,
   workspaces,
 } from "../db/schema";
+import { requestRowId } from "../db/request-id";
 import type { Db } from "../db/types";
 import { requireFeature } from "../modules/require-feature";
 import { setRetailGrant } from "./grants";
@@ -40,16 +41,46 @@ async function authorize(tx: Db, actor: Actor, manage: boolean) {
 
 export function createStoreService(db: Db) {
   return {
-    async create(actor: Actor, data: unknown) {
+    async create(actor: Actor & { requestId?: string }, data: unknown) {
       return db.transaction(async (transaction) => {
         const tx = transaction as unknown as Db;
         await authorize(tx, actor, true);
         const parsed = storeSchema.safeParse(data);
         if (!parsed.success)
           throw new ValidationError("Kiểm tra lại mã và tên cửa hàng.");
+        const id =
+          actor.requestId === undefined
+            ? undefined
+            : requestRowId(
+                "retail.store",
+                actor.requestId,
+                actor.workspaceId.toLowerCase(),
+                actor.actorId,
+              );
+        if (id) {
+          const [prior] = await tx
+            .select({ code: retailStores.code, name: retailStores.name })
+            .from(retailStores)
+            .where(
+              and(
+                eq(retailStores.workspaceId, actor.workspaceId),
+                eq(retailStores.id, id),
+              ),
+            );
+          if (prior) {
+            if (
+              prior.code !== parsed.data.code ||
+              prior.name !== parsed.data.name
+            )
+              throw new ValidationError(
+                "Yêu cầu đã được dùng cho thông tin cửa hàng khác.",
+              );
+            return { id, code: prior.code };
+          }
+        }
         const [store] = await tx
           .insert(retailStores)
-          .values({ ...parsed.data, workspaceId: actor.workspaceId })
+          .values({ id, ...parsed.data, workspaceId: actor.workspaceId })
           .onConflictDoNothing({
             target: [retailStores.workspaceId, retailStores.code],
           })

@@ -1303,6 +1303,41 @@
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
 
+### D-250 · 2027-01-01T15:20:02+00:00 · Duyệt T-770 cảnh báo SLO và sửa đầu ra Prometheus?
+
+- Phương án: (1) Dùng nhãn method, route, status khớp SLO, thử rule bằng promtool trên chuỗi giả · (2) Giữ nhãn có dấu chấm và chỉ viết tài liệu
+- Chọn: Dùng nhãn method, route, status khớp SLO, thử rule bằng promtool trên chuỗi giả
+- Lý do (tiêu chí chất lượng cuối): promtool 2.53.5 từ chối dấu chấm trong văn bản 0.0.4. Cần loại 4xx và probe, kiểm cửa sổ nhanh, chậm và ticket trước khi nối hệ thống trực.
+- Đường lùi: Gỡ rule khỏi cấu hình nạp, hoàn tác thay đổi metric nếu cần.
+
+### D-251 · 2027-01-01T15:23:00+00:00 · Duyệt T-771 ghi nợ từng điều kiện chưa thể nghiệm thu?
+
+- Phương án: (1) Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST · (2) Chỉ đếm số mục còn lại
+- Chọn: Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST
+- Lý do (tiêu chí chất lượng cuối): Người dùng yêu cầu tiếp tục phần độc lập khi bị chặn. Thiếu chứng cứ không phải miễn trừ.
+- Đường lùi: Đối chiếu lại từng dòng với BLUEPRINT và cập nhật khi có bằng chứng.
+
+### D-252 · 2027-01-01T15:25:32+00:00 · Duyệt T-772 bắt buộc TLS giữa app và PostgreSQL trong Compose?
+
+- Phương án: (1) Tạo chứng chỉ cho db trong dịch vụ một lần ngắt mạng, tách volume khóa và CA, chỉ cho TCP hostssl SCRAM · (2) Chỉ nêu yêu cầu trong tài liệu và chờ PKI bên ngoài
+- Chọn: Tạo chứng chỉ cho db trong dịch vụ một lần ngắt mạng, tách volume khóa và CA, chỉ cho TCP hostssl SCRAM
+- Lý do (tiêu chí chất lượng cuối): Compose tự host chưa có kho chứng chỉ. Dùng OpenSSL có sẵn trong image đã ghim, bắt buộc verify-full và kiểm tra lại bằng client thật trên DB tạm.
+- Đường lùi: Khôi phục bộ chứng chỉ trước và bản Compose tương thích, giữ nguyên dbdata, không hạ xác minh TLS.
+
+### D-253 · 2027-01-01T15:28:49+00:00 · Duyệt T-773 gửi lại yêu cầu tạo cửa hàng sau mất phản hồi?
+
+- Phương án: (1) Suy ID cửa hàng từ khóa yêu cầu, người gửi và workspace, đối chiếu lại quyền và dữ liệu chuẩn hóa dưới khóa ghi · (2) Coi mọi mã trùng là thành công
+- Chọn: Suy ID cửa hàng từ khóa yêu cầu, người gửi và workspace, đối chiếu lại quyền và dữ liệu chuẩn hóa dưới khóa ghi
+- Lý do (tiêu chí chất lượng cuối): Mã đã dùng cho ý định khác vẫn phải bị từ chối theo F-007/AC-17. Không có thao tác xóa cửa hàng riêng. Khóa workspace tuần tự hóa với thay đổi quyền.
+- Đường lùi: Revert form và dịch vụ, giữ nguyên ID và ràng buộc duy nhất.
+
+### D-266 · 2027-01-02T12:54:56+00:00 · T-773 giữ khóa khi phản hồi tạo cửa hàng bị cắt giữa luồng thế nào?
+
+- Phương án: (1) Trả riêng biên nhận có khóa, làm mới danh sách sau xác nhận · (2) Gộp dữ liệu trang vào phản hồi tạo cửa hàng
+- Chọn: Trả riêng biên nhận có khóa, làm mới danh sách sau xác nhận
+- Lý do (tiêu chí chất lượng cuối): Chromium trên e3a14e21 hiện trang lỗi khi chỉ nhận 50% hoặc 90% phản hồi, làm mất cả hai ô và khóa sau khi ghi. Tách lần đọc khỏi lần ghi theo D-231.
+- Đường lùi: Hoàn tác thay đổi action và form, giữ khóa và đối chiếu phía dịch vụ.
+
 ### D-254 · 2027-01-01T15:37:11+00:00 · Duyệt T-774 kiểm ngân sách trước khi gửi?
 
 - Phương án: (1) Cộng byte sau che dữ liệu vào mức đã dùng trong giao dịch, chấp nhận đúng trần · (2) Giữ cách chặn từ lượt tiếp theo

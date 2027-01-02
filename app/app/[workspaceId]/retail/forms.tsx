@@ -1,6 +1,12 @@
 "use client";
+import {
+  useKeepFormOnLost,
+  useHydrated,
+} from "@/app/_components/use-online-form";
+import { useRequestId } from "@/app/_components/use-request-id";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
 import { useActionForm } from "@/app/_components/use-action-form";
 import { STORE_FIELDS, storeSchema } from "@/src/retail/store-schema";
@@ -15,14 +21,49 @@ export function CreateStoreForm({
   submitAction: BoundFormAction<StoreResult>;
   workspaceId: string;
 }) {
-  const [state, action, pending] = useActionState(submitAction, initial);
+  const router = useRouter();
+  const request = useRequestId();
+  const sending = useRef(false);
+  const hydrated = useHydrated();
+  const safeAction = useKeepFormOnLost<StoreResult>(
+    submitAction,
+    (_, error) => ({ status: "error", error }),
+  );
+  const [state, action, pending] = useActionState(
+    async (prev: StoreResult, data: FormData) => {
+      try {
+        const result = await safeAction(prev, data);
+        if (result.status === "ok") {
+          request.reset();
+          router.refresh();
+        }
+        return result;
+      } finally {
+        sending.current = false;
+      }
+    },
+    initial,
+  );
   const f = useActionForm(storeSchema, STORE_FIELDS, state, pending);
   return (
     <form
       action={action}
-      onSubmit={f.onSubmit}
+      onInput={request.touch}
+      onChange={request.touch}
+      onSubmit={(e) => {
+        if (sending.current || !hydrated) {
+          e.preventDefault();
+          return;
+        }
+        f.onSubmit(e);
+        if (!e.defaultPrevented) {
+          request.stamp(e.currentTarget);
+          sending.current = true;
+        }
+      }}
       className="flex flex-col gap-3 rounded border border-border p-4"
     >
+      <input type="hidden" name="requestId" />
       <h2 className="font-semibold">Thêm cửa hàng</h2>
       <p className="text-sm text-muted-foreground">
         Dùng mã này trong cột store_code khi nhập CSV. Mã bắt đầu bằng chữ hoặc
@@ -39,12 +80,13 @@ export function CreateStoreForm({
             </label>
             <input
               required
+              readOnly={pending}
               id={f.idOf(key)}
               name={key}
               defaultValue={f.kept?.[key]}
               maxLength={key === "code" ? 64 : 120}
               placeholder={key === "code" ? "hn-01" : "Hà Nội 1"}
-              className="rounded border border-border p-2"
+              className="w-full rounded border border-border p-2"
               {...fieldErrorProps(
                 f.idOf(key),
                 f.fe[key],
@@ -57,7 +99,7 @@ export function CreateStoreForm({
       </div>
       <button
         type="submit"
-        disabled={pending}
+        disabled={!hydrated || pending}
         className="self-start rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-60"
       >
         {pending ? "Đang tạo…" : "Tạo cửa hàng"}
@@ -66,7 +108,7 @@ export function CreateStoreForm({
         id={f.statusId}
         role="status"
         aria-live="polite"
-        className={f.general ? "text-danger" : "text-sm"}
+        className={f.general ? "text-danger" : "text-sm wrap-anywhere"}
       >
         {f.general ??
           (f.settled && state.status === "ok" ? (
