@@ -1302,3 +1302,10 @@
 - Chọn: Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
+
+### D-251 · 2027-01-01T15:23:00+00:00 · Duyệt T-771 ghi nợ từng điều kiện chưa thể nghiệm thu?
+
+- Phương án: (1) Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST · (2) Chỉ đếm số mục còn lại
+- Chọn: Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST
+- Lý do (tiêu chí chất lượng cuối): Người dùng yêu cầu tiếp tục phần độc lập khi bị chặn. Thiếu chứng cứ không phải miễn trừ.
+- Đường lùi: Đối chiếu lại từng dòng với BLUEPRINT và cập nhật khi có bằng chứng.
