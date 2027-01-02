@@ -259,3 +259,31 @@ tests:
       - eval_time: 1h
         alertname: WebAvailabilityFast
         exp_alerts: []
+  # SLI phân biệt sự cố toàn phần với khoảng không có lưu lượng.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/app/account/export"}'
+        values: '0+10x10 100+0x5'
+    promql_expr_test:
+      - expr: &availability |
+          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[23].."}[5m])) or vector(0))
+          /
+          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m])) > 0)
+        eval_time: 10m
+        exp_samples:
+          - labels: '{}'
+            value: 0
+      - expr: *availability
+        eval_time: 15m
+        exp_samples: []
+  # Đúng 95% yêu cầu đạt ngưỡng trong cả hai cửa sổ.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{status="200",route="/app/account/export"}'
+        values: '0+1200x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app/account/export",le="0.8"}'
+        values: '0+1140x4320'
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: WebLatencyTicket
+        exp_alerts: []

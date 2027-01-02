@@ -1,16 +1,18 @@
 # SLO — X-Workspace (OPS-SLO-001)
 
-Dịch vụ hướng người dùng: ứng dụng web (`app`). Nguồn số đo: `/api/metrics` (Prometheus text, Bearer), histogram `http_server_request_duration_seconds` với nhãn `method`, `route`, `status` (`src/observability/metrics.ts`). Cửa sổ đánh giá: 28 ngày trượt. Chưa có Prometheus/Grafana dựng sẵn (RUNBOOK §0): truy vấn dưới đây là **định nghĩa**; chạy được khi người triển khai gắn Prometheus vào `/api/metrics`.
+Phạm vi đo hiện tại gồm hai webhook SocialAPI và Telegram cùng thao tác xuất tài khoản. Các trang như `/app` chưa gọi `timed`, nên các chỉ số này chưa đại diện cho toàn bộ ứng dụng web. Nguồn số đo: `/api/metrics` (Prometheus text, Bearer), histogram `http_server_request_duration_seconds` với nhãn `method`, `route`, `status` (`src/observability/metrics.ts`). Cửa sổ đánh giá: 28 ngày trượt. Chưa có Prometheus/Grafana dựng sẵn (RUNBOOK §0): truy vấn dưới đây là **định nghĩa**; chạy được khi người triển khai gắn Prometheus vào `/api/metrics`.
 
 ## SLI availability
 
 Tỉ lệ yêu cầu tốt = yêu cầu không phải lỗi máy chủ (không 5xx) trên tổng yêu cầu, **loại** `/api/health*` và `/api/metrics` (giám sát tự gọi) và 4xx (lỗi của người gọi).
 
 ```promql
-sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[23].."}[5m]))
+(sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[23].."}[5m])) or vector(0))
 /
-sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m]))
+(sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m])) > 0)
 ```
+
+Nếu chỉ có 5xx, tử số bằng 0. Khi không có lưu lượng hợp lệ, truy vấn không trả điểm đo.
 
 **Mục tiêu:** ≥ 99,5% trong 28 ngày (ngân sách lỗi 0,5% ≈ 3 giờ 22 phút). Xem các ngưỡng cảnh báo bên dưới.
 

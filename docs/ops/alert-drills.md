@@ -14,3 +14,7 @@ Chạy `bash tests/server/check-alerts.sh` từ gốc repo với Node 24, phụ 
 | WebLatencyTicket | 10% chậm | 0% | Đạt |
 
 Các chuỗi có cả 404, lỗi của probe và lỗi của endpoint metric. Hai ca riêng cho WebAvailabilityFast xác nhận một phút lỗi sau 59 phút tốt hoặc 5 phút tốt sau 55 phút lỗi đều không gọi trực. Kết quả ngày 01/01/2027 đạt cả sáu quy tắc và 31 ca Vitest.
+
+## Kiểm tra lại ngày 02/01/2027
+
+Chạy lại cùng lệnh trong Docker. Cả sáu quy tắc và 31 ca Vitest đạt. Khi 1.140 trong 1.200 yêu cầu mỗi phút đạt ngưỡng trong 72 giờ, WebLatencyTicket không kích hoạt. Truy vấn availability trả 0 khi chỉ có lỗi 503 và không trả điểm đo sau 5 phút không có yêu cầu. Chưa kiểm kênh nhận thông báo thật.
