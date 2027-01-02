@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { expectNoA11yViolations } from "./helpers/a11y";
 import { waitHydrated } from "./helpers/hydration";
 
 test.skip(!process.env.E2E_DATABASE_URL, "cần E2E_DATABASE_URL");
@@ -159,8 +160,48 @@ test("FE-FORM-007: mất phản hồi sau khi nhập tồn kho, gửi lại khô
   expect(posts).toBe(1);
   await expect(kind).toHaveValue("stock");
   await expect(file).toHaveValue("");
+  await expectNoA11yViolations(page, "Nhập CSV khi mất phản hồi");
   await file.setInputFiles(csv);
-  await submit.click();
+  await file.focus();
+  await page.keyboard.press("Tab");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByText(/Tệp này đã được nhập trước đó/)).toBeVisible();
   expect(posts).toBe(2);
+});
+
+test("FE-FORM-007: ô chọn tệp và lỗi CSV vừa màn hình 320px khi tăng cỡ chữ", async ({
+  page,
+}) => {
+  await setupWithRetail(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  const submit = page.getByRole("button", { name: "Nhập tệp" });
+  await expect(submit).toBeEnabled();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const samples = page.getByRole("group", { name: /^Mẫu CSV / });
+  await expect(samples).toHaveCount(2);
+  const sales = page.getByRole("group", {
+    name: /^Mẫu CSV doanh số theo ngày,/,
+  });
+  await expect(sales.locator("pre")).toHaveJSProperty(
+    "textContent",
+    "store_code,date,sku,quantity,revenue\nch01,2026-01-15,SKU-001,3,450000\n",
+  );
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  const file = page.getByLabel(/Tệp CSV/);
+  await file.setInputFiles({
+    name: "a".repeat(64) + ".csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "store_code,date,sku,quantity,revenue\nhn-02,2026-01-01,x,1,abc\n",
+    ),
+  });
+  await submit.click();
+  await expect(file).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("cell", { name: "revenue" })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
 });

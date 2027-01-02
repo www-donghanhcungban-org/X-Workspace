@@ -103,7 +103,7 @@ export function ImportForm({
           disabled={pending}
           required
           defaultValue={kind}
-          className="rounded border border-border p-2"
+          className="w-full rounded border border-border p-2"
           {...fieldErrorProps(f.idOf("kind"), kindMessage, describedBy)}
         >
           <option value="sales">Doanh số theo ngày</option>
@@ -120,7 +120,7 @@ export function ImportForm({
           accept=".csv,text/csv"
           disabled={pending}
           required
-          className="rounded border border-border p-2"
+          className="w-full rounded border border-border p-2"
           {...fieldErrorProps(f.idOf("file"), fileMessage, describedBy)}
         />
         <FieldError id={f.idOf("file")} message={fileMessage} />
@@ -149,7 +149,7 @@ export function ImportForm({
               ? `Có ${state.errorCount} lỗi, hiện ${state.errors.length} lỗi đầu.`
               : `Có ${state.errorCount} lỗi.`}
           </p>
-          <table className="mt-2 w-full text-left text-sm">
+          <table className="mt-2 w-full text-left text-sm wrap-anywhere">
             <thead>
               <tr>
                 <th scope="col" className="pr-4">

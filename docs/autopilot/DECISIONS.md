@@ -1309,3 +1309,10 @@
 - Chọn: Giữ loại, yêu cầu chọn lại tệp và dùng khóa nội dung F-009
 - Lý do (tiêu chí chất lượng cuối): F-009/AC-02 đã trả cùng mã lô. Chọn lại tệp không cần giữ dữ liệu bán lẻ trên thiết bị hay tự động gửi.
 - Đường lùi: Hoàn nguyên thay đổi form và test, không đổi lô nhập.
+
+### D-265 · 2027-01-02T11:47:56+00:00 · Sửa tràn chiều ngang trang nhập CSV ở T-776 trong phạm vi nào?
+
+- Phương án: (1) Cho phép ngắt dòng khi hiển thị mẫu và lỗi CSV, giới hạn hai ô theo chiều rộng biểu mẫu · (2) Thay bố cục dùng chung của mọi trang workspace
+- Chọn: Cho phép ngắt dòng khi hiển thị mẫu và lỗi CSV, giới hạn hai ô theo chiều rộng biểu mẫu
+- Lý do (tiêu chí chất lượng cuối): Ở 320 px và cỡ chữ gốc 200%, chiều rộng vượt 526 px. Chỉ thu hẹp hai ô vẫn vượt 390 px do các dòng mẫu. Thử trực tiếp trên Chromium xác nhận có thể sửa tại trang nhập và giữ nguyên văn bản khi chép.
+- Đường lùi: Hoàn tác các lớp bố cục riêng của trang nhập, không thay đổi dữ liệu CSV.
