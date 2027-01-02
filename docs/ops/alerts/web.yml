@@ -1,0 +1,70 @@
+groups:
+  - name: xworkspace-web
+    interval: 1m
+    rules:
+      - alert: WebAvailabilityFast
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[1h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[1h])) > 14.4 * 0.005)
+          and
+          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[5m])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m])) > 14.4 * 0.005)
+        labels:
+          severity: page
+          owner: operations
+        annotations:
+          runbook_url: docs/ops/runbooks/web-slo.md
+          summary: Người dùng gặp lỗi máy chủ.
+      - alert: WebAvailabilitySlow
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[6h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h])) > 6 * 0.005)
+          and
+          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[30m])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[30m])) > 6 * 0.005)
+        labels:
+          severity: page
+          owner: operations
+        annotations:
+          runbook_url: docs/ops/runbooks/web-slo.md
+          summary: Người dùng gặp lỗi máy chủ.
+      - alert: WebAvailabilityTicket
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[3d])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[3d])) > 1 * 0.005)
+          and
+          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[6h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h])) > 1 * 0.005)
+        labels:
+          severity: ticket
+          owner: operations
+        annotations:
+          runbook_url: docs/ops/runbooks/web-slo.md
+          summary: Người dùng gặp lỗi máy chủ.
+      - alert: WebLatencyFast
+        expr: |
+          (1 - sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[1h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[1h])) > 14.4 * 0.05)
+          and
+          (1 - sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[5m])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m])) > 14.4 * 0.05)
+        labels:
+          severity: page
+          owner: operations
+        annotations:
+          runbook_url: docs/ops/runbooks/web-slo.md
+          summary: Người dùng phải chờ quá 800 ms.
+      - alert: WebLatencySlow
+        expr: |
+          (1 - sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[6h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h])) > 6 * 0.05)
+          and
+          (1 - sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[30m])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[30m])) > 6 * 0.05)
+        labels:
+          severity: page
+          owner: operations
+        annotations:
+          runbook_url: docs/ops/runbooks/web-slo.md
+          summary: Người dùng phải chờ quá 800 ms.
+      - alert: WebLatencyTicket
+        expr: |
+          (1 - sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[3d])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[3d])) > 1 * 0.05)
+          and
+          (1 - sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[6h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h])) > 1 * 0.05)
+        labels:
+          severity: ticket
+          owner: operations
+        annotations:
+          runbook_url: docs/ops/runbooks/web-slo.md
+          summary: Người dùng phải chờ quá 800 ms.

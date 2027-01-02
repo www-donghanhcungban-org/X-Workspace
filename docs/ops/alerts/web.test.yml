@@ -1,0 +1,261 @@
+rule_files: [web.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+        values: '0+90x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app",le="0.8"}'
+        values: '0+10x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+        values: '0+10x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/app",le="0.8"}'
+        values: '0+10x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/health/live"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/health/live",le="0.8"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/metrics"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/metrics",le="0.8"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_count{status="404",route="/app"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="404",route="/app",le="0.8"}'
+        values: '0+500x4320'
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: WebAvailabilityFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng gặp lỗi máy chủ.
+      - eval_time: 72h
+        alertname: WebAvailabilitySlow
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng gặp lỗi máy chủ.
+      - eval_time: 72h
+        alertname: WebAvailabilityTicket
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng gặp lỗi máy chủ.
+      - eval_time: 72h
+        alertname: WebLatencyFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng phải chờ quá 800 ms.
+      - eval_time: 72h
+        alertname: WebLatencySlow
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng phải chờ quá 800 ms.
+      - eval_time: 72h
+        alertname: WebLatencyTicket
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng phải chờ quá 800 ms.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+        values: '0+96x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app",le="0.8"}'
+        values: '0+61x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+        values: '0+4x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/app",le="0.8"}'
+        values: '0+4x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/health/live"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/health/live",le="0.8"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/metrics"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/metrics",le="0.8"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_count{status="404",route="/app"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="404",route="/app",le="0.8"}'
+        values: '0+500x4320'
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: WebAvailabilityFast
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebAvailabilitySlow
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng gặp lỗi máy chủ.
+      - eval_time: 72h
+        alertname: WebAvailabilityTicket
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng gặp lỗi máy chủ.
+      - eval_time: 72h
+        alertname: WebLatencyFast
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebLatencySlow
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng phải chờ quá 800 ms.
+      - eval_time: 72h
+        alertname: WebLatencyTicket
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng phải chờ quá 800 ms.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+        values: '0+99x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app",le="0.8"}'
+        values: '0+89x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+        values: '0+1x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/app",le="0.8"}'
+        values: '0+1x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/health/live"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/health/live",le="0.8"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/metrics"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/metrics",le="0.8"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_count{status="404",route="/app"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="404",route="/app",le="0.8"}'
+        values: '0+500x4320'
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: WebAvailabilityFast
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebAvailabilitySlow
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebAvailabilityTicket
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng gặp lỗi máy chủ.
+      - eval_time: 72h
+        alertname: WebLatencyFast
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebLatencySlow
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebLatencyTicket
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng phải chờ quá 800 ms.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+        values: '0+100x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app",le="0.8"}'
+        values: '0+100x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+        values: '0+0x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/app",le="0.8"}'
+        values: '0+0x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/health/live"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/health/live",le="0.8"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/metrics"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/metrics",le="0.8"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_count{status="404",route="/app"}'
+        values: '0+500x4320'
+      - series: 'http_server_request_duration_seconds_bucket{status="404",route="/app",le="0.8"}'
+        values: '0+500x4320'
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: WebAvailabilityFast
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebAvailabilitySlow
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebAvailabilityTicket
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebLatencyFast
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebLatencySlow
+        exp_alerts: []
+      - eval_time: 72h
+        alertname: WebLatencyTicket
+        exp_alerts: []
+  # Sau 55 phút lỗi liên tục, cửa sổ 5 phút đã sạch. Không page nhanh.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+        values: '0+100x55 5500+0x4'
+      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+        values: '0+0x55 100+100x4'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: WebAvailabilityFast
+        exp_alerts: []
+  # Một phút lỗi sau 59 phút tốt không đủ để page nhanh.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+        values: '0+0x59 100'
+      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+        values: '0+100x59 5900'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: WebAvailabilityFast
+        exp_alerts: []
