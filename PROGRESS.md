@@ -1,19 +1,20 @@
 # PROGRESS.md — X-Workspace
 
 ## Đang làm
+
+- T-773 (D-253) giữ biên nhận tạo cửa hàng khi mất phản hồi. Hai yêu cầu đồng thời trên PostgreSQL 16 chỉ ghi một cửa hàng và một sự kiện. Đã kiểm bằng bàn phím và màn hình 320 px với cỡ chữ 200%. FE-FORM-007 còn mở.
+- 2027-01-02 · T-772 (D-252) yêu cầu TLS xác minh máy chủ và SCRAM trong Compose. Kiểm bằng `bash tests/db/tls-compose.sh` trên PostgreSQL 16 tạm. Sai mật khẩu làm phép kiểm sức khỏe thất bại. Trước khi nâng cấp cần đối chiếu SCRAM và lịch xoay chứng chỉ trong [RUNBOOK](docs/RUNBOOK.md). Chưa triển khai thật.
+- #333–334 sửa cảnh báo theo nguồn và tỷ lệ đúng ngưỡng. AUD-CODE-122 và AUD-CODE-123 đã sửa.
 - T-770 (D-250) sửa nhãn HTTP và kiểm 6 quy tắc cảnh báo bằng promtool. Chưa kiểm đường chuyển thông báo tới người trực.
 
 - #331 ghi bằng chứng Docker. T-769 (D-249) chuyển doanh thu VND sang bigint xuyên suốt F-009. AUD-HAR-014 còn mở.
 - #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.
 - #321–322 sửa gửi trước hydration và giữ ID ở trần 200. FE-FORM-007 còn mở.
 
-- 2027-01-01 · #318 sửa AUD-CODE-107 và AUD-CODE-112. Sổ quyết định cập nhật từ biên nhận, không đọc lại trang sau khi ghi có khoá. Khi muốn xem thay đổi từ người khác, tải lại trang sau khi lưu nội dung đang soạn.
-- #319, T-745 (D-232, daae72aa) sửa AUD-CODE-007. PostgreSQL 16 xác nhận chỉ một trong hai yêu cầu lấy suất dự án cuối, lấy suất bí danh cuối hoặc dùng chung một tên. Chạy `npx vitest run tests/auth/members.pg.test.ts tests/knowledge/service.test.ts` với TEST_DATABASE_URL thử. T-746 (D-233, 293a32df) sửa AUD-CODE-113. Kiểm quyền trước khi chờ khoá và kiểm lại trong giao dịch. Audit nghiêm ngặt còn vướng AUD-HAR-014 và AUD-SEC-015.
+- #335 (T-771, D-251) ghi [điều kiện nghiệm thu](docs/ops/harden-debt.md) của 77 mục ở b583949a. Tại 97e63649 còn 71 MUST. Chưa đủ điều kiện phát hành.
+- #310–319 (D-227 đến D-233) xử lý gửi lại khi mất phản hồi và tranh suất cuối của workspace, dự án và bí danh. Các ca PostgreSQL 16 ở `tests/auth/members.pg.test.ts` và `tests/knowledge/service.test.ts`. Sau khi ghi quyết định, nếu muốn xem thay đổi của người khác, lưu nội dung đang soạn rồi tải lại trang.
+- #303–305 đồng bộ khung xw-8 và vá minimatch. PM-RISK-006 còn thiếu ngày hết hỗ trợ và điều khoản SocialAPI. Kiểm runtime Hermes thật cho UX-AI-004, BE-INT-007, AI-AGENTIC-003/008 và AI-AGENT-004. Sau khi hết lượt review chỉ ghi nợ mức cam trong sổ, sửa ở PR kế.
 
-- 2027-01-01 · #314 (D-228) giữ trần 20 workspace khi tạo đồng thời. #315 (D-229) sửa nhận diện ô đã chỉnh khi gửi lại. Đã xử lý AUD-CODE-101, 102 và 108–110. T-743 (D-230) giữ khoá khi mất lựa chọn sau làm mới (AUD-CODE-111). T-744 (D-231) sửa AUD-CODE-107. Chromium desktop và mobile giữ nội dung khi chỉ nhận 50% hoặc 90% phản hồi ghi quyết định. Gửi lại giữ nguyên ID trong PostgreSQL thử. FE-FORM-007 còn mở. Chưa ký phát hành. Blueprint còn 79 MUST, doctor chưa xác nhận sandbox của vòng một phiên (AUD-HAR-014).
-
-- 2026-12-31 · Tạo workspace và ghi quyết định gửi lại không tạo bản trùng (#310, #311, #312, D-227); cổng test giới hạn worker theo RAM (#309). FE-FORM-007 còn mở: thao tác tạo khác chưa trả lại kết quả cũ. Nợ: AUD-CODE-101 (trần workspace), 102, 107–110. UX-AI-004, BE-INT-007, AI-AGENTIC-003/008, AI-AGENT-004 cần nghiệm thu runtime Hermes thật. Quy trình rà một lượt: không sửa mã trong PR đã rà, ghi nợ rồi sửa ở PR kế.
-- 2026-12-31 · Đã đồng bộ X-Templates v3.53.0 (xw-8, #303), vá `minimatch` (#304), đóng AUD-DATA-016 và AUD-CODE-100 (#305), ghép lại blueprint theo xw-8. Còn 79 MUST. Trong các mục đổi yêu cầu, PM-RISK-006 còn mở: thiếu ngày hết hỗ trợ và điều khoản SocialAPI trong docs/RISKS.md. Cổng cục bộ dễ quá hạn khi máy có phiên khác chạy cổng, chờ máy rảnh rồi chạy.
 - 2026-12-30 · Bàn giao theo yêu cầu sau T-720. [#295](docs/autopilot/PLAN-harden-2026-12-30-draft-revocation.md) bỏ căn cứ đã rút. [#296](docs/autopilot/PLAN-harden-2026-12-30-draft-evidence.md) bỏ số tiền cũ, xử lý tin trùng thời điểm và nguồn bị cắt. [#297](docs/autopilot/PLAN-harden-2026-12-30-draft-amount-conflict.md) chặn số tiền và thời hạn mâu thuẫn, giữ thông tin bổ sung. Kiểm 154 ca với dữ liệu giả. Không thay đổi quyền gửi.
 - [Companion Windows](docs/autopilot/PLAN-harden-2026-12-30-windows-instance.md) và [thứ tự cửa sổ](docs/autopilot/PLAN-harden-2026-12-30-window-restore.md) đã xử lý qua #292–294. Đo thứ tự trên Debian 12, Openbox và Chrome 161. Chưa xác minh trên hai tài khoản Windows hoặc màn hình Windows thật.
 - Chưa đủ điều kiện phát hành. [Kế hoạch hoàn thiện](docs/work/2026-12-29-completion-review/working.md) và [sổ audit](docs/ops/AUDIT-STATUS.md) là nơi đối chiếu các mục còn mở. Không áp migration 0040 lên dữ liệu thật trong phiên này.

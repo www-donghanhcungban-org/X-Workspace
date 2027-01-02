@@ -1,8 +1,37 @@
 # Triển khai tự host: app + Postgres. Mọi cổng chỉ publish ra 127.0.0.1 (BASE-SEC-010); đặt reverse proxy
 # có TLS (Caddy/nginx) phía trước nếu mở ra Internet. Biến bắt buộc thiếu thì `docker compose` dừng ngay.
 services:
+  db-certs:
+    image: postgres:16@sha256:3950ad7c3148ca2175ef1b6c36c9efbf78957ae8fbe8b3a5d7c35af50500382f
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    entrypoint: ["sh", "/bootstrap.sh"]
+    volumes:
+      - ./db-tls/bootstrap.sh:/bootstrap.sh:ro
+      - dbkeys:/keys
+      - dbtrust:/trust
+
   db:
     image: postgres:16@sha256:3950ad7c3148ca2175ef1b6c36c9efbf78957ae8fbe8b3a5d7c35af50500382f
+    depends_on:
+      db-certs:
+        condition: service_completed_successfully
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - ssl_cert_file=/keys/server/db.crt
+      - -c
+      - ssl_key_file=/keys/server/db.key
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - password_encryption=scram-sha-256
     restart: unless-stopped
     environment:
       POSTGRES_USER: social
@@ -10,9 +39,12 @@ services:
       POSTGRES_DB: social
     volumes:
       - dbdata:/var/lib/postgresql/data
+      - dbkeys:/keys:ro
+      - dbtrust:/trust:ro
+      - ./db-tls/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     # Không publish cổng CSDL ra host: chỉ app trong mạng compose nối được.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U social -d social"]
+      test: ["CMD-SHELL", 'export PGHOST=db PGUSER=social PGDATABASE=social PGPASSWORD="$${POSTGRES_PASSWORD}" PGSSLMODE=verify-full PGSSLROOTCERT=/trust/client/ca.crt && pg_isready -q && psql -Xwqtc "SELECT 1"']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -31,7 +63,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     environment:
-      DATABASE_URL: postgres://social:${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD}@db:5432/social
+      DATABASE_URL: postgres://social:${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD}@db:5432/social?sslmode=verify-full&sslrootcert=/trust/client/ca.crt
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?đặt BETTER_AUTH_SECRET (≥ 32 ký tự)}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?đặt BETTER_AUTH_URL (URL công khai của app)}
       APP_SECRET_KEY: ${APP_SECRET_KEY:?đặt APP_SECRET_KEY (32 byte base64)}
@@ -59,7 +91,10 @@ services:
     volumes:
       # Nội dung kho bằng chứng: phải bền và được sao lưu cùng dbdata — mất volume là mất nội dung dù metadata còn.
       - blobdata:/data/blobs
+      - dbtrust:/trust:ro
 
 volumes:
+  dbkeys:
+  dbtrust:
   dbdata:
   blobdata:
