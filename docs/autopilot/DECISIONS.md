@@ -1302,3 +1302,10 @@
 - Chọn: Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
+
+### D-258 · 2027-01-02T03:18:39+00:00 · T-778 ngăn gửi quyết định khi chưa gắn khoá thế nào?
+
+- Phương án: (1) Chờ hydration trước khi bật nút ghi · (2) Buộc mọi yêu cầu cũ có khoá ngay tại server
+- Chọn: Chờ hydration trước khi bật nút ghi
+- Lý do (tiêu chí chất lượng cuối): HTML ban đầu cho phép ghi thiếu khoá. Chờ trình xử lý để nhận biên nhận và giữ tương thích cho các yêu cầu cũ.
+- Đường lùi: Hoàn nguyên nút và kiểm thử, giữ nguyên giao thức lưu.

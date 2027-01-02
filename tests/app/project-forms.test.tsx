@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -115,6 +122,20 @@ describe("DecisionForm", () => {
         active={props?.active ?? active}
       />,
     );
+  it("chờ gắn được mã yêu cầu trước khi cho ghi quyết định", () => {
+    const host = document.createElement("div");
+    host.innerHTML = renderToString(
+      <DecisionForm submitAction={recordDecision} sources={[]} active={[]} />,
+    );
+    expect(
+      within(host).getByRole("button", { name: "Ghi quyết định" }),
+    ).toBeDisabled();
+    renderForm();
+    expect(
+      screen.getByRole("button", { name: "Ghi quyết định" }),
+    ).toBeEnabled();
+  });
+
   const text = () => screen.getByLabelText("Nội dung quyết định");
   const source = () =>
     screen.getByRole("combobox", { name: "Bằng chứng nguồn" });
