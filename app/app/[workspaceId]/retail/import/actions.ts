@@ -100,7 +100,9 @@ export async function importRetailCsvAction(
         fieldErrors: { file: message },
       };
     }
-    revalidatePath(`/app/${workspaceId}/retail/import`);
+    // D-267: trả biên nhận riêng để lỗi tải cây trang không gỡ biểu mẫu.
+    if (formData.get("receiptOnly") !== "1")
+      revalidatePath(`/app/${workspaceId}/retail/import`);
     return {
       status: result.status,
       message:

@@ -116,60 +116,66 @@ test("RET-01: tạo cửa hàng, xem quyền và nhập tồn kho theo mã vừa
   await expect(page.getByText("Đã nhập 1 dòng.")).toBeVisible();
 });
 
-test("FE-FORM-007: mất phản hồi sau khi nhập tồn kho, gửi lại không thêm lô", async ({
-  page,
-}) => {
-  await setupWithRetail(page);
-  await page.getByRole("link", { name: "Xem hoặc tạo mã cửa hàng" }).click();
-  await page.getByLabel("Mã cửa hàng", { exact: true }).fill("hn-02");
-  await page.getByLabel("Tên cửa hàng").fill("Hà Nội 2");
-  await page.getByRole("button", { name: "Tạo cửa hàng" }).click();
-  await expect(page.getByText("Đã tạo cửa hàng hn-02.")).toBeVisible();
-  await page
-    .getByRole("navigation")
-    .getByRole("link", { name: "Nhập CSV bán lẻ" })
-    .click();
-  const kind = page.getByLabel("Loại dữ liệu");
-  const file = page.getByLabel(/Tệp CSV/);
-  const submit = page.getByRole("button", { name: "Nhập tệp" });
-  const csv = {
-    name: "ton.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      "store_code,date,sku,on_hand\nhn-02,2026-01-01,SKU-2,0\n",
-    ),
-  };
-  await expect(submit).toBeEnabled();
-  await kind.selectOption("stock");
-  await file.setInputFiles(csv);
-  let posts = 0;
-  await page.route("**/retail/import", async (route) => {
-    if (route.request().method() !== "POST" || ++posts !== 1)
-      return route.continue();
-    const response = await route.fetch();
-    expect(response.ok()).toBe(true);
-    await route.abort();
+for (const percent of [0, 50, 90]) {
+  test(`FE-FORM-007: mất phản hồi sau khi nhập tồn kho, gửi lại không thêm lô (nhận ${percent}%)`, async ({
+    page,
+  }) => {
+    await setupWithRetail(page);
+    await page.getByRole("link", { name: "Xem hoặc tạo mã cửa hàng" }).click();
+    await page.getByLabel("Mã cửa hàng", { exact: true }).fill("hn-02");
+    await page.getByLabel("Tên cửa hàng").fill("Hà Nội 2");
+    await page.getByRole("button", { name: "Tạo cửa hàng" }).click();
+    await expect(page.getByText("Đã tạo cửa hàng hn-02.")).toBeVisible();
+    await page
+      .getByRole("navigation")
+      .getByRole("link", { name: "Nhập CSV bán lẻ" })
+      .click();
+    const kind = page.getByLabel("Loại dữ liệu");
+    const file = page.getByLabel(/Tệp CSV/);
+    const submit = page.getByRole("button", { name: "Nhập tệp" });
+    const csv = {
+      name: "ton.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "store_code,date,sku,on_hand\nhn-02,2026-01-01,SKU-2,0\n",
+      ),
+    };
+    await expect(submit).toBeEnabled();
+    await kind.selectOption("stock");
+    await file.setInputFiles(csv);
+    let posts = 0;
+    await page.route("**/retail/import", async (route) => {
+      if (route.request().method() !== "POST" || ++posts !== 1)
+        return route.continue();
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      if (!percent) return route.abort();
+      const body = await response.body();
+      await route.fulfill({
+        response,
+        body: body.subarray(0, Math.floor((body.length * percent) / 100)),
+      });
+    });
+    await submit.evaluate((button) => {
+      if (!(button instanceof HTMLButtonElement))
+        throw new Error("Thiếu nút nhập");
+      button.form!.requestSubmit();
+      button.form!.requestSubmit();
+    });
+    await expect(page.getByText(/Chọn lại cùng tệp CSV/)).toBeVisible();
+    expect(posts).toBe(1);
+    await expect(kind).toHaveValue("stock");
+    await expect(file).toHaveValue("");
+    await expectNoA11yViolations(page, "Nhập CSV khi mất phản hồi");
+    await file.setInputFiles(csv);
+    await file.focus();
+    await page.keyboard.press("Tab");
+    await expect(submit).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/Tệp này đã được nhập trước đó/)).toBeVisible();
+    expect(posts).toBe(2);
   });
-  await submit.evaluate((button) => {
-    if (!(button instanceof HTMLButtonElement))
-      throw new Error("Thiếu nút nhập");
-    button.form!.requestSubmit();
-    button.form!.requestSubmit();
-  });
-  await expect(page.getByText(/Chọn lại cùng tệp CSV/)).toBeVisible();
-  expect(posts).toBe(1);
-  await expect(kind).toHaveValue("stock");
-  await expect(file).toHaveValue("");
-  await expectNoA11yViolations(page, "Nhập CSV khi mất phản hồi");
-  await file.setInputFiles(csv);
-  await file.focus();
-  await page.keyboard.press("Tab");
-  await expect(submit).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByText(/Tệp này đã được nhập trước đó/)).toBeVisible();
-  expect(posts).toBe(2);
-});
-
+}
 test("FE-FORM-007: ô chọn tệp và lỗi CSV vừa màn hình 320px khi tăng cỡ chữ", async ({
   page,
 }) => {

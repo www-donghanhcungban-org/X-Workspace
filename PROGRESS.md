@@ -2,6 +2,8 @@
 
 ## Đang làm
 
+- T-776 (D-265, D-267) giữ loại CSV khi mất phản hồi. 12 ca Playwright đạt.
+
 - #331 ghi bằng chứng Docker. T-769 (D-249) chuyển doanh thu VND sang bigint xuyên suốt F-009. AUD-HAR-014 còn mở.
 - #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.
 - #321–322 sửa gửi trước hydration và giữ ID ở trần 200. FE-FORM-007 còn mở.

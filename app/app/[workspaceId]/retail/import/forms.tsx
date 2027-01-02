@@ -53,6 +53,7 @@ export function ImportForm({
   const [state, action, pending] = useActionState(
     async (prev: ImportFormState, data: FormData) => {
       try {
+        data.set("receiptOnly", "1");
         return await safeAction(prev, data);
       } finally {
         sending.current = false;

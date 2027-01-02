@@ -1316,3 +1316,10 @@
 - Chọn: Cho phép ngắt dòng khi hiển thị mẫu và lỗi CSV, giới hạn hai ô theo chiều rộng biểu mẫu
 - Lý do (tiêu chí chất lượng cuối): Ở 320 px và cỡ chữ gốc 200%, chiều rộng vượt 526 px. Chỉ thu hẹp hai ô vẫn vượt 390 px do các dòng mẫu. Thử trực tiếp trên Chromium xác nhận có thể sửa tại trang nhập và giữ nguyên văn bản khi chép.
 - Đường lùi: Hoàn tác các lớp bố cục riêng của trang nhập, không thay đổi dữ liệu CSV.
+
+### D-267 · 2027-01-02T12:58:40+00:00 · T-776 xử lý phản hồi nhập CSV bị cắt thế nào?
+
+- Phương án: (1) Biểu mẫu yêu cầu riêng biên nhận, POST thông thường vẫn làm mới trang · (2) Luôn trả cây trang sau khi nhập
+- Chọn: Biểu mẫu yêu cầu riêng biên nhận, POST thông thường vẫn làm mới trang
+- Lý do (tiêu chí chất lượng cuối): Ở 6dcda9f2, Chromium chỉ nhận 50% phản hồi thì mất biểu mẫu. Trang nhập không hiển thị danh sách lô. Chỉ cần kết quả và hướng dẫn chọn lại tệp.
+- Đường lùi: Bỏ cờ yêu cầu biên nhận và trả về cách làm mới trang trước đó.
