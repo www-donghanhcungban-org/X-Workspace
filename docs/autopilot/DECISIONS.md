@@ -1309,3 +1309,10 @@
 - Chọn: Dùng nhãn method, route, status khớp SLO, thử rule bằng promtool trên chuỗi giả
 - Lý do (tiêu chí chất lượng cuối): promtool 2.53.5 từ chối dấu chấm trong văn bản 0.0.4. Cần loại 4xx và probe, kiểm cửa sổ nhanh, chậm và ticket trước khi nối hệ thống trực.
 - Đường lùi: Gỡ rule khỏi cấu hình nạp, hoàn tác thay đổi metric nếu cần.
+
+### D-251 · 2027-01-01T15:23:00+00:00 · Duyệt T-771 ghi nợ từng điều kiện chưa thể nghiệm thu?
+
+- Phương án: (1) Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST · (2) Chỉ đếm số mục còn lại
+- Chọn: Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST
+- Lý do (tiêu chí chất lượng cuối): Người dùng yêu cầu tiếp tục phần độc lập khi bị chặn. Thiếu chứng cứ không phải miễn trừ.
+- Đường lùi: Đối chiếu lại từng dòng với BLUEPRINT và cập nhật khi có bằng chứng.
