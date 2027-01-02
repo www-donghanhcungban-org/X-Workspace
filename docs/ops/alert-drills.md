@@ -18,3 +18,5 @@ Các chuỗi có cả 404, lỗi của probe và lỗi của endpoint metric. Ha
 ## Kiểm tra lại ngày 02/01/2027
 
 Chạy lại cùng lệnh trong Docker. Cả sáu quy tắc và 31 ca Vitest đạt. Khi 1.140 trong 1.200 yêu cầu mỗi phút đạt ngưỡng trong 72 giờ, WebLatencyTicket không kích hoạt. Truy vấn availability trả 0 khi chỉ có lỗi 503 và không trả điểm đo sau 5 phút không có yêu cầu. Chưa kiểm kênh nhận thông báo thật.
+
+Sau review, promtool 2.53.5 xác nhận hai ca hồi quy. Với 7 trên 25 yêu cầu mỗi phút đạt 800 ms, tỷ lệ chậm đúng 72% nên WebLatencyFast không gọi trực. Khi X-Workspace chỉ trả 503, WebAvailabilityFast vẫn gọi trực dù một job khác trả 1.000 phản hồi 200 mỗi phút. Cả 31 ca Vitest đạt.
