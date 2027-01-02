@@ -1,6 +1,6 @@
 # AUDIT-STATUS — X-Workspace
 
-> Cập nhật: 2027-01-01 · Báo cáo gần nhất: `docs/ops/AUDIT-REPORT-2026-12-28.md`
+> Cập nhật: 2027-01-02 · Báo cáo gần nhất: `docs/ops/AUDIT-REPORT-2026-12-28.md`
 
 ## Nhóm
 
@@ -260,3 +260,5 @@
 | AUD-CODE-119 | 🟢 | đã sửa | Báo nhầm nội dung khác khi gửi lại sau xoá. | đo được: Vitest f2589626 phân biệt khoá của dự án đã xoá. | `npx vitest run tests/forms/documents-actions.test.ts -t AUD-CODE-119` | PR #324 (a0a6d69c). nợ-review: #323. T-750, D-237. Phân biệt lý do đã xoá. |
 | AUD-CODE-120 | 🔴 | đã sửa | Gửi lại tạo lại ID nếu xoá hoàn tất giữa hai lượt đọc. | đo được: PostgreSQL 16 trên 8abf67e5 còn một dự án sau khi giao dịch xoá commit. | `npx vitest run tests/auth/members.pg.test.ts -t AUD-CODE-120` với TEST_DATABASE_URL thử | PR #324 (a0a6d69c). nợ-review: #324. T-751, D-238 đọc dự án trước rồi kiểm dấu xoá trước khi trả biên nhận hoặc ghi. |
 | AUD-CODE-121 | 🔴 | đã sửa | Lùi 0041 có thể mất bản ghi khi không bỏ được cột. | đo được: trên aacbd449, view phụ thuộc gây 2BP01 nhưng psql chạy tiếp DELETE khi mô phỏng từng lệnh bằng PGlite. | `npx vitest run tests/retail/import-storage.test.ts -t psql` | PR #329. nợ-review: #329. T-767 bao cả DDL và sổ trong một giao dịch, runbook dừng khi lỗi. |
+| AUD-CODE-122 | 🟠 | mở | WebLatencyFast gọi trực ngay tại ngưỡng 72%. | đo được: promtool 2.53.5 trên 9dc279c0 phát page khi 7/25 yêu cầu mỗi phút đạt 800 ms. | `bash tests/server/check-alerts.sh` | nợ-review: #333. Bản sửa và ca biên đã thử riêng tại 7f84dce7, chờ tích hợp cuối pha. |
+| AUD-CODE-123 | 🟠 | mở | Job khác che sự cố toàn phần của X-Workspace. | đo được: trên 9dc279c0, 1.000 phản hồi 200 mỗi phút từ job khác làm mất page khi ứng dụng chỉ trả 503. | `bash tests/server/check-alerts.sh` | nợ-review: #333. Bản lọc job và ca hai nguồn đã thử riêng tại 7f84dce7, chờ tích hợp cuối pha. |
