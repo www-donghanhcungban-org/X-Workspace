@@ -1316,3 +1316,10 @@
 - Chọn: Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST
 - Lý do (tiêu chí chất lượng cuối): Người dùng yêu cầu tiếp tục phần độc lập khi bị chặn. Thiếu chứng cứ không phải miễn trừ.
 - Đường lùi: Đối chiếu lại từng dòng với BLUEPRINT và cập nhật khi có bằng chứng.
+
+### D-252 · 2027-01-01T15:25:32+00:00 · Duyệt T-772 bắt buộc TLS giữa app và PostgreSQL trong Compose?
+
+- Phương án: (1) Tạo chứng chỉ cho db trong dịch vụ một lần ngắt mạng, tách volume khóa và CA, chỉ cho TCP hostssl SCRAM · (2) Chỉ nêu yêu cầu trong tài liệu và chờ PKI bên ngoài
+- Chọn: Tạo chứng chỉ cho db trong dịch vụ một lần ngắt mạng, tách volume khóa và CA, chỉ cho TCP hostssl SCRAM
+- Lý do (tiêu chí chất lượng cuối): Compose tự host chưa có kho chứng chỉ. Dùng OpenSSL có sẵn trong image đã ghim, bắt buộc verify-full và kiểm tra lại bằng client thật trên DB tạm.
+- Đường lùi: Khôi phục bộ chứng chỉ trước và bản Compose tương thích, giữ nguyên dbdata, không hạ xác minh TLS.

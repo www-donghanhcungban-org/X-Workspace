@@ -89,6 +89,7 @@ export BETTER_AUTH_URL="https://social.example.com"
 docker compose up -d --build
 ```
 
+- PostgreSQL bắt buộc TLS và SCRAM. Compose tự tạo chứng chỉ nội bộ khi khởi tạo. Trước khi nâng cấp máy cũ, đọc [kiểm tra SCRAM và xoay chứng chỉ](docs/RUNBOOK.md).
 - Container chạy bằng người dùng `node` (không root), tự chạy migration (`scripts/migrate.mjs`) trước khi nghe cổng.
 - App publish ở `127.0.0.1:3000` và CSDL không publish ra host. Đặt reverse proxy có TLS (Caddy, nginx) phía trước rồi đặt `CLIENT_IP_HEADER` theo header mà proxy đó ghi đè.
 - Ngoài container, `npm run dev` và `npm start` bind `127.0.0.1`; chỉ `CMD` của container bind `0.0.0.0` để Docker chuyển cổng được.
