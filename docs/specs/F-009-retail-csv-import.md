@@ -108,3 +108,9 @@ AC-01..07: `tests/retail/csv-import.test.ts` (bộ phân tích: `tests/retail/cs
 | ---------- | ----------------------------------------- |
 | 2026-12-14 | Tạo spec (D-138).                         |
 | 2026-12-14 | Giao diện nhập và mẫu CSV (D-140, D-141). |
+
+### Gửi lại khi mất phản hồi (D-256)
+
+Giữ loại dữ liệu đã chọn và yêu cầu chọn lại cùng tệp. Không lưu tệp trên thiết bị để gửi tự động. Nếu lô đã nhập, F-009/AC-02 trả kết quả trùng. Kiểm bằng ca FE-FORM-007 trong `e2e/retail-import.spec.ts`.
+
+D-267. Khi biểu mẫu yêu cầu riêng biên nhận, máy chủ vẫn kiểm tra quyền và tệp như thường lệ. Kết quả nhập hoặc báo trùng không kèm cây trang. Kiểm bằng `npm run e2e -- e2e/retail-import.spec.ts -g "mất phản hồi sau khi nhập"` với PostgreSQL thử, khi trình duyệt nhận 0%, 50% và 90% phản hồi.

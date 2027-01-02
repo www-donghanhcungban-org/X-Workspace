@@ -73,12 +73,14 @@ export default async function RetailImportPage({
               bảng tính rồi thay bằng dữ liệu thật.
             </p>
             {RETAIL_IMPORT_KINDS.map((kind) => (
-              <div key={kind} className="mt-2">
+              <div
+                key={kind}
+                role="group"
+                aria-label={`Mẫu CSV ${KIND_LABEL[kind].toLowerCase()}, cột ${CSV_COLUMNS[kind].join(", ")}`}
+                className="mt-2"
+              >
                 <p>{KIND_LABEL[kind]}</p>
-                <pre
-                  className="overflow-x-auto rounded border border-border p-2"
-                  aria-label={`Mẫu CSV ${KIND_LABEL[kind].toLowerCase()}, cột ${CSV_COLUMNS[kind].join(", ")}`}
-                >
+                <pre className="rounded border border-border p-2 wrap-anywhere whitespace-pre-wrap">
                   {csvTemplate(kind)}
                 </pre>
               </div>

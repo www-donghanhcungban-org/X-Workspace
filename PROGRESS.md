@@ -2,6 +2,7 @@
 
 ## Đang làm
 
+- T-776 (D-265, D-267) giữ loại CSV khi mất phản hồi. 12 ca Playwright đạt.
 - T-774 (D-254, D-264) kiểm cả số byte sắp gửi dưới khóa workspace. Chặn từ lượt đầu khi trần bằng 0 hoặc không hợp lệ. Kiểm bằng hai ca gọi cạnh tranh trên PostgreSQL 16.
 - T-773 (D-253, D-266) đã sửa AUD-CODE-124. Kiểm 14 ca Playwright, gồm nhận 0%, 10%, 50% và 90% phản hồi trên desktop và mobile. T-773 giữ biên nhận tạo cửa hàng khi mất phản hồi. Hai yêu cầu đồng thời trên PostgreSQL 16 chỉ ghi một cửa hàng và một sự kiện. Đã kiểm bằng bàn phím và màn hình 320 px với cỡ chữ 200%. FE-FORM-007 còn mở.
 - 2027-01-02 · T-772 (D-252) yêu cầu TLS xác minh máy chủ và SCRAM trong Compose. Kiểm bằng `bash tests/db/tls-compose.sh` trên PostgreSQL 16 tạm. Sai mật khẩu làm phép kiểm sức khỏe thất bại. Trước khi nâng cấp cần đối chiếu SCRAM và lịch xoay chứng chỉ trong [RUNBOOK](docs/RUNBOOK.md). Chưa triển khai thật.

@@ -1296,6 +1296,7 @@
 - Lý do (tiêu chí chất lượng cuối): Bằng chứng phải thuộc vòng một phiên thật. Máy chủ chưa được cách ly nên vẫn giữ AUD-HAR-014 mở.
 - Đường lùi: Dừng dùng worktree thử, giữ cổng và cấu hình máy chủ.
 
+
 ### D-249 · 2027-01-01T15:17:27+00:00 · Duyệt T-769 cho BASE-DATA-005, QA-UNIT-004 và XC-UNITS-005?
 
 - Phương án: (1) Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ · (2) Dùng number kèm kiểm tra khoảng an toàn
@@ -1303,6 +1304,26 @@
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
 
+### D-256 · 2027-01-01T15:44:40+00:00 · Duyệt T-776 gửi lại CSV sau mất phản hồi?
+
+- Phương án: (1) Giữ loại, yêu cầu chọn lại tệp và dùng khóa nội dung F-009 · (2) Lưu tệp vào bộ nhớ trình duyệt để tự gửi lại
+- Chọn: Giữ loại, yêu cầu chọn lại tệp và dùng khóa nội dung F-009
+- Lý do (tiêu chí chất lượng cuối): F-009/AC-02 đã trả cùng mã lô. Chọn lại tệp không cần giữ dữ liệu bán lẻ trên thiết bị hay tự động gửi.
+- Đường lùi: Hoàn nguyên thay đổi form và test, không đổi lô nhập.
+
+### D-265 · 2027-01-02T11:47:56+00:00 · Sửa tràn chiều ngang trang nhập CSV ở T-776 trong phạm vi nào?
+
+- Phương án: (1) Cho phép ngắt dòng khi hiển thị mẫu và lỗi CSV, giới hạn hai ô theo chiều rộng biểu mẫu · (2) Thay bố cục dùng chung của mọi trang workspace
+- Chọn: Cho phép ngắt dòng khi hiển thị mẫu và lỗi CSV, giới hạn hai ô theo chiều rộng biểu mẫu
+- Lý do (tiêu chí chất lượng cuối): Ở 320 px và cỡ chữ gốc 200%, chiều rộng vượt 526 px. Chỉ thu hẹp hai ô vẫn vượt 390 px do các dòng mẫu. Thử trực tiếp trên Chromium xác nhận có thể sửa tại trang nhập và giữ nguyên văn bản khi chép.
+- Đường lùi: Hoàn tác các lớp bố cục riêng của trang nhập, không thay đổi dữ liệu CSV.
+
+### D-267 · 2027-01-02T12:58:40+00:00 · T-776 xử lý phản hồi nhập CSV bị cắt thế nào?
+
+- Phương án: (1) Biểu mẫu yêu cầu riêng biên nhận, POST thông thường vẫn làm mới trang · (2) Luôn trả cây trang sau khi nhập
+- Chọn: Biểu mẫu yêu cầu riêng biên nhận, POST thông thường vẫn làm mới trang
+- Lý do (tiêu chí chất lượng cuối): Ở 6dcda9f2, Chromium chỉ nhận 50% phản hồi thì mất biểu mẫu. Trang nhập không hiển thị danh sách lô. Chỉ cần kết quả và hướng dẫn chọn lại tệp.
+- Đường lùi: Bỏ cờ yêu cầu biên nhận và trả về cách làm mới trang trước đó.
 ### D-250 · 2027-01-01T15:20:02+00:00 · Duyệt T-770 cảnh báo SLO và sửa đầu ra Prometheus?
 
 - Phương án: (1) Dùng nhãn method, route, status khớp SLO, thử rule bằng promtool trên chuỗi giả · (2) Giữ nhãn có dấu chấm và chỉ viết tài liệu

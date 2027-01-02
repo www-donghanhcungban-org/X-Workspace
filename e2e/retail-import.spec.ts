@@ -35,6 +35,33 @@ async function setupWithRetail(page: Page) {
   await expect(page.getByLabel("Loại dữ liệu")).toBeVisible();
 }
 
+test("AUD-CODE-032: nhập CSV trả lỗi và giữ loại khi chưa tải JavaScript", async ({
+  page,
+}) => {
+  await setupWithRetail(page);
+  await page.route("**/*.js*", (route) => route.abort());
+  await page.reload();
+  const kind = page.getByLabel("Loại dữ liệu");
+  await kind.selectOption("stock");
+  const file = page.getByLabel(/Tệp CSV/);
+  await file.setInputFiles({
+    name: "sai.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("cot_la,khong_dung\n1,2\n"),
+  });
+  const posted = page.waitForResponse(
+    (response) =>
+      response.request().isNavigationRequest() &&
+      response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Nhập tệp" }).click();
+  const result = await posted;
+  expect(result.ok()).toBe(true);
+  expect(await result.text()).toContain("</html>");
+  await expect(file).toHaveAttribute("aria-invalid", "true");
+  await expect(kind).toHaveValue("stock");
+});
+
 test("FE-FORM-001: nhập CSV chặn tệp rỗng ở client, báo tệp sai ở đúng ô tệp và giữ loại đã chọn", async ({
   page,
 }) => {
@@ -114,6 +141,102 @@ test("RET-01: tạo cửa hàng, xem quyền và nhập tồn kho theo mã vừa
   });
   await page.getByRole("button", { name: "Nhập tệp" }).click();
   await expect(page.getByText("Đã nhập 1 dòng.")).toBeVisible();
+});
+
+for (const percent of [0, 50, 90]) {
+  test(`FE-FORM-007: mất phản hồi sau khi nhập tồn kho, gửi lại không thêm lô (nhận ${percent}%)`, async ({
+    page,
+  }) => {
+    await setupWithRetail(page);
+    await page.getByRole("link", { name: "Xem hoặc tạo mã cửa hàng" }).click();
+    await page.getByLabel("Mã cửa hàng", { exact: true }).fill("hn-02");
+    await page.getByLabel("Tên cửa hàng").fill("Hà Nội 2");
+    await page.getByRole("button", { name: "Tạo cửa hàng" }).click();
+    await expect(page.getByText("Đã tạo cửa hàng hn-02.")).toBeVisible();
+    await page
+      .getByRole("navigation")
+      .getByRole("link", { name: "Nhập CSV bán lẻ" })
+      .click();
+    const kind = page.getByLabel("Loại dữ liệu");
+    const file = page.getByLabel(/Tệp CSV/);
+    const submit = page.getByRole("button", { name: "Nhập tệp" });
+    const csv = {
+      name: "ton.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "store_code,date,sku,on_hand\nhn-02,2026-01-01,SKU-2,0\n",
+      ),
+    };
+    await expect(submit).toBeEnabled();
+    await kind.selectOption("stock");
+    await file.setInputFiles(csv);
+    let posts = 0;
+    await page.route("**/retail/import", async (route) => {
+      if (route.request().method() !== "POST" || ++posts !== 1)
+        return route.continue();
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      if (!percent) return route.abort();
+      const body = await response.body();
+      await route.fulfill({
+        response,
+        body: body.subarray(0, Math.floor((body.length * percent) / 100)),
+      });
+    });
+    await submit.evaluate((button) => {
+      if (!(button instanceof HTMLButtonElement))
+        throw new Error("Thiếu nút nhập");
+      button.form!.requestSubmit();
+      button.form!.requestSubmit();
+    });
+    await expect(page.getByText(/Chọn lại cùng tệp CSV/)).toBeVisible();
+    expect(posts).toBe(1);
+    await expect(kind).toHaveValue("stock");
+    await expect(file).toHaveValue("");
+    await expectNoA11yViolations(page, "Nhập CSV khi mất phản hồi");
+    await file.setInputFiles(csv);
+    await file.focus();
+    await page.keyboard.press("Tab");
+    await expect(submit).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/Tệp này đã được nhập trước đó/)).toBeVisible();
+    expect(posts).toBe(2);
+  });
+}
+test("FE-FORM-007: ô chọn tệp và lỗi CSV vừa màn hình 320px khi tăng cỡ chữ", async ({
+  page,
+}) => {
+  await setupWithRetail(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  const submit = page.getByRole("button", { name: "Nhập tệp" });
+  await expect(submit).toBeEnabled();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const samples = page.getByRole("group", { name: /^Mẫu CSV / });
+  await expect(samples).toHaveCount(2);
+  const sales = page.getByRole("group", {
+    name: /^Mẫu CSV doanh số theo ngày,/,
+  });
+  await expect(sales.locator("pre")).toHaveJSProperty(
+    "textContent",
+    "store_code,date,sku,quantity,revenue\nch01,2026-01-15,SKU-001,3,450000\n",
+  );
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  const file = page.getByLabel(/Tệp CSV/);
+  await file.setInputFiles({
+    name: "a".repeat(64) + ".csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "store_code,date,sku,quantity,revenue\nhn-02,2026-01-01,x,1,abc\n",
+    ),
+  });
+  await submit.click();
+  await expect(file).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("cell", { name: "revenue" })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
 });
 
 for (const percent of [0, 10, 50, 90]) {
