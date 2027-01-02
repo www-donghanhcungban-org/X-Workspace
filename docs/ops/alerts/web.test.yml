@@ -3,25 +3,25 @@ evaluation_interval: 1m
 tests:
   - interval: 1m
     input_series:
-      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="200",route="/app"}'
         values: '0+90x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="200",route="/app",le="0.8"}'
         values: '0+10x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/app"}'
         values: '0+10x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/app",le="0.8"}'
         values: '0+10x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/health/live"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/api/health/live"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/health/live",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/api/health/live",le="0.8"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/metrics"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/api/metrics"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/metrics",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/api/metrics",le="0.8"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_count{status="404",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="404",route="/app"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="404",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="404",route="/app",le="0.8"}'
         values: '0+500x4320'
     alert_rule_test:
       - eval_time: 72h
@@ -80,25 +80,25 @@ tests:
               summary: Người dùng phải chờ quá 800 ms.
   - interval: 1m
     input_series:
-      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="200",route="/app"}'
         values: '0+96x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="200",route="/app",le="0.8"}'
         values: '0+61x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/app"}'
         values: '0+4x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/app",le="0.8"}'
         values: '0+4x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/health/live"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/api/health/live"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/health/live",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/api/health/live",le="0.8"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/metrics"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/api/metrics"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/metrics",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/api/metrics",le="0.8"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_count{status="404",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="404",route="/app"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="404",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="404",route="/app",le="0.8"}'
         values: '0+500x4320'
     alert_rule_test:
       - eval_time: 72h
@@ -145,25 +145,25 @@ tests:
               summary: Người dùng phải chờ quá 800 ms.
   - interval: 1m
     input_series:
-      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="200",route="/app"}'
         values: '0+99x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="200",route="/app",le="0.8"}'
         values: '0+89x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/app"}'
         values: '0+1x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/app",le="0.8"}'
         values: '0+1x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/health/live"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/api/health/live"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/health/live",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/api/health/live",le="0.8"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/metrics"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/api/metrics"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/metrics",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/api/metrics",le="0.8"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_count{status="404",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="404",route="/app"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="404",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="404",route="/app",le="0.8"}'
         values: '0+500x4320'
     alert_rule_test:
       - eval_time: 72h
@@ -198,25 +198,25 @@ tests:
               summary: Người dùng phải chờ quá 800 ms.
   - interval: 1m
     input_series:
-      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="200",route="/app"}'
         values: '0+100x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="200",route="/app",le="0.8"}'
         values: '0+100x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/app"}'
         values: '0+0x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/app",le="0.8"}'
         values: '0+0x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/health/live"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/api/health/live"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/health/live",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/api/health/live",le="0.8"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/api/metrics"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/api/metrics"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="503",route="/api/metrics",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="503",route="/api/metrics",le="0.8"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_count{status="404",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="404",route="/app"}'
         values: '0+500x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="404",route="/app",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="404",route="/app",le="0.8"}'
         values: '0+500x4320'
     alert_rule_test:
       - eval_time: 72h
@@ -240,9 +240,9 @@ tests:
   # Sau 55 phút lỗi liên tục, cửa sổ 5 phút đã sạch. Không page nhanh.
   - interval: 1m
     input_series:
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/app"}'
         values: '0+100x55 5500+0x4'
-      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="200",route="/app"}'
         values: '0+0x55 100+100x4'
     alert_rule_test:
       - eval_time: 1h
@@ -251,9 +251,9 @@ tests:
   # Một phút lỗi sau 59 phút tốt không đủ để page nhanh.
   - interval: 1m
     input_series:
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/app"}'
         values: '0+0x59 100'
-      - series: 'http_server_request_duration_seconds_count{status="200",route="/app"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="200",route="/app"}'
         values: '0+100x59 5900'
     alert_rule_test:
       - eval_time: 1h
@@ -262,13 +262,13 @@ tests:
   # SLI phân biệt sự cố toàn phần với khoảng không có lưu lượng.
   - interval: 1m
     input_series:
-      - series: 'http_server_request_duration_seconds_count{status="503",route="/app/account/export"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/app/account/export"}'
         values: '0+10x10 100+0x5'
     promql_expr_test:
       - expr: &availability |
-          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[23].."}[5m])) or vector(0))
+          (sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[23].."}[5m])) or vector(0))
           /
-          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m])) > 0)
+          (sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m])) > 0)
         eval_time: 10m
         exp_samples:
           - labels: '{}'
@@ -279,11 +279,37 @@ tests:
   # Đúng 95% yêu cầu đạt ngưỡng trong cả hai cửa sổ.
   - interval: 1m
     input_series:
-      - series: 'http_server_request_duration_seconds_count{status="200",route="/app/account/export"}'
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="200",route="/app/account/export"}'
         values: '0+1200x4320'
-      - series: 'http_server_request_duration_seconds_bucket{status="200",route="/app/account/export",le="0.8"}'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="200",route="/app/account/export",le="0.8"}'
         values: '0+1140x4320'
     alert_rule_test:
       - eval_time: 72h
         alertname: WebLatencyTicket
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="200",route="/app/account/export"}'
+        values: '0+25x4320'
+      - series: 'http_server_request_duration_seconds_bucket{job="x-workspace",status="200",route="/app/account/export",le="0.8"}'
+        values: '0+7x4320'
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: WebLatencyFast
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="x-workspace",status="503",route="/app/account/export"}'
+        values: '0+1x60'
+      - series: 'http_server_request_duration_seconds_count{job="unrelated-otel-web",status="200",route="/shop"}'
+        values: '0+1000x60'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: WebAvailabilityFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              owner: operations
+            exp_annotations:
+              runbook_url: docs/ops/runbooks/web-slo.md
+              summary: Người dùng gặp lỗi máy chủ.
