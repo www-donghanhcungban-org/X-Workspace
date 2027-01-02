@@ -3,21 +3,34 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 project="xwtls$(openssl rand -hex 12)"
-export POSTGRES_PASSWORD=$(openssl rand -hex 24)
-export BETTER_AUTH_SECRET=$(openssl rand -hex 32)
-export APP_SECRET_KEY=$(openssl rand -base64 32)
+export POSTGRES_PASSWORD BETTER_AUTH_SECRET APP_SECRET_KEY
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+APP_SECRET_KEY=$(openssl rand -base64 32)
 export BETTER_AUTH_URL=https://example.invalid
 compose() { docker compose --env-file /dev/null -p "$project" -f docker-compose.yml "$@"; }
 cleanup() { compose down --volumes; }
 trap cleanup EXIT
 compose up -d --wait --wait-timeout 60 db || { compose logs db-certs db; exit 1; }
+# Chạy chính lệnh Docker dùng. Máy chủ vẫn nghe, nhưng thông tin đăng nhập sai
+# phải ngăn app khởi động. Chỉ thay biến của tiến trình thử trong container tạm.
+probe=$(docker inspect --format '{{index .Config.Healthcheck.Test 1}}' "$(compose ps -q db)")
+compose exec -T db sh -c "$probe" >/dev/null
+if compose exec -T -e POSTGRES_PASSWORD=wrong db sh -c "$probe" >/dev/null 2>&1; then
+  echo "DB-SEC-003: kiểm tra sức khỏe nhận mật khẩu sai" >&2
+  exit 1
+fi
 # Lần hai phải dùng lại khóa và chứng chỉ.
 fingerprint() { compose exec -T db openssl x509 -in /keys/server/db.crt -noout -fingerprint -sha256; }
 before=$(fingerprint)
 compose run --rm --no-deps db-certs
 test "$before" = "$(fingerprint)"
 compose exec -T db sh -eu -c '
+  if psql -Xw -U social -d social -c "select 1" >/tmp/socket 2>&1; then exit 1; fi
+  grep -q "no password supplied" /tmp/socket
   export PGPASSWORD="$POSTGRES_PASSWORD"
+  pg_dump -w -U social -d social -Fc -f /tmp/empty.dump
+  pg_restore -l /tmp/empty.dump >/dev/null
   if PGSSLMODE=disable psql -h db -U social -d social -c "select 1" >/tmp/plain 2>&1; then exit 1; fi
   grep -q "no encryption" /tmp/plain
 '

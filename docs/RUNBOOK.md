@@ -25,7 +25,7 @@ Chưa có đích phát hành hoặc triển khai được ủy quyền trong [PL
 
 ### TLS giữa app và PostgreSQL (DB-SEC-003)
 
-Compose chạy dịch vụ một lần `db-certs` không có mạng. Lần đầu, OpenSSL tạo CA riêng và chứng chỉ cho DNS `db`. Khóa ký CA tạm nằm trong tmpfs và bị gỡ sau khi ký. PostgreSQL nhận volume dbkeys chỉ đọc. Ứng dụng, migrator và worker dùng cùng URL `sslmode=verify-full` và chỉ nhận chứng chỉ CA trong dbtrust. Không chia sẻ dbkeys cho ứng dụng. Công cụ bên ngoài cần DNS khớp chứng chỉ và bản CA tin cậy, không hạ chế độ kiểm chứng.
+Compose chạy dịch vụ một lần `db-certs` không có mạng. Lần đầu, OpenSSL tạo CA riêng và chứng chỉ cho DNS `db`. Khóa ký CA tạm nằm trong tmpfs và bị gỡ sau khi ký. PostgreSQL nhận hai volume dbkeys và dbtrust chỉ đọc. Phép kiểm sức khỏe chạy pg_isready và truy vấn SELECT 1 qua TLS có xác minh tên máy chủ. Nếu mật khẩu hoặc CA sai, app sẽ chờ DB. Ứng dụng, migrator và worker dùng cùng URL `sslmode=verify-full` và chỉ nhận chứng chỉ CA trong dbtrust. Không chia sẻ dbkeys cho ứng dụng. Công cụ bên ngoài cần DNS khớp chứng chỉ và bản CA tin cậy, không hạ chế độ kiểm chứng.
 
 **Nâng cấp máy cũ.** Trước khi dừng, kiểm bản sao lưu, đường khôi phục và bảo đảm mật khẩu của vai trò social được lưu dạng SCRAM và trùng POSTGRES_PASSWORD. Nếu còn MD5, quản trị viên cần đổi sang SCRAM trước khi nâng cấp. Lên lịch bảo trì vì DB phải khởi động lại. Các lệnh qua socket cũng yêu cầu xác thực. Không đưa mật khẩu vào đối số lệnh hoặc lịch sử shell.
 

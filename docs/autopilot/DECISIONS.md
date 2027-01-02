@@ -1303,6 +1303,20 @@
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
 
+### D-250 · 2027-01-01T15:20:02+00:00 · Duyệt T-770 cảnh báo SLO và sửa đầu ra Prometheus?
+
+- Phương án: (1) Dùng nhãn method, route, status khớp SLO, thử rule bằng promtool trên chuỗi giả · (2) Giữ nhãn có dấu chấm và chỉ viết tài liệu
+- Chọn: Dùng nhãn method, route, status khớp SLO, thử rule bằng promtool trên chuỗi giả
+- Lý do (tiêu chí chất lượng cuối): promtool 2.53.5 từ chối dấu chấm trong văn bản 0.0.4. Cần loại 4xx và probe, kiểm cửa sổ nhanh, chậm và ticket trước khi nối hệ thống trực.
+- Đường lùi: Gỡ rule khỏi cấu hình nạp, hoàn tác thay đổi metric nếu cần.
+
+### D-251 · 2027-01-01T15:23:00+00:00 · Duyệt T-771 ghi nợ từng điều kiện chưa thể nghiệm thu?
+
+- Phương án: (1) Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST · (2) Chỉ đếm số mục còn lại
+- Chọn: Gắn lý do và điều kiện tháo chặn theo từng ID, giữ nguyên MUST
+- Lý do (tiêu chí chất lượng cuối): Người dùng yêu cầu tiếp tục phần độc lập khi bị chặn. Thiếu chứng cứ không phải miễn trừ.
+- Đường lùi: Đối chiếu lại từng dòng với BLUEPRINT và cập nhật khi có bằng chứng.
+
 ### D-252 · 2027-01-01T15:25:32+00:00 · Duyệt T-772 bắt buộc TLS giữa app và PostgreSQL trong Compose?
 
 - Phương án: (1) Tạo chứng chỉ cho db trong dịch vụ một lần ngắt mạng, tách volume khóa và CA, chỉ cho TCP hostssl SCRAM · (2) Chỉ nêu yêu cầu trong tài liệu và chờ PKI bên ngoài
