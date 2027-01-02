@@ -106,7 +106,11 @@ describe("importRetailCsvAction", () => {
   });
 
   it("hợp lệ → dịch vụ nhận người dùng từ phiên, loại và byte của tệp; revalidate khi thành công", async () => {
-    importCsv.mockResolvedValue({ status: "imported", rowCount: 2 });
+    importCsv.mockResolvedValue({
+      status: "imported",
+      batchId: "stock-1",
+      rowCount: 2,
+    });
     const r = await importRetailCsvAction(
       "ws-1",
       { ...initial, runs: 3 },
@@ -114,7 +118,7 @@ describe("importRetailCsvAction", () => {
     );
     expect(r).toEqual({
       status: "imported",
-      message: "Đã nhập 2 dòng.",
+      message: "Đã nhập 2 dòng. Tồn kho theo ngày. Mã lô: stock-1.",
       errors: [],
       errorCount: 0,
       runs: 4,
@@ -138,18 +142,23 @@ describe("importRetailCsvAction", () => {
   it.each(["imported", "duplicate"])(
     "chỉ trả biên nhận %s khi biểu mẫu yêu cầu",
     async (status) => {
-      importCsv.mockResolvedValue({ status, rowCount: 2 });
+      importCsv.mockResolvedValue({ status, batchId: "stock-2", rowCount: 2 });
       const data = fd({ kind: "stock", file: csv() });
       data.set("receiptOnly", "1");
       const result = await importRetailCsvAction("ws-1", initial, data);
       expect(result.status).toBe(status);
+      expect(result.message).toContain("Tồn kho theo ngày. Mã lô: stock-2.");
       expect(importCsv).toHaveBeenCalledTimes(1);
       expect(revalidatePath).not.toHaveBeenCalled();
     },
   );
 
   it("tệp đã nhập trước đó → lời báo trùng, không phải lỗi", async () => {
-    importCsv.mockResolvedValue({ status: "duplicate", rowCount: 5 });
+    importCsv.mockResolvedValue({
+      status: "duplicate",
+      batchId: "sales-old",
+      rowCount: 5,
+    });
     const r = await importRetailCsvAction(
       "ws-1",
       initial,
@@ -157,6 +166,7 @@ describe("importRetailCsvAction", () => {
     );
     expect(r.status).toBe("duplicate");
     expect(r.message).toContain("đã được nhập trước đó (5 dòng)");
+    expect(r.message).toContain("Doanh số theo ngày. Mã lô: sales-old.");
     expect(r.fieldErrors).toBeUndefined();
   });
 

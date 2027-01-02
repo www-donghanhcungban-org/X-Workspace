@@ -142,7 +142,9 @@ export function ImportForm({
         {f.settled &&
           !stale &&
           (state.status === "imported" || state.status === "duplicate") && (
-            <p className="text-muted-foreground">{state.message}</p>
+            <p className="text-muted-foreground wrap-anywhere">
+              {state.message}
+            </p>
           )}
       </div>
       {f.settled && !stale && state.errors.length > 0 && (

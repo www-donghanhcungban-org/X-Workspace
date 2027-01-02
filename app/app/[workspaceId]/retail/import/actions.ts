@@ -106,12 +106,15 @@ export async function importRetailCsvAction(
     // D-267: trả biên nhận riêng để lỗi tải cây trang không gỡ biểu mẫu.
     if (formData.get("receiptOnly") !== "1")
       revalidatePath(`/app/${workspaceId}/retail/import`);
+    const kindLabel =
+      parsed.data.kind === "stock" ? "Tồn kho theo ngày" : "Doanh số theo ngày";
+    const receipt = `${kindLabel}. Mã lô: ${result.batchId}.`;
     return {
       status: result.status,
       message:
         result.status === "duplicate"
-          ? `Tệp này đã được nhập trước đó (${result.rowCount} dòng), không nhập lại.`
-          : `Đã nhập ${result.rowCount} dòng.`,
+          ? `Tệp này đã được nhập trước đó (${result.rowCount} dòng), không nhập lại. ${receipt}`
+          : `Đã nhập ${result.rowCount} dòng. ${receipt}`,
       errors: [],
       errorCount: 0,
       runs: prev.runs + 1,

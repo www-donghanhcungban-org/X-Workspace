@@ -458,12 +458,16 @@ describe("api5-bfla qua Server Action: thành viên gọi chức năng của own
     const read = vi.spyOn(allowed.get("file") as File, "arrayBuffer");
     const ok = await bad(allowed);
     expect(read).toHaveBeenCalledTimes(1);
-    expect(ok).toMatchObject({
-      status: "imported",
-      message: "Đã nhập 1 dòng.",
-    });
+    expect(ok.status).toBe("imported");
+    const first = await snapshotV();
+    expect(first.batches).toHaveLength(1);
+    const receipt = `Doanh số theo ngày. Mã lô: ${first.batches[0]!.id}.`;
+    expect(ok.message).toBe(`Đã nhập 1 dòng. ${receipt}`);
     const again = await bad(csvForm(SALES_CSV));
-    expect(again).toMatchObject({ status: "duplicate" });
+    expect(again.status).toBe("duplicate");
+    expect(again.message).toBe(
+      `Tệp này đã được nhập trước đó (1 dòng), không nhập lại. ${receipt}`,
+    );
     const after = await snapshotV();
     expect(after.batches).toHaveLength(1);
     expect(after.sales).toHaveLength(1);
