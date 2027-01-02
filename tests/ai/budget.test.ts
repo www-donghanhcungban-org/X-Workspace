@@ -160,6 +160,29 @@ describe("ngân sách AI (OPS-COST-004, AI-OBS-003)", () => {
     await expect(call(gw, "labels")).resolves.toBeDefined();
   });
 
+  it.each([
+    { maxCallsPerDay: 0 },
+    { maxCallsPerPurposePerDay: 0 },
+    { maxBytesPerDay: 0 },
+    { maxBytesPerDay: Number.NaN },
+    { maxCallsPerPurposePerDay: -1 },
+    { maxCallsPerDay: 0.5 },
+  ])(
+    "chặn trước lượt đầu với hạn mức bằng 0 hoặc sai cấu hình %j",
+    async (limit) => {
+      const generate = vi.fn(model().generate);
+      const gw = createAiGateway({
+        db: t.db,
+        model: model({ generate }),
+        budget: { ...budget, ...limit },
+      });
+      await expect(call(gw)).rejects.toBeInstanceOf(AiBudgetError);
+      expect(generate).not.toHaveBeenCalled();
+      const [entry] = await t.db.select().from(aiDisclosures);
+      expect(entry).toMatchObject({ status: "blocked", bytesSent: 0 });
+    },
+  );
+
   it("trần byte: chặn trước khi gửi, cho phép vừa đủ kể cả UTF-8", async () => {
     const gw = createAiGateway({
       db: t.db,

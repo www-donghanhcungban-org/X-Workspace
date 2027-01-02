@@ -1309,3 +1309,10 @@
 - Chọn: Cộng byte sau che dữ liệu vào mức đã dùng trong giao dịch, chấp nhận đúng trần
 - Lý do (tiêu chí chất lượng cuối): tests/ai/budget.test.ts cho phép 151 byte khi trần là 100. Biết chính xác số byte trước khi gửi. Phần hạn mức tiền và token vẫn mở.
 - Đường lùi: Hoàn nguyên kiểm tra trong gateway và test tương ứng, không đổi dữ liệu.
+
+### D-264 · 2027-01-02T11:06:07+00:00 · T-774 xử lý trần số lượt hoặc byte bằng 0 và cấu hình sai thế nào?
+
+- Phương án: (1) Chặn trước lượt đầu, ghi blocked và không gọi mô hình khi có trần không phải số nguyên dương an toàn · (2) Giữ phép chia trực tiếp và chỉ kiểm phần byte còn lại
+- Chọn: Chặn trước lượt đầu, ghi blocked và không gọi mô hình khi có trần không phải số nguyên dương an toàn
+- Lý do (tiêu chí chất lượng cuối): Năm ca tái hiện cho thấy trần lượt 0, số âm, số lẻ hoặc NaN vẫn cho gọi. Phép chia 0/0 làm mất cả điều kiện chặn khác trong Math.max. Giữ nguyên chính sách khi trần hợp lệ.
+- Đường lùi: Hoàn nguyên kiểm tra trần trong gateway và các ca cấu hình tương ứng. Không thay schema.

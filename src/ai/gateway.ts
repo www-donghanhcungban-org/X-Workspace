@@ -48,6 +48,11 @@ export const DEFAULT_AI_BUDGET: AiBudget = {
 /** Cảnh báo ở 80%, bóp (chặn lượt mới) ở 100%: kiểm bằng mã trước khi gửi. */
 export const BUDGET_WARN_RATIO = 0.8;
 
+// Trần 0 hoặc cấu hình sai phải chặn ngay cả lượt đầu. 0/0 khiến
+// Math.max trả NaN và bỏ qua cả hai giới hạn còn lại.
+const usedRatio = (used: number, limit: number) =>
+  Number.isSafeInteger(limit) && limit > 0 ? used / limit : 1;
+
 export function createAiGateway({
   db,
   model,
@@ -92,9 +97,9 @@ export function createAiGateway({
     return {
       remainingBytes: budget.maxBytesPerDay - bytes,
       ratio: Math.max(
-        calls / budget.maxCallsPerDay,
-        bytes / budget.maxBytesPerDay,
-        purposeCalls / budget.maxCallsPerPurposePerDay,
+        usedRatio(calls, budget.maxCallsPerDay),
+        usedRatio(bytes, budget.maxBytesPerDay),
+        usedRatio(purposeCalls, budget.maxCallsPerPurposePerDay),
       ),
     };
   }
