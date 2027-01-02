@@ -34,8 +34,7 @@ describe("metric RED (OPS-OBS-003)", () => {
     expect(text).toContain(
       "# TYPE http_server_request_duration_seconds histogram",
     );
-    const base =
-      'http.request.method="GET",http.response.status_code="200",http.route="/api/health"';
+    const base = 'method="GET",route="/api/health",status="200"';
     expect(text).toContain(
       `http_server_request_duration_seconds_bucket{${base},le="0.025"} 1`,
     );
@@ -60,7 +59,7 @@ describe("metric RED (OPS-OBS-003)", () => {
         seconds: 0.1,
       });
     expect(m.seriesCount()).toBeLessThanOrEqual(MAX_SERIES + 1);
-    expect(m.render()).toContain('http.route="other"');
+    expect(m.render()).toContain('route="other"');
     // ngưỡng của blueprint: < 10k series
     expect(m.seriesCount()).toBeLessThan(10_000);
   });
@@ -90,12 +89,8 @@ describe("metric RED (OPS-OBS-003)", () => {
     await expect(bad()).rejects.toThrow("boom");
     const after = shared.render();
     expect(after).not.toBe(before);
-    expect(after).toContain(
-      'http.response.status_code="201",http.route="/t/ok"',
-    );
-    expect(after).toContain(
-      'http.response.status_code="500",http.route="/t/bad"',
-    );
+    expect(after).toContain('route="/t/ok",status="201"');
+    expect(after).toContain('route="/t/bad",status="500"');
   });
 
   it("counter token LLM bỏ qua số âm/NaN", () => {
