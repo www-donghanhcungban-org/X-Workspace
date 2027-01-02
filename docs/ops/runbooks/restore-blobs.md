@@ -25,7 +25,7 @@ docker compose run --rm --no-deps --entrypoint sh app -c 'find /data/blobs -type
 ```
 
 ```bash
-docker compose exec -T db psql -U social -d social -c "select count(distinct sha256) from evidence_blobs"
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"' sh -U social -d social -c "select count(distinct sha256) from evidence_blobs"
 ```
 
 Hai số cùng bậc (tệp có thể nhiều hơn metadata nếu có tệp mồ côi chưa dọn; ít hơn là thiếu blob: dò tệp thiếu theo sha256 trong `evidence_blobs`).

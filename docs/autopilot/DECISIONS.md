@@ -1302,3 +1302,10 @@
 - Chọn: Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
+
+### D-252 · 2027-01-01T15:25:32+00:00 · Duyệt T-772 bắt buộc TLS giữa app và PostgreSQL trong Compose?
+
+- Phương án: (1) Tạo chứng chỉ cho db trong dịch vụ một lần ngắt mạng, tách volume khóa và CA, chỉ cho TCP hostssl SCRAM · (2) Chỉ nêu yêu cầu trong tài liệu và chờ PKI bên ngoài
+- Chọn: Tạo chứng chỉ cho db trong dịch vụ một lần ngắt mạng, tách volume khóa và CA, chỉ cho TCP hostssl SCRAM
+- Lý do (tiêu chí chất lượng cuối): Compose tự host chưa có kho chứng chỉ. Dùng OpenSSL có sẵn trong image đã ghim, bắt buộc verify-full và kiểm tra lại bằng client thật trên DB tạm.
+- Đường lùi: Khôi phục bộ chứng chỉ trước và bản Compose tương thích, giữ nguyên dbdata, không hạ xác minh TLS.
