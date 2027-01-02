@@ -90,6 +90,7 @@ export function createAiGateway({
     const bytes = Number(row?.bytes ?? 0);
     const purposeCalls = Number(row?.purposeCalls ?? 0);
     return {
+      remainingBytes: budget.maxBytesPerDay - bytes,
       ratio: Math.max(
         calls / budget.maxCallsPerDay,
         bytes / budget.maxBytesPerDay,
@@ -173,9 +174,13 @@ export function createAiGateway({
           .from(workspaces)
           .where(eq(workspaces.id, input.workspaceId))
           .for("update");
-        const { ratio } = await usage(tx, input.workspaceId, input.purpose);
+        const { ratio, remainingBytes } = await usage(
+          tx,
+          input.workspaceId,
+          input.purpose,
+        );
         const denied =
-          ratio >= 1
+          ratio >= 1 || bytesSent > remainingBytes
             ? "ai.budget_exceeded"
             : !model.local &&
                 !(

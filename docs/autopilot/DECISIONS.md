@@ -1302,3 +1302,10 @@
 - Chọn: Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
+
+### D-254 · 2027-01-01T15:37:11+00:00 · Duyệt T-774 kiểm ngân sách trước khi gửi?
+
+- Phương án: (1) Cộng byte sau che dữ liệu vào mức đã dùng trong giao dịch, chấp nhận đúng trần · (2) Giữ cách chặn từ lượt tiếp theo
+- Chọn: Cộng byte sau che dữ liệu vào mức đã dùng trong giao dịch, chấp nhận đúng trần
+- Lý do (tiêu chí chất lượng cuối): tests/ai/budget.test.ts cho phép 151 byte khi trần là 100. Biết chính xác số byte trước khi gửi. Phần hạn mức tiền và token vẫn mở.
+- Đường lùi: Hoàn nguyên kiểm tra trong gateway và test tương ứng, không đổi dữ liệu.

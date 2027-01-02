@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAiGateway } from "@/src/ai/gateway";
 import {
@@ -160,14 +160,40 @@ describe("ngân sách AI (OPS-COST-004, AI-OBS-003)", () => {
     await expect(call(gw, "labels")).resolves.toBeDefined();
   });
 
-  it("trần byte: một lượt đẩy tổng byte qua trần thì lượt sau bị chặn", async () => {
+  it("trần byte: chặn trước khi gửi, cho phép vừa đủ kể cả UTF-8", async () => {
     const gw = createAiGateway({
       db: t.db,
       model: model(),
       budget: { ...budget, maxBytesPerDay: 100 },
     });
-    await call(gw, "answer", "x".repeat(150));
-    await expect(call(gw)).rejects.toBeInstanceOf(AiBudgetError);
+    await expect(call(gw, "answer", "x".repeat(150))).rejects.toBeInstanceOf(
+      AiBudgetError,
+    );
+    await call(gw, "answer", "x".repeat(94));
+    // Còn 5 byte gồm cả system "s".
+    await expect(call(gw, "labels", "ếế")).rejects.toBeInstanceOf(
+      AiBudgetError,
+    );
+    await expect(call(gw, "labels", "ếx")).resolves.toBeDefined();
+    await expect(call(gw, "answer", "")).rejects.toBeInstanceOf(AiBudgetError);
+  });
+
+  it("hai tính năng tranh số byte cuối chỉ gọi mô hình một lần", async () => {
+    const generate = vi.fn(model().generate);
+    const gw = createAiGateway({
+      db: t.db,
+      model: model({ generate }),
+      budget: { ...budget, maxBytesPerDay: 10 },
+    });
+    const results = await Promise.allSettled([
+      call(gw, "answer", "12345"),
+      call(gw, "labels", "12345"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.find((r) => r.status === "rejected")?.reason).toBeInstanceOf(
+      AiBudgetError,
+    );
+    expect(generate).toHaveBeenCalledTimes(1);
   });
 
   it("lượt bị chặn (blocked) không ăn ngân sách của lần sau", async () => {
