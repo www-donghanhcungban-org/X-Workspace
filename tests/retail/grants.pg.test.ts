@@ -19,6 +19,7 @@ import type { Db } from "@/src/db/types";
 import { createRetailImportService } from "@/src/retail/csv-import";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
 import { setRetailGrant } from "@/src/retail/grants";
+import { createStoreService } from "@/src/retail/stores";
 import { MIGRATIONS, seedTestUsers } from "../db/helpers";
 import { dropTestDatabase } from "../helpers/drop-test-db";
 
@@ -46,6 +47,45 @@ realDb("gỡ thành viên cạnh tranh cấp phạm vi", () => {
   afterAll(async () => {
     await pool.end();
     await dropTestDatabase(adminUrl, dbName);
+  });
+
+  it("FE-FORM-007: tạo đồng thời cùng khóa chỉ ghi một cửa hàng và một sự kiện", async () => {
+    const [ws] = await db
+      .insert(workspaces)
+      .values({ name: "Gửi lại" })
+      .returning();
+    const workspaceId = ws!.id;
+    await db
+      .insert(members)
+      .values({ workspaceId, userId: "owner", role: "owner" });
+    await db.insert(schema.workspaceFeatures).values({
+      workspaceId,
+      featureKey: "retail.stores",
+      enabled: true,
+      updatedBy: "owner",
+    });
+    const svc = createStoreService(db);
+    const actor = {
+      workspaceId,
+      actorId: "owner",
+      requestId: "018ce889-0475-7102-92c6-0113e8798e0a",
+    };
+    const data = { code: "hn-1", name: "Hà Nội" };
+    const [first, retry] = await Promise.all([
+      svc.create(actor, data),
+      svc.create(actor, { ...data, name: " Hà Nội " }),
+    ]);
+    expect(retry).toEqual(first);
+    const stores = await db
+      .select({ id: retailStores.id })
+      .from(retailStores)
+      .where(eq(retailStores.workspaceId, workspaceId));
+    expect(stores).toEqual([{ id: first.id }]);
+    const events = await db
+      .select({ targetId: schema.auditEvents.targetId })
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.workspaceId, workspaceId));
+    expect(events).toEqual([{ targetId: first.id }]);
   });
 
   it("[F-007/AC-16] không có gán mồ côi sau gỡ, kể cả cấp song song", async () => {

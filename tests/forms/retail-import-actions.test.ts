@@ -91,6 +91,7 @@ describe("importRetailCsvAction", () => {
       initial,
       fd({ kind: "stock", file: big }),
     );
+    expect(r.keptKind).toBe("stock");
     expect(r.fieldErrors).toEqual({ file: FILE_TOO_LARGE_MESSAGE });
     expect(spy).not.toHaveBeenCalled();
     expect(importCsv).not.toHaveBeenCalled();
@@ -133,6 +134,19 @@ describe("importRetailCsvAction", () => {
       "/app/ws-1/retail/import",
     );
   });
+
+  it.each(["imported", "duplicate"])(
+    "chỉ trả biên nhận %s khi biểu mẫu yêu cầu",
+    async (status) => {
+      importCsv.mockResolvedValue({ status, rowCount: 2 });
+      const data = fd({ kind: "stock", file: csv() });
+      data.set("receiptOnly", "1");
+      const result = await importRetailCsvAction("ws-1", initial, data);
+      expect(result.status).toBe(status);
+      expect(importCsv).toHaveBeenCalledTimes(1);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
 
   it("tệp đã nhập trước đó → lời báo trùng, không phải lỗi", async () => {
     importCsv.mockResolvedValue({ status: "duplicate", rowCount: 5 });

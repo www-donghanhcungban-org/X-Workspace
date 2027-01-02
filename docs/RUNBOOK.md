@@ -23,6 +23,16 @@ Chưa có đích phát hành hoặc triển khai được ủy quyền trong [PL
 
 ## 1. Lệnh vận hành (chép-chạy)
 
+### TLS giữa app và PostgreSQL (DB-SEC-003)
+
+Compose chạy dịch vụ một lần `db-certs` không có mạng. Lần đầu, OpenSSL tạo CA riêng và chứng chỉ cho DNS `db`. Khóa ký CA tạm nằm trong tmpfs và bị gỡ sau khi ký. PostgreSQL nhận hai volume dbkeys và dbtrust chỉ đọc. Phép kiểm sức khỏe chạy pg_isready và truy vấn SELECT 1 qua TLS có xác minh tên máy chủ. Nếu mật khẩu hoặc CA sai, app sẽ chờ DB. Ứng dụng, migrator và worker dùng cùng URL `sslmode=verify-full` và chỉ nhận chứng chỉ CA trong dbtrust. Không chia sẻ dbkeys cho ứng dụng. Công cụ bên ngoài cần DNS khớp chứng chỉ và bản CA tin cậy, không hạ chế độ kiểm chứng.
+
+**Nâng cấp máy cũ.** Trước khi dừng, kiểm bản sao lưu, đường khôi phục và bảo đảm mật khẩu của vai trò social được lưu dạng SCRAM và trùng POSTGRES_PASSWORD. Nếu còn MD5, quản trị viên cần đổi sang SCRAM trước khi nâng cấp. Lên lịch bảo trì vì DB phải khởi động lại. Các lệnh qua socket cũng yêu cầu xác thực. Không đưa mật khẩu vào đối số lệnh hoặc lịch sử shell.
+
+**Kiểm và xoay.** Kiểm hàng tháng bằng `docker compose exec -T db openssl x509 -in /keys/server/db.crt -noout -checkend 2592000`. Chứng chỉ máy chủ có hạn 365 ngày. Khi còn dưới 30 ngày, tạo cặp volume mới bằng cách đổi tên nguồn dbkeys và dbtrust đồng thời cho cả ba dịch vụ trong bản Compose riêng, khai báo hai volume mới và giữ nguyên dbdata, blobdata cùng tên project. Chạy db-certs, xác minh chứng chỉ, rồi tạo lại db và app trong cửa sổ bảo trì. Kiểm health và kết nối thật trước khi mở lưu lượng. Nếu lỗi, trả lại cặp volume cũ còn hạn và tạo lại db, app. Không xóa volume dữ liệu. Bộ tệp thiếu một phần, sai khóa hoặc hết hạn phải làm khởi tạo thất bại.
+
+**Kiểm thử.** Chạy `bash tests/db/tls-compose.sh` trên Docker cục bộ có Node 24 và phụ thuộc dự án. Dùng project ngẫu nhiên không nạp .env, hủy riêng tài nguyên thử sau khi chạy. Thử cả chứng chỉ sai tên, thiếu CA và kết nối không mã hóa.
+
 ### Kiểm tra sức khoẻ
 
 ```bash
@@ -131,7 +141,7 @@ Lùi migration (MẤT dữ liệu của bảng bị lùi, backup trước): đ�
 Ví dụ dưới đây chỉ hợp lệ khi `0004_login_throttle` đang là migration mới nhất còn áp dụng; nếu có migration mới hơn thì phải lùi chúng trước:
 
 ```bash
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U social -d social < drizzle/0004_login_throttle.down.sql
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"' sh -v ON_ERROR_STOP=1 -U social -d social < drizzle/0004_login_throttle.down.sql
 ```
 
 ### Backup và khôi phục theo lịch (DB-BACKUP-002/003, OPS-DR-008)
@@ -200,7 +210,7 @@ Nếu chưa đặt App ID, workflow giữ `GITHUB_TOKEN`; workflow PR phát hàn
 Khi phát hiện (gitleaks đỏ, người báo, bí mật xuất hiện trong log/commit/ảnh chụp): **thu hồi trước, dọn sau** — xoá commit không đủ vì bản sao đã tải về vẫn còn. Làm theo thứ tự:
 
 1. Thu hồi và xoay ngay theo loại khoá (lệnh/bước ở mục "Xoay bí mật" phía trên):
-   - Mật khẩu CSDL: `docker compose exec -T db psql -U social -d social -c "ALTER USER social PASSWORD '<mới>'"`, đổi `POSTGRES_PASSWORD`, `docker compose up -d`.
+   - Mật khẩu CSDL: `docker compose exec db psql -U social -d social -c "\password social"`, đổi `POSTGRES_PASSWORD`, `docker compose up -d`. Dùng lời nhắc để thay mật khẩu, không gõ mật khẩu rõ trong câu ALTER USER.
    - `BETTER_AUTH_SECRET`: đổi giá trị, `docker compose up -d` (mọi phiên đăng nhập mất hiệu lực — đúng ý muốn).
    - `APP_SECRET_KEY`: đổi khoá rồi nhập lại từng kết nối nhà cung cấp (chưa có cơ chế xoay).
    - Khoá nhà cung cấp (SocialAPI, GitHub, AI): thu hồi tại trang quản lý của nhà cung cấp trước, rồi tạo kết nối/khoá mới.
@@ -236,11 +246,11 @@ docker compose logs --since 30m app
 ```
 
 ```bash
-docker compose exec -T db psql -U social -d social -c "select status, count(*) from posts group by status"
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"' sh -U social -d social -c "select status, count(*) from posts group by status"
 ```
 
 ```bash
-docker compose exec -T db psql -U social -d social -c "select name, state, count(*) from pgboss.job group by 1, 2"
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"' sh -U social -d social -c "select name, state, count(*) from pgboss.job group by 1, 2"
 ```
 
 Job nền thử lại tối đa 4 lần (cách nhau mũ có jitter, trần 1 giờ). Hết lượt, hoặc gặp lỗi vĩnh viễn (dữ liệu job sai, 4xx nghiệp vụ), job nằm ở hàng chết `<tên hàng đợi>.dlq` (giữ 30 ngày). Xem tồn đọng bằng truy vấn `pgboss.job` ở trên với `name like '%.dlq'`; cảnh báo tự động và quy trình đưa lại hàng đợi (redrive) **chưa có** (BE-JOB-004 chờ người).

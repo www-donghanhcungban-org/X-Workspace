@@ -259,3 +259,30 @@ it("PM-PLAN-005: chỉ rõ người xử lý và đối chiếu quyền phát h�
   );
   expect(grants).toEqual([]);
 });
+
+it("PM-RISK-006: phiên bản trong sổ rủi ro khớp lockfile và máy chủ Compose", () => {
+  const lock = JSON.parse(read("package-lock.json")) as {
+    packages: Record<string, { version: string }>;
+  };
+  const table = risks.split("## Phụ thuộc bên thứ ba quan trọng")[1] ?? "";
+  for (const [label, pkg] of Object.entries({
+    "Next.js": "next",
+    React: "react",
+    "Better Auth": "better-auth",
+    "PostgreSQL (`pg`)": "pg",
+    "pg-boss": "pg-boss",
+    "Drizzle ORM": "drizzle-orm",
+    Zod: "zod",
+  })) {
+    const version = lock.packages["node_modules/" + pkg]!.version;
+    const row = table
+      .split("\n")
+      .find((line) => line.split("|")[1]?.trim() === label);
+    expect.soft(row?.split("|")[4]?.trim().split(" ")[0], pkg).toBe(version);
+  }
+  const major = read("docker-compose.yml").match(
+    /^  db:\s+image: postgres:(\d+)@sha256:/m,
+  )?.[1];
+  expect(major).toBeDefined();
+  expect(table).toContain("PostgreSQL " + major + " (máy chủ)");
+});
