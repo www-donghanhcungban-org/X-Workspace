@@ -5,7 +5,10 @@ import { useActionState, useEffect, useCallback, useState } from "react";
 import { formatDateTime as utc } from "@/src/format/intl";
 import type { DecisionEntry, SavedDecision } from "./decision-entry";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
-import { useKeepFormOnLost } from "@/app/_components/use-online-form";
+import {
+  useHydrated,
+  useKeepFormOnLost,
+} from "@/app/_components/use-online-form";
 import { useRequestId } from "@/app/_components/use-request-id";
 import {
   outcomeOfRuns as outcomeOf,
@@ -223,6 +226,7 @@ export function DecisionForm({
   );
   const fallback = f.general ? f.statusId : undefined;
   const { stamp, touch, reset } = useRequestId();
+  const hydrated = useHydrated();
   // Ghi xong: lần gửi sau là quyết định mới, kể cả khi trùng nội dung.
   useEffect(() => {
     if (state.runs > 0 && !state.error) {
@@ -303,7 +307,7 @@ export function DecisionForm({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={pending}
+          disabled={!hydrated || pending}
           className="rounded border border-border px-3 py-1 disabled:opacity-60"
         >
           Ghi quyết định

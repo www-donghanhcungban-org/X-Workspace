@@ -1379,3 +1379,10 @@
 - Chọn: Đối chiếu lockfile tự động và ghi nguồn EOL từng sản phẩm
 - Lý do (tiêu chí chất lượng cuối): Ba phiên bản đã lệch, ngày hỗ trợ máy chủ khác với thư viện kết nối. Giữ mở các điều khoản chưa xác minh.
 - Đường lùi: Hoàn nguyên tài liệu và phép đối chiếu.
+
+### D-258 · 2027-01-02T03:18:39+00:00 · T-778 ngăn gửi quyết định khi chưa gắn khoá thế nào?
+
+- Phương án: (1) Chờ hydration trước khi bật nút ghi · (2) Buộc mọi yêu cầu cũ có khoá ngay tại server
+- Chọn: Chờ hydration trước khi bật nút ghi
+- Lý do (tiêu chí chất lượng cuối): HTML ban đầu cho phép ghi thiếu khoá. Chờ trình xử lý để nhận biên nhận và giữ tương thích cho các yêu cầu cũ.
+- Đường lùi: Hoàn nguyên nút và kiểm thử, giữ nguyên giao thức lưu.
