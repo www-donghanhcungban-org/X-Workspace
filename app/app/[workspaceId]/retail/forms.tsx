@@ -4,6 +4,7 @@ import {
   useHydrated,
 } from "@/app/_components/use-online-form";
 import { useRequestId } from "@/app/_components/use-request-id";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useActionState, useRef } from "react";
 import { FieldError, fieldErrorProps } from "@/app/_components/field-error";
@@ -20,6 +21,7 @@ export function CreateStoreForm({
   submitAction: BoundFormAction<StoreResult>;
   workspaceId: string;
 }) {
+  const router = useRouter();
   const request = useRequestId();
   const sending = useRef(false);
   const hydrated = useHydrated();
@@ -31,7 +33,10 @@ export function CreateStoreForm({
     async (prev: StoreResult, data: FormData) => {
       try {
         const result = await safeAction(prev, data);
-        if (result.status === "ok") request.reset();
+        if (result.status === "ok") {
+          request.reset();
+          router.refresh();
+        }
         return result;
       } finally {
         sending.current = false;

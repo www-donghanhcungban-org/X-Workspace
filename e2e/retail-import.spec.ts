@@ -116,46 +116,52 @@ test("RET-01: tạo cửa hàng, xem quyền và nhập tồn kho theo mã vừa
   await expect(page.getByText("Đã nhập 1 dòng.")).toBeVisible();
 });
 
-test("FE-FORM-007: tạo cửa hàng khi mất phản hồi và gửi lại", async ({
-  page,
-}) => {
-  await setupWithRetail(page);
-  await page.goto(page.url().replace(/\/import$/, ""));
-  const code = page.getByLabel("Mã cửa hàng", { exact: true });
-  const name = page.getByLabel("Tên cửa hàng", { exact: true });
-  const submit = page.getByRole("button", { name: "Tạo cửa hàng" });
-  await expect(submit).toBeEnabled();
-  await code.fill("hn-01");
-  await name.fill("Hà Nội");
-  let posts = 0;
-  await page.route("**/retail", async (route) => {
-    if (route.request().method() !== "POST" || ++posts !== 1)
-      return route.continue();
-    const response = await route.fetch();
-    expect(response.ok()).toBe(true);
-    await route.abort();
+for (const percent of [0, 10, 50, 90]) {
+  test(`FE-FORM-007: tạo cửa hàng khi mất phản hồi và gửi lại (nhận ${percent}%)`, async ({
+    page,
+  }) => {
+    await setupWithRetail(page);
+    await page.goto(page.url().replace(/\/import$/, ""));
+    const code = page.getByLabel("Mã cửa hàng", { exact: true });
+    const name = page.getByLabel("Tên cửa hàng", { exact: true });
+    const submit = page.getByRole("button", { name: "Tạo cửa hàng" });
+    await expect(submit).toBeEnabled();
+    await code.fill("hn-01");
+    await name.fill("Hà Nội");
+    let posts = 0;
+    await page.route("**/retail", async (route) => {
+      if (route.request().method() !== "POST" || ++posts !== 1)
+        return route.continue();
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      if (!percent) return route.abort();
+      const body = await response.body();
+      await route.fulfill({
+        response,
+        body: body.subarray(0, Math.floor((body.length * percent) / 100)),
+      });
+    });
+    await submit.evaluate((button) => {
+      if (!(button instanceof HTMLButtonElement))
+        throw new Error("Thiếu nút tạo");
+      button.click();
+      button.click();
+    });
+    await expect(page.getByText(/Mất kết nối tới máy chủ/)).toBeVisible();
+    expect(posts).toBe(1);
+    await expect(code).toHaveValue("hn-01");
+    await expect(name).toHaveValue("Hà Nội");
+    await expectNoA11yViolations(page, "Tạo cửa hàng khi mất phản hồi");
+    await name.focus();
+    await page.keyboard.press("Tab");
+    await expect(submit).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/Đã tạo cửa hàng hn-01/)).toBeVisible();
+    expect(posts).toBe(2);
+    await page.reload();
+    await expect(page.getByText("Hà Nội", { exact: true })).toHaveCount(1);
   });
-  await submit.evaluate((button) => {
-    if (!(button instanceof HTMLButtonElement))
-      throw new Error("Thiếu nút tạo");
-    button.click();
-    button.click();
-  });
-  await expect(page.getByText(/Mất kết nối tới máy chủ/)).toBeVisible();
-  expect(posts).toBe(1);
-  await expect(code).toHaveValue("hn-01");
-  await expect(name).toHaveValue("Hà Nội");
-  await expectNoA11yViolations(page, "Tạo cửa hàng khi mất phản hồi");
-  await name.focus();
-  await page.keyboard.press("Tab");
-  await expect(submit).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByText(/Đã tạo cửa hàng hn-01/)).toBeVisible();
-  expect(posts).toBe(2);
-  await page.reload();
-  await expect(page.getByText("Hà Nội", { exact: true })).toHaveCount(1);
-});
-
+}
 test("FE-FORM-007: khi tăng cỡ chữ, mã dài và biên nhận vẫn vừa màn hình 320px", async ({
   page,
 }) => {

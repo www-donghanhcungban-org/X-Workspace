@@ -36,11 +36,13 @@ export async function createStoreAction(
       formError: parsed.formError,
     };
   try {
+    const request = requestIdOf(form);
     const store = await getContainer().services.retailStores.create(
-      { workspaceId, actorId: user.id, ...requestIdOf(form) },
+      { workspaceId, actorId: user.id, ...request },
       parsed.data,
     );
-    revalidatePath(`/app/${workspaceId}/retail`);
+    // D-266: cây trang bị cắt có thể gỡ cả form và khóa gửi lại.
+    if (!request.requestId) revalidatePath(`/app/${workspaceId}/retail`);
     return {
       status: "ok",
       error: null,

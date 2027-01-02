@@ -1330,3 +1330,10 @@
 - Chọn: Suy ID cửa hàng từ khóa yêu cầu, người gửi và workspace, đối chiếu lại quyền và dữ liệu chuẩn hóa dưới khóa ghi
 - Lý do (tiêu chí chất lượng cuối): Mã đã dùng cho ý định khác vẫn phải bị từ chối theo F-007/AC-17. Không có thao tác xóa cửa hàng riêng. Khóa workspace tuần tự hóa với thay đổi quyền.
 - Đường lùi: Revert form và dịch vụ, giữ nguyên ID và ràng buộc duy nhất.
+
+### D-266 · 2027-01-02T12:54:56+00:00 · T-773 giữ khóa khi phản hồi tạo cửa hàng bị cắt giữa luồng thế nào?
+
+- Phương án: (1) Trả riêng biên nhận có khóa, làm mới danh sách sau xác nhận · (2) Gộp dữ liệu trang vào phản hồi tạo cửa hàng
+- Chọn: Trả riêng biên nhận có khóa, làm mới danh sách sau xác nhận
+- Lý do (tiêu chí chất lượng cuối): Chromium trên e3a14e21 hiện trang lỗi khi chỉ nhận 50% hoặc 90% phản hồi, làm mất cả hai ô và khóa sau khi ghi. Tách lần đọc khỏi lần ghi theo D-231.
+- Đường lùi: Hoàn tác thay đổi action và form, giữ khóa và đối chiếu phía dịch vụ.
