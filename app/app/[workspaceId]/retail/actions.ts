@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { formFields, parseForm } from "@/app/_components/form-schema";
+import { requestIdOf } from "@/app/_components/request-id";
 import type { ActionOutcome } from "@/app/_components/use-action-form";
 import { describeActionError } from "@/src/actions/labels";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
@@ -36,7 +37,7 @@ export async function createStoreAction(
     };
   try {
     const store = await getContainer().services.retailStores.create(
-      { workspaceId, actorId: user.id },
+      { workspaceId, actorId: user.id, ...requestIdOf(form) },
       parsed.data,
     );
     revalidatePath(`/app/${workspaceId}/retail`);

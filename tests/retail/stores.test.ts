@@ -180,3 +180,31 @@ describe("RET-01", () => {
     expect(await visible()).toBe(0);
   });
 });
+
+it("FE-FORM-007: gửi lại cùng ý định trả cùng cửa hàng, không cấp lại quyền hoặc ghi audit lần hai", async () => {
+  const requestId = "018ce889-0475-7102-92c6-0113e8798e0a";
+  const author = { ...actor(), requestId };
+  const [first, again] = await Promise.all([
+    svc.create(author, data),
+    svc.create(author, { ...data, name: " Hà Nội " }),
+  ]);
+  expect(first).toEqual(again);
+  expect(await t.db.select().from(auditEvents)).toHaveLength(1);
+  await expect(
+    svc.create({ ...actor("admin"), requestId }, data),
+  ).rejects.toThrow();
+  await expect(svc.create(author, { ...data, code: "hn-2" })).rejects.toThrow();
+  await expect(svc.create(author, { ...data, name: "Khác" })).rejects.toThrow();
+  await expect(
+    svc.create({ ...actor(), requestId: "bad" }, { ...data, code: "hn-2" }),
+  ).rejects.toThrow();
+  await t.db
+    .update(workspaceFeatures)
+    .set({ enabled: false })
+    .where(eq(workspaceFeatures.workspaceId, a));
+  await expect(svc.create(author, data)).rejects.toBeInstanceOf(
+    FeatureDisabledError,
+  );
+  expect(await t.db.select().from(retailStores)).toHaveLength(1);
+  expect(await t.db.select().from(auditEvents)).toHaveLength(1);
+});

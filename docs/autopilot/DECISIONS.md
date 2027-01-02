@@ -1302,3 +1302,10 @@
 - Chọn: Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
+
+### D-253 · 2027-01-01T15:28:49+00:00 · Duyệt T-773 gửi lại yêu cầu tạo cửa hàng sau mất phản hồi?
+
+- Phương án: (1) Suy ID cửa hàng từ khóa yêu cầu, người gửi và workspace, đối chiếu lại quyền và dữ liệu chuẩn hóa dưới khóa ghi · (2) Coi mọi mã trùng là thành công
+- Chọn: Suy ID cửa hàng từ khóa yêu cầu, người gửi và workspace, đối chiếu lại quyền và dữ liệu chuẩn hóa dưới khóa ghi
+- Lý do (tiêu chí chất lượng cuối): Mã đã dùng cho ý định khác vẫn phải bị từ chối theo F-007/AC-17. Không có thao tác xóa cửa hàng riêng. Khóa workspace tuần tự hóa với thay đổi quyền.
+- Đường lùi: Revert form và dịch vụ, giữ nguyên ID và ràng buộc duy nhất.
