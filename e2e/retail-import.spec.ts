@@ -35,6 +35,33 @@ async function setupWithRetail(page: Page) {
   await expect(page.getByLabel("Loại dữ liệu")).toBeVisible();
 }
 
+test("AUD-CODE-032: nhập CSV trả lỗi và giữ loại khi chưa tải JavaScript", async ({
+  page,
+}) => {
+  await setupWithRetail(page);
+  await page.route("**/*.js*", (route) => route.abort());
+  await page.reload();
+  const kind = page.getByLabel("Loại dữ liệu");
+  await kind.selectOption("stock");
+  const file = page.getByLabel(/Tệp CSV/);
+  await file.setInputFiles({
+    name: "sai.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("cot_la,khong_dung\n1,2\n"),
+  });
+  const posted = page.waitForResponse(
+    (response) =>
+      response.request().isNavigationRequest() &&
+      response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Nhập tệp" }).click();
+  const result = await posted;
+  expect(result.ok()).toBe(true);
+  expect(await result.text()).toContain("</html>");
+  await expect(file).toHaveAttribute("aria-invalid", "true");
+  await expect(kind).toHaveValue("stock");
+});
+
 test("FE-FORM-001: nhập CSV chặn tệp rỗng ở client, báo tệp sai ở đúng ô tệp và giữ loại đã chọn", async ({
   page,
 }) => {

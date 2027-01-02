@@ -91,6 +91,7 @@ describe("importRetailCsvAction", () => {
       initial,
       fd({ kind: "stock", file: big }),
     );
+    expect(r.keptKind).toBe("stock");
     expect(r.fieldErrors).toEqual({ file: FILE_TOO_LARGE_MESSAGE });
     expect(spy).not.toHaveBeenCalled();
     expect(importCsv).not.toHaveBeenCalled();

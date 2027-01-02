@@ -50,15 +50,17 @@ export function ImportForm({
       runs: prev.runs + 1,
     }),
   );
+  const submitWithReceipt = async (prev: ImportFormState, data: FormData) => {
+    try {
+      data.set("receiptOnly", "1");
+      return await safeAction(prev, data);
+    } finally {
+      sending.current = false;
+    }
+  };
+  // D-194: HTML ban đầu cần tham chiếu Server Action để POST khi chưa tải JS.
   const [state, action, pending] = useActionState(
-    async (prev: ImportFormState, data: FormData) => {
-      try {
-        data.set("receiptOnly", "1");
-        return await safeAction(prev, data);
-      } finally {
-        sending.current = false;
-      }
-    },
+    hydrated ? submitWithReceipt : submitAction,
     initial,
   );
   const f = useActionForm(
@@ -91,7 +93,7 @@ export function ImportForm({
   const kindMessage = stale ? f.clientFieldErrors?.kind : f.fe.kind;
   const general = stale ? undefined : f.general;
   const describedBy = general ? f.statusId : undefined;
-  const kind = f.kept?.kind ?? "sales";
+  const kind = f.kept?.kind ?? state.keptKind ?? "sales";
   return (
     <form action={action} onSubmit={onSubmit} className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -129,7 +131,7 @@ export function ImportForm({
       <div>
         <button
           type="submit"
-          disabled={!hydrated || pending}
+          disabled={pending}
           className="rounded border border-border px-3 py-1 disabled:opacity-60"
         >
           {pending ? "Đang nhập…" : "Nhập tệp"}

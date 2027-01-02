@@ -30,20 +30,9 @@ export interface ImportFormState {
   runs: number;
   /** Lỗi theo ô (`kind`, `file`): sai loại/thiếu tệp/tệp quá cỡ, hoặc tệp có dòng không hợp lệ. */
   fieldErrors?: FieldErrors;
+  /** Giữ loại hợp lệ sau POST trực tiếp, khi chưa có trạng thái client. */
+  keptKind?: "stock" | "sales";
 }
-
-const fail = (
-  prev: ImportFormState,
-  message: string,
-  fieldErrors?: FieldErrors,
-): ImportFormState => ({
-  status: "error",
-  message,
-  errors: [],
-  errorCount: 0,
-  runs: prev.runs + 1,
-  ...(fieldErrors !== undefined && { fieldErrors }),
-});
 
 /**
  * Nhập CSV doanh số/tồn theo cửa hàng (F-009). Quyền (owner/admin) và module `retail.stores` do dịch vụ kiểm trước khi
@@ -60,6 +49,20 @@ export async function importRetailCsvAction(
     importFormSchema,
     formFields(formData, IMPORT_FORM_KEYS),
   );
+  const kept = parsed.ok ? { keptKind: parsed.data.kind } : {};
+  const fail = (
+    message: string,
+    fieldErrors?: FieldErrors,
+  ): ImportFormState => ({
+    status: "error",
+    ...kept,
+    message,
+    errors: [],
+    errorCount: 0,
+    runs: prev.runs + 1,
+    ...(fieldErrors !== undefined && { fieldErrors }),
+  });
+
   const file = formData.get("file");
   const fileError = checkCsvFile(file);
   if (!parsed.ok || fileError !== null) {
@@ -68,16 +71,15 @@ export async function importRetailCsvAction(
       ...(fileError !== null && { file: fileError }),
     };
     return fail(
-      prev,
       fieldErrors.kind ?? fieldErrors.file ?? "Kiểm tra lại các ô đã nhập.",
       fieldErrors,
     );
   }
   // Chặn sớm theo cỡ khai báo, TRƯỚC khi đọc byte (hàng rào BE-FILE-001); dịch vụ vẫn kiểm lại trên byte thật.
   if (!(file instanceof File))
-    return fail(prev, FILE_EMPTY_MESSAGE, { file: FILE_EMPTY_MESSAGE });
+    return fail(FILE_EMPTY_MESSAGE, { file: FILE_EMPTY_MESSAGE });
   if (file.size > CSV_MAX_BYTES)
-    return fail(prev, FILE_TOO_LARGE_MESSAGE, { file: FILE_TOO_LARGE_MESSAGE });
+    return fail(FILE_TOO_LARGE_MESSAGE, { file: FILE_TOO_LARGE_MESSAGE });
 
   try {
     const result = await getContainer().services.retailImport.importCsv({
@@ -92,6 +94,7 @@ export async function importRetailCsvAction(
         "Tệp có dòng không hợp lệ nên chưa nhập gì. Sửa các dòng dưới đây rồi gửi lại.";
       return {
         status: "rejected",
+        ...kept,
         message,
         errors: result.errors,
         errorCount: result.errorCount,
@@ -116,9 +119,8 @@ export async function importRetailCsvAction(
   } catch (e) {
     if (e instanceof FeatureDisabledError)
       return fail(
-        prev,
         "Module cửa hàng bán lẻ đang tắt. Bật ở mục Module rồi thử lại.",
       );
-    return fail(prev, describeActionError(e));
+    return fail(describeActionError(e));
   }
 }
