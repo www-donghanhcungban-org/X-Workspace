@@ -1372,3 +1372,10 @@
 - Chọn: Chặn trước lượt đầu, ghi blocked và không gọi mô hình khi có trần không phải số nguyên dương an toàn
 - Lý do (tiêu chí chất lượng cuối): Năm ca tái hiện cho thấy trần lượt 0, số âm, số lẻ hoặc NaN vẫn cho gọi. Phép chia 0/0 làm mất cả điều kiện chặn khác trong Math.max. Giữ nguyên chính sách khi trần hợp lệ.
 - Đường lùi: Hoàn nguyên kiểm tra trần trong gateway và các ca cấu hình tương ứng. Không thay schema.
+
+### D-255 · 2027-01-01T15:41:50+00:00 · Duyệt T-775 kiểm rủi ro phụ thuộc?
+
+- Phương án: (1) Đối chiếu lockfile tự động và ghi nguồn EOL từng sản phẩm · (2) Chỉ sửa bảng tĩnh
+- Chọn: Đối chiếu lockfile tự động và ghi nguồn EOL từng sản phẩm
+- Lý do (tiêu chí chất lượng cuối): Ba phiên bản đã lệch, ngày hỗ trợ máy chủ khác với thư viện kết nối. Giữ mở các điều khoản chưa xác minh.
+- Đường lùi: Hoàn nguyên tài liệu và phép đối chiếu.
