@@ -1302,3 +1302,10 @@
 - Chọn: Dùng bigint cho doanh thu từ CSV đến Drizzle, giữ nguyên hợp đồng VND nguyên và từ chối phần lẻ
 - Lý do (tiêu chí chất lượng cuối): F-009 không có phép làm tròn hay thanh toán. bigint loại bỏ chuyển đổi qua số thực, không cần đổi DDL và không đưa bigint ra JSON.
 - Đường lùi: Revert thay đổi ánh xạ TypeScript và bộ phân tích, giữ schema DB.
+
+### D-256 · 2027-01-01T15:44:40+00:00 · Duyệt T-776 gửi lại CSV sau mất phản hồi?
+
+- Phương án: (1) Giữ loại, yêu cầu chọn lại tệp và dùng khóa nội dung F-009 · (2) Lưu tệp vào bộ nhớ trình duyệt để tự gửi lại
+- Chọn: Giữ loại, yêu cầu chọn lại tệp và dùng khóa nội dung F-009
+- Lý do (tiêu chí chất lượng cuối): F-009/AC-02 đã trả cùng mã lô. Chọn lại tệp không cần giữ dữ liệu bán lẻ trên thiết bị hay tự động gửi.
+- Đường lùi: Hoàn nguyên thay đổi form và test, không đổi lô nhập.
