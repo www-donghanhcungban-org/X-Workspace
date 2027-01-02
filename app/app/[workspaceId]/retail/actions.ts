@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { formFields, parseForm } from "@/app/_components/form-schema";
+import { requestIdOf } from "@/app/_components/request-id";
 import type { ActionOutcome } from "@/app/_components/use-action-form";
 import { describeActionError } from "@/src/actions/labels";
 import { FeatureDisabledError } from "@/src/modules/require-feature";
@@ -35,11 +36,13 @@ export async function createStoreAction(
       formError: parsed.formError,
     };
   try {
+    const request = requestIdOf(form);
     const store = await getContainer().services.retailStores.create(
-      { workspaceId, actorId: user.id },
+      { workspaceId, actorId: user.id, ...request },
       parsed.data,
     );
-    revalidatePath(`/app/${workspaceId}/retail`);
+    // D-266: cây trang bị cắt có thể gỡ cả form và khóa gửi lại.
+    if (!request.requestId) revalidatePath(`/app/${workspaceId}/retail`);
     return {
       status: "ok",
       error: null,

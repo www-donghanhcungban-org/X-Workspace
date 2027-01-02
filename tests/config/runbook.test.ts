@@ -179,8 +179,19 @@ describe("SLO và sự cố (OPS-SLO-001, OPS-IR-001/004/010)", () => {
     );
     expect(queries).toHaveLength(2);
     const metrics = read("src/observability/metrics.ts");
+    expect(queries[0]).toMatch(/or vector\(0\)\)\s*\/\s*\(sum\(.+ > 0\)\s*$/);
+    expect(queries[1]).toMatch(/\)\s*\/\s*sum\(/);
+    const drill = read("docs/ops/alerts/web.test.yml");
+    expect(drill).toContain(
+      "expr: &availability |\n" +
+        queries[0]!
+          .trim()
+          .split("\n")
+          .map((line) => "          " + line)
+          .join("\n") +
+        "\n",
+    );
     for (const q of queries) {
-      expect(q).toMatch(/\)\s*\/\s*sum\(/);
       for (const name of q.matchAll(
         /(http_server_request_duration_seconds\w*)/g,
       ))

@@ -27,27 +27,27 @@ docker compose stop app
 2. **Giữ lại bản hỏng để điều tra** (đổi tên, không xoá):
 
 ```bash
-docker compose exec -T db psql -U social -d postgres -c "ALTER DATABASE social RENAME TO social_hong_$(date +%Y%m%d)"
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"' sh -U social -d postgres -c "ALTER DATABASE social RENAME TO social_hong_$(date +%Y%m%d)"
 ```
 
 3. Tạo CSDL mới cùng tên và khôi phục:
 
 ```bash
-docker compose exec -T db psql -U social -d postgres -c "CREATE DATABASE social"
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"' sh -U social -d postgres -c "CREATE DATABASE social"
 ```
 
 ```bash
-docker compose exec -T db pg_restore -U social -d social --no-owner --no-privileges < <thư-mục-sao-lưu>/db-<mốc>.dump
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_restore "$@"' sh -U social -d social --no-owner --no-privileges < <thư-mục-sao-lưu>/db-<mốc>.dump
 ```
 
 4. Kiểm trước khi bật lại (đều phải ra số hợp lý):
 
 ```bash
-docker compose exec -T db psql -U social -d social -c "select count(*) from drizzle.__drizzle_migrations"
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"' sh -U social -d social -c "select count(*) from drizzle.__drizzle_migrations"
 ```
 
 ```bash
-docker compose exec -T db psql -U social -d social -c "select count(*) from \"user\""
+docker compose exec -T db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql "$@"' sh -U social -d social -c "select count(*) from \"user\""
 ```
 
 5. Bật ứng dụng (tự chạy migrate để lên đúng schema) rồi chạy smoke:

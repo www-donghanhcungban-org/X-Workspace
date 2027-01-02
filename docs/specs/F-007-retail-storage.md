@@ -163,3 +163,9 @@ AC-01..08: `tests/retail/storage.test.ts`; AC-09..11: `tests/retail/scope.test.t
 | Phiên bản | Ngày | Gì | Vì sao | Duyệt |
 | --- | --- | --- | --- | --- |
 | 2 | 2026-12-17 | Danh mục, phân quyền trực tiếp và kiểm lại CSV dưới khóa | RET-01 và F-009 | D-170 |
+
+### Gửi lại yêu cầu tạo cửa hàng (D-253)
+
+Sau khi giao diện sẵn sàng, bấm hai lần chỉ gửi một yêu cầu. Nếu mất phản hồi, giữ nguyên hai ô và gửi lại ngay trên biểu mẫu đó. Máy chủ kiểm lại quyền và trạng thái module trước khi trả về cùng ID và mã cho cùng người, workspace, khóa và dữ liệu đã chuẩn hóa. Không ghi thêm sự kiện tạo. Đổi nội dung với khóa cũ hoặc dùng khóa mới cho mã đã có đều bị từ chối. Tải lại trang làm mất khóa. Nếu bổ sung xóa cửa hàng cần giữ biên nhận sau xóa.
+
+Kiểm đồng thời bằng `npx vitest run tests/retail/stores.test.ts tests/retail/grants.pg.test.ts` với TEST_DATABASE_URL và `npx playwright test e2e/retail-import.spec.ts -g FE-FORM-007` với E2E_DATABASE_URL trên PostgreSQL thử.

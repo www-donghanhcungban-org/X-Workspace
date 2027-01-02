@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import { expect, it, vi } from "vitest";
-import { createAiGateway } from "@/src/ai/gateway";
+import { createAiGateway, DEFAULT_AI_BUDGET } from "@/src/ai/gateway";
 import { AiBudgetError } from "@/src/ai/port";
 import * as schema from "@/src/db/schema";
 import { MIGRATIONS, seedTestUsers } from "../db/helpers";
@@ -50,9 +50,10 @@ it.skipIf(!url)(
           );
         return { text: "ok" };
       });
-      const call = () =>
+      const call = (purpose = "answer", budget = DEFAULT_AI_BUDGET) =>
         createAiGateway({
           db,
+          budget,
           model: {
             id: "fake",
             host: "localhost",
@@ -63,7 +64,7 @@ it.skipIf(!url)(
         }).complete({
           actorId: "member",
           workspaceId,
-          purpose: "answer",
+          purpose,
           system: "s",
           user: "u",
           itemCount: 1,
@@ -132,6 +133,27 @@ it.skipIf(!url)(
       );
       checkLock = true;
       await expect(call()).resolves.toMatchObject({ text: "ok" });
+
+      // T-774: đã dùng 2 byte. Hai tính năng cùng xin 2 trong 3 byte còn lại.
+      // Không nhầm trần lượt với trần byte. Hàng bị chặn không giữ thêm byte.
+      checkLock = false;
+      generate.mockClear();
+      const budget = { ...DEFAULT_AI_BUDGET, maxBytesPerDay: 5 };
+      const race = await Promise.allSettled([
+        call("answer", budget),
+        call("labels", budget),
+      ]);
+      expect(race.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect(race.find((r) => r.status === "rejected")?.reason).toBeInstanceOf(
+        AiBudgetError,
+      );
+      expect(generate).toHaveBeenCalledTimes(1);
+      const usage = await pool.query(
+        `select sum(bytes_sent)::int as bytes,
+                count(*) filter (where status = 'blocked')::int as blocked
+         from ai_disclosures where created_at >= now() - interval '24 hours'`,
+      );
+      expect(usage.rows).toEqual([{ bytes: 4, blocked: 1 }]);
     } finally {
       await pool.end();
       await dropTestDatabase(url, name);
