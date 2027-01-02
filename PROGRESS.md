@@ -2,6 +2,7 @@
 
 ## Đang làm
 
+- T-773 (D-253, D-266) đã sửa AUD-CODE-124. Kiểm 14 ca Playwright, gồm nhận 0%, 10%, 50% và 90% phản hồi trên desktop và mobile. T-773 giữ biên nhận tạo cửa hàng khi mất phản hồi. Hai yêu cầu đồng thời trên PostgreSQL 16 chỉ ghi một cửa hàng và một sự kiện. Đã kiểm bằng bàn phím và màn hình 320 px với cỡ chữ 200%. FE-FORM-007 còn mở.
 - 2027-01-02 · T-772 (D-252) yêu cầu TLS xác minh máy chủ và SCRAM trong Compose. Kiểm bằng `bash tests/db/tls-compose.sh` trên PostgreSQL 16 tạm. Sai mật khẩu làm phép kiểm sức khỏe thất bại. Trước khi nâng cấp cần đối chiếu SCRAM và lịch xoay chứng chỉ trong [RUNBOOK](docs/RUNBOOK.md). Chưa triển khai thật.
 - #333–334 sửa cảnh báo theo nguồn và tỷ lệ đúng ngưỡng. AUD-CODE-122 và AUD-CODE-123 đã sửa.
 - T-770 (D-250) sửa nhãn HTTP và kiểm 6 quy tắc cảnh báo bằng promtool. Chưa kiểm đường chuyển thông báo tới người trực.

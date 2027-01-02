@@ -1323,3 +1323,17 @@
 - Chọn: Tạo chứng chỉ cho db trong dịch vụ một lần ngắt mạng, tách volume khóa và CA, chỉ cho TCP hostssl SCRAM
 - Lý do (tiêu chí chất lượng cuối): Compose tự host chưa có kho chứng chỉ. Dùng OpenSSL có sẵn trong image đã ghim, bắt buộc verify-full và kiểm tra lại bằng client thật trên DB tạm.
 - Đường lùi: Khôi phục bộ chứng chỉ trước và bản Compose tương thích, giữ nguyên dbdata, không hạ xác minh TLS.
+
+### D-253 · 2027-01-01T15:28:49+00:00 · Duyệt T-773 gửi lại yêu cầu tạo cửa hàng sau mất phản hồi?
+
+- Phương án: (1) Suy ID cửa hàng từ khóa yêu cầu, người gửi và workspace, đối chiếu lại quyền và dữ liệu chuẩn hóa dưới khóa ghi · (2) Coi mọi mã trùng là thành công
+- Chọn: Suy ID cửa hàng từ khóa yêu cầu, người gửi và workspace, đối chiếu lại quyền và dữ liệu chuẩn hóa dưới khóa ghi
+- Lý do (tiêu chí chất lượng cuối): Mã đã dùng cho ý định khác vẫn phải bị từ chối theo F-007/AC-17. Không có thao tác xóa cửa hàng riêng. Khóa workspace tuần tự hóa với thay đổi quyền.
+- Đường lùi: Revert form và dịch vụ, giữ nguyên ID và ràng buộc duy nhất.
+
+### D-266 · 2027-01-02T12:54:56+00:00 · T-773 giữ khóa khi phản hồi tạo cửa hàng bị cắt giữa luồng thế nào?
+
+- Phương án: (1) Trả riêng biên nhận có khóa, làm mới danh sách sau xác nhận · (2) Gộp dữ liệu trang vào phản hồi tạo cửa hàng
+- Chọn: Trả riêng biên nhận có khóa, làm mới danh sách sau xác nhận
+- Lý do (tiêu chí chất lượng cuối): Chromium trên e3a14e21 hiện trang lỗi khi chỉ nhận 50% hoặc 90% phản hồi, làm mất cả hai ô và khóa sau khi ghi. Tách lần đọc khỏi lần ghi theo D-231.
+- Đường lùi: Hoàn tác thay đổi action và form, giữ khóa và đối chiếu phía dịch vụ.
