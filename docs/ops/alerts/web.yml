@@ -4,9 +4,9 @@ groups:
     rules:
       - alert: WebAvailabilityFast
         expr: |
-          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[1h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[1h])) > 14.4 * 0.005)
+          (round((sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"5.."}[1h])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[1h]))) * 1e12) / 1e12 > 0.072)
           and
-          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[5m])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m])) > 14.4 * 0.005)
+          (round((sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"5.."}[5m])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m]))) * 1e12) / 1e12 > 0.072)
         labels:
           severity: page
           owner: operations
@@ -15,9 +15,9 @@ groups:
           summary: Người dùng gặp lỗi máy chủ.
       - alert: WebAvailabilitySlow
         expr: |
-          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[6h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h])) > 6 * 0.005)
+          (round((sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"5.."}[6h])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h]))) * 1e12) / 1e12 > 0.03)
           and
-          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[30m])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[30m])) > 6 * 0.005)
+          (round((sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"5.."}[30m])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[30m]))) * 1e12) / 1e12 > 0.03)
         labels:
           severity: page
           owner: operations
@@ -26,9 +26,9 @@ groups:
           summary: Người dùng gặp lỗi máy chủ.
       - alert: WebAvailabilityTicket
         expr: |
-          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[3d])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[3d])) > 1 * 0.005)
+          (round((sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"5.."}[3d])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[3d]))) * 1e12) / 1e12 > 1 * 0.005)
           and
-          (sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"5.."}[6h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h])) > 1 * 0.005)
+          (round((sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"5.."}[6h])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h]))) * 1e12) / 1e12 > 1 * 0.005)
         labels:
           severity: ticket
           owner: operations
@@ -37,9 +37,9 @@ groups:
           summary: Người dùng gặp lỗi máy chủ.
       - alert: WebLatencyFast
         expr: |
-          (sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[1h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[1h])) < 0.28)
+          (round((sum(rate(http_server_request_duration_seconds_bucket{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[1h])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[1h]))) * 1e12) / 1e12 < 0.28)
           and
-          (sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[5m])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m])) < 0.28)
+          (round((sum(rate(http_server_request_duration_seconds_bucket{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[5m])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[5m]))) * 1e12) / 1e12 < 0.28)
         labels:
           severity: page
           owner: operations
@@ -48,9 +48,9 @@ groups:
           summary: Người dùng phải chờ quá 800 ms.
       - alert: WebLatencySlow
         expr: |
-          (sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[6h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h])) < 0.70)
+          (round((sum(rate(http_server_request_duration_seconds_bucket{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[6h])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h]))) * 1e12) / 1e12 < 0.70)
           and
-          (sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[30m])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[30m])) < 0.70)
+          (round((sum(rate(http_server_request_duration_seconds_bucket{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[30m])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[30m]))) * 1e12) / 1e12 < 0.70)
         labels:
           severity: page
           owner: operations
@@ -59,9 +59,9 @@ groups:
           summary: Người dùng phải chờ quá 800 ms.
       - alert: WebLatencyTicket
         expr: |
-          (sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[3d])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[3d])) < 0.95)
+          (round((sum(rate(http_server_request_duration_seconds_bucket{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[3d])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[3d]))) * 1e12) / 1e12 < 0.95)
           and
-          (sum(rate(http_server_request_duration_seconds_bucket{route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[6h])) / sum(rate(http_server_request_duration_seconds_count{route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h])) < 0.95)
+          (round((sum(rate(http_server_request_duration_seconds_bucket{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235]..",le="0.8"}[6h])) / sum(rate(http_server_request_duration_seconds_count{job="x-workspace",route!~"/api/health.*|/api/metrics",status=~"[235].."}[6h]))) * 1e12) / 1e12 < 0.95)
         labels:
           severity: ticket
           owner: operations
