@@ -1,6 +1,7 @@
 # PROGRESS.md — X-Workspace
 
 ## Đang làm
+- T-770 (D-250) sửa nhãn HTTP và kiểm 6 quy tắc cảnh báo bằng promtool. Chưa kiểm đường chuyển thông báo tới người trực.
 
 - #331 ghi bằng chứng Docker. T-769 (D-249) chuyển doanh thu VND sang bigint xuyên suốt F-009. AUD-HAR-014 còn mở.
 - #324 (D-237–238) sửa AUD-CODE-117–120 về biên nhận, dấu xoá và gửi lại đồng thời. #323 xử lý AUD-CODE-114–116.

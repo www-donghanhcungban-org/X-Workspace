@@ -81,7 +81,7 @@ export function CreateStoreForm({
               defaultValue={f.kept?.[key]}
               maxLength={key === "code" ? 64 : 120}
               placeholder={key === "code" ? "hn-01" : "Hà Nội 1"}
-              className="rounded border border-border p-2"
+              className="w-full rounded border border-border p-2"
               {...fieldErrorProps(
                 f.idOf(key),
                 f.fe[key],
@@ -103,7 +103,7 @@ export function CreateStoreForm({
         id={f.statusId}
         role="status"
         aria-live="polite"
-        className={f.general ? "text-danger" : "text-sm"}
+        className={f.general ? "text-danger" : "text-sm wrap-anywhere"}
       >
         {f.general ??
           (f.settled && state.status === "ok" ? (

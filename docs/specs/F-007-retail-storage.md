@@ -168,4 +168,4 @@ AC-01..08: `tests/retail/storage.test.ts`; AC-09..11: `tests/retail/scope.test.t
 
 Sau khi giao diện sẵn sàng, bấm hai lần chỉ gửi một yêu cầu. Nếu mất phản hồi, giữ nguyên hai ô và gửi lại ngay trên biểu mẫu đó. Máy chủ kiểm lại quyền và trạng thái module trước khi trả về cùng ID và mã cho cùng người, workspace, khóa và dữ liệu đã chuẩn hóa. Không ghi thêm sự kiện tạo. Đổi nội dung với khóa cũ hoặc dùng khóa mới cho mã đã có đều bị từ chối. Tải lại trang làm mất khóa. Nếu bổ sung xóa cửa hàng cần giữ biên nhận sau xóa.
 
-Kiểm bằng `npx vitest run tests/retail/stores.test.ts` và `npx playwright test e2e/retail-import.spec.ts -g FE-FORM-007` với E2E_DATABASE_URL trên PostgreSQL thử.
+Kiểm đồng thời bằng `npx vitest run tests/retail/stores.test.ts tests/retail/grants.pg.test.ts` với TEST_DATABASE_URL và `npx playwright test e2e/retail-import.spec.ts -g FE-FORM-007` với E2E_DATABASE_URL trên PostgreSQL thử.

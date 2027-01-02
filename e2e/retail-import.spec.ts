@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { expectNoA11yViolations } from "./helpers/a11y";
 import { waitHydrated } from "./helpers/hydration";
 
 test.skip(!process.env.E2E_DATABASE_URL, "cần E2E_DATABASE_URL");
@@ -144,9 +145,35 @@ test("FE-FORM-007: tạo cửa hàng khi mất phản hồi và gửi lại", as
   expect(posts).toBe(1);
   await expect(code).toHaveValue("hn-01");
   await expect(name).toHaveValue("Hà Nội");
-  await submit.click();
+  await expectNoA11yViolations(page, "Tạo cửa hàng khi mất phản hồi");
+  await name.focus();
+  await page.keyboard.press("Tab");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByText(/Đã tạo cửa hàng hn-01/)).toBeVisible();
   expect(posts).toBe(2);
   await page.reload();
   await expect(page.getByText("Hà Nội", { exact: true })).toHaveCount(1);
+});
+
+test("FE-FORM-007: khi tăng cỡ chữ, mã dài và biên nhận vẫn vừa màn hình 320px", async ({
+  page,
+}) => {
+  await setupWithRetail(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(page.url().replace(/\/import$/, ""));
+  const submit = page.getByRole("button", { name: "Tạo cửa hàng" });
+  await expect(submit).toBeEnabled();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  const code = "h".repeat(64);
+  await page.getByLabel("Mã cửa hàng", { exact: true }).fill(code);
+  await page.getByLabel("Tên cửa hàng", { exact: true }).fill("Hà Nội");
+  await submit.click();
+  await expect(page.getByText(`Đã tạo cửa hàng ${code}`)).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
 });
